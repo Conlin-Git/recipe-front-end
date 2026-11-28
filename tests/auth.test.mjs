@@ -5,7 +5,7 @@ import { createServer } from 'vite'
 const now = Math.floor(Date.now() / 1000)
 const makeToken = (claims) => `header.${Buffer.from(JSON.stringify(claims)).toString('base64url')}.signature`
 const personalToken = makeToken({ sub: '7', exp: now + 86400 })
-let server, pinia, useAuthStore, utils
+let server, pinia, useAuthStore, utils, useAuthForm, apiRequest, publicKey
 let calls = []
 const storage = new Map()
 const originalStorage = globalThis.localStorage
@@ -27,11 +27,17 @@ before(async () => {
   pinia = await server.ssrLoadModule('pinia')
   ;({ useAuthStore } = await server.ssrLoadModule('/src/stores/auth.ts'))
   utils = await server.ssrLoadModule('/src/utils/jwt.ts')
+  ;({ useAuthForm } = await server.ssrLoadModule('/src/composables/useAuthForm.ts'))
+  ;({ request: apiRequest } = await server.ssrLoadModule('/src/api/request.ts'))
+  const keys = await crypto.subtle.generateKey({ name: 'RSA-OAEP', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' }, true, ['encrypt', 'decrypt'])
+  const der = await crypto.subtle.exportKey('spki', keys.publicKey)
+  publicKey = `-----BEGIN PUBLIC KEY-----\n${Buffer.from(der).toString('base64')}\n-----END PUBLIC KEY-----`
 })
 
 beforeEach(() => {
   storage.clear()
   calls = []
+  globalThis.fetch = async (...args) => { calls.push(args); return new Response(null, { status: 204 }) }
   pinia.setActivePinia(pinia.createPinia())
 })
 
@@ -75,4 +81,115 @@ test('损坏、过期或缺少 exp 的 token 视为已过期', () => {
     assert.equal(utils.isTokenUnexpired(token), false)
   }
   assert.equal(utils.isTokenUnexpired(personalToken), true)
+})
+
+
+const fixtureUser = { id: 7, username: 'fixture', email: null, nickname: 'fixture', avatar_url: null, created_at: '2026-11-28T12:00:00' }
+const envelope = (data, status = 200, msg = '') => new Response(JSON.stringify({ code: status < 400 ? 0 : status, data, msg }), { status, headers: { 'content-type': 'application/json' } })
+const count = (path) => calls.filter(([url]) => url === `/api/v1${path}`).length
+function authResponses(handlers) {
+  globalThis.fetch = async (url, options) => {
+    calls.push([url, options])
+    if (url === '/api/v1/auth/public-key') return envelope({ public_key: publicKey })
+    const handler = handlers[url.replace('/api/v1', '')]
+    assert.ok(handler, `unexpected request: ${url}`)
+    return handler(options)
+  }
+}
+function form(mode = 'login', done = () => {}) {
+  const state = useAuthForm(done)
+  state.mode.value = mode
+  state.username.value = 'fixture'
+  state.password.value = 'fixture-password'
+  state.confirmPassword.value = 'fixture-password'
+  return state
+}
+
+test('注册成功但自动登录失败时，重试不会再次注册', async () => {
+  let loginAttempts = 0, successes = 0
+  authResponses({
+    '/auth/register': () => envelope(fixtureUser, 201),
+    '/auth/login': () => ++loginAttempts === 1 ? envelope(null, 503, '服务暂时繁忙') : envelope({ access_token: personalToken }),
+    '/users/me': () => envelope(fixtureUser),
+  })
+  const state = form('register', () => successes++)
+  await state.handleSubmit()
+  assert.equal(state.mode.value, 'login')
+  assert.match(state.error.value, /注册已成功/)
+  await state.handleSubmit()
+  assert.equal(count('/auth/register'), 1)
+  assert.equal(count('/auth/login'), 2)
+  assert.equal(successes, 1)
+  assert.equal(useAuthStore().user.username, 'fixture')
+})
+
+test('登录成功后资料加载失败，保留 token 并只重试资料读取', async () => {
+  let profileAttempts = 0, successes = 0
+  authResponses({
+    '/auth/login': () => envelope({ access_token: personalToken }),
+    '/users/me': () => ++profileAttempts === 1 ? envelope(null, 503, '服务暂时繁忙') : envelope(fixtureUser),
+  })
+  const state = form('login', () => successes++)
+  await state.handleSubmit()
+  assert.equal(useAuthStore().token, personalToken)
+  assert.equal(state.needsProfile.value, true)
+  assert.equal(state.password.value, '')
+  assert.match(state.error.value, /已登录/)
+  await state.handleSubmit()
+  assert.equal(count('/auth/login'), 1)
+  assert.equal(count('/users/me'), 2)
+  assert.equal(successes, 1)
+  assert.equal(state.needsProfile.value, false)
+})
+
+test('资料接口返回 401 时回到重新登录状态', async () => {
+  authResponses({
+    '/auth/login': () => envelope({ access_token: personalToken }),
+    '/users/me': () => envelope(null, 401, '登录已过期'),
+    '/auth/logout': () => new Response(null, { status: 204 }),
+  })
+  const state = form()
+  await state.handleSubmit()
+  assert.equal(state.needsProfile.value, false)
+  assert.equal(useAuthStore().isLoggedIn, false)
+  assert.match(state.error.value, /登录已过期/)
+})
+
+test('提交过程中重复点击不会再次登录或切换注册模式', async () => {
+  let finish, started
+  const pending = new Promise(resolve => { finish = resolve })
+  const loginStarted = new Promise(resolve => { started = resolve })
+  authResponses({
+    '/auth/login': async () => { started(); await pending; return envelope({ access_token: personalToken }) },
+    '/users/me': () => envelope(fixtureUser),
+  })
+  const state = form()
+  const submitted = state.handleSubmit()
+  await loginStarted
+  state.switchMode('register')
+  assert.equal(state.mode.value, 'login')
+  await state.handleSubmit()
+  assert.equal(count('/auth/login'), 1)
+  finish()
+  await submitted
+})
+
+test('注册失败不自动重放写入，密码错误仍展示业务提示', async () => {
+  authResponses({
+    '/auth/register': () => envelope(null, 503, '服务暂时繁忙'),
+    '/auth/login': () => envelope(null, 401, '用户名或密码错误'),
+  })
+  const state = form('register')
+  await state.handleSubmit()
+  assert.equal(count('/auth/register'), 1)
+  assert.equal(count('/auth/login'), 0)
+  assert.equal(state.mode.value, 'register')
+  state.switchMode('login')
+  await state.handleSubmit()
+  assert.equal(state.error.value, '用户名或密码错误')
+})
+
+test('无 JSON 错误信息的 500 展示可读提示并保留状态码', async () => {
+  globalThis.fetch = async () => new Response('Internal Server Error', { status: 500 })
+  await assert.rejects(apiRequest('/auth/login'), e => e.status === 500 && e.message === '服务暂时不可用，请稍后重试')
 })

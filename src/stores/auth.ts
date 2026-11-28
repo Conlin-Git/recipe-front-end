@@ -33,7 +33,7 @@ export const useAuthStore = defineStore('auth', {
       this.token = token
       localStorage.setItem(TOKEN_KEY, token)
     },
-    setUser(user: User) {
+    setUser(user: User | null) {
       this.user = user
     },
     logout() {

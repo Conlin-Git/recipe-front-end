@@ -42,7 +42,9 @@ export async function request<T>(
     throw new ApiError(401, body?.msg ?? '未登录或登录已过期')
   }
   if (!resp.ok) {
-    throw new ApiError(resp.status, body?.msg ?? `请求失败: ${resp.status}`)
+    throw new ApiError(resp.status, body?.msg || (resp.status >= 500
+      ? '服务暂时不可用，请稍后重试'
+      : `请求失败: ${resp.status}`))
   }
   if (body && typeof body === 'object' && 'code' in body) {
     if (body.code !== 0) {
