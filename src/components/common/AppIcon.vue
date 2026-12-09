@@ -4,6 +4,8 @@ const icons = { back: Back, bottom: Bottom, calendar: Calendar, chat: ChatDotRou
 export type AppIconName = keyof typeof icons
 </script>
 <script setup lang="ts">
+import { ElIcon } from 'element-plus/es/components/icon/index'
+import 'element-plus/es/components/icon/style/css'
 withDefaults(defineProps<{ name: AppIconName; size?: number }>(), { size: 18 })
 </script>
 <template><el-icon class="app-icon" :size="size" aria-hidden="true"><component :is="icons[name]" /></el-icon></template>

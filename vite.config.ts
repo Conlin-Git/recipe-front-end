@@ -1,9 +1,11 @@
 import vue from '@vitejs/plugin-vue'
+import { misakaPortrait } from './src/components/misaka/build-page.mjs'
 import { defineConfig } from 'vite'
 
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [vue()],
+  plugins: [vue(), misakaPortrait()],
+  build: { rolldownOptions: { input: ['index.html', 'misaka/model.html'] } },
   server: {
     proxy: {
       '/api': {

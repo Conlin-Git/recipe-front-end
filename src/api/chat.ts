@@ -2,8 +2,21 @@ import { BASE_URL, request } from './request'
 import { useAuthStore } from '../stores/auth'
 import type { Conversation, MessagePage, StreamCallbacks } from '../types/chat'
 
-export function listConversations() {
-  return request<Conversation[]>('/conversations')
+export const conversationPageSize = 40
+
+export function listConversations(before?: Pick<Conversation, 'updated_at' | 'id'>) {
+  const params = new URLSearchParams({ limit: String(conversationPageSize) })
+  if (before) {
+    params.set('before_id', String(before.id))
+    params.set('before_updated_at', before.updated_at)
+  }
+  return request<Conversation[]>(`/conversations?${params}`)
+}
+
+export function getConversationStatuses(ids: number[]) {
+  const params = new URLSearchParams()
+  for (const id of ids) params.append('ids', String(id))
+  return request<Conversation[]>(`/conversations?${params}`)
 }
 
 /** 历史消息分页：beforeId 为空取最新一页（首屏），否则取更早一页（下拉加载） */
@@ -63,8 +76,9 @@ export async function subscribeStream(
 ): Promise<void> {
   const auth = useAuthStore()
   const headers: Record<string, string> = {}
-  if (auth.token) {
-    headers['Authorization'] = `Bearer ${auth.token}`
+  const { token, sessionVersion } = auth
+  if (token) {
+    headers['Authorization'] = `Bearer ${token}`
   }
 
   const resp = await fetch(
@@ -74,7 +88,7 @@ export async function subscribeStream(
 
   if (resp.status === 401) {
     // token 过期：清除登录态，头部会切换回登录按钮
-    auth.logout()
+    auth.logoutIfCurrent(token, sessionVersion)
     throw new Error('登录已过期，请重新登录')
   }
   if (!resp.ok || !resp.body) {
@@ -91,21 +105,21 @@ export async function subscribeStream(
   const decoder = new TextDecoder('utf-8')
   let buffer = ''
 
-  while (true) {
-    const { done, value } = await reader.read()
-    if (done) break
-    buffer += decoder.decode(value, { stream: true })
+  try {
+    while (true) {
+      const { done, value } = await reader.read()
+      if (done) throw new Error('回复流提前关闭')
+      buffer += decoder.decode(value, { stream: true })
 
-    // SSE 事件以空行分隔；心跳行（": ping"）不匹配 data: 前缀，自然忽略
-    const events = buffer.split('\n\n')
-    buffer = events.pop() ?? ''
+      // SSE 事件以空行分隔；心跳行（": ping"）不匹配 data: 前缀，自然忽略
+      const events = buffer.split(/\r?\n\r?\n/)
+      buffer = events.pop() ?? ''
 
-    for (const event of events) {
-      const line = event.trim()
-      if (!line.startsWith('data:')) continue
-      const data = line.slice(5).trim()
-      if (data === '[DONE]') return
-      try {
+      for (const event of events) {
+        const line = event.trim()
+        if (!line.startsWith('data:')) continue
+        const data = line.slice(5).trim()
+        if (data === '[DONE]') return
         const parsed = JSON.parse(data)
         if (parsed.id) callbacks.onId?.(parsed.id)
         if (parsed.type === 'meta') {
@@ -116,18 +130,21 @@ export async function subscribeStream(
             parsed.turn_id,
             parsed.domain,
             parsed.confidence,
+            parsed.user_message_id,
           )
         } else if (parsed.type === 'delta') {
           callbacks.onToken(parsed.delta, parsed.html, parsed.turn_id)
         } else if (parsed.type === 'error') {
           callbacks.onError(parsed.message, parsed.turn_id)
+          return
         } else if (parsed.type === 'done' || parsed.type === 'stopped') {
-          // stopped = 手动停止的终态（部分回答已落库），按完成处理
-          callbacks.onDone?.(parsed.turn_id)
+          callbacks.onDone?.(parsed.turn_id, parsed.html, parsed.type === 'stopped')
+          return
         }
-      } catch {
-        // 忽略不完整的 JSON 片段
       }
     }
+  } finally {
+    await reader.cancel().catch(() => {})
+    reader.releaseLock()
   }
 }

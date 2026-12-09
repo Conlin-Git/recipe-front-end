@@ -17,7 +17,7 @@ const comparison = computed(() => {
       <span class="rank-line candidate"><i :style="{ '--rank-ratio': comparison.candidate }"></i></span>
       <span class="rank-line reference"><i :style="{ '--rank-ratio': comparison.reference }"></i></span>
     </div>
-    <div class="rank-legend" aria-hidden="true"><span>你的位次</span><span>往年最低位次</span></div>
+    <div class="rank-legend" aria-hidden="true"><span>你的位次</span><span>往年最低位次 {{ reference?.toLocaleString('zh-CN') }}</span></div>
   </div>
 </template>
 
@@ -26,7 +26,7 @@ const comparison = computed(() => {
 .rank-caption { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; margin-bottom: 8px; color: var(--text); font-size: 10px; line-height: 1.5; }
 .rank-caption b { color: var(--text-h); font-weight: 600; font-variant-numeric: tabular-nums; }
 .rank-lines { display: grid; gap: 3px; }
-.rank-line { display: block; height: 3px; overflow: hidden; border-radius: 3px; background: var(--code-bg); }
+.rank-line { display: block; height: 5px; overflow: hidden; border-radius: 3px; background: var(--code-bg); }
 .rank-line i { display: block; width: 100%; height: 100%; border-radius: inherit; background: var(--tier-gradient); transform-origin: left center; transform: translate3d(0, 0, 0) scaleX(var(--rank-ratio)); transition: transform 600ms var(--ease-out) calc(var(--card-delay, 0ms) + 80ms); }
 .reference i { background: var(--rank-reference); }
 .rank-legend { display: flex; gap: 14px; margin-top: 6px; font-size: 9px; line-height: 1; color: var(--text); }

@@ -39,11 +39,12 @@ export interface StreamCallbacks {
     turnId?: string,
     domain?: string,
     confidence?: number,
+    userMessageId?: number,
   ) => void
-  /** token: 原始 Markdown 增量；html: 后端渲染的完整 HTML 快照 */
+  /** 原始 Markdown 增量；兼容旧事件中的 HTML 快照 */
   onToken: (token: string, html?: string, turnId?: string) => void
   /** 服务端发来的业务错误事件（流随后正常结束） */
   onError: (message: string, turnId?: string) => void
   /** 生成正常完成 */
-  onDone?: (turnId?: string) => void
+  onDone?: (turnId?: string, html?: string, stopped?: boolean) => void
 }

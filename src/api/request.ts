@@ -25,8 +25,9 @@ export async function request<T>(
   if (!headers.has('Content-Type') && options.body && !(options.body instanceof FormData)) {
     headers.set('Content-Type', 'application/json')
   }
-  if (auth.token) {
-    headers.set('Authorization', `Bearer ${auth.token}`)
+  const { token, sessionVersion } = auth
+  if (token) {
+    headers.set('Authorization', `Bearer ${token}`)
   }
 
   const resp = await fetch(`${BASE_URL}${path}`, { ...options, headers })
@@ -38,7 +39,7 @@ export async function request<T>(
   if (resp.status === 401) {
     // 带 token 的 401 = 登录过期（清登录态）；登录接口自身的 401（密码错误）
     // 没有 token，直接用后端 msg 提示，不误报「登录过期」
-    if (auth.token) auth.logout()
+    auth.logoutIfCurrent(token, sessionVersion)
     throw new ApiError(401, body?.msg ?? '未登录或登录已过期')
   }
   if (!resp.ok) {

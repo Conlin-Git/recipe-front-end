@@ -1,0 +1,198 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 1000" width="800" height="1000" role="img" aria-labelledby="title description">
+  <title id="title">御坂美琴 · 电光将起</title>
+  <desc id="description">学园都市的夜空下，茶色短发的御坂美琴双脚错开，右手拇指托起一枚金色硬币，蓝白电弧在她身旁分岔。</desc>
+  <defs>
+    <linearGradient id="sky" x2=".25" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#10192e"/><stop offset=".55" stop-color="#263d66"/><stop offset="1" stop-color="#627695"/>
+    </linearGradient>
+    <radialGradient id="air"><stop stop-color="#93c9ed" stop-opacity=".38"/><stop offset="1" stop-color="#739dce" stop-opacity="0"/></radialGradient>
+    <linearGradient id="floor" x2="0" y2="1"><stop stop-color="#364662"/><stop offset="1" stop-color="#131e36"/></linearGradient>
+    <linearGradient id="hair" x1=".15" y1="0" x2=".83" y2="1"><stop stop-color="#efd0a2"/><stop offset=".32" stop-color="#bd8259"/><stop offset=".77" stop-color="#9d6046"/><stop offset="1" stop-color="#77473b"/></linearGradient>
+    <linearGradient id="vest" x1="0" y1="0" x2=".88" y2=".92"><stop stop-color="#f4deb0"/><stop offset=".58" stop-color="#ddbc88"/><stop offset="1" stop-color="#b59870"/></linearGradient>
+    <linearGradient id="skin" x1="0" y1="0" x2=".8" y2="1"><stop stop-color="#fff2df"/><stop offset=".69" stop-color="#f5d3bc"/><stop offset="1" stop-color="#dfaa9a"/></linearGradient>
+    <linearGradient id="sock" x2=".83" y2=".15"><stop stop-color="#b6cada"/><stop offset=".32" stop-color="#ecf0e9"/><stop offset=".62" stop-color="#fcf7e9"/><stop offset="1" stop-color="#b2b6c6"/></linearGradient>
+    <linearGradient id="skirt" x1=".1" x2=".85" y2="1"><stop stop-color="#5c6471"/><stop offset=".6" stop-color="#414757"/><stop offset="1" stop-color="#292e40"/></linearGradient>
+    <linearGradient id="iris" x2="0" y2="1"><stop stop-color="#402e30"/><stop offset=".52" stop-color="#875238"/><stop offset="1" stop-color="#e1a35e"/></linearGradient>
+    <radialGradient id="coinLight"><stop stop-color="#fff8be" stop-opacity=".95"/><stop offset=".28" stop-color="#ffcf60" stop-opacity=".55"/><stop offset="1" stop-color="#ffb650" stop-opacity="0"/></radialGradient>
+    <linearGradient id="gold" x2=".9" y2="1"><stop stop-color="#fff7bf"/><stop offset=".4" stop-color="#f4d274"/><stop offset=".65" stop-color="#be8336"/><stop offset="1" stop-color="#ffe9a1"/></linearGradient>
+    <pattern id="windows" width="24" height="27" patternUnits="userSpaceOnUse"><path d="M4 7h7m3 0h3" stroke="#b1cfdf" stroke-width="3" opacity=".55"/></pattern>
+    <pattern id="rib" width="6" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(9)"><path d="M1 0v8" stroke="#836c53" stroke-width="1" opacity=".57"/></pattern>
+    <filter id="electricGlow" x="-.35" y="-.35" width="1.7" height="1.7" color-interpolation-filters="sRGB">
+      <feGaussianBlur stdDeviation="6" result="bloom"/><feMerge><feMergeNode in="bloom"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <path id="skyline" d="M0 720V525h32v-28h30v68h25V453h39v-17h16v179h32v-97h48v57h28v-84h49v63h32V439h39v-31h10v31h15v143h29v-88h54v77h31V460h17v-24h37v110h23v-75h43v-27h12v27h14v103h19V410h34v-26h12v26h29v149h20v-80h39v241Z"/>
+    <g id="bolts" fill="none" stroke-linecap="round" stroke-linejoin="miter">
+      <path d="M79 182 117 211 104 210 145 245 132 241 176 268 165 256 202 273 223 263 M149 245 150 222 141 203 144 188 M197 272 182 290 188 289 166 324"/>
+      <path d="m699 121-46 85 16-12-43 73 13-8-30 49 4-20-48 57 10-27-43 45 M637 261l36-11-10 9 40-15 19-20 M612 293l-6-33 7 11-9-49"/>
+      <path d="m108 650 48-58-14 5 40-51-5 18 35-43-7 2 34-38 M167 577l-26-5-16 6-33-9 M183 545l8-40-4 7 3-27"/>
+      <path d="m657 640-33 47 10-6-22 42 4-18-30 45 M620 697l19-2 13-11 24-6"/>
+    </g>
+    <g id="handBolts" fill="none" stroke-linecap="round">
+      <path d="m215 207-12 18 8-3-12 23 12-6 11 19 M224 239l13 9-5 1 17 11-9-1 17 18 M198 259l-15 5 5 2-22 6"/>
+    </g>
+    <style>
+      .ink{stroke:#3c3540;stroke-width:2.8;stroke-linejoin:round;stroke-linecap:round}
+      .detail{fill:none;stroke:#705451;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
+      .rim{fill:none;stroke:#c2efff;stroke-width:2.4;stroke-linecap:round}
+      .stitch{fill:none;stroke:#8c7255;stroke-width:1.6;stroke-linecap:round}
+      .live-arc{animation:charge 4.6s ease-in-out infinite}
+      .coin{animation:float 3.5s ease-in-out infinite}
+      @keyframes charge{0%,100%{opacity:.66}55%{opacity:1}}
+      @keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+      @media(prefers-reduced-motion:reduce){.live-arc,.coin{animation:none}}
+    </style>
+  </defs>
+
+  <g id="academy-city">
+    <path fill="url(#sky)" d="M0 0h800v1000H0z"/>
+    <ellipse cx="353" cy="370" rx="460" ry="380" fill="url(#air)"/>
+    <g fill="#d3e4f3" opacity=".65"><circle cx="85" cy="106" r="1.7"/><circle cx="305" cy="49" r="1.2"/><circle cx="575" cy="110" r="1.6"/><circle cx="704" cy="72" r="2"/><circle cx="100" cy="345" r="1.3"/><circle cx="638" cy="393" r="1.8"/><circle cx="186" cy="160" r="1.1"/><circle cx="482" cy="58" r="1.5"/></g>
+    <g opacity=".53"><use href="#skyline" fill="#273c58"/><use href="#skyline" fill="url(#windows)"/></g>
+    <path fill="#25344d" d="M0 690v-86h50v43h46v-26h52v49h64v-56h41v32h99v-68h63v45h67v-18h53v56h61v-44h57v26h63v-69h46v35h58v81Z"/>
+    <path fill="url(#floor)" d="m0 672 800-57v385H0Z"/>
+    <g fill="none" stroke="#7487a1" opacity=".42"><path d="m0 706 800-68M0 787l800-100M0 936l800-175M39 1000l438-359M735 1000 526 636"/><path d="m0 682 800-59" stroke-width="4"/></g>
+    <ellipse cx="427" cy="902" rx="238" ry="24" fill="#101a31" opacity=".62" transform="rotate(-4 427 902)"/>
+  </g>
+
+  <g id="lightning" class="live-arc">
+    <use href="#bolts" stroke="#4faaff" stroke-width="6" filter="url(#electricGlow)"/>
+    <use href="#bolts" stroke="#e0fbff" stroke-width="2.2"/>
+  </g>
+
+  <g id="legs" class="ink">
+    <!-- 后腿屈膝向外承重，前腿斜伸。 -->
+    <path fill="url(#skin)" d="M410 492q41-11 64 1c12 39 21 73 36 108l24 57-1 24-36 7c-16-29-35-71-50-99l-41-62Z"/>
+    <path fill="#d4a49a" stroke="none" d="m417 510 55-6 11 34-43 21Zm37 74q34 54 48 84l15 8-19 7Z"/>
+    <path fill="url(#sock)" d="M492 656q19 7 40-4c12 40 24 70 27 98l25 86-28 20c-14-43-31-74-39-107-9-34-21-56-25-93Z"/>
+    <path class="detail" d="M494 664q19 6 39-5m-9 71q3 13 10 19m24 88 17-3"/>
+    <path fill="url(#skin)" d="M352 494q25-8 66 5l-32 91c-12 26-24 58-42 85l-15 16-33-18c14-31 25-65 32-90l16-69Z"/>
+    <path fill="#d5a99a" stroke="none" d="M349 506q32 11 63 3l-10 31-61 8Zm-21 86c-7 31-20 63-27 79l11 5 14-23Z"/>
+    <path fill="url(#sock)" d="M299 656q18 16 48 11c-13 32-19 59-26 80-10 29-22 64-32 104l-32-6c7-44 13-76 18-101 3-26 9-55 24-88Z"/>
+    <path class="detail" d="M297 663q19 16 47 11m-65 70 3-14m7 104-20 6"/>
+    <g id="loafers">
+      <path fill="#674b47" d="M549 839q15 4 29-10l11 12 3 18c8 10 22 14 32 21q12 9 6 17c-8 9-36 9-53 3l-27-14-8-11 3-28Z"/>
+      <path fill="#3e3440" d="m544 872 33 17q28 12 53 0l1 8q-13 14-48 7l-29-14-9-1-5-10Z"/>
+      <path fill="#86655c" d="m557 846 16-6 15 16-12 9-15-9Z"/>
+      <path fill="#674b47" d="M255 837q13 9 33 6l5 13-8 22-15 10c-16 6-26 19-47 24-16 4-34 1-35-7-2-8 6-15 14-19l30-21 13-21Z"/>
+      <path fill="#3d3340" d="M189 901q14 9 37 2c22-7 28-17 46-22l15-13 2 9-12 14-10 1q-17 17-40 22c-17 4-37 1-40-5Z"/>
+      <path fill="#967166" d="m228 866 12-10q14 1 27 13l-10 10q-13-12-29-13Z"/>
+      <path d="m205 890 15-8m80-200-13 46m284 131 9-6m19 28 11 4" class="rim"/>
+    </g>
+  </g>
+
+  <g id="far-arm" class="ink">
+    <path fill="url(#skin)" d="M497 318c13 14 19 34 26 52l29 35 37 42 13 6c9 5 18 11 24 17 3 6-2 8-6 5l-13-8 12 16q3 7-3 6l-14-14 8 13q1 7-5 4l-13-16 6 11q0 6-5 3l-13-16-7-14-49-38c-11-7-22-17-29-27l-24-40Z"/>
+    <path fill="#d9ad9f" stroke="none" d="m490 347 14 32c9 15 24 26 35 35l42 36 6 17-9-10-53-41q-13-10-21-22l-28-36Z"/>
+    <path class="detail" d="m586 451 14 11 5 8m-9-10 4 10m-89-84 7 9"/>
+  </g>
+
+  <g id="uniform" class="ink">
+    <g id="pleated-skirt">
+      <path fill="url(#skirt)" d="M350 419q65 11 109-2c22 22 47 45 83 56l-9 11 21 6c-21 9-35 12-55 14l-14 8-22-2-20 10-20-2-22 8-18-4-24 4-18-8-24-2-14-8-22-6c24-21 44-46 69-83Z"/>
+      <g fill="#252c3d" stroke="none"><path d="m359 436-51 70 17 6 44-74Zm25 4-25 79 20-1 15-78Zm23 0 6 81 15-5-13-76Zm27-2 30 72 14-3-34-70Zm17-6 52 68 15-3-53-54Z"/></g>
+      <g fill="none" stroke="#9296a2" stroke-width="2"><path d="m352 448-37 47m69-45-18 63m43-66 6 60m23-62 22 54m5-54 34 43"/></g>
+      <path fill="#444452" d="m350 416 109-4 8 14q-58 16-127 6Z"/>
+    </g>
+    <g id="shirt">
+      <path fill="#f6f4e9" d="M364 273q-20 1-33 20l-19 28q9 16 35 24l24-24 103 3 14 32c15-2 30-10 39-20l-16-32q-10-24-32-33l-44-15-37 1Z"/>
+      <path fill="#bac6d0" stroke="none" d="m316 320 22 8 13-4-9 16q-18-5-26-15Zm172 26 26-23 9 13q-16 15-32 17Z"/>
+      <path class="detail" d="m316 316 24 12m158 14 22-15m-17-25 3 17"/>
+    </g>
+    <path fill="url(#vest)" d="M368 271q13-6 25-9l32 19 23-23 22 11c-1 26 1 49 17 66l-13 29-12 44 8 17c-35 15-82 20-128 10l8-18-4-42-3-43c17-13 25-34 25-61Z"/>
+    <path fill="#b59a76" stroke="none" d="M465 276c-3 30 2 49 14 60l-12 24-9 39-21 11 13-17-13 3 21-29 6-27q-11-25 1-64Zm-116 89 17 39 21 4-22 4 7 9-17-3Z"/>
+    <path fill="#f7ecd0" stroke="none" d="m372 283-3 29-12 25 5 33 3-32 12-22Z"/>
+    <path fill="#d4b685" d="M344 421q62 10 119-7l7 13q-61 19-129 9Z"/>
+    <path fill="url(#rib)" stroke="none" d="M344 421q62 10 119-7l7 13q-61 19-129 9Z"/>
+    <path class="stitch" d="m372 274q0 44-24 62m119-60q-4 39 16 60m-112 59 16 8m51 5 17-9"/>
+    <g id="collar">
+      <!-- 白色翻领从肩部折向胸前，双道滚边在领尖汇合。 -->
+      <path fill="#f5f3e9" d="m368 272 28-17 31 20 12-20 28 10-17 25-23 35-40-39Z"/>
+      <path fill="none" stroke="#7a8290" stroke-width="1.8" d="m372 272 20 11 34 35m35-51-15 22-20 29"/>
+      <path fill="#c6a37b" d="m382 266 44 27 28-32 8 5-35 72-51-66Z"/>
+      <path fill="#fbf8ec" d="m384 262 19-10 24 21 14-17 15 5-29 60Z"/>
+      <path fill="#d9b299" d="m396 225 38-2 1 31 7 6-16 31-31-33 5-13Z"/>
+      <path fill="#c99787" stroke="none" d="m397 226 35-1 1 14-32 12Z"/>
+      <path fill="#fff9e9" d="m399 250 27 30-15 16-23-32Zm36 1-9 29 11 10 13-29Z"/>
+      <path fill="#b95448" d="m415 282 11-4 9 5-6 7 5 15-6 8-11-19 3-6Z"/>
+    </g>
+    <!-- 常盘台的盾形校徽与针织边。 -->
+    <path fill="#f1ddb3" stroke="#816c54" stroke-width="1.7" d="m451 327 14-3 1 13q-4 8-9 9-6-3-7-9Z"/>
+    <path fill="none" stroke="#967449" stroke-width="1.5" d="m455 330 7-2m-4 2 1 11m-4-7 6-2"/>
+  </g>
+
+  <g id="head" transform="rotate(-5 406 181)" class="ink">
+    <g id="hair-back">
+      <path fill="#85523f" d="M332 153c-13-44 13-81 50-89 49-19 96 10 106 51 9 34-2 64 1 88 1 14 9 23 18 30-12 1-21-3-28-10l9 18c-15-4-25-12-29-25l1 26-13-13-6 15-10-15-44 4-15 12 1-20-15 13 2-16-18 9 7-16-23 8c12-15 13-25 11-42Z"/>
+      <path fill="#b97853" stroke="none" d="M475 140q16 43 6 65 3 13 12 23-18-10-20-28Z"/>
+    </g>
+    <path fill="url(#skin)" d="M345 139c4-33 39-50 75-46 32 3 54 28 53 60l-4 31c10-9 21-4 19 6-1 10-11 18-22 19-6 17-23 31-49 44-8 4-12 3-18-1l-23-14c-12-8-21-18-26-31-12 0-20-11-20-20 0-6 5-10 12-6Z"/>
+    <path fill="#dcac9a" stroke="none" d="m346 156 12-26 102-6 8 25-22-12-9 19-4-13-28 18 5-13-23 14-1-9-26 20-9 25Z"/>
+    <path class="detail" d="m470 199 8-10q5-5 6-1m-9 11 5-2m-140-6 5 6"/>
+    <g id="eyes">
+      <path fill="#fff9eb" stroke="none" d="M355 177q17-8 39 7c-8 14-28 14-36 4Z"/>
+      <path fill="#fff9eb" stroke="none" d="M416 183q23-22 46-15l-7 18c-13 11-31 9-39-3Z"/>
+      <path fill="url(#iris)" stroke="#583e39" stroke-width="1.7" d="M365 177q10-2 19 3c3 10-1 16-9 16-7 0-11-8-10-19Z"/>
+      <path fill="url(#iris)" stroke="#583e39" stroke-width="1.7" d="M430 174q9-7 20-6c4 11 0 20-8 23-9 2-13-5-12-17Z"/>
+      <g fill="#473232" stroke="none"><ellipse cx="376" cy="185" rx="3.5" ry="6"/><ellipse cx="441" cy="179" rx="3.8" ry="7"/></g>
+      <g fill="#fff8e8" stroke="none"><ellipse cx="371" cy="181" rx="3.5" ry="2.5"/><circle cx="381" cy="190" r="1.6"/><ellipse cx="436" cy="173" rx="3.7" ry="2.8"/><circle cx="446" cy="185" r="1.8"/></g>
+      <g fill="#49343a" stroke="none">
+        <path d="m349 169 9 5q14-5 36 9l3 4q-22-13-39-8l2 7q-7-6-11-17Z"/>
+        <path d="M415 182q23-22 43-17l9-7-5 11 5-2-8 8 1-5q-22-4-45 15Z"/>
+      </g>
+      <path class="detail" d="M359 192q4 4 10 5m76-5 9-4m-99-16q14-5 27 2m49-7q10-6 21-5"/>
+      <path fill="#87573e" stroke="none" d="M353 161q11-3 37 10l-4 1q-17-7-31-8Zm65 8q16-15 36-17l3 2q-19 4-35 17Z"/>
+    </g>
+    <path d="m402 191-4 15 5 2" fill="none" stroke="#b78578" stroke-width="1.7"/>
+    <path fill="#edc0af" stroke="none" d="m398 205 6 1-2 4Z"/>
+    <path d="M398 225q11 1 22-6" fill="none" stroke="#875852" stroke-width="2.3"/>
+    <path d="m410 227 6-2" stroke="#e1a999" stroke-width="1.4"/>
+    <path d="m362 204 3-4m2 6 4-6m77 0 4-5m1 5 4-5" fill="none" stroke="#e6b4a3" stroke-width="1.4"/>
+    <g id="fringe">
+      <path fill="url(#hair)" d="M329 161q-4-43 18-68c14-18 38-29 59-28-6-7-14-11-21-12q24-4 40 11c24 0 45 14 58 37l7 14-8-5q13 27 10 52l-6-6q0 33 8 48l-12-7 6 15c-17-9-23-30-26-50l-4 16c-6-15-6-34-13-46-3 19-12 31-25 43q9-16 10-33c-10 16-22 24-40 34l10-17-15 8 8-19c-13 12-22 18-35 23l8-13-13 7c0 20-1 35-9 48l-2-18-7 11 1-29-10 12 5-18-13 7Z"/>
+      <path fill="#d9a578" stroke="none" d="M341 122q14-45 65-50-33 12-51 41l15-10-18 22 3-11Zm43-30q24-18 50-14-21 1-37 17l10-4-18 14Z"/>
+      <path fill="#f0c69a" stroke="none" d="m349 107 13-15 13-8-13 14 10-6-8 8Zm90-22q20 5 28 20l-14-12 3 7Z"/>
+      <g class="detail" stroke="#8e614a"><path d="M346 156q7-28 25-52m-12 50q23-18 37-41m-12 43q17-18 27-41m-9 39q18-17 24-34m14 6q2-12-3-24m21 48q0-15-5-28m16 53q-5-23-5-31m12 36q0 12 6 20"/></g>
+      <path class="rim" d="M331 144q0-19 7-35m116-32q15 7 23 22" opacity=".75"/>
+    </g>
+    <!-- 发夹在人物自己的右侧，即观者的左侧。 -->
+    <g id="gekota" transform="translate(345 146) rotate(-19)" stroke-width="1.8">
+      <path fill="#e5cd90" d="m-14 8 23-3 1 4-23 3Z"/>
+      <path fill="#92b87b" d="M-11-3q-2-8 4-9 5-1 7 4l5-1q2-6 7-5 6 1 5 7 5 3 2 8c-4 7-22 9-29 4q-5-4-1-8Z"/>
+      <g fill="#fff2d3" stroke="none"><circle cx="-6.5" cy="-7.2" r="3"/><circle cx="10.6" cy="-9" r="3"/></g>
+      <g fill="#3a4939" stroke="none"><circle cx="-6" cy="-7.5" r="1.3"/><circle cx="10.8" cy="-9.4" r="1.3"/></g>
+      <path d="M-5 1q7 5 14-2" fill="none" stroke="#4f6849" stroke-width="1.4"/>
+    </g>
+  </g>
+
+  <g id="flicking-arm" class="ink">
+    <!-- 上臂离开袖口，在肘部折回观者方向；前景手的体积随透视放大。 -->
+    <path fill="url(#skin)" d="M318 317q8 9 26 14l-10 26c-5 14-16 22-29 21-13-1-27-12-36-22l-29-33 19-21 35 25 12 8Z"/>
+    <path fill="#d9a694" stroke="none" d="m319 322 16 8-13 22q-9 16-18 16c-10 0-22-9-31-17l-21-20 16 22c10 12 26 23 39 23 13 0 21-10 26-22l8-22Z"/>
+    <path class="detail" d="m294 330 10 9 4-6m-13 19 6 5"/>
+    <g id="right-hand">
+      <path fill="url(#skin)" d="M262 304q-5-11-12-19l-9-11c-3-4-6-4-10-2l-7 5-1-12 1-12c0-4-3-7-6-6-5 1-8 9-10 15l-5 22c-5 6-6 14-2 22 4 9 16 14 27 17l15 7q13-7 19-26Z"/>
+      <path fill="#fae0c8" d="m229 277 14-7c5-2 9 0 12 5l6 11c2 5-3 9-7 6l-8-9-11 5c-7 2-11-6-6-11Z"/>
+      <path fill="#f8d8c0" d="m228 290 14-7q6-2 10 4l7 12q1 6-5 7l-6-3-7-8-9 4q-7 2-8-3-1-3 4-6Z"/>
+      <path fill="#f5cdb6" d="m229 302 12-7q5-2 9 3l6 9q2 6-3 8-4 1-8-3l-5-5-7 3q-7 2-8-3Z"/>
+      <path fill="#eec5b0" d="m232 313 10-6q4-2 8 1l4 6q1 5-4 7-4 0-8-4l-7 3q-6 0-6-3Z"/>
+      <path class="detail" d="M204 288q9-7 12-20m-4 26q7 0 12 9m-2 7 4 5m-9-61 2-5"/>
+      <path class="rim" d="m207 276 4-16 5-9m-12 50 4 7"/>
+    </g>
+  </g>
+
+  <g id="coin-and-corona">
+    <g class="coin">
+      <circle cx="219" cy="219" r="36" fill="url(#coinLight)"/>
+      <g transform="rotate(24 219 219)">
+        <ellipse cx="220" cy="220" rx="11" ry="16" fill="#bc8239" stroke="#f6cf71" stroke-width="1.4"/>
+        <ellipse cx="217.5" cy="218.4" rx="10.2" ry="15.4" fill="url(#gold)" stroke="#fff4bd" stroke-width="1.8"/>
+        <ellipse cx="217.5" cy="218.4" rx="7.4" ry="12.1" fill="none" stroke="#b7853b" stroke-width="1.4"/>
+        <path d="m218 211-4 7h3l-2 8 6-10h-3l2-5" fill="#fff0a4"/>
+      </g>
+      <path d="m205 207-5-5m30 24 4 3m-12-34 1-4" fill="none" stroke="#ffeaac" stroke-width="1.7" stroke-linecap="round"/>
+    </g>
+    <g class="live-arc"><use href="#handBolts" stroke="#62bcff" stroke-width="4" filter="url(#electricGlow)"/><use href="#handBolts" stroke="#efffff" stroke-width="1.5"/></g>
+    <g fill="#c4efff"><circle cx="155" cy="255" r="2"/><circle cx="189" cy="236" r="1.6"/><circle cx="248" cy="244" r="2"/><circle cx="173" cy="281" r="1.4"/><circle cx="643" cy="222" r="2"/><circle cx="605" cy="323" r="1.7"/></g>
+  </g>
+</svg>

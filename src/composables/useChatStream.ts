@@ -11,6 +11,8 @@
  * 上下文由服务端按 conversation_id 维护（Redis + MySQL）。
  */
 import {
+  conversationPageSize,
+  getConversationStatuses,
   deleteConversation,
   getHistory,
   listConversations,
@@ -19,7 +21,9 @@ import {
   stopChat,
   subscribeStream,
 } from '../api/chat'
+import type { Conversation } from '../types/chat'
 import { ApiError } from '../api/request'
+import { useAuthStore } from '../stores/auth'
 import { useChatStore } from '../stores/chat'
 
 /** 断线自动重连次数上限（指数退避 1s/2s/4s） */
@@ -30,19 +34,96 @@ const POLL_INTERVAL = 5000
 
 export function useChatStream() {
   const chatStore = useChatStore()
+  const auth = useAuthStore()
+  let viewVersion = 0
+  let listVersion = 0
+  let refreshingStatus = false
+  let loadingNextPage = false
+  let pageCursor: Pick<Conversation, 'id' | 'updated_at'> | undefined
+
+  function rememberPage(page: Conversation[]) {
+    const last = page.at(-1)
+    pageCursor = last && { id: last.id, updated_at: last.updated_at }
+    chatStore.hasMoreConversations = page.length === conversationPageSize
+  }
+  function currentView() {
+    const version = viewVersion
+    const token = auth.token
+    return () => viewVersion === version && auth.token === token
+  }
   let abortController: AbortController | null = null
   let pollTimer: ReturnType<typeof setInterval> | null = null
 
   async function loadConversations() {
     // setConversations 会顺带同步 generatingIds（服务端生成中标记）
-    chatStore.setConversations(await listConversations())
+    const token = auth.token
+    const version = ++listVersion
+    const list = await listConversations()
+    if (token !== auth.token || version !== listVersion) return
+    chatStore.setConversations(list)
+    rememberPage(list)
+  }
+
+  async function loadMoreConversations() {
+    const before = pageCursor
+    if (!before || !chatStore.hasMoreConversations || loadingNextPage) return
+    const version = listVersion
+    const token = auth.token
+    loadingNextPage = true
+    try {
+      const page = await listConversations(before)
+      if (version !== listVersion || token !== auth.token) return
+      const seen = new Set(chatStore.conversations.map(c => c.id))
+      const extra = page.filter(c => !seen.has(c.id))
+      chatStore.conversations.push(...extra)
+      for (const c of extra) if (c.generating) chatStore.addGeneratingId(c.id)
+      rememberPage(page)
+    } finally {
+      loadingNextPage = false
+    }
+  }
+
+  async function syncConversation(id: number) {
+    const token = auth.token
+    const statuses = await getConversationStatuses([id])
+    const status = statuses.find(c => c.id === id)
+    if (auth.token !== token || !status) return
+    const rows = chatStore.conversations.filter(row => row.id !== id)
+    rows.push(status)
+    rows.sort((a, b) => b.updated_at.localeCompare(a.updated_at) || b.id - a.id)
+    chatStore.conversations = rows
+    if (status.generating) chatStore.addGeneratingId(id)
+    else chatStore.removeGeneratingId(id)
+  }
+
+  async function refreshStatuses() {
+    if (refreshingStatus || !chatStore.generatingIds.length) return
+    refreshingStatus = true
+    const token = auth.token
+    const version = listVersion
+    const ids = [...chatStore.generatingIds]
+    try {
+      for (let i = 0; i < ids.length; i += 100) {
+        const batch = ids.slice(i, i + 100)
+        const statuses = await getConversationStatuses(batch)
+        if (auth.token !== token || version !== listVersion) return
+        const running = new Set(statuses.filter(c => c.generating).map(c => c.id))
+        for (const id of batch) if (!running.has(id)) chatStore.removeGeneratingId(id)
+        for (const status of statuses) {
+          const row = chatStore.conversations.find(c => c.id === status.id)
+          if (row) Object.assign(row, status)
+        }
+      }
+    } finally {
+      refreshingStatus = false
+    }
   }
 
   /** 后台生成轮询：登录后启动，生成中的会话完成后未读红点靠它及时出现 */
   function startPolling() {
     if (pollTimer) return
     pollTimer = setInterval(() => {
-      if (chatStore.generatingIds.length > 0) loadConversations()
+      void refreshStatuses().catch(() => { /* 下轮轮询重试 */ })
     }, POLL_INTERVAL)
   }
 
@@ -55,6 +136,8 @@ export function useChatStream() {
 
   /** 断开当前观看（≠停止生成）：切换会话/新对话/停止生成时调用，后端不受影响 */
   function stopWatching() {
+    viewVersion++
+    chatStore.setPending(false)
     abortController?.abort()
     abortController = null
     chatStore.setStreaming(false)
@@ -62,28 +145,34 @@ export function useChatStream() {
 
   /** 加载会话列表并自动进入最近一个会话（列表按更新时间倒序，第一个即最近） */
   async function loadLatestConversation() {
+    const active = currentView()
     await loadConversations()
     const latest = chatStore.conversations[0]
-    if (latest && latest.id !== chatStore.currentConversationId) {
-      chatStore.setCurrentConversation(latest.id)
-      const page = await getHistory(latest.id)
-      chatStore.setMessages(page.messages, page.has_more)
-      chatStore.markConversationRead(latest.id)
-      await maybeResumeGenerating(latest.id)
-    }
+    if (active() && latest) await selectConversation(latest.id)
   }
 
   async function selectConversation(id: number) {
     if (id === chatStore.currentConversationId) return
     // 生成中也可自由切换：切走只是停止观看，后端继续生成（完成后来未读红点）
     stopWatching()
+    const active = currentView()
+    chatStore.setMessages([])
     chatStore.setCurrentConversation(id)
     // 终止态和断点都绑定具体会话，切换时重置
     chatStore.setDetachedGenerating(false)
     chatStore.setLastStreamEventId('0')
     // 首屏只取最近一页（够上下文即可），更早的下拉加载
-    const page = await getHistory(id)
-    chatStore.setMessages(page.messages, page.has_more)
+    chatStore.setPending(true)
+    try {
+      const page = await getHistory(id)
+      if (!active()) return
+      chatStore.setMessages(page.messages, page.has_more)
+    } catch (error) {
+      if (active()) chatStore.resetConversation()
+      throw error
+    } finally {
+      if (active()) chatStore.setPending(false)
+    }
     // getHistory 服务端查看即已读，本地同步清红点
     chatStore.markConversationRead(id)
     await maybeResumeGenerating(id)
@@ -94,7 +183,9 @@ export function useChatStream() {
     const cid = chatStore.currentConversationId
     const firstId = chatStore.messages[0]?.id
     if (!cid || !firstId || !chatStore.hasMoreHistory) return
+    const active = currentView()
     const page = await getHistory(cid, firstId)
+    if (!active() || chatStore.messages[0]?.id !== firstId) return
     chatStore.prependMessages(page.messages)
     chatStore.setHasMoreHistory(page.has_more)
   }
@@ -106,14 +197,16 @@ export function useChatStream() {
   }
 
   async function removeConversation(id: number) {
+    const token = auth.token
     await deleteConversation(id)
+    if (auth.token !== token) return
+    if (chatStore.currentConversationId === id) stopWatching()
     chatStore.removeConversation(id)
   }
 
   /**
    * 观看生成流：订阅 → 逐 token 渲染 → 结束清理。
-   * rebuildUserBubble：刷新恢复场景——本轮用户消息还没落库、不在历史里，
-   * 靠 meta 事件带回的 question 把用户气泡插回助手占位前。
+   * 刷新恢复时按服务端用户消息 ID 合并历史与重放。
    */
   async function watchStream(
     cid: number,
@@ -125,45 +218,68 @@ export function useChatStream() {
     abortController = controller
     chatStore.setStreaming(true)
     chatStore.setDetachedGenerating(false)
+    const viewActive = currentView()
+    const active = () => viewActive() && !controller.signal.aborted
     let receivedAny = false
+    let reconcile = rebuildUserBubble
+    let alreadySaved = false
 
     try {
       await subscribeStream(
         cid,
         fromId,
         {
-          onId: (id) => chatStore.setLastStreamEventId(id),
-          onMeta: (_cid, rag, question, turnId, domain, confidence) => {
-            if (_cid !== chatStore.currentConversationId) return
+          onId: (id) => { if (active()) chatStore.setLastStreamEventId(id) },
+          onMeta: (_cid, rag, question, turnId, domain, confidence, userMessageId) => {
+            if (!active() || _cid !== chatStore.currentConversationId) return
             chatStore.setRouteMeta(domain ?? '', rag, confidence ?? 0)
             const last = chatStore.messages[chatStore.messages.length - 1]
             if (last?.role === 'assistant' && !last.turn_id && turnId) {
               last.turn_id = turnId
             }
             if (rebuildUserBubble && question) {
-              chatStore.insertMessageBeforeLast({ role: 'user', content: question, turn_id: turnId })
+              // 历史来自已提交的用户消息。旧版事件缺少 ID 时沿用历史。
+              const userIndex = chatStore.messages.findIndex(m => m.id === userMessageId && m.role === 'user')
+              const next = chatStore.messages[userIndex + 1]
+              if (userMessageId && userIndex >= 0 && next?.id && next.role === 'assistant') {
+                chatStore.messages.pop() // 仅移除重放时创建的空占位
+                alreadySaved = true
+              } else if (userMessageId && userIndex < 0) {
+                chatStore.insertMessageBeforeLast({ id: userMessageId, role: 'user', content: question, turn_id: turnId })
+              }
               rebuildUserBubble = false
             }
           },
           onToken: (token, html, turnId) => {
+            if (!active()) return
+            if (alreadySaved) return
             receivedAny = true
             chatStore.appendToTurnMessage(turnId, token, html)
           },
+          onDone: (turnId, html, stopped) => {
+            if (!active()) return
+            reconcile ||= !!stopped
+            if (html !== undefined) chatStore.appendToTurnMessage(turnId, '', html)
+          },
           onError: (message, turnId) => {
+            if (!active()) return
             receivedAny = true
+            reconcile = false
             chatStore.appendToTurnMessage(turnId, `⚠️ ${message}`)
           },
         },
         controller.signal,
       )
+      if (!active()) return
       // 正常到 [DONE]：本轮生成结束
       chatStore.removeGeneratingId(cid)
       if (chatStore.currentConversationId === cid) {
         // 生成事件可能在连接收尾前已落库；如果占位气泡仍为空，
         // 统一从历史对齐，避免 SSE 解析/热更新丢帧导致“后端有回答、前端空白”。
         const last = chatStore.messages[chatStore.messages.length - 1]
-        if (!receivedAny || (last?.role === 'assistant' && !last.content.trim())) {
+        if (reconcile || !receivedAny || (last?.role === 'assistant' && !last.content.trim())) {
           const page = await getHistory(cid)
+          if (!active()) return
           chatStore.setMessages(page.messages, page.has_more)
         }
       }
@@ -172,13 +288,13 @@ export function useChatStream() {
         chatStore.markConversationRead(cid)
         markConversationRead(cid).catch(() => {})
       }
-      loadConversations() // 刷新列表：updated_at 和 generating 标志
+      void syncConversation(cid).catch(() => {})
     } catch (e) {
-      if (controller.signal.aborted) return // 主动终止：detached 由 stop() 设置
+      if (!active()) return // 主动终止：detached 由 stop() 设置
       if (attempt < MAX_RETRY) {
         // 断网等意外：带断点自动重连（指数退避）
         await new Promise((r) => setTimeout(r, 1000 * 2 ** attempt))
-        if (controller.signal.aborted) return
+        if (!active()) return
         return watchStream(
           cid,
           chatStore.lastStreamEventId,
@@ -186,7 +302,22 @@ export function useChatStream() {
           attempt + 1,
         )
       }
-      chatStore.appendToLastMessage('⚠️ 连接中断，点「继续输出」重试')
+      // 重连期间后台可能已经完成；从持久化历史恢复漏掉的终态。
+      try {
+        const statuses = await getConversationStatuses([cid])
+        const status = statuses.find(row => row.id === cid)
+        if (active() && status && !status.generating) {
+          const page = await getHistory(cid)
+          if (!active()) return
+          chatStore.setMessages(page.messages, page.has_more)
+          chatStore.markConversationRead(cid)
+          chatStore.removeGeneratingId(cid)
+          return
+        }
+      } catch {
+        // 状态接口也离线时保留断点，供用户稍后继续。
+      }
+      if (!active()) return
       chatStore.setDetachedGenerating(true)
     } finally {
       // 重连递归会换新的 controller，旧帧不动全局状态
@@ -210,6 +341,8 @@ export function useChatStream() {
     if (!content || chatStore.pending || chatStore.streaming || chatStore.detachedGenerating)
       return
 
+    const active = currentView()
+    const token = auth.token
     const isNewConversation = chatStore.currentConversationId === null
     const clientTurnId = globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`
 
@@ -227,6 +360,7 @@ export function useChatStream() {
         clientTurnId,
       ))
     } catch (e) {
+      if (!active()) return
       chatStore.appendToLastMessage(
         `⚠️ 出错了: ${e instanceof Error ? e.message : String(e)}`,
       )
@@ -235,11 +369,13 @@ export function useChatStream() {
     }
 
     // 点火成功，进入流式观看（watchStream 会置 streaming），typing 态结束
+    if (token !== auth.token) return
+    chatStore.addGeneratingId(cid)
+    if (!active()) { await syncConversation(cid); return }
     chatStore.setPending(false)
     chatStore.setCurrentConversation(cid)
-    chatStore.addGeneratingId(cid)
     // 新会话：刷新侧边栏列表，让新会话出现
-    if (isNewConversation) loadConversations()
+    if (isNewConversation) void syncConversation(cid).catch(() => {})
     await watchStream(cid, '0')
   }
 
@@ -250,9 +386,11 @@ export function useChatStream() {
   async function stop() {
     const cid = chatStore.currentConversationId
     if (!cid) return
+    const active = currentView()
     try {
       await stopChat(cid)
     } catch (e) {
+      if (!active()) return
       // 409 = 生成刚好已完成：同样走收尾刷新；其他错误保持观看并提示
       if (!(e instanceof ApiError && e.status === 409)) {
         chatStore.appendToLastMessage(
@@ -261,20 +399,23 @@ export function useChatStream() {
         return
       }
     }
+    if (!active()) return
     stopWatching()
+    const afterStop = currentView()
     chatStore.removeGeneratingId(cid)
     // 后端只落库了用户问题（部分输出已抛弃）：拉历史对齐（顺带标已读）
     const page = await getHistory(cid)
+    if (!afterStop()) return
     chatStore.setMessages(page.messages, page.has_more)
     chatStore.markConversationRead(cid)
-    loadConversations()
+    await syncConversation(cid)
   }
 
   /** 继续输出：从断点重连，重放缓存后接上实时流 */
   async function resume() {
     const cid = chatStore.currentConversationId
     if (!cid || chatStore.streaming) return
-    if (!chatStore.generatingIds.includes(cid)) return
+    if (!chatStore.generatingIds.includes(cid) && !chatStore.detachedGenerating) return
     // 占位气泡：当前回答始终渲染在最后一条 assistant 上
     const last = chatStore.messages[chatStore.messages.length - 1]
     if (!last || last.role !== 'assistant') {
@@ -296,5 +437,6 @@ export function useChatStream() {
     stopPolling,
     stopWatching,
     loadOlderMessages,
+    loadMoreConversations,
   }
 }

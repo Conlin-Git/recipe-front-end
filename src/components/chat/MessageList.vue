@@ -140,7 +140,7 @@ defineExpose({ scrollToBottom })
       </div>
 
       <div v-if="messages.length === 0" class="chat-empty">
-        <span class="welcome-robot" aria-hidden="true"><AppIcon name="chat" :size="30" /></span>
+        <span class="welcome-mark" aria-hidden="true">“</span>
         <h2>你好，我是阿福</h2>
         <p>可以问我菜谱、编程，或聊聊日常问题。</p>
         <button v-if="!authStore.isLoggedIn" class="welcome-login-btn" @click="emit('login')">
@@ -272,14 +272,14 @@ defineExpose({ scrollToBottom })
 
 .chat-empty {
   margin: auto;
-  text-align: center;
-  color: var(--text, #6b6375);
-  padding: 1rem 0;
+  width: min(100%, 38rem); box-sizing: border-box; text-align: left;
+  color: var(--text);
+  padding: clamp(22px, 5vw, 48px); border-block: 1px solid var(--border);
   line-height: 1.7;
 }
 
-.welcome-robot { display: inline-flex; align-items: center; justify-content: center; width: 4rem; height: 4rem; border: 1px solid var(--border); border-radius: 20px; color: var(--accent); background: var(--surface); box-shadow: var(--surface-shadow); font-size: 2rem; }
-.chat-empty h2 { margin: 1rem 0 .4rem; color: var(--text-h); font-size: 1.3rem; font-weight: 600; }
+.welcome-mark { display: block; height: .65em; font: 80px/1 var(--serif); color: var(--accent); }
+.chat-empty h2 { margin: 10px 0 12px; color: var(--text-h); font: 650 clamp(30px, 4vw, 46px)/1.3 var(--serif); }
 .chat-empty p { margin: 0; font-size: .875rem; }
 
 /* 顶部下拉加载提示：小字弱化，不抢视觉 */

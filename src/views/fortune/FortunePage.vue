@@ -1,4 +1,33 @@
 <script setup lang="ts">
+import ToolSheet from '../../components/common/ToolSheet.vue'
+import { ElAlert } from 'element-plus/es/components/alert/index'
+import { ElButton } from 'element-plus/es/components/button/index'
+import { ElCard } from 'element-plus/es/components/card/index'
+import { ElCheckbox } from 'element-plus/es/components/checkbox/index'
+import { ElConfigProvider } from 'element-plus/es/components/config-provider/index'
+import { ElDatePicker } from 'element-plus/es/components/date-picker/index'
+import { ElForm, ElFormItem } from 'element-plus/es/components/form/index'
+import { ElInput } from 'element-plus/es/components/input/index'
+import { ElInputNumber } from 'element-plus/es/components/input-number/index'
+import { ElRadioButton, ElRadioGroup } from 'element-plus/es/components/radio/index'
+import { ElOption, ElSelect } from 'element-plus/es/components/select/index'
+import { ElTag } from 'element-plus/es/components/tag/index'
+import { ElTimePicker } from 'element-plus/es/components/time-picker/index'
+import 'element-plus/es/components/alert/style/css'
+import 'element-plus/es/components/button/style/css'
+import 'element-plus/es/components/card/style/css'
+import 'element-plus/es/components/checkbox/style/css'
+import 'element-plus/es/components/date-picker/style/css'
+import 'element-plus/es/components/form/style/css'
+import 'element-plus/es/components/form-item/style/css'
+import 'element-plus/es/components/input/style/css'
+import 'element-plus/es/components/input-number/style/css'
+import 'element-plus/es/components/option/style/css'
+import 'element-plus/es/components/radio-button/style/css'
+import 'element-plus/es/components/radio-group/style/css'
+import 'element-plus/es/components/select/style/css'
+import 'element-plus/es/components/tag/style/css'
+import 'element-plus/es/components/time-picker/style/css'
 import { nextTick, onDeactivated, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import type { FormInstance, FormRules } from 'element-plus'
 import zhCn from 'element-plus/es/locale/lang/zh-cn'
@@ -124,10 +153,10 @@ async function generate() {
         <span class="header-name">紫微斗数</span><el-tag effect="plain" round class="entertainment-tag">仅供娱乐</el-tag>
       </header>
       <main class="fortune-body">
-        <div class="fortune-intro"><div class="intro-symbol" aria-hidden="true"><AppIcon name="compass" :size="30" /></div><div><p class="eyebrow">传统文化 · 新的视角</p><h1>紫微斗数</h1><p class="intro-description">以出生时刻为起点，查看本命盘、大限与逐年流年。</p></div></div>
-        <div class="fortune-form-layout">
+        <ToolSheet title="紫微斗数" description="以出生时刻为起点，查看本命盘、大限与逐年流年。">
+          <template #sample><strong>{{ form.time || '待选时刻' }}</strong><span>{{ lunarDate() ? '农历' : '公历' }} · {{ form.birthDate || '待选日期' }}</span></template>
           <el-card class="birth-card" shadow="never">
-            <div class="section-heading"><div><span class="section-kicker">从这里开始</span><h2>出生信息</h2></div><AppIcon class="quiet-symbol" name="calendar" :size="22" /></div>
+            <div class="section-heading"><div><h2>出生信息</h2></div><AppIcon class="quiet-symbol" name="calendar" :size="22" /></div>
             <el-form ref="formRef" :model="form" :rules="rules" label-position="top" hide-required-asterisk :aria-busy="busy" @submit.prevent="generate">
               <el-form-item label="历法">
                 <div class="calendar-switch" :class="{ 'is-lunar': lunarDate() }"><span class="calendar-indicator" aria-hidden="true"></span><el-radio-group v-model="form.calendar" aria-label="历法"><el-radio-button value="solar">公历</el-radio-button><el-radio-button value="lunar">农历</el-radio-button></el-radio-group></div>
@@ -158,9 +187,7 @@ async function generate() {
             </el-form>
             <div class="form-footer"><AppIcon name="chat" :size="18" /><p>想边聊边了解？<el-button link @click="emit('navigate', 'assistant')">问问阿福</el-button></p></div>
           </el-card>
-
-
-        </div>
+        </ToolSheet>
         <p class="fortune-disclaimer">仅供娱乐与传统文化交流，不作为人生、健康、财富或关系决策依据。</p>
       </main>
     </div>

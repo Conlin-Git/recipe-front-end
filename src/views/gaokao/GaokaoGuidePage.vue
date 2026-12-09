@@ -14,7 +14,7 @@ const emit = defineEmits<{
         <AppIcon name="back" />
       </button>
       <div class="page-title">
-        <span class="page-title-mark" aria-hidden="true"><AppIcon name="school" :size="20" /></span>
+        <span class="page-title-mark" aria-hidden="true"><i class="guide-ruler"></i></span>
         <div><h1>高考志愿参考</h1><p>输入位次或分数，按冲 / 稳 / 保查看可报院校</p></div>
       </div>
       <span class="page-header-spacer" aria-hidden="true"></span>
@@ -27,7 +27,7 @@ const emit = defineEmits<{
 .gaokao-subpage { width: 100%; height: 100%; min-width: 0; display: flex; flex-direction: column; overflow: hidden; background: var(--canvas); }
 .gaokao-subpage-header { flex-shrink: 0; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 1rem; padding: .8rem 1.25rem; border-bottom: 1px solid var(--border, #e5e4e7); }
 .back-icon { justify-self: start; width: 2.25rem; height: 2.25rem; display: inline-flex; align-items: center; justify-content: center; padding: 0; border: 0; border-radius: .5rem; color: var(--text, #6b6375); background: transparent; font-size: 1.35rem; cursor: pointer; }
-.back-icon:hover { color: #2563eb; background: var(--code-bg, #f4f3ec); }
+.back-icon:hover { color: var(--accent); background: var(--code-bg, #f4f3ec); }
 .page-title { min-width: 0; display: flex; align-items: center; gap: .6rem; }
 .page-title > div { min-width: 0; }
 .page-title-mark { width: 2rem; height: 2rem; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--accent-border); border-radius: 10px; color: var(--accent); background: var(--accent-bg); }

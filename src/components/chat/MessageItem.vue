@@ -21,6 +21,7 @@ const presentation = createAnswerPresentation()
 
 /** 给代码块注入复制按钮。v-html 每次更新都重建 DOM，注入的按钮会被清掉，需要重新注入 */
 async function enhanceCodeBlocks() {
+  if (props.streaming && !props.message.html) return
   await nextTick()
   const content = bubbleRef.value?.querySelector<HTMLElement>('.message-html, .message-text')
   if (content && props.message.role === 'assistant') presentAnswer(content, !!props.streaming, presentation)
@@ -125,7 +126,7 @@ function onBubbleClick(event: MouseEvent) {
 }
 
 .message-bubble.user {
-  background: #2862d9;
+  background: var(--accent);
   color: #fff;
   border-top-right-radius: 0.25rem;
 }
@@ -334,19 +335,15 @@ function onBubbleClick(event: MouseEvent) {
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;
 }
-.message-bubble :deep(.entity-school) { --entity-tint: #dceaff; color: #204f9e; }
-.message-bubble :deep(.entity-major) { --entity-tint: #e8e5fb; color: #57438c; }
-.message-bubble :deep(.entity-rank) { --entity-tint: #dcf2eb; color: #17634d; font-variant-numeric: tabular-nums; }
+.message-bubble :deep(.entity-school) { --entity-tint: #e8dfce; color: #554a39; }
+.message-bubble :deep(.entity-major) { --entity-tint: #ede3d5; color: #644f41; }
+.message-bubble :deep(.entity-rank) { --entity-tint: #e9e4da; color: #514a40; font-variant-numeric: tabular-nums; }
 .message-bubble :deep(.stream-char) { display: inline-block; animation: answer-char-in 240ms var(--ease-out) both; }
 @keyframes answer-char-in {
   from { opacity: .25; transform: translate3d(0, 2px, 0); }
   to { opacity: 1; transform: translate3d(0, 0, 0); }
 }
-@media (prefers-color-scheme: dark) {
-  .message-bubble :deep(.entity-school) { --entity-tint: #243d60; color: #bbd5ff; }
-  .message-bubble :deep(.entity-major) { --entity-tint: #39314f; color: #ddd1ff; }
-  .message-bubble :deep(.entity-rank) { --entity-tint: #213f36; color: #a4e1cc; }
-}
+
 @media (hover: none) { .message-html :deep(.code-copy-btn) { opacity: 1; } }
 @media (max-width: 680px) {
   .message-row { max-width: 100%; gap: 8px; }

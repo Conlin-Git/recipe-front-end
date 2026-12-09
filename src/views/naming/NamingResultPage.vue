@@ -1,4 +1,10 @@
 <script setup lang="ts">
+import { ElButton } from 'element-plus/es/components/button/index'
+import { ElCard } from 'element-plus/es/components/card/index'
+import { ElEmpty } from 'element-plus/es/components/empty/index'
+import 'element-plus/es/components/button/style/css'
+import 'element-plus/es/components/card/style/css'
+import 'element-plus/es/components/empty/style/css'
 import { computed } from 'vue'
 import ResultPageLayout from '../../components/common/ResultPageLayout.vue'
 import { useFeatureResults } from '../../stores/featureResults'
@@ -21,11 +27,12 @@ const result = computed(() => reports.naming)
 .naming-result { max-width: 780px; margin: 0 auto; padding: 32px 24px; }
 .naming-result-heading { display: flex; gap: 14px; align-items: center; margin-bottom: 26px; }
 .naming-result-icon { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 14px; background: var(--accent-bg); color: var(--accent); }
-h2 { margin: 0; color: var(--text-h); font-size: 22px; } p { color: var(--text); font-size: 12px; }
+h2 { margin: 0; color: var(--text-h); font: 650 clamp(26px,3vw,38px)/1.3 var(--serif); } p { color: var(--text); font-size: 12px; }
 .pillars { display: grid; grid-template-columns: repeat(4, 1fr); padding: 20px 0; background: var(--surface); border: 1px solid var(--border); border-radius: 16px; }
-.pillars > div { display: flex; flex-direction: column; gap: 10px; align-items: center; } .pillars > div + div { border-left: 1px solid var(--border); }.pillars span { font-size: 11px; color: var(--text); }.pillars strong { font-size: 23px; color: var(--text-h); font-weight: 500; }
+.pillars > div { display: flex; flex-direction: column; gap: 10px; align-items: center; } .pillars > div + div { border-left: 1px solid var(--border); }.pillars span { font-size: 11px; color: var(--text); }.pillars strong { font: 550 1.75rem/1.4 var(--serif); color: var(--text-h); }
 .elements { margin: 16px 0 24px; } .el-card { background: var(--surface); border-color: var(--border); border-radius: 16px; }
-.naming-report { overflow-wrap: anywhere; color: var(--text-h); font-size: 14px; line-height: 1.95; }
+.naming-report { overflow-wrap: anywhere; color: var(--text-h); font-size: 1rem; line-height: 1.95; }
+.naming-report :deep(:is(h1,h2,h3)) { font-family: var(--serif); }
 .naming-report :deep(h1) { margin: 0 0 1.25rem; font-size: 1.35rem; line-height: 1.5; }
 .naming-report :deep(h2) { margin: 1.6rem 0 .65rem; font-size: 1.05rem; line-height: 1.6; }
 .naming-report :deep(p), .naming-report :deep(ul), .naming-report :deep(ol) { margin: .65rem 0; }
@@ -36,5 +43,5 @@ h2 { margin: 0; color: var(--text-h); font-size: 22px; } p { color: var(--text);
 .naming-report :deep(blockquote) { margin: 1.25rem 0 0; padding: .2rem 1rem; border-left: 3px solid var(--accent-border); color: var(--text); }
 .naming-report :deep(table) { display: block; max-width: 100%; overflow-x: auto; border-collapse: collapse; }
 .naming-report :deep(th), .naming-report :deep(td) { padding: .4rem .65rem; border: 1px solid var(--border); }
-@media(max-width: 560px) { .naming-result { padding: 24px 16px; } .naming-report { font-size: 13px; } }
+@media(max-width: 560px) { .naming-result { padding: 24px 16px; } .naming-report { font-size: .95rem; } }
 </style>

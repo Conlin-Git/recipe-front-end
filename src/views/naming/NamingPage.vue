@@ -22,7 +22,6 @@ const emit = defineEmits<{ navigate: [page: 'home' | 'naming-result'] }>()
 .back-icon { justify-self: start; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 8px; color: var(--text); background: transparent; font-size: 22px; cursor: pointer; }
 .back-icon:hover { color: var(--accent); background: var(--accent-bg); }
 .naming-body { flex: 1; min-height: 0; overflow: auto; padding: 28px 24px; }
-.naming-body > :deep(.naming-form) { max-width: 600px; margin: 0 auto; }
 @media (max-width: 560px) {
   .naming-header { padding: 10px 12px; }
   .naming-body { padding: 16px 14px 28px; }

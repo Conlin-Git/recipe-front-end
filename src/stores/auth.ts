@@ -16,12 +16,14 @@ function initialToken() {
  * 前端只负责带 token；接口返回 401 时 request.ts / streamChat 会调用 logout() 清空。
  */
 interface AuthState {
+  sessionVersion: number
   token: string
   user: User | null
 }
 
 export const useAuthStore = defineStore('auth', {
   state: (): AuthState => ({
+    sessionVersion: 0,
     token: initialToken(),
     user: null,
   }),
@@ -30,14 +32,19 @@ export const useAuthStore = defineStore('auth', {
   },
   actions: {
     setToken(token: string) {
+      this.sessionVersion++
       this.token = token
       localStorage.setItem(TOKEN_KEY, token)
     },
     setUser(user: User | null) {
       this.user = user
     },
+    logoutIfCurrent(token: string, version: number) {
+      if (token && token === this.token && version === this.sessionVersion) this.logout()
+    },
     logout() {
       const token = this.token
+      this.sessionVersion++
       this.token = ''
       this.user = null
       localStorage.removeItem(TOKEN_KEY)

@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { ElConfigProvider } from 'element-plus/es/components/config-provider/index'
+import zhCn from 'element-plus/es/locale/lang/zh-cn'
 import { onMounted } from 'vue'
 import ChatView from './views/chat/ChatView.vue'
 import BaseToast from './components/common/BaseToast.vue'
@@ -9,6 +11,8 @@ onMounted(() => warmPublicKey())
 </script>
 
 <template>
-  <ChatView />
-  <BaseToast />
+  <el-config-provider :locale="zhCn">
+    <ChatView />
+    <BaseToast />
+  </el-config-provider>
 </template>

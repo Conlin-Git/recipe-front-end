@@ -1,0 +1,428 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>御坂美琴 · 互动立绘</title>
+<style>
+  html, body { margin: 0; width: 100%; height: 100%; background: transparent; }
+  #stage { display: block; box-sizing: border-box; width: 100%; height: 100%; padding: 0; border: 0; background: transparent; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+  #stage:focus-visible { outline: 2px solid #6f97af; outline-offset: -3px; }
+  svg { display: block; width: 100%; height: 100%; background: transparent; overflow: hidden; }
+  .ink { stroke: #45383b; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+  .detail { fill: none; stroke: #795c55; stroke-width: 1.55; stroke-linecap: round; stroke-linejoin: round; }
+  .rim { fill: none; stroke: #c2e6f1; stroke-width: 2; stroke-linecap: round; }
+  .stitch { fill: none; stroke: #8c7255; stroke-width: 1.6; stroke-linecap: round; }
+  #idle-token { animation: hover-token 3s ease-in-out infinite; }
+  @keyframes hover-token { 50% { transform: translateY(-3px); } }
+  @media (prefers-reduced-motion: reduce) { #idle-token { animation: none; } }
+</style>
+</head>
+<body>
+<button id="stage" aria-label="御坂美琴。移动鼠标与她对视，点击或按回车弹射代币">
+<svg xmlns="http://www.w3.org/2000/svg" id="portrait" viewBox="105 68 555 874" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+  <defs>
+    <linearGradient id="hair" x1=".15" y1="0" x2=".83" y2="1"><stop stop-color="#efd0a2"/><stop offset=".32" stop-color="#bd8259"/><stop offset=".77" stop-color="#9d6046"/><stop offset="1" stop-color="#77473b"/></linearGradient>
+    <linearGradient id="vest" x1="0" y1="0" x2=".88" y2=".92"><stop stop-color="#f4deb0"/><stop offset=".58" stop-color="#ddbc88"/><stop offset="1" stop-color="#b59870"/></linearGradient>
+    <linearGradient id="skin" x1="0" y1="0" x2=".8" y2="1"><stop stop-color="#fff2df"/><stop offset=".69" stop-color="#f5d3bc"/><stop offset="1" stop-color="#dfaa9a"/></linearGradient>
+    <linearGradient id="sock" x2=".83" y2=".15"><stop stop-color="#b6cada"/><stop offset=".32" stop-color="#ecf0e9"/><stop offset=".62" stop-color="#fcf7e9"/><stop offset="1" stop-color="#b2b6c6"/></linearGradient>
+    <linearGradient id="skirt" x1=".1" x2=".85" y2="1"><stop stop-color="#5c6471"/><stop offset=".6" stop-color="#414757"/><stop offset="1" stop-color="#292e40"/></linearGradient>
+    <linearGradient id="iris" x2="0" y2="1"><stop stop-color="#402e30"/><stop offset=".52" stop-color="#5A3825"/><stop offset="1" stop-color="#e1a35e"/></linearGradient>
+    <pattern id="rib" width="6" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(9)"><path d="M1 0v8" stroke="#836c53" stroke-width="1" opacity=".57"/></pattern>
+
+    <clipPath id="clip-near-eye"><path d="M354 176q16-13 39 3c1 12-6 20-16 21-11 0-20-8-23-24Z"/></clipPath>
+    <clipPath id="clip-far-eye"><path d="M415 178q22-22 46-15c-1 16-8 28-21 31-12 3-21-3-25-16Z"/></clipPath>
+    <path id="petal" d="M0 1C-3 0-5-4-4-7c1-3 3-3 4-2 2-2 5-1 5 2C6-4 3 0 0 1Z" fill="#fffdf5" stroke="#ac968c" stroke-width="1.05"/>
+    <g id="five-petal-flower">
+      <use href="#petal"/><use href="#petal" transform="rotate(72)"/><use href="#petal" transform="rotate(144)"/>
+      <use href="#petal" transform="rotate(216)"/><use href="#petal" transform="rotate(288)"/>
+      <circle r="2.1" fill="#e6c582" stroke="#9c815a" stroke-width=".75"/>
+    </g>
+    <linearGradient id="silver" x1=".1" y1="0" x2=".85" y2="1">
+      <stop stop-color="white"/><stop offset=".27" stop-color="#9aa8bd"/><stop offset=".49" stop-color="#fbffff"/>
+      <stop offset=".75" stop-color="#b2c5d6"/><stop offset="1" stop-color="#708399"/>
+    </linearGradient>
+    <filter id="arc-glow" filterUnits="userSpaceOnUse" x="100" y="50" width="590" height="915" color-interpolation-filters="sRGB">
+      <feGaussianBlur stdDeviation="4.5"/>
+    </filter>
+    <g id="token-shape" transform="rotate(20)">
+      <ellipse cx="1.7" cy="1" rx="10.8" ry="15.5" fill="#8592a1" stroke="#506174" stroke-width="1.4"/>
+      <ellipse rx="10.6" ry="15.4" fill="url(#silver)" stroke="#596675" stroke-width="1.4"/>
+      <ellipse rx="8.2" ry="12.4" fill="none" stroke="#f8ffff" stroke-width="1.4"/>
+      <path d="m1-9-6 10 5-1-2 8 7-12-5 1Z" fill="#76889e" stroke="#fff" stroke-width=".65"/>
+    </g>
+  </defs>
+  <g id="legs" class="ink">
+    <!-- 后腿屈膝向外承重，前腿斜伸。 -->
+    <path fill="url(#skin)" d="M410 492q41-11 64 1c12 39 24 80 43 121q-20 12-40 5c-22-42-45-80-67-112Z"/>
+    <path fill="#d4a49a" stroke="none" d="m417 510 55-6 11 34-43 21Z"/>
+    <path fill="url(#sock)" d="M477 619q18 7 40-5l15 38c12 40 24 70 27 98l25 86-28 20c-14-43-31-74-39-107-9-34-21-56-25-93l-15-37Z"/>
+    <path class="detail" d="M480 626q21 7 40-4m-9 71q3 13 10 19m24 88 17-3"/>
+    <path fill="url(#skin)" d="M352 494q25-8 66 5l-32 84q-11 25-22 41-28 3-48-11c8-30 16-64 28-99Z"/>
+    <path fill="#d5a99a" stroke="none" d="M349 506q32 11 63 3l-10 31-61 8Z"/>
+    <path fill="url(#sock)" d="M316 613q19 14 48 11l-17 43c-13 32-19 59-26 80-10 29-22 64-32 104l-32-6c7-44 13-76 18-101 3-26 9-55 24-88l17-43Z"/>
+    <path class="detail" d="M313 620q20 14 48 11m-65 70 3-14m7 104-20 6"/>
+    <g id="loafers">
+      <path fill="#674b47" d="M549 839q15 4 29-10l11 12 3 18c8 10 22 14 32 21q12 9 6 17c-8 9-36 9-53 3l-27-14-8-11 3-28Z"/>
+      <path fill="#3e3440" d="m544 872 33 17q28 12 53 0l1 8q-13 14-48 7l-29-14-9-1-5-10Z"/>
+      <path fill="#86655c" d="m557 846 16-6 15 16-12 9-15-9Z"/>
+      <path fill="#674b47" d="M255 837q13 9 33 6l5 13-8 22-15 10c-16 6-26 19-47 24-16 4-34 1-35-7-2-8 6-15 14-19l30-21 13-21Z"/>
+      <path fill="#3d3340" d="M189 901q14 9 37 2c22-7 28-17 46-22l15-13 2 9-12 14-10 1q-17 17-40 22c-17 4-37 1-40-5Z"/>
+      <path fill="#967166" d="m228 866 12-10q14 1 27 13l-10 10q-13-12-29-13Z"/>
+      <path d="m205 890 15-8m80-200-13 46m284 131 9-6m19 28 11 4" class="rim"/>
+    </g>
+  </g>
+
+  <g id="far-arm" class="ink">
+    <path fill="url(#skin)" d="M497 318c13 14 19 34 26 52l29 35 37 42 13 6c9 5 18 11 24 17 3 6-2 8-6 5l-13-8 12 16q3 7-3 6l-14-14 8 13q1 7-5 4l-13-16 6 11q0 6-5 3l-13-16-7-14-49-38c-11-7-22-17-29-27l-24-40Z"/>
+    <path fill="#d9ad9f" stroke="none" d="m490 347 14 32c9 15 24 26 35 35l42 36 6 17-9-10-53-41q-13-10-21-22l-28-36Z"/>
+    <path class="detail" d="m586 451 14 11 5 8m-9-10 4 10m-89-84 7 9"/>
+  </g>
+
+  <g id="uniform" class="ink">
+    <g id="pleated-skirt">
+      <path fill="url(#skirt)" d="M350 419q65 11 109-2c22 22 47 45 83 56l-9 11 21 6c-21 9-35 12-55 14l-14 8-22-2-20 10-20-2-22 8-18-4-24 4-18-8-24-2-14-8-22-6c24-21 44-46 69-83Z"/>
+      <g fill="#252c3d" stroke="none"><path d="m359 436-51 70 17 6 44-74Zm25 4-25 79 20-1 15-78Zm23 0 6 81 15-5-13-76Zm27-2 30 72 14-3-34-70Zm17-6 52 68 15-3-53-54Z"/></g>
+      <g fill="none" stroke="#9296a2" stroke-width="2"><path d="m352 448-37 47m69-45-18 63m43-66 6 60m23-62 22 54m5-54 34 43"/></g>
+      <path fill="#444452" d="m350 416 109-4 8 14q-58 16-127 6Z"/>
+    </g>
+    <g id="shirt">
+      <path fill="#f6f4e9" d="M364 273q-20 1-33 20l-19 28q9 16 35 24l24-24 103 3 14 32c15-2 30-10 39-20l-16-32q-10-24-32-33l-44-15-37 1Z"/>
+      <path fill="#bac6d0" stroke="none" d="m316 320 22 8 13-4-9 16q-18-5-26-15Zm172 26 26-23 9 13q-16 15-32 17Z"/>
+      <path class="detail" d="m316 316 24 12m158 14 22-15m-17-25 3 17"/>
+    </g>
+    <path fill="url(#vest)" d="M368 271q13-6 25-9l32 19 23-23 22 11c-1 26 1 49 17 66l-13 29-12 44 8 17c-35 15-82 20-128 10l8-18-4-42-3-43c17-13 25-34 25-61Z"/>
+    <path fill="#b59a76" stroke="none" d="M465 276c-3 30 2 49 14 60l-12 24-9 39-21 11 13-17-13 3 21-29 6-27q-11-25 1-64Zm-116 89 17 39 21 4-22 4 7 9-17-3Z"/>
+    <path fill="#f7ecd0" stroke="none" d="m372 283-3 29-12 25 5 33 3-32 12-22Z"/>
+    <path fill="#d4b685" d="M344 421q62 10 119-7l7 13q-61 19-129 9Z"/>
+    <path fill="url(#rib)" stroke="none" d="M344 421q62 10 119-7l7 13q-61 19-129 9Z"/>
+    <path class="stitch" d="m372 274q0 44-24 62m119-60q-4 39 16 60m-112 59 16 8m51 5 17-9"/>
+    <g id="collar">
+      <path fill="#fbf7ea" d="m382 264 18-10 27 17 13-17 15 6-29 66Z"/>
+      <path d="m378 268 49 66 32-69" fill="none" stroke="#753a46" stroke-width="8"/>
+      <path d="m378 266 49 66 32-69" fill="none" stroke="#fff5db" stroke-width="2.4"/>
+      <path fill="#d9b299" d="m396 225 38-2 1 31 7 6-16 31-31-33 5-13Z"/>
+      <path fill="#c99787" stroke="none" d="m397 226 35-1 1 14-32 12Z"/>
+      <path fill="#fff9e9" d="m399 250 27 30-15 16-23-32Zm36 1-9 29 11 10 13-29Z"/>
+      <path fill="#b95448" d="m415 282 11-4 9 5-6 7 5 15-6 8-11-19 3-6Z"/>
+    </g>
+    <g id="school-crest" transform="translate(456 334) rotate(-10)">
+      <circle r="9.3" fill="#f4e3bd" stroke="#825e49" stroke-width="1.4"/>
+      <circle r="7.4" fill="none" stroke="#997653" stroke-width=".9"/>
+      <path d="M-5 2q2 5 5 4 4 0 5-5m-8-4h6M0-3v7" fill="none" stroke="#79533e" stroke-width="1.4"/>
+    </g>
+  </g>
+
+  <!-- 头部缩放的锚点在颈部。五官保留各自的局部坐标，方便单独调节。 -->
+  <g id="head" transform="translate(409 251) scale(.73 .75) rotate(-4) translate(-409 -251)" class="ink">
+    <g id="hair-back">
+      <path fill="#8d5948" d="M330 147C322 98 358 61 401 61c52-5 91 35 91 87 0 37-6 70 5 93 5 11 13 18 22 21-14 3-26-4-34-13 7 17 13 24 24 29-16 0-29-7-38-20l8 23c-13-4-24-17-30-32l-2 20-12-13-38 1-20 15 2-16c-10 12-22 19-38 22 9-9 15-17 18-29-9 10-21 17-37 18 13-10 19-24 21-39-6 8-13 11-21 13 14-22 13-46 9-65Z"/>
+      <path fill="#b97d60" stroke="none" d="M479 147c8 38-7 85 16 111-13-8-19-20-22-33 0 17 3 30 10 41-21-17-22-54-19-83Zm-143 1c13 24 15 65-2 98 11-9 16-17 19-28l-1 22c11-22 11-46 7-66Z"/>
+    </g>
+    <g id="face">
+      <path fill="url(#skin)" d="M341 146c1-39 32-64 70-63 41 0 67 28 65 68l-4 30c9-8 18-5 16 6-2 12-11 21-21 22-4 12-13 22-27 32-10 7-20 13-29 15-5 1-10-1-17-5-16-8-31-20-38-32-4-6-5-11-7-16-9-1-16-11-17-20-1-6 3-11 10-7Z"/>
+      <path fill="#e9bdad" stroke="none" d="M345 135q29-36 73-31l42 12 9 39-16-17-4 14-8-11-19 18 3-13-24 13 1-7-30 13 3-9-20 17-8 24Z"/>
+      <path class="detail" d="M470 197q6-14 13-14m-5 9-5 8m-138-17 5 10"/>
+      <g id="eyes" transform="translate(0 3)">
+        <path d="M354 176q16-13 39 3c1 12-6 20-16 21-11 0-20-8-23-24Z" fill="#fffcf4" stroke="none"/>
+        <path d="M415 178q22-22 46-15c-1 16-8 28-21 31-12 3-21-3-25-16Z" fill="#fffcf4" stroke="none"/>
+        <g clip-path="url(#clip-near-eye)">
+          <g id="left-pupil" stroke="none">
+            <ellipse cx="377" cy="183" rx="12.3" ry="16.6" fill="url(#iris)" stroke="#573a32" stroke-width="1.8"/>
+            <ellipse cx="377.5" cy="182" rx="5" ry="9.6" fill="#372723"/>
+            <path d="M369 190q7 7 15-2-2 10-9 10-4-1-6-8Z" fill="#dfaa70"/>
+            <path d="m372 194 1-3m6 4 1-3" fill="none" stroke="#f8d49a" stroke-width="1.1"/>
+            <ellipse cx="372" cy="176" rx="4.4" ry="3.2" fill="white"/>
+            <circle cx="382.4" cy="190" r="1.9" fill="#fff8dd"/>
+          </g>
+        </g>
+        <g clip-path="url(#clip-far-eye)">
+          <g id="right-pupil" stroke="none">
+            <ellipse cx="439" cy="176.5" rx="13" ry="17.6" fill="url(#iris)" stroke="#573a32" stroke-width="1.8"/>
+            <ellipse cx="439.4" cy="176" rx="5.4" ry="10.1" fill="#372723"/>
+            <path d="M431 184q8 6 16-4-2 11-9 12-5 0-7-8Z" fill="#dfaa70"/>
+            <path d="m434 187 1-3m6 4 1-3" fill="none" stroke="#f8d49a" stroke-width="1.1"/>
+            <ellipse cx="434" cy="169" rx="4.7" ry="3.4" fill="white"/>
+            <circle cx="445" cy="183.8" r="2" fill="#fff8dd"/>
+          </g>
+        </g>
+        <g fill="#463237" stroke="none">
+          <path d="m350 169 6 4q15-11 35 2l5 8q-22-17-39-5l2 8q-6-5-9-17Z"/>
+          <path d="M414 178q21-24 43-19l8-6-3 10 5-2-9 10 1-7q-21-4-44 17Z"/>
+        </g>
+        <path class="detail" d="M357 187q3 7 9 10m17 1 5-3m53-1q8-1 13-7m-95-20q11-5 23 0m49-8q11-7 21-6"/>
+      </g>
+      <g id="brows" fill="#84543f" stroke="none">
+        <path d="M353 158q14-3 35 9l2 3q-20-9-36-9Z"/>
+        <path d="M417 167q17-16 37-19l3 2q-15 3-33 16l-7 4Z"/>
+      </g>
+      <path d="m403 203-3 4 3 1" fill="none" stroke="#b98270" stroke-width="1.8"/>
+      <path id="mouth-idle" d="M400 228q10 1 19-5" fill="none" stroke="#83514c" stroke-width="2.3"/>
+      <path id="mouth-shot" d="M399 226q12 1 22-6-2 11-12 12-6 0-10-6Z" fill="#a96662" stroke="#744641" stroke-width="1.5" opacity="0"/>
+      <path d="m362 209 3-4m3 5 3-5m77-2 4-5m2 5 4-5" fill="none" stroke="#e9b4a7" stroke-width="1.4"/>
+    </g>
+    <g id="fringe">
+      <path fill="url(#hair)" d="M330 165c-9-30-5-63 16-86 17-18 36-25 58-25-8-9-18-13-29-13 15-7 34 2 45 12-2-8 0-13 3-19q0 12 9 19c28 3 50 21 59 49l-8-5c13 24 10 49 8 69l-4-9c-3 34 2 65 19 82-14-3-25-16-30-28l7 21c-15-11-23-37-24-60l-4 12c-7-16-6-41-10-55-6 17-16 31-33 43 9-13 14-24 16-36-12 16-28 27-46 36l12-16-14 7 8-17c-13 13-25 18-38 22l10-12-12 7c1 22-2 43-12 60l1-21-9 17c4-18 1-36-1-51l-8 10Z"/>
+      <!-- 不规则的分段亮带沿头骨弧面绕过刘海。 -->
+      <g fill="#D89A78" stroke="none">
+        <path d="M333 115q17-32 44-42l-9 10 15-7-11 11 8-3-15 12 2-6-14 10 5-9-13 12 1-5Z"/>
+        <path d="M377 78q20-12 45-11l-8 4 15-1-13 6 6 1-19 4 4-5-15 5 5-6-14 7 5-7Z"/>
+        <path d="M431 70q25 3 40 21l-12-7 5 7-14-10 1 4-14-9 6 1Z"/>
+      </g>
+      <path fill="#edbc93" stroke="none" d="m347 97 12-12 8-4-11 11 2-4Zm53-25 10-3-4 3-8 3Z"/>
+      <g class="detail"><path d="M339 152q10-34 31-53m-16 60q24-17 43-49m-12 44q16-17 26-39m-2 38q12-14 18-31m16 7q3-13-2-28m18 47q2-15-3-31m12 60q-5-18-4-33m13 61q-6-12-6-26"/></g>
+      <path d="M363 72q19-14 39-14m51 6q14 4 22 14" fill="none" stroke="#ecc4a3" stroke-width="1.6"/>
+    </g>
+    <g id="flower-clips" transform="translate(345 143) rotate(-21)">
+      <path d="m-10 4 23-1" fill="none" stroke="#856453" stroke-width="3"/>
+      <use href="#five-petal-flower" transform="translate(-5 3) rotate(12)"/>
+      <use href="#five-petal-flower" transform="translate(10 -6) rotate(-18) scale(.91)"/>
+    </g>
+  </g>
+  <g id="flicking-arm" class="ink">
+    <!-- 上臂离开袖口，在肘部折回观者方向；前景手的体积随透视放大。 -->
+    <path fill="url(#skin)" d="M318 317q8 9 26 14l-10 26c-5 14-16 22-29 21-13-1-27-12-36-22l-29-33 19-21 35 25 12 8Z"/>
+    <path fill="#d9a694" stroke="none" d="m319 322 16 8-13 22q-9 16-18 16c-10 0-22-9-31-17l-21-20 16 22c10 12 26 23 39 23 13 0 21-10 26-22l8-22Z"/>
+    <path class="detail" d="m294 330 10 9 4-6m-13 19 6 5"/>
+    <g id="right-hand">
+      <path fill="url(#skin)" d="M262 304c-4-9-15-23-23-30-5-4-11 1-17 7-6 0-12 1-17 5-9 8-6 18 1 25 7 7 15 10 23 13l14 6q13-7 19-26Z"/>
+      <g id="thumb">
+        <path fill="url(#skin)" d="M201 298c-2-7 1-14 4-21l6-17c3-6 7-10 11-11 4-1 6 2 5 6-1 5-6 10-7 15l-1 12c0 7-2 12-7 16" />
+        <path class="detail" d="m219 257 4-5m-17 35q3-3 5-7"/>
+      </g>
+      <path fill="#fae0c8" d="m229 277 14-7c5-2 9 0 12 5l6 11c2 5-3 9-7 6l-8-9-11 5c-7 2-11-6-6-11Z"/>
+      <path fill="#f8d8c0" d="m228 290 14-7q6-2 10 4l7 12q1 6-5 7l-6-3-7-8-9 4q-7 2-8-3-1-3 4-6Z"/>
+      <path fill="#f5cdb6" d="m229 302 12-7q5-2 9 3l6 9q2 6-3 8-4 1-8-3l-5-5-7 3q-7 2-8-3Z"/>
+      <path fill="#eec5b0" d="m232 313 10-6q4-2 8 1l4 6q1 5-4 7-4 0-8-4l-7 3q-6 0-6-3Z"/>
+      <path class="detail" d="M212 294q7 0 12 9m-2 7 4 5"/>
+      <path class="rim" d="m204 301 4 7"/>
+    </g>
+  </g>
+
+
+  <g id="token" transform="translate(222 227)">
+    <g id="idle-token"><use href="#token-shape"/></g>
+  </g>
+  <!-- 发射时才绘制光效。所有电弧使用同一条几何路径绘制晕光和白芯。 -->
+  <g id="railgun" opacity="0" fill="none" pointer-events="none">
+    <g id="body-arcs">
+      <path id="body-lines" stroke="#39caff" stroke-width="6" filter="url(#arc-glow)"/>
+      <path id="body-core" stroke="#d8ffff" stroke-width="1.9"/>
+    </g>
+    <path id="beam-glow" stroke="#00E5FF" stroke-width="19" filter="url(#arc-glow)"/>
+    <path id="beam-outer" stroke="#00E5FF" stroke-width="9" stroke-linecap="round"/>
+    <path id="beam-core" stroke="#fff" stroke-width="3.2" stroke-linecap="round"/>
+    <path id="coil-glow" stroke="#00E5FF" stroke-width="5" filter="url(#arc-glow)"/>
+    <path id="coil-core" stroke="#e7ffff" stroke-width="1.6"/>
+  </g>
+</svg>
+</button>
+<script>
+(() => {
+  'use strict';
+  const byId = id => document.getElementById(id);
+  const stage = byId('stage');
+  const svg = byId('portrait');
+  const eyes = byId('eyes');
+  const pupils = [byId('left-pupil'), byId('right-pupil')];
+  const thumb = byId('thumb');
+  const token = byId('token');
+  const railgun = byId('railgun');
+  const idleMouth = byId('mouth-idle');
+  const activeMouth = byId('mouth-shot');
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  const origin = { x: 222, y: 227 };
+  const gaze = { x: 0, y: 0, goalX: 0, goalY: 0 };
+  let frame = 0;
+  let previousTime = 0;
+  let shot = null;
+
+  // 使用 SVG 实际的屏幕矩阵，同时处理等比留白、头部旋转和页面缩放。
+  function toLocal(layer, x, y) {
+    const matrix = layer.getScreenCTM();
+    if (!matrix || !matrix.a || !matrix.d) return null;
+    return new DOMPoint(x, y).matrixTransform(matrix.inverse());
+  }
+
+  function schedule() {
+    if (!frame) frame = requestAnimationFrame(tick);
+  }
+
+  function lookAt(x, y) {
+    const point = toLocal(eyes, x, y);
+    if (!point) return;
+    const dx = point.x - 407;
+    const dy = point.y - 181;
+    const distance = Math.hypot(dx, dy);
+    const divisor = Math.max(65, distance);
+    gaze.goalX = 5.2 * dx / divisor;
+    gaze.goalY = 3.3 * dy / divisor;
+    schedule();
+  }
+
+  function centerGaze() {
+    gaze.goalX = 0;
+    gaze.goalY = 0;
+    schedule();
+  }
+
+  function updateGaze(dt) {
+    const blend = reducedMotion.matches ? 1 : 1 - Math.exp(-dt / 46);
+    gaze.x += (gaze.goalX - gaze.x) * blend;
+    gaze.y += (gaze.goalY - gaze.y) * blend;
+    const moving = Math.hypot(gaze.x - gaze.goalX, gaze.y - gaze.goalY) > .025;
+    if (!moving) { gaze.x = gaze.goalX; gaze.y = gaze.goalY; }
+    const shift = 'translate(' + gaze.x.toFixed(2) + ' ' + gaze.y.toFixed(2) + ')';
+    for (const pupil of pupils) pupil.setAttribute('transform', shift);
+    return moving;
+  }
+
+  // 在起点与终点的法线方向添加扰动；两端固定，保证电弧接回光束。
+  function lightning(a, b, steps, amplitude) {
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const len = Math.hypot(dx, dy) || 1;
+    let path = 'M' + a.x + ' ' + a.y;
+    for (let i = 1; i <= steps; i++) {
+      const t = i / steps;
+      const offset = (Math.random() - .5) * 2 * amplitude * Math.sin(Math.PI * t);
+      const x = a.x + dx * t - dy * offset / len;
+      const y = a.y + dy * t + dx * offset / len;
+      path += ' L' + x.toFixed(1) + ' ' + y.toFixed(1);
+    }
+    return path;
+  }
+
+  function trace(ids, d) {
+    for (const id of ids) byId(id).setAttribute('d', d);
+  }
+
+  function startShot(x, y) {
+    if (shot) return;
+    const point = toLocal(svg, x, y);
+    if (!point) return;
+    let dx = point.x - origin.x;
+    let dy = point.y - origin.y;
+    if (Math.hypot(dx, dy) < 65) { dx = -180; dy = -230; }
+    const distance = Math.hypot(dx, dy);
+    const reach = Math.min(distance, 1450);
+    const end = { x: origin.x + dx / distance * reach, y: origin.y + dy / distance * reach };
+    // 发光面只覆盖可见的电弧和本次射线，减小移动端的滤镜开销。
+    const glow = byId('arc-glow');
+    const left = Math.min(130, end.x - 50);
+    const top = Math.min(185, end.y - 50);
+    glow.setAttribute('x', left);
+    glow.setAttribute('y', top);
+    glow.setAttribute('width', Math.max(615, end.x + 50) - left);
+    glow.setAttribute('height', Math.max(790, end.y + 50) - top);
+    const joints = [
+      [228, 272, 159, 309], [321, 334, 276, 395],
+      [477, 298, 545, 247], [493, 497, 557, 535],
+      [313, 690, 276, 746], [537, 695, 575, 746]
+    ];
+    const arcs = joints.map(([ax, ay, bx, by]) => lightning({ x: ax, y: ay }, { x: bx, y: by }, 7, 10));
+    trace(['body-lines', 'body-core'], arcs.join(' '));
+    trace(['beam-glow', 'beam-outer', 'beam-core', 'coil-glow', 'coil-core'], '');
+    shot = { start: performance.now(), end, step: -1 };
+    stage.dataset.state = 'firing';
+    schedule();
+  }
+
+  function resetShot() {
+    shot = null;
+    railgun.setAttribute('opacity', '0');
+    thumb.removeAttribute('transform');
+    token.setAttribute('transform', 'translate(222 227)');
+    token.removeAttribute('opacity');
+    idleMouth.setAttribute('opacity', '1');
+    activeMouth.setAttribute('opacity', '0');
+    stage.dataset.state = 'idle';
+  }
+
+  function drawShot(now) {
+    const ms = now - shot.start;
+    if (ms >= 800) { resetShot(); return; }
+    const reduced = reducedMotion.matches;
+    const release = Math.min(1, Math.max(0, (ms - 70) / (reduced ? 1 : 175)));
+    const travel = 1 - Math.pow(1 - release, 2);
+    const dx = shot.end.x - origin.x;
+    const dy = shot.end.y - origin.y;
+    const x = origin.x + travel * dx;
+    const y = origin.y + travel * dy;
+    const kick = ms < 70 ? ms / 70 : Math.max(0, 1 - (ms - 70) / 150);
+    thumb.setAttribute('transform', 'rotate(' + (reduced ? 0 : -22 * kick) + ' 212 290)');
+    const spin = reduced ? 0 : 560 * travel;
+    const edge = reduced ? 1 : .22 + .78 * Math.abs(Math.cos(travel * Math.PI * 3));
+    token.setAttribute('transform', 'translate(' + x + ' ' + y + ') rotate(' + spin + ') scale(' + edge + ' 1)');
+    token.setAttribute('opacity', String(Math.min(1, Math.max(0, (385 - ms) / 155))));
+    const opacity = Math.min(1, ms / 85) * Math.min(1, (800 - ms) / 510);
+    railgun.setAttribute('opacity', String(opacity * (reduced ? .35 : 1)));
+    idleMouth.setAttribute('opacity', '0');
+    activeMouth.setAttribute('opacity', '1');
+    if (!release) return;
+    trace(['beam-glow', 'beam-outer', 'beam-core'], 'M222 227L' + x + ' ' + y);
+    // 同一次放电只换几次支流轮廓；亮度连续衰减。
+    const step = reduced ? 0 : Math.floor(ms / 90);
+    if (step !== shot.step) {
+      shot.step = step;
+      const mid = { x: origin.x + .52 * (x - origin.x), y: origin.y + .52 * (y - origin.y) };
+      const strand = lightning(origin, { x, y }, 17, 16);
+      const fork = lightning(mid, { x: mid.x + dx * .13 - dy * .05, y: mid.y + dy * .13 + dx * .05 }, 6, 8);
+      trace(['coil-glow', 'coil-core'], strand + ' ' + fork);
+    }
+  }
+
+  function tick(now) {
+    frame = 0;
+    const dt = previousTime ? Math.min(60, now - previousTime) : 16;
+    previousTime = now;
+    const moving = updateGaze(dt);
+    if (shot) drawShot(now);
+    if (moving || shot) schedule();
+    else previousTime = 0;
+  }
+
+  window.addEventListener('mousemove', event => lookAt(event.clientX, event.clientY), { passive: true });
+  window.addEventListener('blur', centerGaze);
+  window.addEventListener('click', event => {
+    if (event.detail === 0) {
+      const point = new DOMPoint(125, 100).matrixTransform(svg.getScreenCTM());
+      startShot(point.x, point.y);
+    } else {
+      lookAt(event.clientX, event.clientY);
+      startShot(event.clientX, event.clientY);
+    }
+  });
+
+  // 同源 iframe 中也跟踪宿主页上的指针。跨域嵌入时使用组件自身的窗口事件。
+  const hostFrame = window.frameElement;
+  function fromHost(event, action) {
+    if (!hostFrame?.isConnected) return;
+    const bounds = hostFrame.getBoundingClientRect();
+    if (!bounds.width || !bounds.height) return;
+    action((event.clientX - bounds.left) * innerWidth / bounds.width,
+           (event.clientY - bounds.top) * innerHeight / bounds.height);
+  }
+  const hostMove = event => fromHost(event, lookAt);
+  const hostClick = event => fromHost(event, startShot);
+  function connectHost() {
+    if (!hostFrame) return;
+    parent.addEventListener('mousemove', hostMove, { passive: true });
+    parent.addEventListener('click', hostClick, { passive: true });
+  }
+  window.addEventListener('pageshow', connectHost);
+  window.addEventListener('pagehide', () => {
+    if (hostFrame) {
+      parent.removeEventListener('mousemove', hostMove);
+      parent.removeEventListener('click', hostClick);
+    }
+    cancelAnimationFrame(frame);
+    frame = 0;
+    previousTime = 0;
+    resetShot();
+  });
+  resetShot();
+})();
+</script>
+</body>
+</html>

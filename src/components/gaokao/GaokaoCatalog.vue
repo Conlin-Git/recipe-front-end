@@ -1,6 +1,23 @@
 <script setup lang="ts">
+import { ElButton } from 'element-plus/es/components/button/index'
+import { ElEmpty } from 'element-plus/es/components/empty/index'
+import { ElInput } from 'element-plus/es/components/input/index'
+import { vLoading } from 'element-plus/es/components/loading/index'
+import { ElMessage } from 'element-plus/es/components/message/index'
+import { ElPagination } from 'element-plus/es/components/pagination/index'
+import { ElOption, ElSelect } from 'element-plus/es/components/select/index'
+import { ElTable, ElTableColumn } from 'element-plus/es/components/table/index'
+import 'element-plus/es/components/button/style/css'
+import 'element-plus/es/components/empty/style/css'
+import 'element-plus/es/components/input/style/css'
+import 'element-plus/es/components/loading/style/css'
+import 'element-plus/es/components/message/style/css'
+import 'element-plus/es/components/option/style/css'
+import 'element-plus/es/components/pagination/style/css'
+import 'element-plus/es/components/select/style/css'
+import 'element-plus/es/components/table/style/css'
+import 'element-plus/es/components/table-column/style/css'
 import { onMounted, ref, watch } from 'vue'
-import { ElMessage } from 'element-plus'
 import { Refresh } from '@element-plus/icons-vue'
 import { getGaokaoCatalog, getGaokaoOptions, type GaokaoCatalogResult } from '../../api/gaokao'
 
@@ -47,12 +64,13 @@ onMounted(async () => {
   }
 })
 
+let queryVersion = 0
 async function load() {
-  if (loading.value) return
+  const version = ++queryVersion
   loading.value = true
   error.value = ''
   try {
-    result.value = await getGaokaoCatalog({
+    const next = await getGaokaoCatalog({
       admission_province: form.value.admission_province,
       school_provinces: form.value.school_provinces,
       year: form.value.year || undefined,
@@ -62,17 +80,19 @@ async function load() {
       page: page.value,
       page_size: 10,
     })
+    if (version !== queryVersion) return
+    result.value = next
     loaded.value = true
   } catch (err) {
-    handleError(err, '院校总表暂时无法加载，请稍后重试。')
+    if (version === queryVersion) handleError(err, '院校总表暂时无法加载，请稍后重试。')
   } finally {
-    loading.value = false
+    if (version === queryVersion) loading.value = false
   }
 }
 
 function search() {
-  page.value = 1
-  void load()
+  if (page.value === 1) void load()
+  else page.value = 1
 }
 
 function handleError(err: unknown, fallback: string) {
@@ -87,7 +107,6 @@ function handleError(err: unknown, fallback: string) {
   <main class="catalog-content">
     <section class="catalog-intro">
       <div>
-        <el-tag type="primary" effect="light">已收录高校查询</el-tag>
         <h2>本科院校总表</h2>
       </div>
       <div class="catalog-actions">
@@ -156,8 +175,8 @@ function handleError(err: unknown, fallback: string) {
 <style scoped>
 .catalog-content { --el-text-color-primary: var(--text-h); --el-text-color-regular: var(--text-h); --el-text-color-secondary: var(--text); --el-text-color-placeholder: var(--text); --el-bg-color: var(--surface); --el-bg-color-overlay: var(--surface); --el-fill-color-blank: var(--surface); --el-fill-color-light: var(--code-bg); --el-fill-color-lighter: var(--code-bg); --el-border-color: var(--border); --el-border-color-light: var(--border); --el-border-color-lighter: var(--border); flex: 1; min-width: 0; min-height: 0; overflow: auto; padding: 1rem clamp(1rem, 5vw, 5rem) 1.2rem; color: var(--text-h, #08060d); }
 .catalog-scope, .catalog-intro, .catalog-filters, .catalog-table, .catalog-meta, .catalog-footer-notes, .catalog-error { width: min(70rem, 100%); margin-right: auto; margin-left: auto; }
-.catalog-intro { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: .8rem; }
-.catalog-intro h2 { margin: .5rem 0 .25rem; font-size: 1.35rem; }
+.catalog-intro { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: .8rem; padding-bottom: 1rem; border-bottom: 1px solid var(--border); }
+.catalog-intro h2 { margin: .5rem 0 .25rem; font: 650 clamp(30px, 3vw, 42px)/1.25 var(--serif); }
 .catalog-intro p { margin: 0; color: var(--text, #6b6375); font-size: .82rem; }
 .catalog-actions { display: flex; align-items: center; gap: .25rem; }
 .catalog-filters { display: grid; grid-template-columns: .8fr 1.2fr .8fr .9fr 1.4fr auto; gap: .6rem; margin-bottom: .8rem; }
@@ -176,7 +195,7 @@ function handleError(err: unknown, fallback: string) {
 @media (max-width: 680px) {
   .catalog-content { padding: .75rem .75rem 1rem; }
   .catalog-intro { margin-bottom: .65rem; }
-  .catalog-intro h2 { font-size: 1.15rem; }
+  .catalog-intro h2 { font-size: 1.85rem; }
   .catalog-actions { width: 100%; justify-content: space-between; }
   .catalog-table-desktop { display: none; }
   .catalog-mobile-list { display: grid; gap: .6rem; }

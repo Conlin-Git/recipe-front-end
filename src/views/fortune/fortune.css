@@ -1,7 +1,6 @@
 /* Shared tokens also reach the Element Plus poppers teleported to body. */
 .fortune-page, .fortune-popper {
-  --fortune: #7653ad; --fortune-soft: #f1edf8; --fortune-border: #d7c9ed; --fortune-ink: #2d263b; --fortune-on-primary: #fff;
-  --el-color-primary: var(--fortune); --el-color-primary-light-3: #9778c7; --el-color-primary-light-5: #bba7d9; --el-color-primary-light-7: #ded2ee; --el-color-primary-light-8: #e9e0f4; --el-color-primary-light-9: var(--fortune-soft); --el-color-primary-dark-2: #60418f;
+  --fortune: var(--accent); --fortune-soft: var(--code-bg); --fortune-border: var(--border); --fortune-ink: var(--text-h); --fortune-on-primary: var(--on-accent);
   --el-text-color-primary: var(--text-h); --el-text-color-regular: var(--text-h); --el-text-color-secondary: var(--text); --el-text-color-placeholder: var(--text);
   --el-fill-color-blank: var(--surface); --el-fill-color-light: var(--code-bg); --el-fill-color: var(--canvas); --el-bg-color: var(--surface); --el-bg-color-overlay: var(--surface);
   --el-border-color: var(--border); --el-border-color-light: var(--border); --el-border-color-lighter: var(--border); --el-border: 1px solid var(--border); --el-border-radius-base: 10px; --el-font-family: var(--sans); --el-disabled-bg-color: var(--code-bg);
@@ -59,7 +58,7 @@
 .fortune-page .el-input-number.is-controls-right .el-input__wrapper { padding-right: 40px; }
 .fortune-page .el-input-number__increase, .fortune-page .el-input-number__decrease { background: var(--code-bg); color: var(--text); border-color: var(--border); }
 .fortune-page .el-input-number__increase { border-bottom-color: var(--border); }
-.fortune-page .generate-button { width: 100%; height: 46px; padding: 0 16px; border: 0; border-radius: 12px; color: #fff; background: var(--fortune); font-size: 13px; box-shadow: 0 4px 14px #7653ad1b; transition: transform 160ms var(--ease-out), opacity 160ms ease; }
+.fortune-page .generate-button { width: 100%; height: 46px; padding: 0 16px; border: 0; border-radius: 12px; color: #fff; background: var(--fortune); font-size: 13px; box-shadow: 0 4px 14px #51473817; transition: transform 160ms var(--ease-out), opacity 160ms ease; }
 .fortune-page .generate-button > span { display: flex; align-items: center; justify-content: center; gap: 9px; }
 .fortune-page .generate-button:hover { opacity: .9; } .fortune-page .generate-button:active { transform: scale(.985); }
 .fortune-page .generate-button.is-disabled { opacity: .6; }
@@ -151,7 +150,6 @@
 @media (max-width: 1080px) { .fortune-layout { grid-template-columns: 320px minmax(0, 1fr); gap: 20px; } .fortune-page .birth-card > .el-card__body { padding: 22px; } .fortune-page .chart-card > .el-card__body { padding: 16px; } .fortune-page .sihua-row { grid-template-columns: repeat(2, 1fr); } }
 @media (max-width: 900px) { .fortune-layout { grid-template-columns: 1fr; max-width: 640px; } .fortune-intro { max-width: 640px; } .fortune-page .empty-chart > .el-card__body { min-height: 370px; } .fortune-page .constellation { width: 150px; height: 150px; margin: 16px 0; } .fortune-page .empty-note { padding-top: 24px; } .fortune-page .birth-card > .el-card__body { padding: 24px; } }
 @media (max-width: 560px) { .fortune-header { min-height: 56px; padding: 0 16px; } .fortune-header .back-button span:not(.app-icon) { font-size: 11px; } .fortune-header .header-name { font-size: 13px; } .fortune-body { padding: 24px 14px; } .fortune-intro { gap: 14px; margin-bottom: 22px; } .fortune-page .intro-symbol { width: 48px; height: 48px; border-radius: 14px; } .fortune-page h1 { font-size: 25px; } .fortune-page .intro-description { font-size: 11px; } .fortune-page .birth-card > .el-card__body { padding: 22px 18px; } .fortune-page .el-card { border-radius: 16px; } .fortune-page .summary-grid .el-statistic { padding: 0 14px; } .fortune-page .el-statistic__content { font-size: 23px; } .fortune-page .reading-card > .el-card__body { padding: 20px 18px; } .fortune-page .reading-top { flex-direction: column; align-items: flex-start; gap: 14px; margin-bottom: 20px; } .fortune-page .topic-picker { width: 100%; } .fortune-page .topic-picker .el-radio-button { flex: 1; } .fortune-page .topic-picker .el-radio-button__inner { width: 100%; } .fortune-page .palace-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: none; } .fortune-page .palace-card.el-button { grid-area: auto !important; padding: 14px; } .fortune-page .chart-center { display: none; } .fortune-page .major-stars { font-size: 12px; } .fortune-page .section-hint { font-size: 9px; } .fortune-page .fortune-disclaimer { text-align: left; } }
-@media (prefers-color-scheme: dark) { .fortune-page, .fortune-popper { --fortune: #bba0e8; --fortune-soft: #2c2639; --fortune-border: #514366; --fortune-ink: #e8def7; --fortune-on-primary: #20182d; --el-color-primary-dark-2: #d0baf2; --el-color-primary-light-3: #a78bda; --el-color-primary-light-5: #81679f; --el-color-primary-light-7: #544363; --el-color-primary-light-8: #40324c; } .fortune-page .generate-button { color: #20182d; } }
 @media (prefers-reduced-motion: reduce) { .fortune-page *, .fortune-page *::before, .fortune-page *::after { animation: none !important; transition: none !important; } }
 
 .fortune-form-layout { max-width: 560px; margin: 0 auto; }
@@ -222,3 +220,10 @@
 .fortune-page .plain-reading .answer-record p { margin: 8px 0; }
 @media (max-width: 560px) { .fortune-page .ai-reading-card > .el-card__body { padding: 24px 20px; }.fortune-page .report-view-toolbar .el-radio-button__inner { padding: 12px; }.fortune-page .reading-empty .el-button { margin-top: 8px; } }
 @media (max-width: 360px) { .fortune-page .form-row { grid-template-columns: 1fr; gap: 0; } }
+
+.fortune-page .sheet-heading h2 { font: 650 clamp(30px, 3.8vw, 48px)/1.22 var(--serif); }
+.fortune-page .section-heading { border-bottom: 1px solid var(--border); padding-bottom: 14px; }
+.fortune-page .section-heading h2, .fortune-page .result-heading h2, .fortune-page .engine-report :is(h2,h3) { font-family: var(--serif); }
+.fortune-page .result-heading h2 { font-size: clamp(26px, 3vw, 38px); }
+.fortune-result-body .engine-report { max-width: 46rem; margin-inline: auto; font-size: 1rem; line-height: 1.95; }
+.fortune-result-body .engine-report-card { border-radius: 8px; }

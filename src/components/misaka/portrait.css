@@ -1,0 +1,10 @@
+*{box-sizing:border-box}
+body{font:14px/1.5 system-ui,sans-serif;color:#44372e}
+#stage{position:relative;min-height:0;overflow:clip;container-type:size;display:grid;place-items:center;pointer-events:none}
+#viewport{position:relative;width:min(100vw,calc(100vh * var(--rig-aspect)),440px);width:min(100cqw,calc(100cqh * var(--rig-aspect)),440px);aspect-ratio:var(--rig-aspect)}
+body:not(.embedded) #viewport{width:min(66.6667vw,calc(66.6667vh * var(--rig-aspect)),293.3333px);width:min(66.6667cqw,calc(66.6667cqh * var(--rig-aspect)),293.3333px)}
+#rig{width:299px;height:608px;transform-origin:top left;position:absolute;perspective:720px}
+.plane{position:absolute;inset:0;transform-style:flat;pointer-events:none}
+.sprite{position:absolute;display:block;pointer-events:none;user-select:none}
+.anchor{position:absolute;width:0;height:0;pointer-events:none}
+canvas{pointer-events:none}

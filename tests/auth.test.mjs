@@ -193,3 +193,123 @@ test('无 JSON 错误信息的 500 展示可读提示并保留状态码', async 
   globalThis.fetch = async () => new Response('Internal Server Error', { status: 500 })
   await assert.rejects(apiRequest('/auth/login'), e => e.status === 500 && e.message === '服务暂时不可用，请稍后重试')
 })
+
+
+test('迟到的普通请求和 SSE 的 401 都不会登出新的登录态', async () => {
+  const { subscribeStream } = await server.ssrLoadModule('/src/api/chat.ts')
+  const auth = useAuthStore()
+  for (const start of [() => apiRequest('/fixture'), () => subscribeStream(1, '0', {})]) {
+    let finish
+    globalThis.fetch = () => new Promise(resolve => { finish = resolve })
+    auth.setToken('first')
+    const pending = start()
+    auth.setToken('second')
+    finish(new Response('{}', { status: 401 }))
+    await assert.rejects(pending)
+    assert.equal(auth.token, 'second')
+  }
+})
+
+test('提前 EOF 必须重连，终态 HTML 只需要发送一次', async () => {
+  const { subscribeStream } = await server.ssrLoadModule('/src/api/chat.ts')
+  const event = value => 'data: ' + JSON.stringify(value) + '\r\n\r\n'
+  const token = event({ id: '1-0', type: 'delta', delta: '回答', turn_id: 'turn' })
+  const seen = []
+  const handlers = { onId: id => seen.push(id), onToken: text => seen.push(text),
+    onDone: (_id, html) => seen.push(html) }
+  globalThis.fetch = async () => new Response(token)
+  await assert.rejects(subscribeStream(1, '0', handlers), /提前关闭/)
+  globalThis.fetch = async () => new Response(event({ type: 'done', html: '<p>回答</p>', turn_id: 'turn' }))
+  await subscribeStream(1, '1-0', handlers)
+  assert.deepEqual(seen, ['1-0', '回答', '<p>回答</p>'])
+})
+
+test('A → B → A 的旧历史响应不能覆盖最新页面', async () => {
+  const { useChatStore } = await server.ssrLoadModule('/src/stores/chat.ts')
+  const { useChatStream } = await server.ssrLoadModule('/src/composables/useChatStream.ts')
+  const pending = []
+  globalThis.fetch = () => new Promise(resolve => pending.push(resolve))
+  const flow = useChatStream()
+  const a1 = flow.selectConversation(1)
+  const b = flow.selectConversation(2)
+  const a2 = flow.selectConversation(1)
+  const history = content => envelope({ messages: [{ id: 1, role: 'user', content }], has_more: false })
+  pending[2](history('最新 A')); await a2
+  pending[1](history('旧 B')); await b
+  pending[0](history('旧 A')); await a1
+  assert.equal(useChatStore().currentConversationId, 1)
+  assert.equal(useChatStore().messages[0].content, '最新 A')
+})
+
+test('恢复中的问题按数据库 ID 合并，允许相同文本的独立轮次', async () => {
+  const { useChatStore } = await server.ssrLoadModule('/src/stores/chat.ts')
+  const { useChatStream } = await server.ssrLoadModule('/src/composables/useChatStream.ts')
+  const chat = useChatStore()
+  chat.addGeneratingId(2)
+  const history = [{ id: 7, role: 'user', content: '同一问题' }, { id: 8, role: 'assistant', content: '旧回答' },
+    { id: 9, role: 'user', content: '同一问题' }]
+  let questionCount
+  globalThis.fetch = async url => {
+    if (url.endsWith('/messages')) return envelope({ messages: [...history], has_more: false })
+    if (url.includes('/stream')) {
+      const events = [
+        { type: 'meta', conversation_id: 2, user_message_id: 9, turn_id: 'turn', question: '同一问题' },
+        { type: 'delta', delta: '新回答', turn_id: 'turn' },
+        { type: 'done', turn_id: 'turn', html: '<p>新回答</p>' },
+      ]
+      return new Response(events.map(e => 'data: ' + JSON.stringify(e) + '\n\n').join(''))
+    }
+    return url.endsWith('/read') ? new Response(null, { status: 204 }) : envelope([])
+  }
+  // 第一次取历史时仅有问题；完成时服务端已保存回答。
+  const fetchHistory = globalThis.fetch
+  let reads = 0
+  globalThis.fetch = async url => {
+    if (url.endsWith('/messages') && ++reads === 2) {
+      questionCount = chat.messages.filter(m => m.role === 'user').length
+      history.push({ id: 10, role: 'assistant', content: '新回答' })
+    }
+    return fetchHistory(url)
+  }
+  await useChatStream().selectConversation(2)
+  assert.equal(questionCount, 2)
+  assert.deepEqual(chat.messages.map(m => m.id), [7, 8, 9, 10])
+})
+
+test('状态刷新改动列表末行后仍使用服务端分页游标，重复页也能继续', async () => {
+  const { useChatStore } = await server.ssrLoadModule('/src/stores/chat.ts')
+  const { useChatStream } = await server.ssrLoadModule('/src/composables/useChatStream.ts')
+  const row = id => ({ id, updated_at: '2026-12-01T12:00:00', generating: false })
+  const page = top => Array.from({ length: 40 }, (_, i) => row(top - i))
+  const pages = [page(100), page(60), [row(20)]]
+  const queries = []
+  globalThis.fetch = async url => {
+    queries.push(new URL(url, 'http://test').searchParams)
+    return envelope(pages.shift())
+  }
+  const flow = useChatStream()
+  const chat = useChatStore()
+  await flow.loadConversations()
+  chat.conversations.at(-1).updated_at = '2026-12-02T12:00:00'
+  chat.conversations.push(...page(60))
+  await flow.loadMoreConversations()
+  assert.equal(queries[1].get('before_id'), '61')
+  assert.equal(queries[1].get('before_updated_at'), '2026-12-01T12:00:00')
+  assert.equal(chat.hasMoreConversations, true)
+  await flow.loadMoreConversations()
+  assert.equal(queries[2].get('before_id'), '21')
+  assert.equal(chat.conversations.at(-1).id, 20)
+  assert.equal(chat.hasMoreConversations, false)
+})
+
+test('流式增量命中末尾回答，迟到的轮次只更新对应的助手消息', async () => {
+  const { useChatStore } = await server.ssrLoadModule('/src/stores/chat.ts')
+  const chat = useChatStore()
+  chat.messages = ['a', 'b'].flatMap(turn_id => [
+    { turn_id, role: 'user', content: '?' }, { turn_id, role: 'assistant', content: '' },
+  ])
+  for (const [turn, text] of [['b', 'B'], ['a', 'A'], ['missing', 'X'], [undefined, '!']]) {
+    chat.appendToTurnMessage(turn, text)
+  }
+  assert.deepEqual(chat.messages.map(m => m.content), ['?', 'A', '?', 'B!'])
+})

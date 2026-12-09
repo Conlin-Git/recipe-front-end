@@ -1,0 +1,28 @@
+html, body { width: 100%; height: 100%; margin: 0; background: transparent; }
+body {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  row-gap: 8px;
+}
+.view-links {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: max(4px, env(safe-area-inset-bottom));
+}
+.view-links[hidden] { display: none; }
+.view-links a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 28px;
+  min-width: 44px;
+  padding: 3px 9px;
+  border-radius: 6px;
+  color: #594b3b;
+  background: #f6f0e4;
+  font: 12px/1.4 system-ui, sans-serif;
+  text-decoration: none;
+}
+.view-links a:focus-visible { outline: 2px solid #785a3d; outline-offset: 1px; }

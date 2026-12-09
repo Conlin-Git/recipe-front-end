@@ -1,6 +1,31 @@
 <script setup lang="ts">
+import { ElAlert } from 'element-plus/es/components/alert/index'
+import { ElButton } from 'element-plus/es/components/button/index'
+import { ElCard } from 'element-plus/es/components/card/index'
+import { ElConfigProvider } from 'element-plus/es/components/config-provider/index'
+import { ElEmpty } from 'element-plus/es/components/empty/index'
+import { ElLink } from 'element-plus/es/components/link/index'
+import { ElMessage } from 'element-plus/es/components/message/index'
+import { ElRadioButton, ElRadioGroup } from 'element-plus/es/components/radio/index'
+import { ElOption, ElOptionGroup, ElSelect } from 'element-plus/es/components/select/index'
+import { ElSkeleton } from 'element-plus/es/components/skeleton/index'
+import { ElStatistic } from 'element-plus/es/components/statistic/index'
+import { ElTag } from 'element-plus/es/components/tag/index'
+import 'element-plus/es/components/alert/style/css'
+import 'element-plus/es/components/button/style/css'
+import 'element-plus/es/components/card/style/css'
+import 'element-plus/es/components/empty/style/css'
+import 'element-plus/es/components/link/style/css'
+import 'element-plus/es/components/message/style/css'
+import 'element-plus/es/components/option/style/css'
+import 'element-plus/es/components/option-group/style/css'
+import 'element-plus/es/components/radio-button/style/css'
+import 'element-plus/es/components/radio-group/style/css'
+import 'element-plus/es/components/select/style/css'
+import 'element-plus/es/components/skeleton/style/css'
+import 'element-plus/es/components/statistic/style/css'
+import 'element-plus/es/components/tag/style/css'
 import { computed, onActivated, onBeforeUnmount, onDeactivated, ref, watch } from 'vue'
-import { ElMessage } from 'element-plus'
 import zhCn from 'element-plus/es/locale/lang/zh-cn'
 import ResultPageLayout from '../../components/common/ResultPageLayout.vue'
 import FortuneChart from '../../components/fortune/FortuneChart.vue'
@@ -112,10 +137,10 @@ async function copyReport() {
     <ResultPageLayout class="fortune-page" title="紫微命盘" edit-label="修改生辰" @edit="emit('navigate', 'fortune')" @home="emit('navigate', 'home')">
       <div v-if="result" class="fortune-result-body">
             <div class="result-area" aria-label="紫微斗数分析结果">
-              <div class="result-heading"><div><p class="section-kicker">本命盘 · 已生成</p><h2 tabindex="-1">你的命盘</h2></div><el-tag v-if="result.timing.corrected" effect="plain" round>真太阳时</el-tag></div>
+              <div class="result-heading"><div><h2 tabindex="-1">你的命盘</h2></div><el-tag v-if="result.timing.corrected" effect="plain" round>真太阳时</el-tag></div>
               <p class="result-date">公历 {{ result.timing.solar_date }} · 农历 {{ result.summary.lunar_date }}</p>
               <p class="result-date secondary-date">排盘 {{ result.timing.chart_date }} · {{ result.timing.clock }} · UTC{{ result.input.utc_offset_minutes >= 0 ? '+' : '' }}{{ result.input.utc_offset_minutes / 60 }}</p>
-              <div v-if="display === 'chart'" class="summary-grid"><el-statistic title="命宫" :value="result.summary.ming_branch"/><el-statistic title="身宫" :value="result.summary.shen_branch"/><el-statistic title="五行局" :value="result.summary.wuxing"/></div>
+              <div v-if="display === 'chart'" class="summary-grid"><el-statistic title="命宫" :formatter="() => result!.summary.ming_branch" /><el-statistic title="身宫" :formatter="() => result!.summary.shen_branch" /><el-statistic title="五行局" :formatter="() => result!.summary.wuxing" /></div>
               <div class="report-view-toolbar">
                 <el-radio-group v-model="display" aria-label="结果展示方式"><el-radio-button value="reading">AI智能解读</el-radio-button><el-radio-button value="chart">命盘</el-radio-button><el-radio-button value="text">排盘详情</el-radio-button></el-radio-group>
                 <el-button v-if="display === 'text' || (display === 'reading' && (reading?.status === 'ready' || reading?.status === 'partial'))" text @click="copyReport"><AppIcon name="copy" :size="16"/>复制</el-button>

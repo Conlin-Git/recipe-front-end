@@ -1,4 +1,16 @@
 <script setup lang="ts">
+import { ElButton } from 'element-plus/es/components/button/index'
+import { ElCard } from 'element-plus/es/components/card/index'
+import { ElRadioButton, ElRadioGroup } from 'element-plus/es/components/radio/index'
+import { ElOption, ElSelect } from 'element-plus/es/components/select/index'
+import { ElTag } from 'element-plus/es/components/tag/index'
+import 'element-plus/es/components/button/style/css'
+import 'element-plus/es/components/card/style/css'
+import 'element-plus/es/components/option/style/css'
+import 'element-plus/es/components/radio-button/style/css'
+import 'element-plus/es/components/radio-group/style/css'
+import 'element-plus/es/components/select/style/css'
+import 'element-plus/es/components/tag/style/css'
 import { computed, ref, watch } from 'vue'
 import type { FortuneResult } from '../../api/fortune'
 const props = defineProps<{ result: FortuneResult; selected: string }>()

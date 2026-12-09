@@ -15,6 +15,7 @@ const authStore = useAuthStore()
 const { conversations, currentConversationId, generatingIds } = storeToRefs(chatStore)
 
 const emit = defineEmits<{
+  more: []
   select: [id: number]
   create: []
   remove: [id: number]
@@ -82,6 +83,7 @@ defineExpose({
         ></span>
         <button class="delete" type="button" aria-label="删除会话" title="删除会话" @click.stop="emit('remove', conv.id)"><AppIcon name="delete" :size="14" /></button>
       </li>
+      <li v-if="chatStore.hasMoreConversations"><button type="button" @click="emit('more')">加载更多会话</button></li>
       <li v-if="conversations.length === 0" class="empty">{{ authStore.isLoggedIn ? '暂无历史会话' : '登录后查看历史会话' }}</li>
     </ul>
 

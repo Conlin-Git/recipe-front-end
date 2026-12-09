@@ -3,7 +3,7 @@
  * 聊天主页（单页面应用）：左侧会话列表 + 右侧（上标题 / 中消息 / 下输入）。
  * 登录/注册、个人信息、设置均为弹窗交互，无路由跳转。
  */
-import { ref, watch } from 'vue'
+import { onBeforeUnmount, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import ConversationList from '../../components/chat/ConversationList.vue'
 import MessageList from '../../components/chat/MessageList.vue'
@@ -17,6 +17,7 @@ import { useAuthStore } from '../../stores/auth'
 import { getMe } from '../../api/user'
 import { useChatStream } from '../../composables/useChatStream'
 
+const props = defineProps<{ question?: string }>()
 const chatStore = useChatStore()
 const authStore = useAuthStore()
 const { pending, streaming, detachedGenerating } = storeToRefs(chatStore)
@@ -25,6 +26,7 @@ const {
   stop,
   resume,
   loadLatestConversation,
+  loadConversations,
   selectConversation,
   startNewConversation,
   removeConversation,
@@ -32,6 +34,7 @@ const {
   stopPolling,
   stopWatching,
   loadOlderMessages,
+  loadMoreConversations,
 } = useChatStream()
 
 const activeDialog = ref<'auth' | 'profile' | null>(null)
@@ -39,7 +42,7 @@ const activeDialog = ref<'auth' | 'profile' | null>(null)
 /** 会话列表抽屉引用，头部按钮触发展开 */
 const conversationListRef = ref<InstanceType<typeof ConversationList> | null>(null)
 
-const emit = defineEmits<{ navigate: ['home']; settings: [] }>()
+const emit = defineEmits<{ navigate: ['home']; settings: []; accepted: [] }>()
 
 function handleSend(text: string) {
   // 未登录先弹登录框
@@ -68,18 +71,30 @@ watch(() => authStore.token, async (token) => {
     handleLogout()
     return
   }
+  const hasHomeQuestion = Boolean(props.question)
   // 刷新页面时 token 还在但 user 为空，补拉用户信息（token过期会401并自动logout）
   if (!authStore.user) {
     try {
-      authStore.setUser(await getMe())
+      const user = await getMe()
+      if (authStore.token !== token) return
+      authStore.setUser(user)
     } catch {
       return
     }
   }
   if (authStore.token !== token) return
   startPolling()
-  await loadLatestConversation()
+  if (hasHomeQuestion) await loadConversations()
+  else await loadLatestConversation()
 }, { immediate: true })
+watch(() => props.question, question => {
+  if (!question || !authStore.isLoggedIn) return
+  startNewConversation()
+  emit('accepted')
+  void send(question)
+}, { immediate: true })
+
+onBeforeUnmount(() => { stopPolling(); stopWatching() })
 </script>
 
 <template>
@@ -87,6 +102,7 @@ watch(() => authStore.token, async (token) => {
     <!-- 左侧：历史会话与平台入口；访客也可进入功能页和设置。 -->
     <ConversationList
       ref="conversationListRef"
+      @more="loadMoreConversations"
       @select="selectConversation"
       @create="startNewConversation"
       @remove="removeConversation"

@@ -92,7 +92,7 @@ const { mode, username, password, confirmPassword, error, loading, needsProfile,
   border-radius: 0.5rem;
   font-size: 0.9375rem;
   font-weight: 500;
-  color: #fff;
+  color: var(--on-accent);
   background: var(--accent, #aa3bff);
   cursor: pointer;
 }

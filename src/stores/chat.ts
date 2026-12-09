@@ -16,6 +16,7 @@ interface ChatState {
   /** 当前订阅的断点（流 entry id），断线重连/继续输出用 */
   lastStreamEventId: string
   /** 当前会话是否还有更早的历史可下拉加载 */
+  hasMoreConversations: boolean
   hasMoreHistory: boolean
   routeDomain: string
   routeRag: boolean
@@ -32,6 +33,7 @@ export const useChatStore = defineStore('chat', {
     detachedGenerating: false,
     generatingIds: [],
     lastStreamEventId: '0',
+    hasMoreConversations: false,
     hasMoreHistory: false,
     routeDomain: '',
     routeRag: false,
@@ -76,15 +78,11 @@ export const useChatStore = defineStore('chat', {
       if (html !== undefined) last.html = html
     },
     appendToTurnMessage(turnId: string | undefined, token: string, html?: string) {
-      const index = turnId
-        ? this.messages.findIndex(
-          (message) => message.turn_id === turnId && message.role === 'assistant',
-        )
-        : -1
-      // 带 turn_id 的迟到事件不能回退到当前会话最后一条消息，否则切换会话后
-      // 旧流会把 token 串到新会话。只有旧协议未带 turn_id 时才允许兼容回退。
-      if (turnId && index < 0) return
-      const message = index >= 0 ? this.messages[index] : this.messages[this.messages.length - 1]
+      const last = this.messages.at(-1)
+      // 流式 token 通常都属于末尾气泡；较早的轮次仍按 ID 匹配。
+      const message = !turnId || (last?.role === 'assistant' && last.turn_id === turnId)
+        ? last
+        : this.messages.find(m => m.role === 'assistant' && m.turn_id === turnId)
       if (!message || message.role !== 'assistant') return
       message.content += token
       if (html !== undefined) message.html = html

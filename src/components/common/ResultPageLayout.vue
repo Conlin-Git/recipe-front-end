@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { ElButton } from 'element-plus/es/components/button/index'
+import 'element-plus/es/components/button/style/css'
 import { nextTick, onActivated, ref } from 'vue'
 defineProps<{ title: string; editLabel?: string }>()
 const emit = defineEmits<{ edit: []; home: [] }>()
@@ -23,10 +25,10 @@ onActivated(async () => {
 <style scoped>
 .result-page-layout { width: 100%; height: 100%; min-width: 0; display: flex; flex-direction: column; background: var(--canvas); }
 .result-page-header { flex-shrink: 0; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; min-height: 64px; gap: 12px; padding: 0 24px; border-bottom: 1px solid var(--border); }
-h1 { margin: 0; font-size: 16px; font-weight: 600; color: var(--text-h); }
+h1 { margin: 0; text-align: center; font: 650 clamp(17px, 2vw, 22px)/1.35 var(--serif); color: var(--text-h); }
 .result-edit { justify-self: start; }.result-home { justify-self: end; }
 .result-page-header .el-button { margin: 0; padding: 8px 0; font-size: 12px; color: var(--text); }
 .result-page-header :deep(.el-button > span) { gap: 7px; }
 .result-page-scroll { flex: 1; min-height: 0; overflow: auto; scroll-padding-top: 24px; }
-@media (max-width: 560px) { .result-page-header { min-height: 56px; padding: 0 12px; gap: 8px; } h1 { font-size: 14px; } .result-page-header .el-button { font-size: 11px; } .result-page-header :deep(.el-button > span) { gap: 4px; } }
+@media (max-width: 560px) { .result-page-header { min-height: 56px; padding: 0 12px; gap: 8px; } h1 { font-size: 16px; } .result-page-header .el-button { font-size: 11px; } .result-page-header :deep(.el-button > span) { gap: 4px; } }
 </style>

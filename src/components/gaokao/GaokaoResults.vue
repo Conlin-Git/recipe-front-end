@@ -1,4 +1,13 @@
 <script setup lang="ts">
+import { ElAlert } from 'element-plus/es/components/alert/index'
+import { ElButton } from 'element-plus/es/components/button/index'
+import { ElCollapse, ElCollapseItem } from 'element-plus/es/components/collapse/index'
+import { ElEmpty } from 'element-plus/es/components/empty/index'
+import 'element-plus/es/components/alert/style/css'
+import 'element-plus/es/components/button/style/css'
+import 'element-plus/es/components/collapse/style/css'
+import 'element-plus/es/components/collapse-item/style/css'
+import 'element-plus/es/components/empty/style/css'
 import { computed, ref, watch } from 'vue'
 import { useFeatureResults } from '../../stores/featureResults'
 import type { GaokaoSchoolRecommendation } from '../../api/gaokao'

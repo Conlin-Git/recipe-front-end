@@ -1,6 +1,23 @@
 <script setup lang="ts">
+import ToolSheet from '../common/ToolSheet.vue'
+import { ElButton } from 'element-plus/es/components/button/index'
+import { ElForm, ElFormItem } from 'element-plus/es/components/form/index'
+import { ElInput } from 'element-plus/es/components/input/index'
+import { ElInputNumber } from 'element-plus/es/components/input-number/index'
+import { ElMessage } from 'element-plus/es/components/message/index'
+import { ElRadioButton, ElRadioGroup } from 'element-plus/es/components/radio/index'
+import { ElOption, ElSelect } from 'element-plus/es/components/select/index'
+import 'element-plus/es/components/button/style/css'
+import 'element-plus/es/components/form/style/css'
+import 'element-plus/es/components/form-item/style/css'
+import 'element-plus/es/components/input/style/css'
+import 'element-plus/es/components/input-number/style/css'
+import 'element-plus/es/components/message/style/css'
+import 'element-plus/es/components/option/style/css'
+import 'element-plus/es/components/radio-button/style/css'
+import 'element-plus/es/components/radio-group/style/css'
+import 'element-plus/es/components/select/style/css'
 import { computed, onMounted, onDeactivated, onBeforeUnmount, ref, watch } from 'vue'
-import { ElMessage } from 'element-plus'
 import { useFeatureResults } from '../../stores/featureResults'
 import {
   getGaokaoGuide,
@@ -142,7 +159,11 @@ async function submit() {
 
 <template>
   <main class="gaokao-guide">
-    <div class="guide-body">
+    <ToolSheet title="高考志愿参考" description="先填写成绩与地区，再按冲、稳、保三个档位比较院校。">
+      <template #sample>
+        <strong>{{ form.candidate_province || '待选省份' }}</strong>
+        <span>{{ metric === 'rank' ? '省内位次' : '高考分数' }} · {{ (metric === 'rank' ? form.rank : form.score)?.toLocaleString('zh-CN') ?? '待填写' }}</span>
+      </template>
       <!-- 独立填写页；成功后由父页面切换到结果页。 -->
       <section class="panel form-panel" aria-label="填写条件">
         <h2 class="panel-title">填写报考信息</h2>
@@ -188,6 +209,7 @@ async function submit() {
           <button type="button" class="more-toggle" :aria-expanded="showMore" @click="showMore = !showMore">
             {{ showMore ? '收起' : '更多条件' }}（批次、对比年份、关键词）<AppIcon :name="showMore ? 'minus' : 'plus'" :size="14" />
           </button>
+          <Transition name="form-options">
           <div v-show="showMore" class="field-row more-fields">
             <el-form-item label="批次">
               <el-select popper-class="app-popper" :popper-options="{ strategy: 'fixed' }" v-model="form.batch"><el-option v-for="item in availableBatches" :key="item" :label="item" :value="item" /></el-select>
@@ -200,6 +222,7 @@ async function submit() {
             </el-form-item>
           </div>
 
+          </Transition>
           <el-button type="primary" native-type="submit" size="large" class="submit-btn" :loading="loading" @click.prevent="submit">
             {{ loading ? '查询中…' : '看看能上哪些学校' }}
           </el-button>
@@ -210,7 +233,7 @@ async function submit() {
       <p class="foot-link">
         <button type="button" class="catalog-link" @click="emit('catalog')">只想查某所学校？<AppIcon name="search" :size="16" /> 按校名查询已收录院校</button>
       </p>
-    </div>
+    </ToolSheet>
   </main>
 </template>
 
