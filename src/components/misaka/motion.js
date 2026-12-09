@@ -150,6 +150,8 @@ function armBasis(node){
 }
 const sideBasis=armBasis(sideArm),frontBasis=armBasis(arm);
 const coin=new Image();coin.src=artwork.parts.coin[2];
+const preview=document.querySelector('.portrait-preview');
+Promise.allSettled(Array.from(rig.querySelectorAll('img'), image=>image.decode())).then(()=>preview.remove());
 const main=$('stage');
 function refresh(){
   pivot(arm,points.shoulder);pivot(thumb,[points.tip[0]+3,points.tip[1]+12]);

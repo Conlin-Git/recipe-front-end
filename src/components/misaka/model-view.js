@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 
@@ -12,8 +13,7 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)')
 document.body.classList.toggle('embedded',embedded)
 const flat = document.getElementById('flat')
 flat.href = './index.html' + (embedded ? '?embed' : '')
-const modelUrl = import.meta.env.BASE_URL + 'misaka/misaka-hunyuan.glb'
-document.getElementById('download').href = modelUrl
+const modelUrl = new URL('./misaka-hunyuan-web-v1.glb', location.href).href
 
 async function start(){
   const renderer = new THREE.WebGLRenderer({alpha:true,antialias:true,powerPreference:'low-power'})
@@ -39,7 +39,20 @@ async function start(){
   scene.add(new THREE.HemisphereLight(0xffffff,0xe4d5c8,2.15))
   const sun=new THREE.DirectionalLight(0xfff5e6,1.35)
   sun.position.set(-2,3,4);scene.add(sun)
-  const gltf=await new GLTFLoader().loadAsync(modelUrl)
+  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
+  async function fetchModel(cache) {
+    const response = await fetch(modelUrl, { cache })
+    if (!response.ok) throw new Error('模型请求失败 HTTP ' + response.status)
+    return response.arrayBuffer()
+  }
+  let bytes
+  try {
+    bytes = await fetchModel('default')
+  } catch (error) {
+    if (!navigator.onLine) throw error
+    bytes = await fetchModel('reload')
+  }
+  const gltf = await loader.parseAsync(bytes, new URL('.', modelUrl).href)
   const actor=gltf.scene
   // The small hand primitive travels well outside its bind-pose bounding sphere.
   actor.traverse(part=>{if(part.isSkinnedMesh)part.frustumCulled=false})

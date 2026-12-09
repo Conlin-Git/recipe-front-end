@@ -14,10 +14,10 @@ function buildPage() {
   const packed = {}
   const files = [...inputs]
   for (const [name, position] of Object.entries(parts)) {
-    const file = join(assets, 'layers', name + '.png')
+    const file = join(assets, 'layers', name + '.webp')
     files.push(file)
     const [x, y, width, height] = position
-    packed[name] = [x, y, 'data:image/png;base64,' + readFileSync(file).toString('base64'), width, height]
+    packed[name] = [x, y, 'data:image/webp;base64,' + readFileSync(file).toString('base64'), width, height]
   }
 
   const pageHtml = template
