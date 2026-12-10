@@ -197,6 +197,10 @@ async function start(){
     }
     surface.dataset.state=!shot?'idle':ms<120?'charge':ms<200?'flick':ms<700?'fire':'recover'
     renderer.render(scene,camera)
+    if (!status.hidden && surface.clientWidth && surface.clientHeight && !renderer.getContext().isContextLost()) {
+      surface.dataset.ready = 'true'
+      status.hidden = true
+    }
     if(aiming)shoulder.quaternion.copy(bakedArm)
     head.quaternion.copy(baseHead);chest.quaternion.copy(baseChest)
     raf=requestAnimationFrame(loop)
@@ -230,10 +234,10 @@ async function start(){
     observer.disconnect();intersection.disconnect();fx.remove();orbit.dispose();reflections.dispose();renderer.dispose()
   })
   window.addEventListener('pageshow',wake)
-  surface.dataset.ready='true';status.hidden=true;wake()
+  wake()
 }
 start().catch(error=>{
   console.error('立绘加载失败',error)
-  if(embedded)location.replace(flat.href)
-  else status.textContent='当前无法显示三维预览，可选择原画或下载 GLB。'
+  status.hidden = false
+  status.textContent = '3D 暂不可用，可切换原画'
 })

@@ -1,0 +1,6 @@
+.misaka-silhouette {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: url('./silhouette.svg') center / contain no-repeat;
+}

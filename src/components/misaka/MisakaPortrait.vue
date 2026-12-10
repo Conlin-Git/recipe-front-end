@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import { ref } from 'vue'
+import './silhouette.css'
 
 const loading = ref(true)
-const portraitUrl = import.meta.env.BASE_URL + 'misaka/index.html?embed'
+const portraitUrl = import.meta.env.BASE_URL + 'misaka/model.html?embed'
 </script>
 
 <template>
   <div class="portrait">
-    <img v-if="loading" class="preview" src="/misaka/portrait-preview.webp" alt="" width="240" height="488" fetchpriority="high" />
+    <span v-if="loading" class="misaka-silhouette preview" aria-hidden="true"></span>
     <iframe :src="portraitUrl" title="御坂美琴互动立绘，点击弹射代币" @load="loading = false" />
   </div>
 </template>
@@ -25,12 +26,7 @@ const portraitUrl = import.meta.env.BASE_URL + 'misaka/index.html?embed'
   aspect-ratio: 299 / 608;
 }
 .preview {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: calc(100% - 40px);
-  object-fit: contain;
-  pointer-events: none;
+  bottom: calc(36px + max(4px, env(safe-area-inset-bottom)));
 }
 iframe {
   position: absolute;

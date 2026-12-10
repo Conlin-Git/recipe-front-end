@@ -2,17 +2,16 @@
 <html lang="zh-CN"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>御坂美琴 · 3D 立绘</title>
-<link rel="preload" as="image" href="/misaka/portrait-preview.webp" fetchpriority="high">
+<link rel="stylesheet" href="/src/components/misaka/silhouette.css">
 <link rel="preload" as="fetch" href="/misaka/misaka-hunyuan-web-v3.glb" crossorigin>
 <link rel="stylesheet" href="/src/components/misaka/view-layout.css">
 <style>
 *{box-sizing:border-box}html,body{margin:0;height:100%;background:transparent;color:#514638;font:14px/1.45 system-ui,sans-serif}
 #surface{position:relative;min-height:0;touch-action:none;outline-offset:-3px}#surface canvas{display:block;width:100%;height:100%;pointer-events:none}
-.portrait-preview{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none}
-#surface[data-ready="true"] .portrait-preview{display:none}
-#status{position:absolute;left:50%;bottom:38px;transform:translateX(-50%);margin:0;pointer-events:none;white-space:nowrap}
+#surface[data-ready="true"] .misaka-silhouette{display:none}
+#status{position:absolute;left:50%;bottom:38px;transform:translateX(-50%);margin:0;pointer-events:none;max-width:100%;text-align:center}
 .embedded #download{display:none}
 </style></head><body>
-<main id="surface" tabindex="0" title="按住右键拖动旋转，左键点击发射" aria-label="御坂美琴三维立绘，按住右键拖动或用手指滑动旋转，点击或按回车发射"><img class="portrait-preview" src="/misaka/portrait-preview.webp" width="240" height="488" alt="" fetchpriority="high"></main>
+<main id="surface" tabindex="0" title="按住右键拖动旋转，左键点击发射" aria-label="御坂美琴三维立绘，按住右键拖动或用手指滑动旋转，点击或按回车发射"><span class="misaka-silhouette" aria-hidden="true"></span></main>
 <nav class="view-links" aria-label="立绘视图"><a id="flat" href="./index.html">原画</a><a id="download" href="./misaka-hunyuan.glb?v=3" download>下载 GLB</a></nav><p id="status" role="status">载入模型…</p>
 <script type="module" src="/src/components/misaka/model-view.js"></script></body></html>
