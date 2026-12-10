@@ -13,7 +13,7 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)')
 document.body.classList.toggle('embedded',embedded)
 const flat = document.getElementById('flat')
 flat.href = './index.html' + (embedded ? '?embed' : '')
-const modelUrl = new URL('./misaka-hunyuan-web-v2.glb', location.href).href
+const modelUrl = new URL('./misaka-hunyuan-web-v3.glb', location.href).href
 
 async function start(){
   const renderer = new THREE.WebGLRenderer({alpha:true,antialias:true,powerPreference:'low-power'})
