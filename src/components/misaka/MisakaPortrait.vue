@@ -2,7 +2,7 @@
 import { ref } from 'vue'
 
 const loading = ref(true)
-const portraitUrl = import.meta.env.BASE_URL + 'misaka/model.html?embed'
+const portraitUrl = import.meta.env.BASE_URL + 'misaka/index.html?embed'
 </script>
 
 <template>
