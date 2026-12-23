@@ -4,6 +4,15 @@ fceumm_libretro.js / fceumm_libretro.wasm
   RetroArch + FCEUmm（GPL），预编译自 https://github.com/arianrhodsandlot/retroarch-emscripten-build v1.22.2
   源码：https://github.com/libretro/RetroArch 、https://github.com/libretro/libretro-fceumm
 
+mgba_libretro.js / mgba_libretro.wasm
+  RetroArch（GPL-3.0）+ mGBA（MPL-2.0），预编译自同一仓库 v1.22.2
+  源码：https://github.com/libretro/mgba
+
+snes9x_libretro.js / snes9x_libretro.wasm
+  RetroArch（GPL-3.0）+ Snes9x，预编译自同一仓库 v1.22.2
+  Snes9x 许可只允许非商业使用与分发，本站若用于商业用途需移除这两个文件
+  源码：https://github.com/libretro/snes9x
+
 roms/thwaite.nes   Thwaite v0.04，作者 Damian Yerrick，GPL-3.0，源码 https://github.com/pinobatch/thwaite-nes
 roms/croom.nes     Concentration Room v0.02a，作者 Damian Yerrick，GPL-3.0，源码 https://github.com/pinobatch/croom-nes
 roms/rfk.nes       robotfindskitten v0.10，作者 Damian Yerrick，zlib 许可，源码 https://github.com/pinobatch/rfk-nes

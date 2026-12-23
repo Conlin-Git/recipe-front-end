@@ -55,7 +55,7 @@ abstract class BaseSession implements GameSession<any, any> {
   /** 让 AI 行动；大模型 AI 失败时退回本地规则 AI。 */
   protected async think(state: any, player: PlayerInfo) {
     const view = this.viewOf(state, player.seat)
-    if (this.module.remoteAi) {
+    if (this.module.remoteAi && (this.module.remoteOn?.(view) ?? true)) {
       try { return await this.module.remoteAi(view, player.seat) } catch { /* 模型不可用：走本地 AI */ }
     }
     return computeAi(this.kind, view, player.seat, player.difficulty)
@@ -113,7 +113,8 @@ export class LocalSession extends BaseSession {
   private schedule() {
     clearTimeout(this.timer)
     clearTimeout(this.deadlineTimer)
-    if (this.data.result || this.disposed) return
+    // 最后一步常常是 AI 走的：结束时也要收掉「思考中」
+    if (this.data.result || this.disposed) { this.data.thinking = null; return }
     const due = this.module.engine.deadline?.(this.full)
     if (due) this.deadlineTimer = setTimeout(() => this.apply(due.seat, due.action), Math.max(0, due.at - Date.now()))
     const active = this.module.engine.active(this.full)
@@ -126,7 +127,7 @@ export class LocalSession extends BaseSession {
       if (this.disposed || this.full !== snapshot) return
       const reason = this.apply(ai.seat, action)
       if (reason) console.error(`[ai] ${this.kind} 座位 ${ai.seat} 给出非法动作：${reason}`, action)
-    }, AI_DELAY)
+    }, this.module.aiDelay?.(snapshot) ?? AI_DELAY)
   }
   dispatch(action: unknown) {
     if (this.data.mySeat === null || this.data.result) return
@@ -189,8 +190,8 @@ export class OnlineSession extends BaseSession {
         this.publish(m.view.state, m.view.events ?? [])
       }),
       conn.on('reject', (m) => { if (m.cid === this.pendingCid) { this.data.busy = false; this.pendingCid = '' } this.onError(m.message) }),
-      // 聊天太快之类的提示与手头的动作无关，不能提前解锁
-      conn.on('error', (m) => { if (m.code !== 'too_fast') this.data.busy = false; if (!conn.status.fatal) this.onError(m.message) }),
+      // 聊天太快、互动对象刚离开之类的提示与手头的动作无关，不能提前解锁
+      conn.on('error', (m) => { if (m.code !== 'too_fast' && m.code !== 'bad_target') this.data.busy = false; if (!conn.status.fatal) this.onError(m.message) }),
       conn.on('host', (m) => this.takeOver(m as unknown as HostHandover)),
       conn.on('request', (m) => this.process(m as unknown as ActionRequest)),
     )
@@ -258,7 +259,9 @@ export class OnlineSession extends BaseSession {
   }
   /** 房主负责推进 AI 座位、托管座位与限时环节。 */
   private drive() {
-    if (!this.conn.isHost || !this.full || this.module.engine.result(this.full)) return
+    // 房主交给别人后，之前排好的 AI 行动要全部取消，否则会替别人的座位出手而被服务端拒绝
+    if (!this.conn.isHost) return this.clearTimers()
+    if (!this.full || this.module.engine.result(this.full)) return
     const active = this.module.engine.active(this.full)
     for (const player of this.data.players) {
       const automatic = player.kind === 'ai' || player.autopilot
@@ -270,10 +273,10 @@ export class OnlineSession extends BaseSession {
         if (this.full !== snapshot) { this.aiTimers.delete(player.seat); return this.drive() }
         const action = await this.think(snapshot, player)
         this.aiTimers.delete(player.seat)
-        // 思考期间局面已变（真人回归、其他人先动）：按最新局面重新安排
-        if (this.full !== snapshot) return this.drive()
+        // 思考期间局面已变（真人回归、其他人先动）或房主换了人：按最新情况重新安排
+        if (this.full !== snapshot || !this.conn.isHost) return this.drive()
         this.conn.send({ t: 'action', seat: player.seat, action })
-      }, AI_DELAY))
+      }, this.module.aiDelay?.(snapshot) ?? AI_DELAY))
     }
     clearTimeout(this.deadlineTimer)
     const due = this.module.engine.deadline?.(this.full)

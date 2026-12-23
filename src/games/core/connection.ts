@@ -14,7 +14,6 @@ export interface RoomInfo {
   host: string
   options: Record<string, unknown>
   round: number
-  seed: number
   hasPassword: boolean
   seats: PlayerInfo[]
   spectators: Array<{ id: string; name: string; avatar: string | null }>

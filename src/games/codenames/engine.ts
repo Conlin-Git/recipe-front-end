@@ -32,9 +32,11 @@ export interface CodenamesState {
   marks: number[][]
   winner: Team | null
   reason: string
+  /** AI 座位是否先问大模型；默认只用本地词库和联想规则 */
+  llm: boolean
 }
 export type CodenamesAction = { type: 'clue'; word: string; count: number } | { type: 'flip'; at: number } | { type: 'mark'; at: number } | { type: 'stop' }
-export interface CodenamesOptions { aiSpymaster: boolean }
+export interface CodenamesOptions { aiSpymaster: boolean; llm?: boolean }
 
 export const teamOf = (seat: Seat): Team => (seat % 2) as Team
 /** 该队还没翻开的张数。总数固定，不依赖身份分布，队员也能算 */
@@ -71,7 +73,7 @@ function beginTurn(s: CodenamesState, team: Team, rng: () => number, events: Gam
 }
 
 export const engine: GameEngine<CodenamesState, CodenamesAction, CodenamesOptions> = {
-  defaultOptions: { aiSpymaster: false },
+  defaultOptions: { aiSpymaster: false, llm: false },
   init(players, seed, options) {
     const rng = rngFrom(seed)
     const first: Team = rng() < 0.5 ? RED : BLUE
@@ -83,7 +85,7 @@ export const engine: GameEngine<CodenamesState, CodenamesAction, CodenamesOption
     const clerk = auto.includes(true) ? players.find((p) => p.kind === 'ai')?.seat ?? null : null
     const state: CodenamesState = {
       words: shuffle(rng, WORDS).slice(0, 25), key, open: Array<boolean>(25).fill(false), seats, auto, clerk, first, turn: first,
-      phase: 'clue', left: 0, history: [], marks: seats.map(() => []), winner: null, reason: '',
+      phase: 'clue', left: 0, history: [], marks: seats.map(() => []), winner: null, reason: '', llm: !!options.llm,
     }
     return beginTurn(state, first, rng, [])
   },

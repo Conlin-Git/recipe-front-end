@@ -111,8 +111,9 @@ async function show(e: GameEvent) {
         floats.value = [...floats.value, { id, seat, amount: sign * e.amount }]
         later(1300, () => { floats.value = floats.value.filter((f) => f.id !== id) })
       }
-      void flyTo(coin(e.from), coin(e.to), { duration: 520 })
-      later(110, () => { void flyTo(coin(e.from), coin(e.to), { duration: 520 }) })
+      const fly = () => { const to = coin(e.to); void flyTo(coin(e.from), to, { duration: 520, catcher: to?.closest('.chip-p, .bank') }) }
+      fly()
+      later(110, fly)
       return pause(300)
     }
     case 'own': play('stamp'); vibrate(10); return pause(150)

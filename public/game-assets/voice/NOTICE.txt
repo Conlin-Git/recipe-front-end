@@ -1,0 +1,12 @@
+本目录的语音全部由人工智能合成，不是真人录音，也没有模仿任何真实人物。
+
+内容    五套快捷语音（四川话、东北话、粤语、普通话、英语），每套 16 句，每套一条 webm（Opus）与一条 mp3（兜底）
+模型    FunAudioLLM/CosyVoice2-0.5B（Apache-2.0，https://github.com/FunAudioLLM/CosyVoice），使用平台自带的预置音色，没有克隆任何人的声音
+服务    硅基流动 SiliconFlow 语音合成接口（用户协议：https://docs.siliconflow.cn/cn/legals/terms-of-service）
+生成    2026-12-23，由 scripts/voice_studio 制作
+用途    个人非商业站点
+
+使用要求（来自平台用户协议 3.6.2 与 4.2）
+- 对外展示或分享时要说明是「AI 合成语音」，不能说成真人配音；界面上应有相应文字
+- 不得去除人工智能生成标识；本目录的文件已在元数据 AIGC 字段里写明
+- 协议授予的是个人使用或企业内部业务用途，改作商业用途前需要重新确认条款

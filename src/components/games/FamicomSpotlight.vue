@@ -1,5 +1,5 @@
 <script setup lang="ts">
-/** 大厅视觉焦点：小霸王 FC。扫描线开关与模拟器里的设置是同一个，在这里切了进去也生效。 */
+/** 大厅视觉焦点：小霸王全能掌机。扫描线开关与模拟器里的设置是同一个，在这里切了进去也生效。 */
 import { Play, Tv } from 'lucide-vue-next'
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
@@ -14,16 +14,16 @@ function flip() { crt.value = !crt.value; play('toggle', crt.value); try { local
 </script>
 
 <template>
-  <BentoCard to="/games/nes" cover="启动小霸王 FC" class="spotlight">
+  <BentoCard to="/games/nes" cover="启动小霸王全能掌机" class="spotlight">
     <div class="copy">
       <span class="tag pill rose">自制卡带 · WebAssembly 模拟器</span>
-      <h2>小霸王 FC 复古游戏机</h2>
-      <p>拖入自己的 .nes 卡带就能玩，三个档位随时存取。开个房间把链接发给朋友，对方不用卡带，点开就是 2P。</p>
-      <ul><li>支持手柄</li><li>即时存档</li><li>WebRTC 2P 免 ROM 联机</li></ul>
-      <div class="acts"><button type="button" class="start" data-on-card @click="router.push('/games/nes')"><Play :size="15" fill="currentColor" />启动红白机</button><UiButton data-on-card data-silent :aria-pressed="crt" @click="flip"><Tv :size="16" />{{ crt ? '关闭' : '打开' }}扫描线</UiButton></div>
+      <h2>小霸王全能掌机</h2>
+      <p>红白机、GBA、超级任天堂的卡带拖进来就能玩，自动换主机，三个档位随时存取。开个房间把链接发给朋友，对方不用卡带，点开就是 2P。</p>
+      <ul><li>FC / GBA / SFC</li><li>支持手柄</li><li>即时存档</li><li>WebRTC 2P 免 ROM 联机</li></ul>
+      <div class="acts"><button type="button" class="start" data-on-card @click="router.push('/games/nes')"><Play :size="15" fill="currentColor" />打开掌机</button><UiButton data-on-card data-silent :aria-pressed="crt" @click="flip"><Tv :size="16" />{{ crt ? '关闭' : '打开' }}扫描线</UiButton></div>
     </div>
     <div class="set" aria-hidden="true">
-      <div class="screen" :class="{ crt }"><small>FAMICOM · 60 FPS</small><strong>INSERT .NES CARTRIDGE</strong><div><i>WASD</i><i>J / K</i><i>SAVE STATE</i></div></div>
+      <div class="screen" :class="{ crt }"><small>FC · GBA · SFC</small><strong>INSERT CARTRIDGE</strong><div><i>WASD</i><i>J / K</i><i>SAVE STATE</i></div></div>
       <div class="base"><span>SUBOR · FC</span><span class="power"><i />POWER</span></div>
     </div>
   </BentoCard>

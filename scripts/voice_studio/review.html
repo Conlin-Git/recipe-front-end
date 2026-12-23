@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>语音试听与挑选</title>
+<style>
+  :root { color-scheme: light dark; --bg: light-dark(#f6f7f9, #0e131c); --card: light-dark(#fff, #171e2a); --line: light-dark(#e3e7ee, #2a3344); --sub: light-dark(#5d6879, #94a1b5); --on: light-dark(#0b7a5b, #4fd1a5); --warn: light-dark(#a4530a, #f0a35c); }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); font: 15px/1.6 system-ui, "PingFang SC", sans-serif; }
+  header { position: sticky; top: 0; z-index: 1; background: var(--bg); border-bottom: 1px solid var(--line); padding: 14px 24px; display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; }
+  h1 { font-size: 17px; margin: 0 8px 0 0; }
+  main { max-width: 980px; margin: 0 auto; padding: 20px 24px 80px; }
+  button { font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 5px 14px; cursor: pointer; }
+  button:focus-visible, input:focus-visible { outline: 2px solid var(--on); outline-offset: 2px; }
+  button[aria-pressed=true] { border-color: var(--on); color: var(--on); font-weight: 600; }
+  .main { background: var(--on); color: var(--bg); border-color: transparent; font-weight: 600; margin-left: auto; }
+  p { margin: 0 0 8px; } .sub { color: var(--sub); font-size: 13px; } .warn { color: var(--warn); font-size: 13px; }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px 20px; margin-bottom: 16px; }
+  h2 { font-size: 16px; margin: 0 0 4px; } h2 small { color: var(--sub); font-weight: 400; margin-right: 10px; }
+  .take { display: grid; grid-template-columns: 76px 92px 60px 60px 1fr; gap: 12px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); }
+  .take label { cursor: pointer; } .num { font-variant-numeric: tabular-nums; }
+  .take.picked { color: var(--on); } .take.picked .sub { color: inherit; }
+  @media (max-width: 640px) { .take { grid-template-columns: 70px 90px 50px 50px; } .take > :last-child { grid-column: 1 / -1; } }
+  dialog { border: 1px solid var(--line); border-radius: 12px; max-width: 560px; padding: 20px 24px; } code { background: var(--bg); padding: 6px 10px; border-radius: 6px; display: block; margin: 8px 0 14px; user-select: all; overflow-x: auto; }
+</style>
+</head>
+<body>
+<header>
+  <h1>语音试听与挑选</h1>
+  <span id="tabs" style="display:flex;flex-wrap:wrap;gap:8px"></span>
+  <label class="sub"><input type="checkbox" id="only"> 只看建议重点听的</label>
+  <button class="main" id="export">导出选择</button>
+</header>
+<main>
+  <p class="sub">默认勾选的是程序按「字念全没有、时长、音高起伏」打分选出来的，它听不出好不好笑、像不像本地人，请以耳朵为准。听到的就是上线后的效果。只有点「试听」才会出声。</p>
+  <div id="list"></div>
+</main>
+<dialog id="done"><p><b>已下载 voice-selection.json</b></p><p>在前端仓库目录里运行，就会按你的选择重新打包：</p><code>uv run scripts/voice_studio/pack_sprites.py ~/Downloads/voice-selection.json</code><button onclick="this.closest('dialog').close()">知道了</button></dialog>
+<script src="takes/report.js"></script>
+<script>
+const NAMES = { sichuan: '四川话', dongbei: '东北话', cantonese: '粤语', mandarin: '普通话', english: '英语' }
+const KEY = 'voice-studio-picks'
+const $ = (id) => document.getElementById(id)
+const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n }
+const report = window.REPORT
+if (!report) $('list').textContent = '还没有候选数据，请先运行 generate_takes.py 和 score_takes.py。'
+else {
+  // 之前选过但候选已被删掉的，退回自动选择
+  let saved = {}
+  try { saved = JSON.parse(localStorage.getItem(KEY)) ?? {} } catch {}
+  const picks = {}
+  for (const l of report.lines) {
+    const key = `${l.pack}/${l.id}`
+    picks[key] = [saved[key], report.chosen[key]].find((n) => l.takes.some((t) => t.take === n)) ?? l.pick
+  }
+  const audio = new Audio()
+  audio.preload = 'none'
+  let playing = null
+  const stop = () => { audio.pause(); if (playing) playing.textContent = '▶ 试听'; playing = null }
+  audio.onended = stop
+  let pack = Object.keys(NAMES)[0]
+
+  function render() {
+    stop()
+    $('tabs').replaceChildren(...Object.entries(NAMES).map(([id, name]) => {
+      const b = el('button', { textContent: name, onclick: () => { pack = id; render(); scrollTo(0, 0) } })
+      b.setAttribute('aria-pressed', id === pack)
+      return b
+    }))
+    const lines = report.lines.filter((l) => l.pack === pack && (!$('only').checked || l.hint.length))
+    const total = report.lines.filter((l) => l.pack === pack).reduce((sum, l) => sum + l.takes.find((t) => t.take === picks[`${l.pack}/${l.id}`]).sec, 0)
+    $('list').replaceChildren(el('p', { className: 'sub', textContent: `这套共 16 句，当前选择合计 ${total.toFixed(1)} 秒（越短体积越小，40 秒左右最合适）` }), ...lines.map((l) => {
+      const key = `${l.pack}/${l.id}`
+      const box = el('section', {}, el('h2', {}, el('small', { textContent: l.id }), l.text))
+      if (l.hint.length) box.append(el('p', { className: 'warn', textContent: `重点听：${l.hint.join('；')}` }))
+      box.append(el('p', { className: 'sub', textContent: `表演指令：${l.act}` }))
+      for (const t of l.takes) {
+        const radio = el('input', { type: 'radio', name: key, checked: picks[key] === t.take, onchange: () => { picks[key] = t.take; localStorage.setItem(KEY, JSON.stringify(picks)); const y = scrollY; render(); scrollTo(0, y) } })
+        const play = el('button', { textContent: '▶ 试听', onclick: () => {
+          const same = playing === play
+          stop()
+          if (same) return
+          audio.src = `takes/ready/${t.file}`
+          playing = play; play.textContent = '■ 停止'
+          audio.play().catch(() => { play.textContent = '放不出来'; playing = null })
+        } })
+        const notes = [`转写：${t.heard}`]
+        if (t.issues.length) notes.push(`问题：${t.issues.join('、')}`)
+        if (l.pick === t.take) notes.push('程序默认')
+        box.append(el('div', { className: `take${picks[key] === t.take ? ' picked' : ''}` },
+          el('label', {}, radio, ` 第 ${t.take} 版`), play,
+          el('span', { className: 'num', textContent: `${t.sec.toFixed(1)} 秒` }),
+          el('span', { className: 'num', textContent: `${Math.round(t.score)} 分` }),
+          el('span', { className: 'sub', textContent: notes.join('　') })))
+      }
+      return box
+    }))
+  }
+  $('only').onchange = render
+  $('export').onclick = () => {
+    const url = URL.createObjectURL(new Blob([JSON.stringify({ picks }, null, 1)], { type: 'application/json' }))
+    el('a', { href: url, download: 'voice-selection.json' }).click()
+    setTimeout(() => URL.revokeObjectURL(url), 5000)
+    $('done').showModal()
+  }
+  render()
+}
+</script>
+</body>
+</html>

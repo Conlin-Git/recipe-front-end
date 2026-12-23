@@ -19,6 +19,21 @@ watch(soundOn, (on) => {
 let ctx: AudioContext | null = null
 let master: GainNode | null = null
 let noiseBuffer: AudioBuffer | null = null
+/** 当前这一声往哪儿出：平时是 master，playAt 期间换成带左右声像的节点 */
+let output: AudioNode | null = null
+
+const LEVEL = 0.5, DUCKED = 0.18, RELEASE_MS = 350
+const talking = new Set<string>()
+let release: ReturnType<typeof setTimeout> | undefined
+/** 有人说话或在放语音包时把音效压低，全部说完 0.35 秒后再抬回来。key 区分来源，互不打架 */
+export function duck(key: string, on: boolean) {
+  const before = talking.size
+  if (on) talking.add(key); else talking.delete(key)
+  if (!!before === !!talking.size) return
+  clearTimeout(release)
+  const apply = () => { if (ctx && master) master.gain.setTargetAtTime(talking.size ? DUCKED : LEVEL, ctx.currentTime, 0.06) }
+  if (talking.size) apply(); else release = setTimeout(apply, RELEASE_MS)
+}
 
 /** 供节拍器、白噪音等需要直接编排节点的模块使用；必须在用户手势里首次调用。 */
 export function audioContext(): AudioContext {
@@ -26,7 +41,7 @@ export function audioContext(): AudioContext {
     ctx = new AudioContext({ latencyHint: 'interactive' })
     const limiter = ctx.createDynamicsCompressor()
     master = ctx.createGain()
-    master.gain.value = 0.5
+    master.gain.value = talking.size ? DUCKED : LEVEL
     master.connect(limiter).connect(ctx.destination)
   }
   if (ctx.state !== 'running') void ctx.resume()
@@ -69,7 +84,7 @@ function tone(freq: number, { type = 'sine', to, at = 0, dur = 0.12, gain = 0.2,
   env.gain.setValueAtTime(0, t)
   env.gain.linearRampToValueAtTime(gain, t + attack)
   env.gain.exponentialRampToValueAtTime(0.0001, t + dur)
-  osc.connect(env).connect(master)
+  osc.connect(env).connect(output ?? master)
   osc.start(t)
   osc.stop(t + dur + 0.02)
 }
@@ -88,7 +103,7 @@ function hit(freq: number, { type = 'bandpass', q = 1, at = 0, dur = 0.05, gain 
   if (to) filter.frequency.exponentialRampToValueAtTime(to, t + dur)
   env.gain.setValueAtTime(gain, t)
   env.gain.exponentialRampToValueAtTime(0.0001, t + dur)
-  source.connect(filter).connect(env).connect(master)
+  source.connect(filter).connect(env).connect(output ?? master)
   source.start(t, Math.random() * 0.5)
   source.stop(t + dur + 0.02)
 }
@@ -116,6 +131,16 @@ const sounds = {
   lose: () => [392, 349.2, 293.7].forEach((f, i) => tone(f, { type: 'triangle', at: i * 0.16, dur: 0.34, gain: 0.14 })),
   error: () => { tone(190, { type: 'square', dur: 0.08, gain: 0.05 }); tone(150, { type: 'square', at: 0.09, dur: 0.12, gain: 0.05 }) },
   alarm: () => { for (let i = 0; i < 3; i++) tone(180, { type: 'sawtooth', to: 90, at: i * 0.22, dur: 0.2, gain: 0.16 }) },
+  // ---- 互动道具命中：i 是连击数，越连音越高 ----
+  splat: (i = 0) => { hit(700 + i * 90, { type: 'lowpass', dur: 0.22, gain: 0.5, q: 2, to: 180 }); hit(2400 + i * 200, { at: 0.02, dur: 0.12, gain: 0.16, to: 600 }); tone(170 + i * 24, { to: 70, dur: 0.14, gain: 0.26 }) },
+  crack: (i = 0) => { for (let k = 0; k < 4; k++) hit(3600 + i * 220 + k * 500, { at: k * 0.018, dur: 0.02, gain: 0.3, q: 5 }); hit(620, { type: 'lowpass', at: 0.07, dur: 0.18, gain: 0.32, to: 200 }) },
+  slap: (i = 0) => { hit(1500 + i * 130, { dur: 0.05, gain: 0.55, q: 0.7 }); tone(230 + i * 26, { type: 'triangle', to: 120, dur: 0.1, gain: 0.3 }) },
+  frost: (i = 0) => { hit(5200, { type: 'highpass', dur: 0.16, gain: 0.16 }); hit(900 + i * 80, { type: 'lowpass', dur: 0.12, gain: 0.34, to: 300 }); tone(1900 + i * 120, { at: 0.05, dur: 0.2, gain: 0.05 }) },
+  zap: (i = 0) => { for (let k = 0; k < 5; k++) tone(900 + Math.random() * 1600 + i * 80, { type: 'sawtooth', to: 90, at: k * 0.05, dur: 0.05, gain: 0.09 }); hit(300, { type: 'lowpass', at: 0.12, dur: 0.5, gain: 0.4, to: 60 }) },
+  sparkle: (i = 0) => [0, 2, 4, 7].forEach((n, k) => tone(PENTATONIC[Math.min(n + i, PENTATONIC.length - 1)]! * 1.5, { at: k * 0.055, dur: 0.3, gain: 0.07 })),
+  clink: (i = 0) => { for (const f of [2350, 3520, 5270]) tone(f + i * 90, { dur: 0.5, gain: 0.07 }); hit(4200, { dur: 0.02, gain: 0.2 }); hit(6500, { type: 'highpass', at: 0.1, dur: 0.5, gain: 0.04 }) },
+  blast: (i = 0) => { hit(1400, { dur: 0.12, gain: 0.2, to: 4200 }); tone(110, { to: 40, at: 0.1, dur: 0.4, gain: 0.5 }); hit(900, { type: 'lowpass', at: 0.1, dur: 0.5, gain: 0.5, to: 90 }); for (let k = 0; k < 6; k++) hit(3200 + i * 150 + Math.random() * 2400, { at: 0.24 + k * 0.05, dur: 0.03, gain: 0.12, q: 5 }) },
+  whoosh: () => hit(700, { dur: 0.3, gain: 0.07, q: 0.8, to: 2600 }),
   notify: () => { tone(784, { dur: 0.14, gain: 0.1 }); tone(1175, { at: 0.09, dur: 0.22, gain: 0.1 }) },
 }
 
@@ -124,6 +149,19 @@ export type SoundName = keyof typeof sounds
 export function play<N extends SoundName>(name: N, ...args: Parameters<(typeof sounds)[N]>) {
   if (!soundOn.value || !ctx || ctx.state !== 'running') return
   ;(sounds[name] as (...a: unknown[]) => void)(...args)
+}
+
+/** 从屏幕上的某个位置发声：pan 为 -1（最左）到 1（最右） */
+export function playAt<N extends SoundName>(pan: number, name: N, ...args: Parameters<(typeof sounds)[N]>) {
+  if (!soundOn.value || !ctx || !master || ctx.state !== 'running') return
+  // 老版本 Safari 没有 StereoPannerNode，退回正中
+  if (!ctx.createStereoPanner) return play(name, ...args)
+  const node = ctx.createStereoPanner()
+  node.pan.value = Math.min(1, Math.max(-1, pan)) * 0.8
+  node.connect(master)
+  output = node
+  try { play(name, ...args) } finally { output = null }
+  setTimeout(() => node.disconnect(), 3000)
 }
 
 /** 蓄力音：音高随进度上升，返回停止函数。 */

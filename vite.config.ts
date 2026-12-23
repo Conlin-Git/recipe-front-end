@@ -39,7 +39,11 @@ export default defineConfig({
       },
     }),
   ],
-  build: { chunkSizeWarningLimit: 900 },
+  build: {
+    chunkSizeWarningLimit: 900,
+    // 图表库单独成块。不指定的话，打包器会把自己的公共小函数塞进这一块，结果进任何房间都要顺带下载整个图表库
+    rolldownOptions: { output: { codeSplitting: { groups: [{ name: 'echarts', test: /node_modules[\\/](echarts|zrender|tslib)[\\/]/ }] } } },
+  },
   worker: { format: 'es' },
   server: {
     proxy: {

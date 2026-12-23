@@ -7,6 +7,7 @@ import { getAchievements, getStats, type Achievement } from '../../api/rooms'
 import { getMe, updateMe, uploadAvatar } from '../../api/user'
 import BaseDialog from '../../components/common/BaseDialog.vue'
 import UserAvatar from '../../components/common/UserAvatar.vue'
+import FriendBoard from '../../components/games/FriendBoard.vue'
 import EmptyState from '../../components/ui/EmptyState.vue'
 import UiButton from '../../components/ui/UiButton.vue'
 import { toast } from '../../composables/useToast'
@@ -95,7 +96,9 @@ const when = (iso: string) => new Date(iso).toLocaleDateString('zh-CN', { year: 
       <li v-for="n in ready ? 0 : 8" :key="`s${n}`" class="skeleton wait" />
     </ul>
 
-    <h2>战绩</h2>
+    <FriendBoard />
+
+    <h2>我的战绩</h2>
     <ul v-if="rows.length" class="card stats"><li v-for="r in rows" :key="r.game + r.mode"><b>{{ r.name }}</b><span v-if="r.mode === 'online'" class="bar"><i :style="{ transform: `scaleX(${r.plays ? r.wins / r.plays : 0})` }" /></span><span class="text num">{{ r.text }}</span></li></ul>
     <EmptyState v-else-if="ready" :icon="Gamepad2" title="还没有战绩" description="去大厅开一局，成绩会记在这里。"><UiButton variant="primary" @click="router.push('/games')">去游戏大厅</UiButton></EmptyState>
 

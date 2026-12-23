@@ -3,12 +3,14 @@ import { Eye, EyeOff, SendHorizontal } from 'lucide-vue-next'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { getUndercoverWords } from '../../api/party'
 import UserAvatar from '../../components/common/UserAvatar.vue'
+import { vAnchor } from '../social/anchor'
 import UiButton from '../../components/ui/UiButton.vue'
 import { useNow } from '../../composables/useCountdown'
 import { play, vibrate } from '../../design-system/sound'
 import type { RoomConnection } from '../core/connection'
 import type { GameSession } from '../core/types'
 import { candidates, ROLE_NAME, speaker, type UndercoverAction, type UndercoverState } from './engine'
+import { pickPair } from './words'
 
 const props = defineProps<{ session: GameSession<UndercoverState, UndercoverAction>; conn: RoomConnection | null }>()
 const s = computed(() => props.session.state)
@@ -24,7 +26,7 @@ const canVote = computed(() => s.value.phase === 'vote' && me.value !== null && 
 const lastSay = (seat: number) => s.value.says.filter((x) => x.seat === seat).at(-1)
 const roundSays = (seat: number) => s.value.says.filter((x) => x.seat === seat)
 
-// 由房主的浏览器向 AI 主持要词；房主没入座或掉线时换成第一个在线的玩家。失败或超时引擎会用内置词
+// 由房主的浏览器从内置词库抽词；房主没入座或掉线时换成第一个在线的玩家，都不在时到点由引擎抽
 const USED = 'afu_undercover_used'
 const dealer = computed(() => {
   const online = props.session.players.filter((p) => p.kind === 'human' && p.connected && !p.autopilot)
@@ -36,13 +38,15 @@ async function deal() {
   dealing = true
   let used: string[] = []
   try { used = JSON.parse(localStorage.getItem(USED) ?? '[]') } catch { /* 首次使用 */ }
-  try {
-    const { civilian, undercover } = await getUndercoverWords(s.value.options.theme, used)
-    if (s.value.phase === 'deal') props.session.dispatch({ type: 'words', civilian, undercover })
-    try { localStorage.setItem(USED, JSON.stringify([...used, civilian, undercover].slice(-60))) } catch { /* 不影响本局 */ }
-  } catch { if (s.value.phase === 'deal') props.session.dispatch({ type: 'words', ...FALLBACK[Math.floor(Math.random() * FALLBACK.length)]! }) } finally { dealing = false }
+  const { theme, llm } = s.value.options
+  let [civilian, undercover] = pickPair(Math.random, theme, used)
+  // 房规里打开了「AI 现编词语」才去问大模型，失败就用上面这对
+  if (llm) try { ({ civilian, undercover } = await getUndercoverWords(theme, used)) } catch { /* 用内置词库 */ }
+  dealing = false
+  if (s.value.phase !== 'deal') return
+  props.session.dispatch({ type: 'words', civilian, undercover })
+  try { localStorage.setItem(USED, JSON.stringify([...used, civilian, undercover].slice(-60))) } catch { /* 不影响本局 */ }
 }
-const FALLBACK = [{ civilian: '汤圆', undercover: '元宵' }, { civilian: '酱油', undercover: '醋' }, { civilian: '沙发', undercover: '懒人椅' }, { civilian: '蝴蝶', undercover: '蜻蜓' }, { civilian: '机场', undercover: '火车站' }]
 onMounted(deal)
 watch(dealer, () => { void deal() })
 watch(() => s.value.phase, (phase) => { choice.value = null; if (phase === 'vote') play('alarm') })
@@ -70,7 +74,7 @@ props.session.onEvents((events) => {
 function say() { const value = text.value.trim(); if (!value) return; props.session.dispatch({ type: 'say', text: value }); text.value = '' }
 const hint = computed(() => {
   const x = s.value
-  if (x.phase === 'deal') return 'AI 主持正在出词'
+  if (x.phase === 'deal') return x.options.llm ? 'AI 正在现编词语' : '正在发词'
   if (x.phase === 'describe') return talking.value === me.value ? '轮到你了，用一句话描述你的词' : `${nameOf(talking.value)}正在描述`
   if (x.phase === 'vote') return x.tie ? `${x.tie.map(nameOf).join('、')}平票，再投一次` : canVote.value ? '谁最可疑？选一个人投票' : '等其他人投票'
   if (x.phase === 'reveal') return x.out ? `${nameOf(x.out.seat)}出局，身份是${ROLE_NAME[x.out.role]}` : '又平票了，这一轮没有人出局'
@@ -88,7 +92,7 @@ const hint = computed(() => {
           type="button" :disabled="!canVote || i === me || !candidates(s).includes(i)" :aria-pressed="choice === i"
           :class="{ dead: !s.alive[i], talking: talking === i, picked: choice === i, votable: canVote && i !== me && candidates(s).includes(i) }" @click="choice = i; play('tick')"
         >
-          <span class="who"><UserAvatar role="user" :avatar-url="p.avatar" :size="34" /><b>{{ p.name }}<small v-if="i === me">你</small></b>
+          <span class="who"><UserAvatar v-anchor.main="p.id" role="user" :avatar-url="p.avatar" :size="34" /><b>{{ p.name }}<small v-if="i === me">你</small></b>
             <em v-if="s.roles[i]" :class="s.roles[i]!">{{ ROLE_NAME[s.roles[i]!] }}</em>
             <i v-else-if="s.phase === 'vote' && s.votes[i] !== null" class="voted">已投</i></span>
           <span v-for="x in roundSays(i).slice(0, -1)" :key="x.round" class="old">{{ x.text }}</span>

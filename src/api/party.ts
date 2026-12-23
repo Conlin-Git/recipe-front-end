@@ -14,10 +14,10 @@ function call<T>(path: string, body?: object, init: RequestInit = {}) {
   const guest = guestToken()
   return request<T>(`/party${path}`, { ...init, ...(body ? { method: 'POST', body: JSON.stringify(body) } : {}), ...(guest ? { headers: { Authorization: `Bearer ${guest}` } } : {}) })
 }
-/** 行动代号的大模型队长与队员。既没登录也没有房间凭证（如未登录单机）时必然 401，直接抛错交给本地 AI。 */
+/** 行动代号的大模型队长与队员，最多等 4 秒。既没登录也没有房间凭证（如未登录单机）时必然 401，直接抛错交给本地 AI。 */
 function codenames<T>(path: string, body: object) {
   if (!useAuthStore().isLoggedIn && !guestToken()) throw new Error('未登录')
-  return call<T>(`/codenames/${path}`, body, { signal: AbortSignal.timeout(20_000) })
+  return call<T>(`/codenames/${path}`, body, { signal: AbortSignal.timeout(4_000) })
 }
 export const askClue = (body: { mine: string[]; theirs: string[]; neutral: string[]; assassin?: string; used: string[] }) => codenames<{ clue: string; count: number }>('clue', body)
 export const askGuess = (body: { clue: string; count: number; words: string[] }) => codenames<{ guesses: string[] }>('guess', body)

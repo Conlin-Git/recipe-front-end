@@ -61,7 +61,7 @@ onBeforeUnmount(() => opener?.focus?.({ preventScroll: true }))
 </template>
 
 <style scoped>
-.overlay { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 20px; background: var(--scrim); backdrop-filter: blur(3px); }
+.overlay { position: fixed; inset: 0; z-index: 100; display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; padding: 20px; background: var(--scrim); backdrop-filter: blur(3px); }
 .dialog { width: 100%; max-width: 420px; max-height: min(86dvh, 820px); display: flex; flex-direction: column; border: 1px solid var(--border-strong); border-radius: 16px; background: var(--surface); box-shadow: var(--shadow-3); outline: none; }
 .wide { max-width: 720px; }
 header { display: flex; align-items: center; gap: 12px; padding: 22px 18px 10px 28px; }

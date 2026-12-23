@@ -22,3 +22,10 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# 语音工作室的候选录音（可重新生成，体积大）
+scripts/voice_studio/takes/
+scripts/voice_studio/__pycache__/
+
+# 单测运行时的输出
+.vitest/

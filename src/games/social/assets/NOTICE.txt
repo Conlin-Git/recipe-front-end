@@ -1,0 +1,7 @@
+props/*.webp
+  Microsoft Fluent Emoji（3D），MIT License，Copyright (c) Microsoft Corporation
+  https://github.com/microsoft/fluentui-emoji ，已缩小并转为 WebP
+
+emotes/*.json
+  Noto Emoji Animation，Copyright Google，CC BY 4.0（https://creativecommons.org/licenses/by/4.0/）
+  https://googlefonts.github.io/noto-emoji-animation/ ，已去掉图层名称并精简数字精度，画面未改动

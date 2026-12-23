@@ -1,0 +1,132 @@
+# 五套语音 × 16 句。text 是界面气泡里显示的文字，也是转写比对的标准答案；
+# say 是实际念的内容（带 [laughter] 等表演标记，或把生僻方言字换成模型认识的写法），省略时念 text。
+# 表演指令 = 每套的 act 填入这一句的情绪 mood；个别句子单独写了 act，因为长指令会被模型当台词念出来。
+# 改了 text 要同步改 src/games/social/phrases.ts（单测会核对）。
+moods:
+  hurry: { zh: 语气非常急切又带点搞笑调侃，语速偏快，像打麻将催牌一样。, en: "impatient and teasing, talking fast" }
+  praise: { zh: 语气夸张兴奋，带着笑意，真心佩服地叫好。, en: "amazed and thrilled, cheering loudly" }
+  pity: { zh: 语气委屈又夸张，像撒娇诉苦一样。, en: "whiny and dramatic, begging for mercy" }
+  laugh: { zh: 边笑边说，笑得停不下来。, en: "laughing uncontrollably while talking" }
+  oops: { zh: 语气慌张懊恼，又有点好笑。, en: "panicked and embarrassed but funny" }
+  suspect: { zh: 语气半信半疑，像在审问嫌疑人一样。, en: "suspicious, like a detective cornering a suspect" }
+  luck: { zh: 语气震惊又羡慕，夸张地感叹。, en: "shocked and jealous, exaggerated disbelief" }
+  again: { zh: 语气很不服气，大嗓门，赌气一样。, en: "stubborn and fired up, refusing to lose" }
+  hello: { zh: 语气热情爽朗，大声招呼大家。, en: "warm and loud, like walking into a party" }
+  wait: { zh: 语气着急，像在求大家宽限一下。, en: "flustered, begging for a little more time" }
+  modest: { zh: 语气得意，又假装谦虚。, en: "smug while pretending to be humble" }
+  giveup: { zh: 语气无奈又服气，带着笑意。, en: "giving up with a laugh" }
+  cheer: { zh: 语气激昂，大声鼓劲。, en: "pumped up, hyping up the team" }
+  thanks: { zh: 语气热情爽快，充满感激。, en: "sweet and heartfelt, very happy" }
+  tease: { zh: 语气调皮，拖腔拖调地逗人。, en: "playful and cheeky, teasing a friend" }
+  combo: { zh: 语气哭笑不得，一边躲一边求饶。, en: "laughing and begging for mercy while dodging" }
+
+packs:
+  sichuan:
+    voice: david
+    lang: zh
+    act: '请用四川话表达，{mood}'
+    lines:
+      hurry: { text: 搞快点撒！花儿都等谢咯！ }
+      praise: { text: 巴适得板！你这手简直秀翻天咯！ }
+      pity: { text: 哎呀，莫老是针对我嘛，留条活路撒！ }
+      laugh: { text: 哈哈哈哈，笑得我肚皮都痛咯！, say: '[laughter]哈哈哈哈，笑得我肚皮都痛咯！' }
+      oops: { text: 遭了遭了，手滑点错咯！ }
+      suspect: { text: 不对头哦，你娃肯定有名堂！ }
+      luck: { text: 我的天，你这手气也太霸道了嘛！ }
+      again: { text: 不得行不得行，再来一盘！ }
+      hello: { text: 来咯来咯，都坐好没得？ }
+      wait: { text: 等哈儿嘛，让我想一哈！ }
+      modest: { text: 承让承让，今天手气硬是巴适！ }
+      giveup: { text: 要得要得，算你凶，我服咯！ }
+      cheer: { text: 雄起！雄起！莫虚他！ }
+      thanks: { text: 谢咯哈，硬是够意思！ }
+      tease: { text: 就这点儿本事嗦？再练哈儿嘛！ }
+      combo: { text: 哎呀莫砸了嘛，脸都花咯！ }
+
+  dongbei:
+    voice: bella
+    lang: zh
+    act: '请用东北话表达，{mood}'
+    lines:
+      hurry: { text: 磨叽啥呢老铁，黄花菜都凉透了！ }
+      praise: { text: 哎呀妈呀，你这手整得老带劲了！ }
+      pity: { text: 别可我一个人薅啊，给我留条活路呗！ }
+      laugh: { text: 哈哈哈哈，哎呀妈呀，笑得我肚子疼！, say: '[laughter]哎呀妈呀，笑得我肚子疼！', act: 请用东北话表达，语气特别开心，带着笑意。 }
+      oops: { text: 哎呦喂，整岔劈了，手一哆嗦点错了！ }
+      suspect: { text: 不对劲儿，你搁这儿跟我演呢吧？ }
+      luck: { text: 你这啥手气啊，老天爷追着喂饭呢？ }
+      again: { text: 不行不行，这把不算，再整一把！ }
+      hello: { text: 来啦老铁们，瓜子都备好了没？ }
+      wait: { text: 别催别催，容我寻思寻思！ }
+      modest: { text: 承让承让，我就是瞎整的！ }
+      giveup: { text: 拉倒吧，整不过你，我服了！ }
+      cheer: { text: 都给我支棱起来！咱必须赢！ }
+      thanks: { text: 谢了啊老铁，真够意思！ }
+      tease: { text: 就这啊？我还没使劲儿呢！ }
+      combo: { text: 别砸了别砸了，都成西红柿炒鸡蛋了！ }
+
+  cantonese:
+    voice: diana
+    lang: yue
+    act: '请用广东话表达，{mood}'
+    lines:
+      hurry: { text: 快啲啦大佬，等到颈都长晒喇！ }
+      praise: { text: 好嘢！呢手真系靓到冇朋友！ }
+      pity: { text: 唔好成日针对我啦，畀条生路行下啦！ }
+      laugh: { text: 哈哈哈哈，笑到我肚都痛埋！, say: '[laughter]哈哈哈哈，笑到我肚都痛埋！' }
+      oops: { text: 哎呀哎呀，手震撳错咗添！ }
+      suspect: { text: 喂，你肯定有古怪，唔好再演戏喇！ }
+      luck: { text: 哗，你今日手气好到离晒谱喎！ }
+      again: { text: 唔得唔得，再嚟一铺！ }
+      hello: { text: 喂，各位靓仔靓女，开台喇！ }
+      wait: { text: 等阵先，畀我谂一谂！ }
+      modest: { text: 承让承让，好彩啫！ }
+      giveup: { text: 好喇好喇，我认输，你犀利！ }
+      cheer: { text: 加油呀！顶硬上！ }
+      thanks: { text: 多谢晒，够义气！ }
+      tease: { text: 就咁多咋？我仲未出力㗎！, say: 就咁多咋？我仲未出力架！ }
+      combo: { text: 唔好再掟喇，成面都系番茄呀！ }
+
+  mandarin:
+    voice: charles
+    lang: zh
+    act: '请像综艺节目现场起哄一样表达，重音突出，{mood}'
+    lines:
+      hurry: { text: 快点出牌呀！再不出我就要睡着啦！ }
+      praise: { text: 漂亮！这一手简直是教科书级别！, act: 你能用惊喜兴奋的情感说吗？ }
+      pity: { text: 怎么又是我！放过我这个小可怜吧！, act: 你能用委屈撒娇的情感说吗？ }
+      laugh: { text: 哈哈哈哈，不行了，笑得我肚子疼！, say: '[laughter]哈哈哈哈，不行了，笑得我肚子疼！' }
+      oops: { text: 完了完了，手滑了，这步能不能不算？ }
+      suspect: { text: 等等！你这表情，绝对有问题！, act: 你能用怀疑夸张的情感说吗？ }
+      luck: { text: 天呐，这什么神仙手气，欧皇附体了吧！ }
+      again: { text: 不服不服！敢不敢再来一局！ }
+      hello: { text: 大家好呀！今天谁也别想跑！ }
+      wait: { text: 稍等稍等，让我再想三秒钟！ }
+      modest: { text: 承让承让，全靠同行衬托！ }
+      giveup: { text: 好吧好吧，我认输，你赢了！ }
+      cheer: { text: 加油加油！我们能赢！ }
+      thanks: { text: 谢谢谢谢，你真是个大好人！ }
+      tease: { text: 就这？我还没认真呢！ }
+      combo: { text: 别砸啦别砸啦！我都成番茄酱啦！, act: 你能用哭笑不得的情感说吗？ }
+
+  english:
+    voice: alex
+    lang: en
+    act: 'Speak in an expressive, playful, dramatic American party-game tone, {mood}.'
+    lines:
+      hurry: { text: "Come on, hurry up! We're growing old here!" }
+      praise: { text: "Whoa! What a galaxy-brain move!" }
+      pity: { text: "Hey! Stop picking on me, give me a break!" }
+      laugh: { text: "Ha ha ha! Oh my gosh, my stomach hurts!", say: "[laughter]Ha ha ha! Oh my gosh, my stomach hurts!" }
+      oops: { text: "Oh no, no, no! My finger slipped!" }
+      suspect: { text: "Hold on. You are definitely up to something!" }
+      luck: { text: "Are you kidding me? How are you this lucky?" }
+      again: { text: "That one didn't count! Let's go again!" }
+      hello: { text: "Hey hey hey! The party has arrived!" }
+      wait: { text: "Wait, wait, wait! Let me think!" }
+      modest: { text: "What can I say? I just got lucky!" }
+      giveup: { text: "Okay, okay, you win! I surrender!" }
+      cheer: { text: "Let's go! We can totally do this!" }
+      thanks: { text: "Aww, thank you! You're the best!" }
+      tease: { text: "Is that all you've got? How adorable!" }
+      combo: { text: "Okay, okay, stop! I'm covered in tomato!" }

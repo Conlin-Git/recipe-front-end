@@ -1,9 +1,12 @@
 <script setup lang="ts">
-/** 冰箱贴留言墙：自由拖拽、点赞、贴 emoji。内容一律纯文本渲染；位置用百分比，手机和电脑看到的是同一面墙。 */
-import { Heart, Plus, Trash2 } from 'lucide-vue-next'
-import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
-import { createNote, deleteNote, likeNote, listNotes, moveNote, type Note, type NoteColor } from '../../api/life'
+/** 冰箱贴留言墙：自由拖拽、点赞、贴 emoji。内容一律纯文本渲染；位置用百分比，手机和电脑看到的是同一面墙。管理员另有批量管理与回收站。 */
+import { ArchiveRestore, Check, Heart, ListChecks, Plus, Trash2 } from 'lucide-vue-next'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import { batchDeleteNotes, batchRestoreNotes, createNote, deleteNote, likeNote, listNotes, moveNote, type Note, type NoteColor } from '../../api/life'
 import BaseDialog from '../../components/common/BaseDialog.vue'
+import NotePickBar from '../../components/life/NotePickBar.vue'
+import NotePicker, { boxOf, hasAll, hitNotes, invertPick, matchNotes, putBack, toggleAll, type Box } from '../../components/life/NotePicker.vue'
+import NoteTrash from '../../components/life/NoteTrash.vue'
 import EmptyState from '../../components/ui/EmptyState.vue'
 import UiButton from '../../components/ui/UiButton.vue'
 import { announceUnlocked } from '../../composables/useAchievements'
@@ -24,9 +27,13 @@ const removing = ref<Note | null>(null)
 const draft = reactive({ text: '', color: 'yellow' as NoteColor, emoji: '' })
 const front = ref<number[]>([])
 
+/** 批量揭掉或撤销后加一：在那之前发出的列表请求已经过时，不再写进来 */
+let epoch = 0
 async function load(quiet = false) {
+  const own = epoch
   try {
     const data = await listNotes()
+    if (own !== epoch) return
     admin.value = data.admin
     // 正在拖动时不覆盖位置
     if (!drag) notes.value = data.notes
@@ -37,11 +44,11 @@ let timer: ReturnType<typeof setInterval> | undefined
 let observer: ResizeObserver | null = null
 onMounted(() => {
   void load()
-  timer = setInterval(() => { if (!document.hidden) void load(true) }, 20_000)
+  timer = setInterval(() => { if (!document.hidden && !managing.value) void load(true) }, 20_000)
   observer = new ResizeObserver(([e]) => { width.value = e!.contentRect.width })
   observer.observe(board.value!)
 })
-onBeforeUnmount(() => { clearInterval(timer); observer?.disconnect() })
+onBeforeUnmount(() => { clearInterval(timer); observer?.disconnect(); lassoEnd(); removeEventListener('keydown', onKey) })
 
 const noteWidth = computed(() => (width.value < 560 ? 132 : 184))
 /** 墙的高度随张数增长，窄屏自动更高 */
@@ -53,7 +60,7 @@ let drag: { note: Note; dx: number; dy: number; moved: boolean; x: number; y: nu
 const dragging = ref(0)
 function raise(id: number) { front.value = [...front.value.filter((x) => x !== id), id].slice(-60) }
 function down(n: Note, e: PointerEvent) {
-  if (!canMove(n) || e.button > 0 || (e.target as HTMLElement).closest('button')) return
+  if (managing.value || !canMove(n) || e.button > 0 || (e.target as HTMLElement).closest('button')) return
   const el = e.currentTarget as HTMLElement
   const r = el.getBoundingClientRect()
   drag = { note: n, dx: e.clientX - r.left, dy: e.clientY - r.top, moved: false, x: n.x, y: n.y }
@@ -80,6 +87,10 @@ async function up() {
 }
 /** 键盘也能挪：方向键每次 2% */
 async function nudge(n: Note, e: KeyboardEvent) {
+  if (managing.value) {
+    if (e.key === ' ') { e.preventDefault(); if (!e.repeat) toggle(n.id) }
+    return
+  }
   const step = { ArrowLeft: [-2, 0], ArrowRight: [2, 0], ArrowUp: [0, -2], ArrowDown: [0, 2] }[e.key]
   if (!step || !canMove(n)) return
   e.preventDefault()
@@ -116,25 +127,153 @@ async function remove() {
   removing.value = null
   try { await deleteNote(n.id); notes.value = notes.value.filter((x) => x.id !== n.id); play('card') } catch (e) { toast.error(e instanceof Error ? e.message : '没有揭掉，请重试') }
 }
+
+// ---- 管理员：批量管理。期间暂停轮询和拖拽，点便条就是勾选 ----
+const managing = ref(false)
+const picked = ref(new Set<number>())
+const keyword = ref('')
+const confirming = ref(false)
+const peeling = ref(false)
+const trash = ref(false)
+/** 打开确认框那一刻选中的便条，弹窗和提交都用它 */
+const batch = ref<Note[]>([])
+const entry = ref<InstanceType<typeof UiButton> | null>(null)
+const matched = computed(() => matchNotes(notes.value, keyword.value).map((n) => n.id))
+const chosen = computed(() => notes.value.filter((n) => picked.value.has(n.id)))
+/** 查找时把不相关的压暗；一张都没找到就保持原样 */
+const faded = (n: Note) => managing.value && matched.value.length > 0 && !picked.value.has(n.id) && !matched.value.includes(n.id)
+
+function enter() {
+  managing.value = true
+  picked.value = new Set()
+  keyword.value = ''
+  addEventListener('keydown', onKey)
+}
+async function leave() {
+  managing.value = false
+  lassoEnd()
+  removeEventListener('keydown', onKey)
+  void load(true)
+  await nextTick()
+  if (document.activeElement === document.body) (entry.value?.$el as HTMLElement | undefined)?.focus({ preventScroll: true })
+}
+function onKey(e: KeyboardEvent) {
+  // 弹窗、快捷面板开着时 Esc 归它们；输入法选词时也不算
+  if (e.key !== 'Escape' || e.isComposing || e.defaultPrevented || document.querySelector('[role="dialog"]')) return
+  if (lasso) { picked.value = lasso.base; lassoEnd() } else void leave()
+}
+function toggle(id: number) {
+  picked.value = toggleAll(picked.value, [id])
+  play('toggle', picked.value.has(id))
+}
+
+// 框选：只给鼠标和触控笔用，手指在空白处要留给滚动。坐标都以板面为原点，页面滚动后仍对得上
+let lasso: { x: number; y: number; cx: number; cy: number; base: Set<number>; boxes: Array<Box & { id: number }>; scroller: Element | null; top: number; frame: number } | null = null
+const area = ref<Box | null>(null)
+function onBoard(cx: number, cy: number) {
+  const el = board.value!, r = el.getBoundingClientRect()
+  return { x: Math.min(el.clientWidth, Math.max(0, cx - r.left - el.clientLeft)), y: Math.min(el.clientHeight, Math.max(0, cy - r.top - el.clientTop)) }
+}
+function lassoStart(e: PointerEvent) {
+  if (!managing.value || e.pointerType === 'touch' || e.button > 0 || (e.target as HTMLElement).closest('.note, button')) return
+  const el = board.value!, origin = el.getBoundingClientRect(), left = origin.left + el.clientLeft, top = origin.top + el.clientTop
+  const boxes = [...el.querySelectorAll<HTMLElement>('.note')].map((note) => {
+    const r = note.getBoundingClientRect()
+    return { id: Number(note.dataset.id), left: r.left - left, top: r.top - top, right: r.right - left, bottom: r.bottom - top }
+  })
+  const scroller = el.closest('main')
+  lasso = { ...onBoard(e.clientX, e.clientY), cx: e.clientX, cy: e.clientY, base: new Set(e.shiftKey ? picked.value : []), boxes, scroller, top: scroller?.scrollTop ?? 0, frame: requestAnimationFrame(lassoFrame) }
+  el.setPointerCapture(e.pointerId)
+}
+function lassoMove(e: PointerEvent) {
+  if (!lasso) return
+  lasso.cx = e.clientX
+  lasso.cy = e.clientY
+  sweep()
+}
+function sweep() {
+  if (!lasso) return
+  const { x, y } = onBoard(lasso.cx, lasso.cy)
+  // 手抖不算框选，免得把已经选好的清掉
+  if (!area.value && Math.hypot(x - lasso.x, y - lasso.y) < 6) return
+  area.value = boxOf(lasso.x, lasso.y, x, y)
+  picked.value = new Set([...lasso.base, ...hitNotes(area.value, lasso.boxes)])
+}
+/** 拖到屏幕上下边缘时带着页面滚；滚轮滚动后选框也跟着更新 */
+function lassoFrame() {
+  if (!lasso) return
+  const { scroller, cy } = lasso
+  if (scroller) {
+    const low = cy - (innerHeight - 64), high = 110 - cy
+    if (area.value) scroller.scrollTop += low > 0 ? Math.min(16, low / 3) : high > 0 ? -Math.min(16, high / 3) : 0
+    if (scroller.scrollTop !== lasso.top) { lasso.top = scroller.scrollTop; sweep() }
+  }
+  lasso.frame = requestAnimationFrame(lassoFrame)
+}
+function lassoEnd() {
+  if (lasso) cancelAnimationFrame(lasso.frame)
+  lasso = null
+  area.value = null
+}
+
+function ask() {
+  batch.value = chosen.value
+  confirming.value = batch.value.length > 0
+}
+async function peel() {
+  if (peeling.value) return
+  const asked = batch.value
+  peeling.value = true
+  try {
+    const { ids } = await batchDeleteNotes(asked.map((n) => n.id))
+    epoch++
+    confirming.value = false
+    // 没处理到的是别人刚揭掉的，同样不在墙上了
+    const gone = new Set(asked.map((n) => n.id)), done = asked.filter((n) => ids.includes(n.id))
+    notes.value = notes.value.filter((n) => !gone.has(n.id))
+    picked.value = new Set()
+    play('card')
+    if (done.length) toast.success(`揭掉了 ${done.length} 张便条`, { duration: 5000, action: { label: '撤销', run: () => void undo(done) } })
+    else toast.error('这些便条已经被揭掉了')
+  } catch (e) { toast.error(e instanceof Error ? e.message : '没有揭掉，请重试') } finally { peeling.value = false }
+}
+async function undo(done: Note[]) {
+  try {
+    const { ids } = await batchRestoreNotes(done.map((n) => n.id))
+    epoch++
+    notes.value = putBack(notes.value, done.filter((n) => ids.includes(n.id)))
+    play('stamp')
+    if (ids.length) toast.success(`放回了 ${ids.length} 张便条`)
+    else toast.error('这些便条已经不在回收站里了')
+  } catch (e) { toast.error(`没有撤销成功，可以到回收站里恢复。${e instanceof Error ? e.message : ''}`) }
+}
 const when = (iso: string) => new Date(iso).toLocaleDateString('zh-CN', { month: 'numeric', day: 'numeric' })
 </script>
 
 <template>
-  <div class="page">
-    <header><div><h1 class="page-title">冰箱贴</h1><p class="page-lead">给家人朋友留张便条。自己的可以拖到任何地方。</p></div><UiButton variant="primary" @click="writing = true"><Plus :size="18" />贴一张</UiButton></header>
-    <div ref="board" class="board" :style="{ height: `${height}px` }">
+  <div class="page" :class="{ managing }">
+    <header><div><h1 class="page-title">冰箱贴</h1><p class="page-lead">给家人朋友留张便条。自己的可以拖到任何地方。</p></div>
+      <div v-if="!managing" class="tools">
+        <template v-if="admin"><UiButton @click="trash = true"><ArchiveRestore :size="17" />回收站</UiButton><UiButton ref="entry" :disabled="!notes.length" @click="enter"><ListChecks :size="17" />批量管理</UiButton></template>
+        <UiButton variant="primary" @click="writing = true"><Plus :size="18" />贴一张</UiButton>
+      </div>
+    </header>
+    <NotePicker v-if="managing" v-model:keyword="keyword" v-model:picked="picked" :notes="notes" :matched="matched" />
+    <div ref="board" class="board" :style="{ height: `${height}px` }" @pointerdown="lassoStart" @pointermove="lassoMove" @pointerup="lassoEnd" @pointercancel="lassoEnd">
       <EmptyState v-if="failed" title="留言没有取到" :description="failed"><UiButton @click="load()">重试</UiButton></EmptyState>
       <EmptyState v-else-if="!loading && !notes.length" title="冰箱门还空着" description="来贴第一张吧。" />
       <TransitionGroup name="note">
-        <article v-for="n in notes" :key="n.id" class="note" :class="{ mine: canMove(n), dragging: dragging === n.id }" :style="place(n)" :tabindex="canMove(n) ? 0 : undefined" :aria-label="`${n.author}：${n.text}`" @pointerdown="down(n, $event)" @pointermove="move" @pointerup="up" @pointercancel="up" @keydown="nudge(n, $event)">
-          <i class="magnet" /><span v-if="n.emoji" class="sticker">{{ n.emoji }}</span>
+        <article v-for="n in notes" :key="n.id" class="note" :class="{ mine: !managing && canMove(n), dragging: dragging === n.id, picked: managing && picked.has(n.id), faded: faded(n) }" :style="place(n)" :data-id="n.id" :tabindex="managing || canMove(n) ? 0 : undefined" :role="managing ? 'checkbox' : undefined" :aria-checked="managing ? picked.has(n.id) : undefined" :aria-label="managing ? `选择 ${n.author} 的便条：${n.text}` : `${n.author}：${n.text}`" @click="managing && toggle(n.id)" @pointerdown="down(n, $event)" @pointermove="move" @pointerup="up" @pointercancel="up" @keydown="nudge(n, $event)">
+          <i class="magnet" /><span v-if="managing" class="tick" aria-hidden="true"><Check :size="15" :stroke-width="3.2" /></span><span v-if="n.emoji" class="sticker">{{ n.emoji }}</span>
           <p>{{ n.text }}</p>
           <footer><small>{{ n.author }} {{ when(n.created_at) }}</small>
-            <button v-if="canMove(n)" type="button" aria-label="揭掉" @click="removing = n"><Trash2 :size="14" /></button>
-            <button type="button" class="heart" :class="{ on: n.liked }" :aria-pressed="n.liked" :aria-label="`赞，${n.likes}`" data-silent @click="like(n)"><Heart :key="String(n.liked)" :size="15" :fill="n.liked ? 'currentColor' : 'none'" /><span v-if="n.likes" class="num">{{ n.likes }}</span></button></footer>
+            <button v-if="!managing && canMove(n)" type="button" aria-label="揭掉" @click="removing = n"><Trash2 :size="14" /></button>
+            <button v-if="!managing" type="button" class="heart" :class="{ on: n.liked }" :aria-pressed="n.liked" :aria-label="`赞，${n.likes}`" data-silent @click="like(n)"><Heart :key="String(n.liked)" :size="15" :fill="n.liked ? 'currentColor' : 'none'" /><span v-if="n.likes" class="num">{{ n.likes }}</span></button></footer>
         </article>
       </TransitionGroup>
+      <i v-if="area" class="lasso" :style="{ left: `${area.left}px`, top: `${area.top}px`, width: `${area.right - area.left}px`, height: `${area.bottom - area.top}px` }" />
     </div>
+    <Transition name="pickbar"><NotePickBar v-if="managing" :count="chosen.length" :all="hasAll(picked, matched)" :empty="!matched.length" @all="picked = toggleAll(picked, matched)" @invert="picked = invertPick(picked, matched)" @peel="ask" @leave="leave" /></Transition>
 
     <BaseDialog :open="writing" title="写张便条" @close="writing = false">
       <form class="compose" @submit.prevent="post">
@@ -145,6 +284,14 @@ const when = (iso: string) => new Date(iso).toLocaleDateString('zh-CN', { month:
       </form>
     </BaseDialog>
     <BaseDialog :open="!!removing" title="揭掉这张便条？" @close="removing = null"><p class="confirm">{{ removing?.text }}</p><div class="acts"><UiButton @click="removing = null">留着</UiButton><UiButton variant="danger" @click="remove">揭掉</UiButton></div></BaseDialog>
+    <template v-if="admin">
+      <BaseDialog :open="confirming" :title="`揭掉这 ${batch.length} 张便条？`" :persistent="peeling" @close="confirming = false">
+        <ul class="glance"><li v-for="n in batch.slice(0, 3)" :key="n.id" :style="{ background: COLORS[n.color] ?? COLORS.yellow }"><p>{{ n.text }}</p><small>{{ n.author }}</small></li></ul>
+        <p class="rest"><template v-if="batch.length > 3">还有 {{ batch.length - 3 }} 张。</template>揭掉后会在回收站放 30 天，期间可以找回。</p>
+        <div class="acts"><UiButton :disabled="peeling" @click="confirming = false">留着</UiButton><UiButton variant="danger" :loading="peeling" @click="peel">揭掉 {{ batch.length }} 张</UiButton></div>
+      </BaseDialog>
+      <NoteTrash :open="trash" :colors="COLORS" @close="trash = false" @restored="load(true)" />
+    </template>
   </div>
 </template>
 
@@ -163,11 +310,27 @@ header { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content:
 .note button { display: inline-flex; align-items: center; justify-content: center; gap: 3px; min-width: 32px; height: 32px; padding: 0 5px; border: 0; background: none; color: #2d271899; font-size: 13px; }
 .heart.on { color: #d2263c; } .heart.on svg { animation: thump .34s var(--ease-spring); } @keyframes thump { 0% { transform: scale(.4); } 45% { transform: scale(1.45); } }
 .note-enter-active { transition: transform .34s var(--ease-spring), opacity .2s; } .note-enter-from { opacity: 0; transform: rotate(12deg) scale(1.5); } .note-leave-active { transition: transform .35s ease-in, opacity .35s; } .note-leave-to { opacity: 0; transform: rotate(20deg) translateY(120px); }
+.tools { display: flex; flex-wrap: wrap; gap: 12px; }
+/* 批量管理：底部给悬浮栏让位，最下面的便条也能滚到它上方 */
+.managing { padding-bottom: 130px; }
+/* isolation：便条的叠放层级只在墙内比较，不会盖住悬浮栏 */
+.managing .board { isolation: isolate; user-select: none; -webkit-user-select: none; }
+.managing .note { cursor: pointer; } .managing .note:focus-visible { outline-offset: 5px; }
+.note.picked { box-shadow: 0 0 0 3.5px var(--danger), 0 14px 24px -8px #0007; }
+.note.faded { opacity: .3; }
+/* 便条的纸色不随主题变，勾选框也用固定颜色 */
+.tick { position: absolute; left: 9px; top: 5px; display: grid; place-items: center; width: 23px; height: 23px; border: 2px solid #2d271899; border-radius: 8px; background: #ffffffb8; color: transparent; transition: background-color .15s, border-color .15s; }
+.picked .tick { border-color: #c81e1e; background: #c81e1e; color: #fff; }
+.lasso { position: absolute; z-index: 200; border: 1.5px solid var(--accent); border-radius: 6px; background: var(--accent-bg); pointer-events: none; }
+.glance { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; } .glance li { padding: 13px 18px; border-radius: 3px 3px 15px 3px; color: #2d2718; } .glance small { font-size: 12px; color: #2d2718a8; }
+.glance p { display: -webkit-box; overflow: hidden; font-size: 14.5px; line-height: 1.55; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.rest { margin-top: 18px; font-size: 14px; }
+@media (hover: hover) and (pointer: fine) { .managing .board { cursor: crosshair; } }
 .compose { display: grid; gap: 21px; }
 .paper { position: relative; padding: 14px; border-radius: 4px 4px 22px 4px; transition: background-color .2s; } .paper textarea { width: 100%; border: 0; outline: 0; resize: none; background: none; color: #2d2718; font-size: 17px; line-height: 1.5; } .paper textarea::placeholder { color: #2d271870; } .paper span { font-size: 12.5px; color: #2d2718a0; } .paper b { position: absolute; right: 12px; bottom: 8px; font-size: 32px; }
 .swatches, .emojis { display: flex; flex-wrap: wrap; gap: 11px; }
 .swatches button { width: 40px; height: 40px; border: 0; border-radius: 12px; } .swatches [aria-checked='true'] { outline: 3px solid var(--text-h); outline-offset: 2px; }
 .emojis button { width: 42px; height: 42px; border: 0; border-radius: 12px; background: var(--surface-3); font-size: 20px; } .emojis button:first-child { font-size: 14px; } .emojis [aria-checked='true'] { background: var(--accent-bg); outline: 2px solid var(--accent); }
 .confirm { white-space: pre-wrap; overflow-wrap: anywhere; } .acts { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; }
-@media (max-width: 640px) { .note { min-height: 112px; padding: 26px 12px 6px; } .note p { font-size: 13.5px; } .sticker { font-size: 20px; } .board { border-radius: 20px; } }
+@media (max-width: 640px) { .tools { gap: 9px; } .tools > :not(:only-child) { padding-inline: 13px; } .managing { padding-bottom: 170px; } .tick { left: 7px; top: 4px; width: 21px; height: 21px; } .note { min-height: 112px; padding: 26px 12px 6px; } .note p { font-size: 13.5px; } .sticker { font-size: 20px; } .board { border-radius: 20px; } }
 </style>

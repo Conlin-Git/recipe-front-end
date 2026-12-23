@@ -15,10 +15,13 @@
     "test:auth": "node --test tests/auth.test.mjs"
   },
   "dependencies": {
+    "@lottiefiles/dotlottie-web": "^0.85.0",
+    "@sapphi-red/web-noise-suppressor": "^0.4.2",
     "canvas-confetti": "^1.9.4",
     "dompurify": "^3.5.2",
     "echarts": "^6.1.0",
     "hls.js": "^1.7.5",
+    "livekit-client": "^2.26.3",
     "lucide-vue-next": "^1.0.0",
     "motion-v": "^2.15.0",
     "nostalgist": "^0.23.0",

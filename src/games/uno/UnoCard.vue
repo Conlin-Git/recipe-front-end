@@ -1,9 +1,9 @@
 <script setup lang="ts">
-/** UNO 牌面；id 为 null 时是牌背。左上角除了牌面还有颜色形状，手牌叠住时也能分辨颜色。 */
+/** UNO 牌面；id 为 null 时是牌背。左上角除了牌面还有颜色形状，手牌叠住时也能分辨颜色。lift：拿在手里、可以打出的牌才带扫光与按压。 */
 import { computed } from 'vue'
 import { cardName, faceOf } from './model'
 
-const props = defineProps<{ id: string | null }>()
+const props = defineProps<{ id: string | null; lift?: boolean }>()
 const TONES: Record<string, string> = { r: '#d8342c', y: '#f0b000', g: '#2d9848', b: '#1c6dcf', w: '#1b1c21' }
 const tone = computed(() => (props.id ? TONES[props.id[0]!]! : '#1b1c21'))
 const face = computed(() => (props.id ? faceOf(props.id) : ''))
@@ -13,7 +13,7 @@ const QUARTERS = [['r', 'M0 0V-60A36 60 0 0 0-36 0Z'], ['b', 'M0 0V-60A36 60 0 0
 </script>
 
 <template>
-  <svg class="uno-card" viewBox="0 0 100 150" role="img" :aria-label="id ? cardName(id) : '牌背'">
+  <span class="uno-card" :class="{ 'card-lift': lift }"><svg viewBox="0 0 100 150" role="img" :aria-label="id ? cardName(id) : '牌背'">
     <rect x=".5" y=".5" width="99" height="149" rx="13" fill="#fff" stroke="#0003" />
     <rect x="6" y="6" width="88" height="138" rx="9" :fill="tone" />
     <template v-if="id">
@@ -37,11 +37,14 @@ const QUARTERS = [['r', 'M0 0V-60A36 60 0 0 0-36 0Z'], ['b', 'M0 0V-60A36 60 0 0
       <ellipse cx="50" cy="75" rx="36" ry="60" fill="#d8342c" transform="rotate(27 50 75)" />
       <text class="big logo" x="50" y="76" font-size="35" transform="rotate(-20 50 75)">UNO</text>
     </template>
-  </svg>
+  </svg></span>
 </template>
 
 <style scoped>
-.uno-card { display: block; width: 100%; aspect-ratio: 2 / 3; border-radius: 13% / 8.7%; filter: drop-shadow(0 2px 3px #0005); }
+.uno-card { position: relative; display: block; width: 100%; aspect-ratio: 2 / 3; border-radius: 13% / 8.7%; filter: drop-shadow(0 2px 3px #0005); }
+.uno-card > svg { width: 100%; height: 100%; }
+/* 覆膜扑克的斜向高光，很淡，不影响认牌 */
+.uno-card::before { content: ''; position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(135deg, #ffffff33, transparent 44%), radial-gradient(circle at 80% 85%, #0000001f, transparent 55%); pointer-events: none; }
 .big { font-family: 'Arial Black', 'Helvetica Neue', Arial, sans-serif; font-weight: 900; font-style: italic; text-anchor: middle; dominant-baseline: central; paint-order: stroke; stroke-width: 7; stroke-linejoin: round; }
 .logo { fill: #ffd84a; stroke: #1b1c21; letter-spacing: -2px; }
 .mini { font-family: 'Arial Black', 'Helvetica Neue', Arial, sans-serif; font-weight: 900; font-style: italic; fill: #fff; }

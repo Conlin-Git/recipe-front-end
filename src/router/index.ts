@@ -33,6 +33,7 @@ const routes: RouteRecordRaw[] = [
   { path: '/life/fridge', name: 'fridge', component: () => import('../views/life/FridgePage.vue'), meta: { title: '冰箱清道夫', auth: true } },
   { path: '/life/wordle', name: 'wordle', component: () => import('../views/life/RecipeWordlePage.vue'), meta: { title: '猜猜这道菜', auth: true } },
   { path: '/life/wall', name: 'wall', component: () => import('../views/life/WallPage.vue'), meta: { title: '冰箱贴留言墙', auth: true } },
+  { path: '/life/checkins', name: 'checkins', component: () => import('../views/life/CheckinPage.vue'), meta: { title: '美食打卡', auth: true } },
   { path: '/life/ambience', name: 'ambience', component: () => import('../views/life/AmbiencePage.vue'), meta: { title: '白噪音调音台', auth: true } },
   { path: '/life/beat', name: 'beat', component: () => import('../views/life/BeatPage.vue'), meta: { title: '8-bit 节拍器', auth: true } },
   { path: '/life/typing', name: 'typing-solo', component: () => import('../views/life/TypingPage.vue'), meta: { title: '打字竞技场', auth: true } },

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { AudioLines, ChefHat, Gamepad2, GraduationCap, House, KeyRound, Keyboard, MessageCircle, Moon, Music4, Palette, Plus, Refrigerator, Search, Settings, Sprout, StickyNote, TableProperties, User, Volume2 } from 'lucide-vue-next'
+import { AudioLines, Camera, ChefHat, Gamepad2, GraduationCap, House, KeyRound, Keyboard, MessageCircle, Moon, Music4, Palette, Plus, Refrigerator, Search, Settings, Sprout, StickyNote, TableProperties, User, Volume2 } from 'lucide-vue-next'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch, type Component } from 'vue'
 import { useRouter } from 'vue-router'
 import { soundOn } from '../../design-system/sound'
@@ -32,6 +32,7 @@ const items = computed<Item[]>(() => [
   { label: '生活', hint: '前往', icon: Sprout, run: go('/life') },
   { label: '冰箱清道夫 / 今天吃什么', hint: '生活', icon: Refrigerator, keywords: '食材 老虎机', run: go('/life/fridge') },
   { label: '猜猜这道菜', hint: '生活', icon: ChefHat, keywords: 'wordle 每日', run: go('/life/wordle') },
+  { label: '美食打卡', hint: '生活', icon: Camera, keywords: '做饭 照片 菜谱', run: go('/life/checkins') },
   { label: '冰箱贴留言墙', hint: '生活', icon: StickyNote, run: go('/life/wall') },
   { label: '白噪音调音台', hint: '生活', icon: AudioLines, keywords: '番茄钟 专注', run: go('/life/ambience') },
   { label: '8-bit 节拍器', hint: '生活', icon: Music4, run: go('/life/beat') },

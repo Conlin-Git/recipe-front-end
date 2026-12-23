@@ -2,6 +2,8 @@
 import { Check, Dices, Landmark, RotateCw } from 'lucide-vue-next'
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import AssetImage from '../../components/games/AssetImage.vue'
+import FloatingDelta from '../../components/ui/FloatingDelta.vue'
+import RollingNumber from '../../components/ui/RollingNumber.vue'
 import UiButton from '../../components/ui/UiButton.vue'
 import { flyTo } from '../../design-system/motion'
 import { play, vibrate } from '../../design-system/sound'
@@ -24,7 +26,7 @@ const roll = ref(0)
 const news = ref('')
 const stage = ref<Color | null>(null)
 const pulse = ref('')
-const gains = ref<Array<{ id: number; seat: Seat; text: string; bad: boolean }>>([])
+const gains = ref<Array<{ id: number; seat: Seat; amount: number }>>([])
 const root = ref<HTMLElement | null>(null)
 const queue: Array<{ events: GameEvent[]; state: MachiState }> = []
 let alive = true
@@ -35,7 +37,7 @@ const pace = () => (queue.length > 3 ? 0.4 : queue.length > 1 ? 0.6 : 1)
 const spin = ref(0.9)
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms * pace()))
 /** 后台标签页里动画可能迟迟不结束，超时就继续，不让棋局卡住 */
-const fly = (from: Element | null, to: Element | null, duration: number) => Promise.race([flyTo(from, to, { duration: duration * pace() }), wait(duration + 200)])
+const fly = (from: Element | null, to: Element | null, duration: number) => Promise.race([flyTo(from, to, { duration: duration * pace(), catcher: to?.closest('[data-wallet]') }), wait(duration + 200)])
 const find = (selector: string) => root.value?.querySelector(selector) ?? null
 /** 对手的城在手机上是缩略条，找不到具体的卡就飞向整座城 */
 const cardIn = (seat: Seat, card: CardId) => find(`[data-town="${seat}"] [data-card="${card}"]`) ?? find(`[data-town="${seat}"]`)
@@ -60,7 +62,7 @@ async function run() {
 function edit(change: (s: MachiState) => void) { const s = JSON.parse(JSON.stringify(shown.value)) as MachiState; change(s); shown.value = s }
 function gain(seat: Seat, amount: number) {
   const id = ++gainId
-  gains.value = [...gains.value, { id, seat, text: amount > 0 ? `+${amount}` : `${amount}`, bad: amount < 0 }]
+  gains.value = [...gains.value, { id, seat, amount }]
   setTimeout(() => { gains.value = gains.value.filter((g) => g.id !== id) }, 1100)
 }
 /** 金币从 from 飞进 seat 的钱包，落袋时才加数字 */
@@ -238,7 +240,7 @@ const tip = computed(() => {
     <div class="layout" :class="`n${shown.towns.length}`">
       <section class="foes" aria-label="其他玩家的城">
         <button v-for="seat in others" :key="seat" type="button" class="foe" :class="{ on: shown.turn === seat && !session.result }" :data-town="seat" @click="main = seat">
-          <span class="who"><b>{{ nameOf(seat) }}</b><span class="wallet num" data-wallet><Coin />{{ shown.towns[seat]!.coins }}<i v-for="g in gainsOf(seat)" :key="g.id" class="gain" :class="{ bad: g.bad }">{{ g.text }}</i></span></span>
+          <span class="who"><b>{{ nameOf(seat) }}</b><span class="wallet num" data-wallet><Coin /><RollingNumber :value="shown.towns[seat]!.coins" /><FloatingDelta class="gain" :items="gainsOf(seat)" /></span></span>
           <span class="flags"><span v-for="m in marks" :key="m.id" class="flag" :class="{ up: has(shown.towns[seat]!, m.id) }" :data-tip="`${m.name}|${m.text}`"><svg viewBox="0 0 48 36" aria-hidden="true" v-html="MARK_ART[m.id]" /></span></span>
           <span class="chips"><span v-for="id in cardsOf(shown.towns[seat]!)" :key="id" class="chip-card num" :class="[CARD[id].color, { pulse: pulse === `${seat}-${id}` }]" :data-card="id" :data-tip="tipOf(id)"><b>{{ rangeText(CARD[id]) }}</b><em>{{ CARD[id].name }}</em><small v-if="count(shown.towns[seat]!, id) > 1">×{{ count(shown.towns[seat]!, id) }}</small></span></span>
         </button>
@@ -272,7 +274,7 @@ const tip = computed(() => {
         <header>
           <b>{{ nameOf(main) }}<template v-if="main === me && session.mySeat !== null && !shared">的城</template></b>
           <button v-if="main !== me && !animating" type="button" class="back" @click="main = me">回到{{ session.mySeat === null ? '第一位' : '我的城' }}</button>
-          <span class="wallet big num" data-wallet><Coin />{{ mainTown.coins }}<i v-for="g in gainsOf(main)" :key="g.id" class="gain" :class="{ bad: g.bad }">{{ g.text }}</i></span>
+          <span class="wallet big num" data-wallet><Coin /><RollingNumber :key="main" :value="mainTown.coins" /><FloatingDelta class="gain" :items="gainsOf(main)" /></span>
         </header>
         <div class="marks" data-tour="step-3">
           <button v-for="m in marks" :key="m.id" type="button" class="mark" :data-mark="m.id" :data-tip="`${m.name} · ${m.cost} 块|${m.text}`" :class="{ up: has(mainTown, m.id), can: main === me && phase === 'buy' && !shortage(myTown, { kind: 'mark', id: m.id }), picked: isMark(m.id) }" :aria-label="`${m.name}，${has(mainTown, m.id) ? '已建成' : `${m.cost} 块`}。${m.text}`" @click="choose({ kind: 'mark', id: m.id })">
@@ -327,12 +329,9 @@ const tip = computed(() => {
 
 .wallet { position: relative; display: inline-flex; align-items: center; gap: 4px; font-size: 15px; font-weight: 750; color: var(--text-h); }
 .big { --coin: 24px; font-size: 22px; }
-.gain { position: absolute; right: 0; top: -4px; padding: 0 6px; border-radius: 8px; background: #1f7a50; color: #fff; font-size: 13px; font-style: normal; font-weight: 750; line-height: 20px; pointer-events: none; animation: rise 1.1s var(--ease-out) both; z-index: 5; }
-.gain.bad { background: #b3261e; }
-@keyframes rise { 0% { transform: translateY(8px); opacity: 0; } 25% { opacity: 1; } 70% { opacity: 1; } 100% { transform: translateY(-20px); opacity: 0; } }
-
-.foe .gain { top: 14px; }
-.mine .gain { left: calc(100% + 6px); right: auto; top: 6px; }
+/* 对手的城贴着顶边，往上飘会被裁掉，改从钱包旁边起飞；自己的城飘在余额右侧 */
+.foe .gain { left: -16px; top: 24px; }
+.mine .gain { left: calc(100% + 20px); top: 24px; }
 .foes { grid-area: foes; display: flex; gap: 6px; min-width: 0; }
 .foe { flex: 1 1 0; display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 5px 7px 6px; border: 1.5px solid var(--border); border-radius: 12px; background: var(--surface); text-align: left; }
 .foe.on { border-color: var(--accent); }
@@ -363,7 +362,8 @@ const tip = computed(() => {
 .lights i { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: color-mix(in srgb, var(--tone) 24%, var(--surface)); color: var(--text-h); font-size: 11.5px; font-style: normal; transition: transform .34s var(--ease-spring), background-color .2s; }
 .lights .on { background: var(--tone); color: #fff; transform: scale(1.28); }
 
-.shop { grid-area: shop; display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+/* 顶部往上借 6px 行距：第一排悬停抬起时不被滚动区裁掉，排版不变 */
+.shop { grid-area: shop; display: flex; flex-direction: column; min-width: 0; min-height: 0; margin-top: -6px; padding-top: 6px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
 .market { position: relative; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); grid-auto-rows: minmax(80px, 1fr); gap: 6px; flex: 1 0 auto; max-height: calc(var(--rows, 3) * 122px); margin-block: auto; padding: 3px; }
 .market.few { --rows: 2; }
 .pile, .line button { min-width: 0; padding: 0; border: 0; background: none; }
@@ -442,7 +442,6 @@ const tip = computed(() => {
   .market { grid-template-columns: repeat(8, minmax(0, 1fr)); grid-auto-rows: minmax(104px, 1fr); gap: 10px; max-height: 324px; }
   .market.few { grid-template-columns: repeat(5, minmax(0, 118px)); justify-content: center; }
   .pile { transition: transform .34s var(--ease-spring); }
-  .pile:hover { transform: translateY(-3px); }
   .pile :deep(b) { font-size: 13.5px; }
   .panel { flex-direction: row; align-items: center; }
   .target { flex: 1; flex-direction: column; justify-content: center; gap: 8px; max-width: 220px; min-height: 130px; }

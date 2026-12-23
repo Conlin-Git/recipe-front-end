@@ -31,6 +31,10 @@ export interface GameModule {
   rules: Array<{ title: string; items: string[] }>
   /** 需要大模型的 AI（行动代号队长等）；失败时回退到 engine.ai */
   remoteAi?: (view: any, seat: Seat) => Promise<any>
+  /** 这一局要不要用 remoteAi，由房规决定；不写就总是先试 */
+  remoteOn?: (view: any) => boolean
+  /** AI 出手前等多少毫秒，默认 650。全员同时暗选的环节给短一点，免得一桌 AI 排队思考；state 是完整局面 */
+  aiDelay?: (state: any) => number
   /** 开局前补充选项，例如向服务端要题目 */
   prepare?: (options: any, context: { room: string | null }) => Promise<any>
   /** 可选本地人数（单机时显示人数选择） */
@@ -49,6 +53,8 @@ export interface GameModule {
   /** 复盘时可以切换「全明牌 / 某位玩家的视角」 */
   secrets?: boolean
   summarize?: (state: any) => Summary
+  /** 各自实时进行的对战，没有 AI 代打：联机至少两人才能开始、不自动弹新手引导，离开时用这里的提示 */
+  realtime?: { leave: string; leaveSolo: string }
 }
 
 /** 不走回合制引擎的房间（小霸王、放映室）：界面直接使用房间连接收发消息，单机时 conn 为 null。 */

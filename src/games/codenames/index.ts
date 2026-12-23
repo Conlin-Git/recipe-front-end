@@ -5,7 +5,7 @@ import { ASSASSIN, clueProblem, currentClue, engine, NEUTRAL, UNLIMITED, type Co
 import { explain } from './explain'
 import { guide } from './guide'
 
-/** 同一条线索只问一次模型，后续翻牌按返回的把握顺序往下走 */
+/** 同一条线索只问一次模型，后续翻牌按返回的把握顺序往下走；words 为空表示这次没问出来，剩下的翻牌都交给本地 AI，不再逐张等超时 */
 let plan: { key: string; words: string[] } | null = null
 
 /** 大模型队长与队员。返回内容一律在本地复核，不合法就抛错，由会话退回规则 AI。 */
@@ -26,11 +26,13 @@ async function remoteAi(s: CodenamesState, _seat: Seat): Promise<CodenamesAction
   if (clue.picks.length >= goal) return { type: 'stop' }
   const key = `${s.words.join()}|${s.history.length}|${clue.word}`
   if (plan?.key !== key) {
+    plan = { key, words: [] }
     const answer = await askGuess({ clue: clue.word, count: goal, words: closed.map((c) => c.word) })
     const words = Array.isArray(answer?.guesses) ? answer.guesses.filter((w) => closed.some((c) => c.word === w)) : []
     if (!words.length) throw new Error('没有有效的猜测')
     plan = { key, words }
   }
+  if (!plan.words.length) throw new Error('这条线索交给本地 AI')
   const next = plan.words.map((w) => closed.find((c) => c.word === w)).find(Boolean)
   if (next) return { type: 'flip', at: next.at }
   if (clue.picks.length) return { type: 'stop' }
@@ -41,8 +43,9 @@ export default {
   engine,
   view: () => import('./View.vue'),
   remoteAi,
+  remoteOn: (s: CodenamesState) => !!s.llm,
   soloSeats: [2, 4, 6, 8],
-  options: [{ key: 'aiSpymaster', label: '队长由系统担任', hint: '所有人都当队员来猜。某队只有一个人时自动开启', type: 'switch' }],
+  options: [{ key: 'aiSpymaster', label: '队长由系统担任', hint: '所有人都当队员来猜。某队只有一个人时自动开启', type: 'switch' }, { key: 'llm', label: 'AI 座位用大模型', hint: '实验功能，需要登录；4 秒内没想好就改用本地规则', type: 'switch' }],
   explain,
   hint: true,
   guide,

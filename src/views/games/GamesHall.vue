@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { ChevronRight, Hash, RefreshCw } from 'lucide-vue-next'
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { getStats, listRooms, type RoomPreview } from '../../api/rooms'
 import AssetImage from '../../components/games/AssetImage.vue'
+import FriendBoard from '../../components/games/FriendBoard.vue'
 import FamicomSpotlight from '../../components/games/FamicomSpotlight.vue'
 import GameArt from '../../components/games/GameArt.vue'
 import PlayableTile from '../../components/games/PlayableTile.vue'
@@ -15,6 +16,9 @@ import { hasModule } from '../../games/core/registry'
 
 const router = useRouter()
 const category = ref<GameCategory | 'all'>('all')
+/** 切过分类才交错进场，首次打开由路由转场负责 */
+const switched = ref(false)
+watch(category, () => { switched.value = true })
 const rooms = ref<RoomPreview[]>([])
 const code = ref('')
 /** 前四款带可以先试手感的预览，小霸王在顶部单独展示 */
@@ -48,15 +52,16 @@ function join() {
     </section>
     <div class="bar"><SegmentedControl v-model="category" label="游戏分类" :options="CATEGORIES" class="cats" />
       <form class="join" @submit.prevent="join"><Hash :size="16" /><input v-model="code" maxlength="6" placeholder="输入房间码" aria-label="房间码" autocapitalize="characters" spellcheck="false" /><UiButton type="submit" size="sm" variant="primary" :disabled="code.trim().length !== 6">加入</UiButton></form></div>
-    <div v-if="playable.length" class="grid two"><PlayableTile v-for="g in playable" :key="g.id" :game="g" :best="best" /></div>
-    <div class="grid">
-      <BentoCard v-for="g in others" :key="g.id" :to="`/games/${g.id}`" class="game" :style="{ '--hue': g.hue }">
+    <div v-if="playable.length" :key="`play-${category}`" class="grid two" :class="{ stagger: switched }"><PlayableTile v-for="(g, i) in playable" :key="g.id" :game="g" :best="best" :style="{ '--i': i }" /></div>
+    <div :key="category" class="grid" :class="{ stagger: switched }">
+      <BentoCard v-for="(g, i) in others" :key="g.id" :to="`/games/${g.id}`" class="game" :style="{ '--hue': g.hue, '--i': playable.length + i }">
         <div class="preview"><AssetImage :src="`covers/${g.id}`" class="cover"><template #fallback><GameArt :kind="g.id" /></template></AssetImage></div>
         <div class="title"><h3>{{ g.name }}</h3><span class="tag pill" :class="g.id === 'nes' ? 'rose' : TONES[g.category]">{{ labelOf(g.category) }}</span></div>
         <p>{{ g.tagline }}</p>
         <small>{{ playersText(g.players) }}<template v-if="g.minutes !== '∞'"> · 约 {{ g.minutes }} 分钟</template></small>
       </BentoCard>
     </div>
+    <FriendBoard />
   </div>
 </template>
 

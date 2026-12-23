@@ -1,14 +1,16 @@
 import type { GameModule } from '../core/registry'
 import { engine, type UndercoverAction } from './engine'
 import { guide } from './guide'
+import { THEMES } from './words'
 
 export default {
   engine,
   view: () => import('./View.vue'),
   options: [
-    { key: 'theme', label: '词语主题', hint: '由 AI 出词', type: 'select', choices: ['', '美食', '动物', '日用品', '职业', '节日', '出行'].map((value) => ({ value, label: value || '不限' })) },
+    { key: 'theme', label: '词语主题', type: 'select', choices: ['', ...THEMES].map((value) => ({ value, label: value || '不限' })) },
     { key: 'seconds', label: '每人发言时间', type: 'select', choices: [30, 60, 90, 120].map((value) => ({ value, label: `${value} 秒` })) },
     { key: 'blank', label: '加入白板', hint: '5 人以上生效，白板没有词，要靠听混过去', type: 'switch' },
+    { key: 'llm', label: 'AI 现编词语', hint: '实验功能，出词要等几秒；没编出来就用内置词库', type: 'switch' },
   ],
   explain: (_s, _seat, a: UndercoverAction) => ({ text: a.type === 'words' ? '主持人发词' : a.type === 'say' ? `描述「${a.text}」` : a.type === 'vote' ? (a.target < 0 ? '弃票' : `投给 @${a.target}`) : '时间到，进入下一步' }),
   guide,

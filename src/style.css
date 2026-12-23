@@ -245,14 +245,33 @@
   .press { transition: transform .28s var(--ease-spring), border-color 0.2s, box-shadow 0.25s; }
   .press:active { transform: scale(0.955); }
   .num { font-variant-numeric: tabular-nums; }
+  /* 卡牌：悬停微抬、投影扩散、斜扫一道玻璃光；触屏只有按压回弹。
+     放在 components 层，组件自己的选中、置灰等状态始终优先；投影经 --lift-shadow 接进组件自己的 box-shadow，不冲掉描边 */
+  .card-lift { --lift-shadow: 0 0 #0000; position: relative; overflow: hidden; transition: transform .32s var(--ease-spring), box-shadow .28s ease, border-color .2s, filter .2s; }
+  .card-lift::after {
+    content: ''; position: absolute; inset: -20%; pointer-events: none; transform: translateX(-115%); transition: transform .65s var(--ease-out);
+    background: linear-gradient(115deg, transparent 32%, rgba(255, 255, 255, 0.22) 48%, rgba(255, 255, 255, 0.04) 55%, transparent 66%);
+  }
+  /* 外面包着按钮时看按钮的悬停：卡片抬起后光标落在空出来的底边，也不会来回抖 */
+  @media (hover: hover) and (prefers-reduced-motion: no-preference) {
+    .card-lift:hover, :is(a, button):hover > .card-lift { --lift-shadow: 0 18px 30px -12px rgba(0, 0, 0, 0.5); transform: translateY(var(--lift, -5px)) scale(1.02); }
+    .card-lift:hover::after, :is(a, button):hover > .card-lift::after { transform: translateX(115%); }
+  }
+  /* 按的是卡里的按钮时，整张卡不跟着缩 */
+  .card-lift:active:not(:has(button:active)), :is(a, button):active > .card-lift { transform: scale(0.97); }
   .skeleton { border-radius: 10px; background: linear-gradient(100deg, var(--surface-3) 40%, var(--surface-2) 50%, var(--surface-3) 60%) 100% 0 / 220% 100%; animation: shimmer 1.3s linear infinite; }
   .shake { animation: shake 0.42s var(--ease-out); }
+  /* 列表切换时交错进场：子项带 --i，前 8 项递进，之后的与第 8 项同时出现。只填充 backwards，放完不占住 transform，悬停效果照常 */
+  @media (prefers-reduced-motion: no-preference) {
+    .stagger > * { animation: stagger-in 0.36s var(--ease-out) backwards; animation-delay: calc(min(var(--i, 0), 7) * 24ms); }
+  }
 }
 /* 触屏：点击热区不小于 40px */
 @media (pointer: coarse) {
   .chip { min-height: 40px; }
   .icon-button { min-width: 40px; min-height: 40px; }
 }
+@keyframes stagger-in { from { opacity: 0; transform: translateY(10px) scale(0.97); } }
 @keyframes breathe { 50% { opacity: 0.45; box-shadow: 0 0 0 4px rgba(52, 211, 153, 0.18); } }
 @keyframes shimmer { to { background-position: -20% 0; } }
 @keyframes shake { 20% { transform: translateX(-7px); } 40% { transform: translateX(6px); } 60% { transform: translateX(-4px); } 80% { transform: translateX(2px); } }

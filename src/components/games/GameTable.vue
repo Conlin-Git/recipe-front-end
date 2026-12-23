@@ -4,7 +4,7 @@
  * 桌面右侧常驻玩家与聊天；手机上玩家条压成一行，聊天收进抽屉，把高度让给棋盘。
  */
 import { BookOpen, ChevronLeft, Crown, Eye, Lightbulb, MessageCircle, Pause, Play, RotateCcw, SkipBack, SkipForward, Smartphone, Trophy, Undo2, X } from 'lucide-vue-next'
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch, type Component } from 'vue'
+import { computed, inject, onBeforeUnmount, onMounted, ref, shallowRef, watch, type Component } from 'vue'
 import { getRoomLog } from '../../api/rooms'
 import { toast } from '../../composables/useToast'
 import { celebrate } from '../../design-system/motion'
@@ -14,6 +14,8 @@ import type { RoomConnection } from '../../games/core/connection'
 import type { Explained, GameModule } from '../../games/core/registry'
 import { LocalSession, ReplaySession, type OnlineSession } from '../../games/core/session'
 import type { PlayerInfo } from '../../games/core/types'
+import type { VoiceRoom } from '../../games/core/voice'
+import { SOCIAL } from '../../games/social/social'
 import { useUiStore } from '../../stores/ui'
 import BaseDialog from '../common/BaseDialog.vue'
 import UserAvatar from '../common/UserAvatar.vue'
@@ -24,14 +26,23 @@ import OnboardingTour from './OnboardingTour.vue'
 import PlayerStrip from './PlayerStrip.vue'
 import RulesDialog from './RulesDialog.vue'
 import TipLayer from './TipLayer.vue'
+import VoiceControl from './VoiceControl.vue'
 
-const props = defineProps<{ meta: GameMeta; module: GameModule; view: Component; session: LocalSession | OnlineSession; conn: RoomConnection | null }>()
+const props = defineProps<{ meta: GameMeta; module: GameModule; view: Component; session: LocalSession | OnlineSession; conn: RoomConnection | null; voice?: VoiceRoom | null }>()
 const emit = defineEmits<{ again: []; exit: [] }>()
 const ui = useUiStore()
 const rules = ref(false)
 const chat = ref(false)
 const showResult = ref(false)
 const manage = ref<PlayerInfo | null>(null)
+/** 点别人的头像：弹出互动转盘；房主在转盘里点「管理」再打开原来的管理弹窗 */
+const social = inject(SOCIAL, null)
+function pick(p: PlayerInfo, el: HTMLElement) { social?.value?.openRing(p.id, el) }
+watch(() => social?.value?.state.managing, (id) => {
+  if (!id) return
+  manage.value = props.session.players.find((p) => p.id === id) ?? null
+  if (social?.value) social.value.state.managing = null
+})
 const unread = ref(0)
 const replay = shallowRef<ReplaySession | null>(null)
 const current = computed(() => replay.value ?? props.session)
@@ -45,6 +56,11 @@ const scores = computed(() => {
   const { score } = props.module.engine
   const state = current.value.state
   return score && state ? Object.fromEntries(current.value.players.map((p) => [p.seat, score(state, p.seat)])) : undefined
+})
+/** 正在说话的人，头像外圈亮声波 */
+const speaking = computed(() => {
+  const v = props.voice
+  return v ? new Set([...[...v.peers.values()].filter((p) => p.speaking).map((p) => p.id), ...(v.state.speaking ? [props.conn?.room.you ?? ''] : [])]) : undefined
 })
 const winners = computed(() => props.session.result?.winners ?? [])
 const won = computed(() => props.session.mySeat !== null && winners.value.includes(props.session.mySeat))
@@ -63,9 +79,11 @@ const headline = computed(() => {
 const watching = computed(() => props.session.mode === 'online' && props.session.mySeat === null)
 const myPlayer = computed(() => props.session.players.find((p) => p.seat === props.session.mySeat))
 
+/** 终局演出放完再弹结算；这期间离开就不弹也不响 */
+let finale: ReturnType<typeof setTimeout> | undefined
 watch(() => props.session.result, (result, old) => {
   if (!result || old) return
-  setTimeout(() => {
+  finale = setTimeout(() => {
     showResult.value = true
     if (won.value || (props.session.mode === 'local' && winners.value.some((s) => props.session.players[s]?.kind === 'human'))) { play('win'); void celebrate() } else play('lose')
   }, props.module.outro ?? 900)
@@ -76,7 +94,8 @@ watch(() => props.session.isMyTurn, (mine) => {
   if (mine) play('notify')
   document.title = mine ? `轮到你了 · ${props.meta.name}` : `${props.meta.name} · 阿福`
 })
-watch(() => props.conn?.chat.at(-1)?.id, (id) => { if (id && !chat.value) unread.value++ })
+// 自己说的（包括从悬浮坞喊的话术）不算未读
+watch(() => props.conn?.chat.at(-1)?.id, (id) => { if (id && !chat.value && props.conn?.chat.at(-1)?.from !== props.conn?.room.you) unread.value++ })
 watch(chat, (open) => { if (open) unread.value = 0 })
 
 async function startReplay() {
@@ -159,18 +178,19 @@ const leaving = ref(false)
 const tryExit = () => { if (props.session.result || replay.value || watching.value) emit('exit'); else leaving.value = true }
 
 onMounted(() => { ui.immersive = true })
-onBeforeUnmount(() => { ui.immersive = false; clearInterval(timer) })
+onBeforeUnmount(() => { ui.immersive = false; clearInterval(timer); clearTimeout(finale) })
 </script>
 
 <template>
   <div class="table" :style="{ '--hue': meta.hue }">
     <header class="bar">
       <button class="icon-button" type="button" aria-label="离开对局" @click="tryExit"><ChevronLeft :size="21" /></button>
-      <PlayerStrip class="top-players" :players="current.players" :active="current.active" :me="session.mySeat" :scores="scores" :thinking="session.thinking" :can-manage="!!conn?.isHost" @select="manage = $event" />
+      <PlayerStrip class="top-players" :players="current.players" :active="current.active" :me="session.mySeat" :scores="scores" :thinking="session.thinking" :speaking="speaking" :can-pick="!!conn && !replay" @select="pick" />
       <div class="acts">
         <button v-if="local && module.undo && !session.result" class="icon-button" type="button" aria-label="悔棋，回到上一步操作之前" title="悔棋" :disabled="!local.canUndo" @click="undo"><Undo2 :size="19" /></button>
         <button v-if="canHint" class="icon-button bulb" type="button" aria-label="让 AI 提示一步" title="提示一步" :class="{ busy: pondering }" :aria-pressed="!!hint" :disabled="!session.isMyTurn" @click="askHint"><Lightbulb :size="19" /></button>
         <button class="icon-button" type="button" aria-label="规则" @click="rules = true"><BookOpen :size="19" /></button>
+        <VoiceControl v-if="voice" :voice="voice" />
         <button v-if="conn" class="icon-button chat-toggle" type="button" aria-label="聊天" @click="chat = true"><MessageCircle :size="19" /><i v-if="unread" class="num">{{ unread > 9 ? '9+' : unread }}</i></button>
       </div>
     </header>
@@ -199,14 +219,14 @@ onBeforeUnmount(() => { ui.immersive = false; clearInterval(timer) })
         <UiButton v-else-if="session.result && !showResult" class="reopen" variant="primary" @click="showResult = true"><Trophy :size="16" />查看结果</UiButton>
       </div>
       <aside class="side">
-        <PlayerStrip vertical :players="current.players" :active="current.active" :me="session.mySeat" :scores="scores" :thinking="session.thinking" :can-manage="!!conn?.isHost" @select="manage = $event" />
+        <PlayerStrip vertical :players="current.players" :active="current.active" :me="session.mySeat" :scores="scores" :thinking="session.thinking" :speaking="speaking" :can-pick="!!conn && !replay" @select="pick" />
         <ChatPanel v-if="conn" :conn="conn" class="side-chat" />
         <template v-else><p class="solo-tip">{{ meta.tagline }}</p></template>
       </aside>
     </div>
 
     <RulesDialog :open="rules" :name="meta.name" :rules="module.rules" :guide="module.guide" :tour="!!module.guide?.tour.length && !replay" @close="rules = false" @tour="tour?.start()" />
-    <OnboardingTour v-if="module.guide && !replay" ref="tour" :id="meta.id" :steps="module.guide.tour" :auto="!watching && !session.result" />
+    <OnboardingTour v-if="module.guide && !replay" ref="tour" :id="meta.id" :steps="module.guide.tour" :auto="!watching && !session.result && !(conn && module.realtime)" />
     <HintOverlay v-if="hint" :hint="hint" :root="stage" @close="hint = null" />
     <TipLayer />
     <BaseDialog v-if="conn" :open="chat" title="聊天" @close="chat = false"><div class="sheet"><ChatPanel :conn="conn" /></div></BaseDialog>
@@ -228,7 +248,7 @@ onBeforeUnmount(() => { ui.immersive = false; clearInterval(timer) })
       </div>
     </BaseDialog>
     <BaseDialog :open="leaving" title="离开这局？" @close="leaving = false">
-      <p>{{ conn ? '你的座位会由 AI 接着打，用同一个链接可以随时回来。' : '单机对局不会保存进度。' }}</p>
+      <p>{{ conn ? module.realtime?.leave ?? '你的座位会由 AI 接着打，用同一个链接可以随时回来。' : module.realtime?.leaveSolo ?? '单机对局不会保存进度。' }}</p>
       <div class="result-acts"><UiButton @click="leaving = false">继续玩</UiButton><UiButton variant="danger" @click="emit('exit')">离开</UiButton></div>
     </BaseDialog>
   </div>
@@ -254,6 +274,8 @@ onBeforeUnmount(() => { ui.immersive = false; clearInterval(timer) })
 .replay { position: absolute; z-index: 20; left: 50%; bottom: max(12px, env(safe-area-inset-bottom)); display: grid; gap: 2px; width: min(600px, calc(100% - 20px)); padding: 9px 12px 7px; border-radius: 18px; box-shadow: var(--shadow-3); transform: translateX(-50%); }
 .replay input { flex: 1; min-width: 0; accent-color: var(--accent); }
 .keys { display: flex; align-items: center; gap: 4px; } .replay .keys span { font-size: 13px; white-space: nowrap; }
+/* 窄屏放不下一整行：进度条单独占一行，步数再长也不会把「结束」挤出去 */
+@media (max-width: 480px) { .keys { flex-wrap: wrap; } .replay .keys input { order: -1; flex: 1 0 100%; } .replay .keys span { margin-left: auto; } .replaying { padding-bottom: calc(136px + env(safe-area-inset-bottom)); } }
 .talk { display: flex; align-items: center; gap: 10px; min-height: 30px; padding: 0 6px; } .talk p { flex: 1; min-width: 0; overflow: hidden; color: var(--text-h); font-size: 14px; line-height: 1.45; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .eye { flex: none; display: flex; align-items: center; gap: 5px; } .eye select { max-width: 128px; height: 30px; padding: 0 6px; border: 1px solid var(--border); border-radius: 9px; background: var(--surface-2); color: var(--text-h); font-size: 12.5px; }
 .speed { flex: none; min-width: 46px; height: 34px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2); color: var(--text-h); font-size: 13px; font-weight: 650; }

@@ -4,6 +4,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { getBands, getOptions, type BandTable, type Options } from '../../api/gaokao'
 import GaokaoNav from '../../components/gaokao/GaokaoNav.vue'
 import EmptyState from '../../components/ui/EmptyState.vue'
+import RollingNumber from '../../components/ui/RollingNumber.vue'
 import UiButton from '../../components/ui/UiButton.vue'
 import { play } from '../../design-system/sound'
 import { fmt, rankAt, scoreAt } from '../../utils/gaokao'
@@ -96,7 +97,7 @@ function onRank(event: Event) {
           <input v-model.number="score" type="range" :min="range.min" :max="range.max" :aria-label="`分数 ${score}`" @input="play('tick')" />
           <div class="ends num"><span>{{ range.min }}</span><span>每分人数分布</span><span>{{ range.max }}</span></div>
         </div>
-        <p v-if="place" class="say">{{ base?.year }} 年{{ province }}{{ base?.track }} <b class="num">{{ score }}</b> 分，排在第 <b class="num">{{ fmt(place.start) }}<template v-if="place.start !== place.end"> – {{ fmt(place.end) }}</template></b> 名<template v-if="same">，同分 {{ fmt(same) }} 人</template>。</p>
+        <p v-if="place" class="say">{{ base?.year }} 年{{ province }}{{ base?.track }} <b class="num">{{ score }}</b> 分，排在第 <b class="num"><RollingNumber :value="place.start" :format="fmt" /><template v-if="place.start !== place.end"> – <RollingNumber :value="place.end" :format="fmt" /></template></b> 名<template v-if="same">，同分 {{ fmt(same) }} 人</template>。</p>
       </section>
       <section class="card">
         <h2>距各条控制线</h2>

@@ -1,10 +1,12 @@
 /** 谁是卧底：发词 → 轮流描述 → 同时投票 → 淘汰。卧底不知道自己是卧底，只有白板知道自己没有词。 */
-import { pick, rngFrom, shuffle } from '../core/rng'
+import { rngFrom, shuffle } from '../core/rng'
 import type { GameEngine, Seat } from '../core/types'
+import { pickPair } from './words'
 
 export type Role = 'civilian' | 'undercover' | 'blank'
 export const ROLE_NAME: Record<Role, string> = { civilian: '平民', undercover: '卧底', blank: '白板' }
-export interface UndercoverOptions { blank: boolean; seconds: number; theme: string }
+/** llm：由大模型现编词语，默认用内置词库 */
+export interface UndercoverOptions { blank: boolean; seconds: number; theme: string; llm?: boolean }
 export interface UndercoverState {
   options: UndercoverOptions
   phase: 'deal' | 'describe' | 'vote' | 'reveal' | 'over'
@@ -29,7 +31,6 @@ export interface UndercoverState {
 }
 export type UndercoverAction = { type: 'words'; civilian: string; undercover: string } | { type: 'say'; text: string } | { type: 'vote'; target: number } | { type: 'time' }
 
-const BUILTIN: Array<[string, string]> = [['饺子', '包子'], ['地铁', '高铁'], ['西瓜', '哈密瓜'], ['吉他', '尤克里里'], ['图书馆', '书店'], ['风衣', '大衣'], ['月饼', '粽子'], ['老虎', '狮子'], ['微波炉', '烤箱'], ['滑雪', '滑冰'], ['闹钟', '计时器'], ['口红', '唇膏']]
 const DEAL_MS = 25_000, REVEAL_MS = 7_000
 const word = (v: unknown): v is string => typeof v === 'string' && v.trim().length > 0 && v.length <= 8
 const seatsAlive = (s: UndercoverState) => s.alive.flatMap((a, i) => (a ? [i] : []))
@@ -59,14 +60,14 @@ function count(s: UndercoverState, now: number): UndercoverState {
 }
 
 export const engine: GameEngine<UndercoverState, UndercoverAction, UndercoverOptions> = {
-  defaultOptions: { blank: false, seconds: 60, theme: '' },
+  defaultOptions: { blank: false, seconds: 60, theme: '', llm: false },
   init(players, seed, options, now) {
     const n = players.length
     const bad: Role[] = n >= 7 ? ['undercover', 'undercover'] : ['undercover']
     if (options.blank && n >= 5) bad.push('blank')
     const roles = shuffle(rngFrom(seed), [...bad, ...Array.from({ length: n - bad.length }, () => 'civilian' as Role)])
     return {
-      options: { blank: !!options.blank, seconds: Math.min(180, Math.max(20, Number(options.seconds) || 60)), theme: String(options.theme ?? '').slice(0, 20) },
+      options: { blank: !!options.blank, seconds: Math.min(180, Math.max(20, Number(options.seconds) || 60)), theme: String(options.theme ?? '').slice(0, 20), llm: !!options.llm },
       phase: 'deal', roles, words: null, mine: null, round: 1, order: [], turn: 0, alive: roles.map(() => true), says: [], votes: roles.map(() => null), tie: null, out: null, tally: [], endsAt: now + DEAL_MS, winner: null,
     }
   },
@@ -112,7 +113,7 @@ export const engine: GameEngine<UndercoverState, UndercoverAction, UndercoverOpt
         return seatsAlive(next).every((i) => next.votes[i] !== null) ? settle(count(next, ctx.now)) : { state: next, events: [{ type: 'vote', seat }] }
       }
       case 'time': {
-        if (s.phase === 'deal') { const [a, b] = pick(rngFrom(ctx.rand), BUILTIN); return { state: describe({ ...s, words: { civilian: a, undercover: b } }, ctx.now, ctx.rand), events: [{ type: 'deal' }] } }
+        if (s.phase === 'deal') { const [a, b] = pickPair(rngFrom(ctx.rand), s.options.theme); return { state: describe({ ...s, words: { civilian: a, undercover: b } }, ctx.now, ctx.rand), events: [{ type: 'deal' }] } }
         if (s.phase === 'describe') return { state: speak(s, '……'), events: [{ type: 'say', seat: speaker(s)! }] }
         if (s.phase === 'vote') return settle(count(s, ctx.now))
         if (s.winner) return { state: { ...s, phase: 'over' }, events: [] }
@@ -137,9 +138,10 @@ export const engine: GameEngine<UndercoverState, UndercoverAction, UndercoverOpt
   },
   deadline: (s) => (s.phase === 'over' ? null : { at: s.endsAt, seat: 0, action: { type: 'time' } }),
   // 只在托管时用到
-  ai(s) {
+  ai(s, _seat, _difficulty, rng) {
     if (s.phase === 'vote') return { type: 'vote', target: -1 }
     if (s.phase === 'describe') return { type: 'say', text: '（暂时离开，先跳过）' }
-    return { type: 'words', civilian: BUILTIN[s.says.length % BUILTIN.length]![0], undercover: BUILTIN[s.says.length % BUILTIN.length]![1] }
+    const [civilian, undercover] = pickPair(rng, s.options.theme)
+    return { type: 'words', civilian, undercover }
   },
 }

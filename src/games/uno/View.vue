@@ -189,7 +189,7 @@ props.session.onEvents((events) => {
           </div>
           <span v-if="flying?.seat === r.seat" class="proxy"><UnoCard :id="flying.card" /></span>
           <!-- 复盘的全明牌视角：把手牌逐张列出来 -->
-          <div v-if="session.mode === 'replay' && s.hands[r.seat]!.length" class="open"><span v-for="id in s.hands[r.seat]" :key="id"><UnoCard :id="id" /></span></div>
+          <div v-if="session.mode === 'replay' && s.hands[r.seat]!.length" class="laid"><span v-for="id in s.hands[r.seat]" :key="id"><UnoCard :id="id" /></span></div>
           <p><i v-if="!session.result && r.seat === nextUp && s.turn !== r.seat">下家</i><span>{{ r.name }}</span></p>
           <button v-if="canCatch && s.open === r.seat" type="button" class="catch" @click="send({ type: 'catch' })"><Hand :size="16" />抓</button>
           <em v-if="bubble?.seat === r.seat" :key="bubble.key" class="bubble">{{ bubble.text }}</em>
@@ -226,7 +226,7 @@ props.session.onEvents((events) => {
       <section ref="box" class="hand" data-tour="step-1" :class="{ scroll: fan.scroll, wait: !session.isMyTurn }" :aria-label="`${session.mySeat === null ? nameOf(me) : '我'}的手牌，${s.counts[me]} 张`" @pointerdown.capture="pointer = $event.pointerType">
         <div class="fan" :data-seat="me" :style="{ width: `${fan.total}px`, height: `${fan.height}px` }">
           <button v-for="(card, i) in slots" :key="card ?? i" type="button" class="held" :class="{ can: card && canAct && usable.has(card), cannot: canAct && s.phase !== 'color' && !(card && usable.has(card)), armed: card && armed === card, fresh: card && s.drawn === card }" :style="place(i)" :aria-disabled="!(card && usable.has(card))" @click="tap(card)">
-            <span class="face" :data-card="card ?? undefined"><UnoCard :id="card" /></span>
+            <span class="face" :data-card="card ?? undefined"><UnoCard :id="card" lift /></span>
           </button>
         </div>
         <span v-if="flying?.seat === me" class="proxy"><UnoCard :id="flying.card" /></span>
@@ -264,7 +264,8 @@ i, em { font-style: normal; }
 .backs > span { width: 21px; margin: 0 -7px; transform: rotate(calc(var(--i) * 7deg)) translateY(calc(var(--i) * var(--i) * .7px)); transform-origin: 50% 120%; }
 .backs b { position: absolute; right: -8px; bottom: -2px; min-width: 22px; padding: 0 5px; border: 2px solid var(--surface); border-radius: 11px; background: var(--text-h); color: var(--surface); font-size: 13px; line-height: 18px; text-align: center; }
 .few .backs b { background: var(--danger); }
-.open { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px; max-width: 100%; max-height: 74px; overflow-y: auto; } .open span { width: 22px; }
+/* 复盘时摊开的手牌；不能叫 open，牌堆能摸时也用这个名字，会一起被缩小 */
+.laid { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px; max-width: 100%; max-height: 74px; overflow-y: auto; } .laid span { width: 22px; }
 .rival p { display: flex; align-items: center; justify-content: center; gap: 4px; max-width: 100%; font-size: 12px; line-height: 1.4; color: var(--text-h); }
 .rival p span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rival p i { flex: none; padding: 0 4px; border-radius: 5px; background: var(--surface-3); color: var(--text); font-size: 10.5px; }
@@ -316,6 +317,9 @@ i, em { font-style: normal; }
 .held.armed { z-index: 3; }
 .armed .face { transform: translateY(-25px) scale(1.07); filter: drop-shadow(0 0 7px var(--accent)); }
 .fresh .face { filter: drop-shadow(0 0 7px var(--accent)); }
+/* 手牌的抬起由上面的 .face 负责，卡面只补扫光和按压；.face 不接收指针，要从按钮这层触发 */
+.held.can:active :deep(.card-lift) { transform: scale(.97); }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) { .held.can:hover :deep(.card-lift)::after { transform: translateX(115%); } }
 .own { bottom: auto; top: 0; }
 .whose { position: absolute; top: 2px; left: 14px; font-size: 13px; color: var(--text); }
 @media (hover: hover) {

@@ -119,7 +119,7 @@ function askSchool(s: SchoolRow) {
           </div>
           <EmptyState v-if="!filtered.length" title="这一档没有符合条件的学校" description="放宽筛选，或者换个档位看看。" />
           <TransitionGroup v-else name="list" tag="ul" class="schools">
-            <li v-for="s in visible" :key="key(s)" class="card school" :class="[`tier-${s.tier}`, { open: opened.has(key(s)) }]">
+            <li v-for="(s, i) in visible" :key="key(s)" class="card school" :class="[`tier-${s.tier}`, { open: opened.has(key(s)) }]" :style="{ '--i': i % PAGE }">
               <div class="line">
                 <button type="button" class="name" :aria-expanded="opened.has(key(s))" @click="toggle(s)">
                   <span class="title"><strong>{{ s.university_name }}</strong><SchoolTags :tags="tagsOf(s)" /></span>
@@ -217,6 +217,8 @@ small { font-size: 12.5px; color: var(--text); } .name small { display: block; m
 .go { margin-top: 16px; }
 .list-enter-active { transition: opacity .25s, transform .34s var(--ease-spring); }
 .list-enter-from { opacity: 0; transform: translateY(12px); }
+/* 换档位、翻下一批时前 8 张递进，其余与第 8 张同时出现 */
+@media (prefers-reduced-motion: no-preference) { .list-enter-active { transition-delay: calc(min(var(--i, 0), 7) * 24ms); } }
 .list-leave-active { display: none; }
 @media (max-width: 1080px) {
   .layout { grid-template-columns: minmax(0, 1fr); }

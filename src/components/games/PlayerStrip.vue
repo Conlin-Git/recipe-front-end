@@ -3,10 +3,11 @@
 import { Bot, Eye, WifiOff } from 'lucide-vue-next'
 import { nextTick, ref, watch } from 'vue'
 import type { PlayerInfo, Seat } from '../../games/core/types'
+import { vAnchor } from '../../games/social/anchor'
 import UserAvatar from '../common/UserAvatar.vue'
 
-const props = defineProps<{ players: PlayerInfo[]; active: Seat[]; me: Seat | null; scores?: Record<Seat, number | string>; vertical?: boolean; canManage?: boolean; thinking?: Seat | null }>()
-const emit = defineEmits<{ select: [player: PlayerInfo] }>()
+const props = defineProps<{ players: PlayerInfo[]; active: Seat[]; me: Seat | null; scores?: Record<Seat, number | string>; vertical?: boolean; canPick?: boolean; thinking?: Seat | null; speaking?: Set<string> }>()
+const emit = defineEmits<{ select: [player: PlayerInfo, el: HTMLElement] }>()
 const strip = ref<HTMLElement | null>(null)
 // 人多时玩家条可以横滑，轮到谁就把谁带进视野
 watch(() => props.active.join(), () => nextTick(() => {
@@ -16,10 +17,10 @@ watch(() => props.active.join(), () => nextTick(() => {
 </script>
 
 <template>
-  <ul ref="strip" class="strip" :class="{ vertical, scored: !!scores }">
-    <li v-for="p in players" :key="p.seat" :class="{ on: active.includes(p.seat), me: p.seat === me, off: !p.connected }">
-      <component :is="canManage && p.seat !== me ? 'button' : 'div'" class="cell" :type="canManage && p.seat !== me ? 'button' : undefined" @click="canManage && p.seat !== me && emit('select', p)">
-        <span class="face"><UserAvatar role="user" :avatar-url="p.avatar" :size="32" /><i v-if="p.kind === 'ai' || p.autopilot"><Bot :size="11" /></i><i v-else-if="!p.connected" class="warn"><WifiOff :size="11" /></i></span>
+  <ul ref="strip" class="strip" :class="{ vertical, scored: !!scores, crowd: players.length > 6 }">
+    <li v-for="p in players" :key="p.seat" v-anchor="p.id" :class="{ on: active.includes(p.seat), me: p.seat === me, off: !p.connected, talking: speaking?.has(p.id) }">
+      <component :is="canPick && p.seat !== me ? 'button' : 'div'" class="cell" :type="canPick && p.seat !== me ? 'button' : undefined" @click="canPick && p.seat !== me && emit('select', p, $event.currentTarget as HTMLElement)">
+        <span v-anchor.main="p.id" class="face"><UserAvatar role="user" :avatar-url="p.avatar" :size="32" /><i v-if="p.kind === 'ai' || p.autopilot"><Bot :size="11" /></i><i v-else-if="!p.connected" class="warn"><WifiOff :size="11" /></i></span>
         <span class="who"><b>{{ p.name }}<em v-if="p.seat === me">你</em></b><small :class="{ note: p.autopilot || !p.connected }">{{ thinking === p.seat ? '思考中…' : p.autopilot ? 'AI 托管中' : !p.connected ? '掉线' : active.includes(p.seat) ? '行动中' : active.length ? '等待' : '' }}</small></span>
         <span v-if="scores" class="score num">{{ scores[p.seat] }}</span>
       </component>
@@ -39,12 +40,17 @@ li.off { opacity: .7; }
 .face { position: relative; flex: none; }
 .face i { position: absolute; right: -3px; bottom: -3px; display: grid; place-items: center; width: 17px; height: 17px; border: 2px solid var(--surface); border-radius: 50%; background: var(--text-h); color: var(--surface); }
 .face .warn { background: var(--danger); }
+.talking .face { border-radius: 50%; box-shadow: 0 0 0 2px var(--cyan); }
+@media (prefers-reduced-motion: no-preference) { .talking .face { animation: voice .9s ease-out infinite; } }
+@keyframes voice { 0% { box-shadow: 0 0 0 2px var(--cyan), 0 0 0 2px color-mix(in srgb, var(--cyan) 60%, transparent); } 100% { box-shadow: 0 0 0 2px var(--cyan), 0 0 0 9px transparent; } }
 .who { flex: 1; min-width: 0; }
 .who small { white-space: nowrap; }
 b { display: block; overflow: hidden; font-size: 13.5px; font-weight: 600; color: var(--text-h); line-height: 1.35; text-overflow: ellipsis; white-space: nowrap; }
 em { margin-left: 5px; padding: 0 4px; border-radius: 5px; background: var(--accent-bg); color: var(--accent); font-size: 10.5px; font-style: normal; }
 small { display: block; font-size: 11.5px; line-height: 1.35; color: var(--text-faint); }
 .on small { color: var(--accent); }
+/* 七人以上横排时名字和分数上下放，收起头像，否则名字会被分数挤没 */
+.crowd:not(.vertical) .cell { flex-direction: column; align-items: flex-start; justify-content: center; gap: 0; padding: 5px 11px; } .crowd:not(.vertical) .who { flex: none; width: 100%; } .crowd:not(.vertical) .face, .crowd:not(.vertical) em, .crowd:not(.vertical) .who small:not(.note) { display: none; } .crowd:not(.vertical) .score { font-size: 15px; line-height: 1.35; }
 .score { font-size: 19px; font-weight: 700; color: var(--text-h); }
 /* 手机横条：名字独占一行，分数在下；轮到谁由描边表示，只有掉线和托管才显示文字 */
 @media (max-width: 767px) {
@@ -54,5 +60,7 @@ small { display: block; font-size: 11.5px; line-height: 1.35; color: var(--text-
   .strip:not(.vertical) .who small:not(.note) { display: none; } .strip:not(.vertical):not(.scored) .who small { display: block; }
   .strip:not(.vertical) b { font-size: 12.5px; font-weight: 550; } .strip:not(.vertical) .score { font-size: 15px; line-height: 1.35; }
   .strip:not(.vertical) .me { background: var(--accent-bg); }
+  /* 手机上头像收起了，说话时改为整格亮边 */
+  .strip:not(.vertical) .talking { box-shadow: inset 0 0 0 2px var(--cyan); }
 }
 </style>

@@ -30,7 +30,7 @@ const rows = computed(() => {
 </script>
 
 <template>
-  <article class="deed" :class="{ compact }" :style="{ '--g': GROUP_COLORS[lot.group] }">
+  <article class="deed card-lift" :class="{ compact }" :style="{ '--g': GROUP_COLORS[lot.group] }">
     <header>
       <DeedArt :at="at" />
       <span class="shade" />
@@ -54,7 +54,7 @@ const rows = computed(() => {
 </template>
 
 <style scoped>
-.deed { width: 100%; overflow: hidden; border: 1px solid var(--mp-card-line); border-radius: 16px; background: var(--mp-card-paper); color: var(--mp-ink); box-shadow: 0 10px 28px -8px #0006; text-align: left; }
+.deed { width: 100%; overflow: hidden; border: 1px solid var(--mp-card-line); border-radius: 16px; background: var(--mp-card-paper); color: var(--mp-ink); box-shadow: 0 10px 28px -8px #0006, var(--lift-shadow); text-align: left; }
 header { position: relative; height: 120px; color: #fff; }
 .shade { position: absolute; inset: 30% 0 0; background: linear-gradient(transparent, #0b1220d9); }
 header b { position: absolute; left: 14px; bottom: 9px; display: flex; align-items: center; gap: 9px; font-size: 21px; letter-spacing: .04em; line-height: 1.3; text-shadow: 0 1px 4px #000a; }

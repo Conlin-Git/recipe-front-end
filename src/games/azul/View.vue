@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { X } from 'lucide-vue-next'
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
+import RollingNumber from '../../components/ui/RollingNumber.vue'
 import UiButton from '../../components/ui/UiButton.vue'
 import { flyTo } from '../../design-system/motion'
 import { play, vibrate } from '../../design-system/sound'
@@ -206,7 +207,7 @@ onBeforeUnmount(() => { alive = false; observer?.disconnect() })
     <div class="layout" :class="`n${shown.boards.length}`">
       <section class="foes" aria-label="其他玩家的板子">
         <button v-for="seat in others" :key="seat" type="button" class="foe" :class="{ on: shown.turn === seat && !session.result }" @click="main = seat">
-          <span class="who"><b>{{ nameOf(seat) }}</b><i v-if="shown.first === seat && !shown.marker" title="下轮先手">先</i><em class="num">{{ shown.boards[seat]!.score }}</em></span>
+          <span class="who"><b>{{ nameOf(seat) }}</b><i v-if="shown.first === seat && !shown.marker" title="下轮先手">先</i><em class="num"><RollingNumber :value="shown.boards[seat]!.score" /></em></span>
           <BoardSvg :board="shown.boards[seat]!" :seat="seat" :lit="litOf(seat)" :pops="popsOf(seat)" />
         </button>
       </section>
@@ -232,7 +233,7 @@ onBeforeUnmount(() => { alive = false; observer?.disconnect() })
       </section>
 
       <section class="mine" :class="{ on: shown.turn === main && !session.result }">
-        <header><b>{{ nameOf(main) }}</b><i v-if="shown.first === main && !shown.marker">下轮先手</i><small>{{ floorNow }}</small><button v-if="main !== me && !animating" type="button" class="back" @click="main = me">回到{{ session.mySeat === null ? '第一位' : '我的板子' }}</button><em class="num" data-tour="step-3">{{ shown.boards[main]!.score }}<span>分</span></em></header>
+        <header><b>{{ nameOf(main) }}</b><i v-if="shown.first === main && !shown.marker">下轮先手</i><small>{{ floorNow }}</small><button v-if="main !== me && !animating" type="button" class="back" @click="main = me">回到{{ session.mySeat === null ? '第一位' : '我的板子' }}</button><em class="num" data-tour="step-3"><RollingNumber :key="main" :value="shown.boards[main]!.score" /><span>分</span></em></header>
         <BoardSvg class="big" data-tour="step-2" :board="shown.boards[main]!" :seat="main" :roomy="roomy" :pick="main === me ? pick : null" :lit="litOf(main)" :pops="popsOf(main)" @row="drop" />
       </section>
 

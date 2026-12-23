@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { Bookmark, Check, Crown, X } from 'lucide-vue-next'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import FloatingDelta from '../../components/ui/FloatingDelta.vue'
+import RollingNumber from '../../components/ui/RollingNumber.vue'
 import UiButton from '../../components/ui/UiButton.vue'
 import { flyTo } from '../../design-system/motion'
 import { play, vibrate } from '../../design-system/sound'
@@ -107,6 +109,16 @@ const hint = computed(() => {
 // ---- 动效与音效 ----
 const at = (selector: string) => root.value?.querySelector(selector) ?? null
 const spot = (seat: Seat, c: number) => at(`[data-gem="${seat}-${c}"]`)
+/** 每一笔得分由事件给出：同屏对战时得分和换座位同时发生，盯着数字的差值会漏掉或算到别人头上；复盘没有事件，也就不会乱飘 */
+const gains = ref<Array<{ id: number; seat: Seat; amount: number }>>([])
+let gainId = 0
+function score(seat: Seat, amount: number) {
+  if (!amount) return
+  const id = ++gainId
+  gains.value = [...gains.value, { id, seat, amount }]
+  later(() => { gains.value = gains.value.filter((g) => g.id !== id) }, 1100)
+}
+const gainsOf = (seat: Seat) => gains.value.filter((g) => g.seat === seat)
 const visit = ref<{ id: string; seat: Seat; key: number } | null>(null)
 const timers = new Set<ReturnType<typeof setTimeout>>()
 const later = (fn: () => void, ms: number) => { const t = setTimeout(() => { timers.delete(t); fn() }, ms); timers.add(t) }
@@ -124,7 +136,8 @@ props.session.onEvents((events) => {
       if (e.gold) later(() => { void fly(at(`[data-bank="${GOLD}"]`), spot(e.seat, GOLD)); play('coin') }, 180)
     }
     if (e.type === 'buy') {
-      const { color } = cardOf(e.card)
+      const { color, points } = cardOf(e.card)
+      score(e.seat, points)
       const own = e.held !== null && e.seat === me.value
       void fly(at(e.held === null || own ? `[data-card="${e.card}"]` : `[data-hold="${e.seat}"]`), at(`[data-bonus="${e.seat}-${color}"]`), { duration: 520 })
       play('card')
@@ -133,6 +146,7 @@ props.session.onEvents((events) => {
     }
     if (e.type === 'noble') {
       visit.value = { id: e.id, seat: e.seat, key: Date.now() }
+      score(e.seat, NOBLE_POINTS)
       later(() => play('combo', 6), 260)
       later(() => { visit.value = null }, 1700)
     }
@@ -154,7 +168,7 @@ const onHover = (e: PointerEvent, id: string | null) => { if (e.pointerType === 
     <div class="grid" :class="{ act: canAct && s.phase === 'main' }">
       <section class="rivals" aria-label="对手">
         <article v-for="b in rivals" :key="b.seat" class="rival" :class="{ on: session.active.includes(b.seat) }">
-          <header><b>{{ b.name }}</b><span v-if="b.nobles" class="tag"><Crown :size="11" />{{ b.nobles }}</span><span class="tag" :data-hold="b.seat" :title="`保留 ${b.reserved.length} 张`"><Bookmark :size="11" />{{ b.reserved.length }}</span><strong class="num">{{ b.points }}</strong></header>
+          <header><b>{{ b.name }}</b><span v-if="b.nobles" class="tag"><Crown :size="11" />{{ b.nobles }}</span><span class="tag" :data-hold="b.seat" :title="`保留 ${b.reserved.length} 张`"><Bookmark :size="11" />{{ b.reserved.length }}</span><strong class="num"><RollingNumber :value="b.points" /><FloatingDelta class="delta" :items="gainsOf(b.seat)" /></strong></header>
           <div class="cells">
             <span v-for="(n, c) in b.gems" :key="c" class="cell">
               <i v-if="c < GOLD" class="bonus num" :class="[`c${c}`, { zero: !b.bonus[c] }]" :data-bonus="`${b.seat}-${c}`">{{ b.bonus[c] }}</i><i v-else class="sum num" :title="`共 ${b.total} 个`">{{ b.total }}</i>
@@ -220,7 +234,7 @@ const onHover = (e: PointerEvent, id: string | null) => { if (e.pointerType === 
             </template>
             <span v-for="i in RESERVE_LIMIT - mine.reserved.length" :key="`f${i}`" class="keep free"><Bookmark :size="15" /></span>
           </div>
-          <div class="total"><small>{{ session.mySeat === null ? my.name : '声望' }}</small><b class="num">{{ my.points }}</b><span v-if="my.nobles" class="tag"><Crown :size="11" />{{ my.nobles }}</span></div>
+          <div class="total"><small>{{ session.mySeat === null ? my.name : '声望' }}</small><b :key="me" class="num"><RollingNumber :value="my.points" /><FloatingDelta class="delta" :items="gainsOf(me)" /></b><span v-if="my.nobles" class="tag"><Crown :size="11" />{{ my.nobles }}</span></div>
         </div>
       </section>
     </div>
@@ -243,7 +257,9 @@ i { font-style: normal; }
 .rival.on { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-bg); }
 .rival header { display: flex; align-items: center; gap: 4px; height: 19px; }
 .rival header b { flex: 1; min-width: 0; overflow: hidden; font-size: 12px; font-weight: 600; color: var(--text-h); text-overflow: ellipsis; white-space: nowrap; }
-.rival strong { min-width: 15px; font-size: 16px; line-height: 1; color: var(--text-h); text-align: right; }
+.rival strong { position: relative; min-width: 15px; font-size: 16px; line-height: 1; color: var(--text-h); text-align: right; }
+/* 对手区贴着顶边，飘字放在分数下方，不会被裁掉，也不盖住分数 */
+.rival .delta { top: 42px; }
 .tag { display: inline-flex; align-items: center; gap: 1px; font-size: 11px; color: var(--text); }
 .cells { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 2px; margin-top: 3px; }
 .cell { display: grid; gap: 2px; justify-items: center; }
@@ -326,7 +342,8 @@ button.keep { cursor: pointer; }
 .free { display: grid; place-items: center; border: 1.5px dashed var(--border-strong); color: var(--text-faint); }
 .total { grid-area: total; display: grid; justify-items: center; padding-right: 10px; }
 .total small { max-width: 90px; overflow: hidden; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
-.total b { font-size: 34px; line-height: 1; color: var(--text-h); }
+.total b { position: relative; font-size: 34px; line-height: 1; color: var(--text-h); }
+.total .delta { left: -15px; top: 28px; }
 
 /* 贵族来访：从右侧滑入再离开，不挡操作 */
 .visit { position: absolute; inset: 0; z-index: 30; display: grid; place-items: center; pointer-events: none; overflow: hidden; }
@@ -338,8 +355,8 @@ button.keep { cursor: pointer; }
 
 @media (hover: hover) {
   .open:hover .disc { transform: translateY(-3px); }
-  .slot:not(.empty):hover { z-index: 1; transform: translateY(-3px); }
-  .slot.up:hover { transform: translateY(-4px) scale(1.05); }
+  .slot:not(.empty):hover { z-index: 1; }
+  .slot.up:hover { z-index: 2; }
   .act .deck:enabled:hover { transform: translateY(-3px); }
 }
 

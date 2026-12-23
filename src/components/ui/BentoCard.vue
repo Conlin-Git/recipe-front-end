@@ -30,8 +30,10 @@ const interactive = computed(() => !!props.to || props.as === 'button')
 .bento {
   position: relative; display: block; overflow: hidden; min-width: 0; padding: 24px; border: 1px solid var(--border); border-radius: var(--radius-card);
   background: var(--surface); box-shadow: var(--shadow-card); color: inherit; text-align: left; text-decoration: none; transform-style: preserve-3d;
-  transition: transform .32s var(--ease-out), border-color .25s ease, box-shadow .32s ease;
+  transition: transform .5s var(--ease-spring), border-color .25s ease, box-shadow .32s ease;
 }
+/* 光标在卡上移动时紧跟，不走弹簧；写在 :active 之前，按压回弹优先 */
+.bento.tilting { transition: transform 80ms linear, border-color .25s ease, box-shadow .32s ease; }
 /* 光晕铺在卡片表面、内容之下 */
 .bento::before {
   content: ''; position: absolute; inset: 0; border-radius: inherit; opacity: 0; pointer-events: none; transition: opacity .28s ease;

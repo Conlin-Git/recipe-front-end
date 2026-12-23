@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /** 单款游戏的总入口：开局设置 → 等待室 → 对局，单机与联机共用。 */
 import { Gamepad2 } from 'lucide-vue-next'
-import { computed, onBeforeUnmount, ref, shallowRef, watch, type Component } from 'vue'
+import { computed, defineAsyncComponent, onBeforeUnmount, provide, ref, shallowRef, watch, type Component } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { createRoom, previewRoom, type RoomPreview } from '../../api/rooms'
 import GameSetup from '../../components/games/GameSetup.vue'
@@ -17,6 +17,8 @@ import { RoomConnection } from '../../games/core/connection'
 import { isCustom, loadGame, type GameModule, type RoomModule } from '../../games/core/registry'
 import { LocalSession, OnlineSession } from '../../games/core/session'
 import type { Difficulty, PlayerInfo } from '../../games/core/types'
+import { VoiceRoom } from '../../games/core/voice'
+import { SOCIAL, SocialRoom } from '../../games/social/social'
 import { useAuthStore } from '../../stores/auth'
 
 const route = useRoute()
@@ -29,6 +31,15 @@ const module = shallowRef<RoomModule | null>(null)
 const view = shallowRef<Component | null>(null)
 const conn = shallowRef<RoomConnection | null>(null)
 const session = shallowRef<LocalSession | OnlineSession | null>(null)
+/** 语音跟着房间走，不跟着界面走：等待室、对局、再来一局之间不会断 */
+const voice = shallowRef<VoiceRoom | null>(null)
+function hangUp() { voice.value?.dispose(); voice.value = null }
+/** 道具、表情、话术：同样跟着房间走，等待室、对局和放映室共用一套；界面和素材进了房间才下载 */
+const social = shallowRef<SocialRoom | null>(null)
+provide(SOCIAL, social)
+const InteractionStage = defineAsyncComponent(() => import('../../games/social/InteractionStage.vue'))
+const RoomSocialDock = defineAsyncComponent(() => import('../../games/social/RoomSocialDock.vue'))
+function endSocial() { social.value?.dispose(); social.value = null }
 const customSolo = ref(false)
 const preview = ref<RoomPreview | null>(null)
 const error = ref('')
@@ -41,6 +52,8 @@ const guestKey = (room: string) => `afu_guest_${room}`
 const readGuest = (room: string) => { try { return localStorage.getItem(guestKey(room)) ?? '' } catch { return '' } }
 
 function cleanup() {
+  hangUp()
+  endSocial()
   session.value?.dispose()
   session.value = null
   conn.value?.dispose()
@@ -87,7 +100,13 @@ function connect(room: string, guest = '', password = '') {
   // 会话必须先于首条消息创建：重连时完整局面就在 welcome 里，晚一步订阅就会错过
   session.value?.dispose()
   session.value = null
+  hangUp()
+  endSocial()
+  social.value = new SocialRoom(next)
+  social.value.onMute = (id, on) => voice.value?.setBlocked(id, on)
   if (engine.value) {
+    const talk = (voice.value = new VoiceRoom(next))
+    talk.onError = (message) => toast.error(message)
     const online = new OnlineSession(kind.value, engine.value, next)
     online.onError = (message) => toast.error(message)
     session.value = online
@@ -95,11 +114,12 @@ function connect(room: string, guest = '', password = '') {
   next.on('room', () => { starting.value = false })
   next.on('error', (m) => {
     if (!next.status.fatal) { toast.error(m.message); starting.value = false; return }
+    voice.value?.leave()
     if (m.code === 'auth') {
       // 凭证失效或需要密码：回到邀请页重新填写
       try { localStorage.removeItem(guestKey(room)) } catch { /* 忽略 */ }
       next.dispose()
-      if (conn.value === next) { session.value?.dispose(); session.value = null; conn.value = null }
+      if (conn.value === next) { hangUp(); endSocial(); session.value?.dispose(); session.value = null; conn.value = null }
       if (password || guest) toast.error(m.message)
     }
   })
@@ -125,7 +145,7 @@ async function solo(setup: NonNullable<typeof lastSolo>) {
   lastSolo = setup
   const own = version
   if (!engine.value) { customSolo.value = true; return }
-  const names = ['小麦', '阿橘', '团子', '豆包', '芝麻', '年糕', '布丁', '可乐']
+  const names = ['小麦', '阿橘', '团子', '豆包', '芝麻', '年糕', '布丁', '可乐', '汤圆', '麻薯']
   const players: PlayerInfo[] = Array.from({ length: setup.seats }, (_, seat) => {
     const human = setup.hotseat || seat === 0
     return {
@@ -174,10 +194,11 @@ const waiting = computed(() => conn.value?.room.info?.status === 'waiting')
     <div v-else-if="!module || !view || !meta" class="center"><div class="skeleton load" /></div>
     <GuestJoin v-else-if="preview && !conn" :preview="preview" :meta="meta" @guest="onGuest" @member="connect(code, '', $event)" />
     <component :is="view" v-else-if="isCustom(module) && (customSolo || conn?.room.info)" :conn="conn" :meta="meta" :rules="module.rules" :guide="module.guide" @exit="exit" />
-    <GameTable v-else-if="session?.state && !waiting" :meta="meta" :module="engine!" :view="view" :session="session" :conn="conn" @again="again" @exit="exit" />
-    <RoomLobby v-else-if="conn?.room.info" :conn="conn" :meta="meta" :module="module" :starting="starting" @start="start" />
+    <GameTable v-else-if="session?.state && !waiting" :meta="meta" :module="engine!" :view="view" :session="session" :conn="conn" :voice="voice" @again="again" @exit="exit" />
+    <RoomLobby v-else-if="conn?.room.info" :conn="conn" :meta="meta" :module="module" :starting="starting" :voice="voice" @start="start" />
     <div v-else-if="conn" class="center"><p>正在进入房间…</p></div>
     <div v-else class="setup-scroll"><GameSetup :key="kind" :meta="meta" :module="module" :creating="creating" @solo="solo" @create="create" @rules="rules = true" /></div>
+    <template v-if="social && conn?.room.info && !conn.status.fatal"><InteractionStage :key="conn.code" :social="social" /><RoomSocialDock :social="social" :home="kind === 'nes' ? 0.3 : undefined" /></template>
     <RulesDialog v-if="module && meta" :open="rules" :name="meta.name" :rules="module.rules" :guide="module.guide" @close="rules = false" />
   </div>
 </template>

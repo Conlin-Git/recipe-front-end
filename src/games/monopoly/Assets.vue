@@ -2,6 +2,8 @@
 /** 玩家筹码条 + 所选玩家的资产，按颜色分组。看自己的资产时可直接盖房、拆房、抵押、赎回。 */
 import { Landmark } from 'lucide-vue-next'
 import { computed } from 'vue'
+import FloatingDelta from '../../components/ui/FloatingDelta.vue'
+import RollingNumber from '../../components/ui/RollingNumber.vue'
 import type { Seat } from '../core/types'
 import { GROUP_NAMES, GROUPS, lotAt, STATION, UTILITY } from './data'
 import { lotOps } from './ops'
@@ -25,8 +27,8 @@ const rent = (at: number) => (props.s.mortgaged[at] ? '抵押中' : lotAt(at).gr
     <div class="chips" role="tablist" aria-label="查看玩家资产">
       <button v-for="(q, seat) in s.players" :key="seat" type="button" role="tab" :aria-selected="shown === seat" class="chip-p" :class="{ on: shown === seat, now: s.turn === seat && s.phase !== 'over', out: q.out }" :style="{ '--c': SEAT_COLORS[seat] }" @click="shown = seat">
         <span class="face"><component :is="TOKENS[seat]" :size="15" /><i class="coin" :data-coin="seat" /></span>
-        <span class="info"><b>{{ seat === me ? '我' : names[seat] }}</b><small class="num">{{ q.out ? '破产' : q.cash }}</small></span>
-        <em v-for="f in floats.filter((x) => x.seat === seat)" :key="f.id" class="num" :class="{ minus: f.amount < 0 }">{{ f.amount > 0 ? '+' : '' }}{{ f.amount }}</em>
+        <span class="info"><b>{{ seat === me ? '我' : names[seat] }}</b><small class="num"><template v-if="q.out">破产</template><RollingNumber v-else :value="q.cash" /></small></span>
+        <FloatingDelta class="delta" :items="floats.filter((x) => x.seat === seat)" />
       </button>
       <span class="bank" title="银行剩余房屋与酒店"><Landmark :size="15" /><small class="num">房 {{ s.bank.houses }}<br>店 {{ s.bank.hotels }}</small><i class="coin" data-coin="bank" /></span>
     </div>
@@ -57,9 +59,8 @@ const rent = (at: number) => (props.s.mortgaged[at] ? '抵押中' : lotAt(at).gr
 .info small { display: block; font-size: 13px; font-weight: 700; letter-spacing: -.02em; }
 .face .coin { position: absolute; right: -4px; bottom: -3px; }
 .coin { flex: none; display: inline-block; width: 11px; height: 11px; border: 1.5px solid #b57a10; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #ffe89a, #e9ab2b); }
-.chip-p em { position: absolute; right: 6px; top: -8px; padding: 0 7px; border-radius: 9px; background: #1f8a4c; color: #fff; font-size: 13px; font-style: normal; font-weight: 700; animation: float 1.3s var(--ease-out) both; pointer-events: none; }
-.chip-p em.minus { background: #c9372c; }
-@keyframes float { 0% { transform: translateY(12px); opacity: 0; } 18%, 70% { opacity: 1; } 100% { transform: translateY(-14px); opacity: 0; } }
+/* 面板顶边会裁掉超出的部分，飘字从筹码条里面起飞 */
+.chip-p .delta { left: auto; right: 24px; top: 22px; }
 .bank { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 3px 7px; border-radius: 13px; background: var(--surface-2); font-size: 12px; line-height: 1.3; }
 h3 { flex: none; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; font-size: 14px; }
 h3 span { font-size: 12.5px; font-weight: 500; color: var(--text); }
