@@ -1,0 +1,352 @@
+import { randInt, rngFrom, rollDie, shuffle } from '../core/rng'
+import type { GameEngine, GameEvent, Seat } from '../core/types'
+import { decide } from './ai'
+import { BOARD, DECK_NAME, DECKS, GROUPS, isLot, JAIL, lotAt, SIZE, STATION, UTILITY } from './data'
+import {
+  alive, BAIL, buildProblem, canManage, canOffer, canRaise, debtor, HARD_CAP, HOTEL, levelAfterSale, liquid, minBid, mortgageProblem, mortgageValue, netWorth, ownedBy,
+  redeemCost, redeemProblem, rentOf, SALARY, sellProblem, START_CASH, tradeProblem,
+  type Bundle, type MonopolyAction, type MonopolyState, type PlayerState,
+} from './rules'
+
+export interface MonopolyOptions { rounds: number; auctions: boolean }
+interface Game { s: MonopolyState; events: GameEvent[]; rng: () => number }
+
+const note = (g: Game, seat: Seat | null, text: string) => { g.s.log.push({ seat, text }); if (g.s.log.length > 40) g.s.log.shift() }
+
+// ---------------- 钱：所有收付都走这里，界面与测试据此核对流水 ----------------
+
+function pay(g: Game, from: Seat | null, to: Seat | null, amount: number, why: string) {
+  if (!amount) return
+  if (from !== null) g.s.players[from]!.cash -= amount
+  if (to !== null) g.s.players[to]!.cash += amount
+  g.events.push({ type: 'pay', from, to, amount, why })
+}
+function charge(g: Game, from: Seat, to: Seat | null, amount: number, why: string) {
+  if (amount > 0) g.s.debts.push({ from, to, amount, why })
+}
+/** 结清欠款，然后决定下一个阶段。欠款人现金不够时停在 debt 阶段等他筹钱。 */
+function proceed(g: Game): void {
+  const { s } = g
+  while (s.debts.length) {
+    const d = s.debts[0]!
+    if (s.players[d.from]!.cash < d.amount) {
+      if (s.phase !== 'debt') { s.phase = 'debt'; g.events.push({ type: 'debt', seat: d.from, amount: d.amount }) }
+      return
+    }
+    pay(g, d.from, d.to, d.amount, d.why)
+    note(g, d.from, d.to === null ? `付 ${d.amount} 元（${d.why}）` : `付给 @${d.to} ${d.amount} 元（${d.why}）`)
+    s.debts.shift()
+  }
+  if (s.walk) { const steps = s.walk; s.walk = 0; step(g, s.turn, steps); land(g); return proceed(g) }
+  s.phase = s.forSale !== null ? 'buy' : s.again ? 'roll' : 'end'
+}
+
+// ---------------- 移动与落地 ----------------
+
+function step(g: Game, seat: Seat, steps: number) {
+  const p = g.s.players[seat]!
+  const path = Array.from({ length: Math.abs(steps) }, (_, i) => (p.pos + (i + 1) * Math.sign(steps) + SIZE) % SIZE)
+  g.events.push({ type: 'move', seat, path })
+  p.pos = path.at(-1)!
+  if (steps > 0 && path.includes(0)) { pay(g, null, seat, SALARY, '经过起点'); note(g, seat, `经过起点，领 ${SALARY} 元`) }
+}
+function toJail(g: Game, seat: Seat) {
+  const p = g.s.players[seat]!
+  p.pos = JAIL
+  p.jail = 1
+  g.s.again = false
+  g.events.push({ type: 'jail', seat })
+  note(g, seat, '进了监狱')
+}
+function land(g: Game, boost = false) {
+  const { s } = g, seat = s.turn, p = s.players[seat]!, space = BOARD[p.pos]!
+  if (isLot(space)) {
+    const owner = s.owner[p.pos]
+    if (owner === null) { s.forSale = p.pos; return }
+    const rent = owner === seat ? 0 : rentOf(s, p.pos, s.dice![0] + s.dice![1], boost)
+    if (rent) charge(g, seat, owner!, rent, `${space.name}租金`)
+  } else if (space.kind === 'tax') charge(g, seat, null, space.amount!, space.name)
+  else if (space.kind === 'police') toJail(g, seat)
+  else if (space.kind === 'chance' || space.kind === 'fate') draw(g, space.kind === 'chance' ? 0 : 1)
+}
+function draw(g: Game, deck: 0 | 1) {
+  const { s } = g, seat = s.turn, p = s.players[seat]!
+  if (!s.piles[deck].length) {
+    // 抽完重洗；还在玩家手里的出狱卡不放回
+    const held = s.players.some((q) => q.pardons.includes(deck))
+    s.piles[deck] = shuffle(g.rng, DECKS[deck].flatMap((c, i) => (held && c.effect.do === 'free' ? [] : [i])))
+  }
+  const id = s.piles[deck].shift()!
+  s.left = [s.piles[0].length, s.piles[1].length]
+  const { text, effect } = DECKS[deck][id]!
+  g.events.push({ type: 'card', seat, deck, id })
+  note(g, seat, `抽到${DECK_NAME[deck]}：${text}`)
+  const others = alive(s).filter((o) => o !== seat)
+  switch (effect.do) {
+    case 'goto': step(g, seat, (effect.at - p.pos + SIZE) % SIZE || SIZE); return land(g)
+    case 'back': step(g, seat, -effect.steps); return land(g)
+    case 'station': case 'utility': {
+      const distance = (at: number) => (at - p.pos + SIZE) % SIZE || SIZE
+      step(g, seat, Math.min(...GROUPS[effect.do === 'station' ? STATION : UTILITY]!.map(distance)))
+      return land(g, true)
+    }
+    case 'jail': return toJail(g, seat)
+    case 'free': p.pardons.push(deck); return
+    case 'cash': return effect.amount > 0 ? pay(g, null, seat, effect.amount, DECK_NAME[deck]) : charge(g, seat, null, -effect.amount, DECK_NAME[deck])
+    case 'each': for (const o of others) effect.amount > 0 ? charge(g, o, seat, effect.amount, '生日礼金') : charge(g, seat, o, -effect.amount, '群红包'); return
+    case 'repair': return charge(g, seat, null, ownedBy(s, seat).reduce((sum, at) => sum + (s.houses[at] === HOTEL ? effect.hotel : s.houses[at]! * effect.house), 0), '房屋维修')
+  }
+}
+
+function roll(g: Game) {
+  const { s } = g, seat = s.turn, p = s.players[seat]!
+  const dice: [number, number] = [rollDie(g.rng), rollDie(g.rng)]
+  const total = dice[0] + dice[1], double = dice[0] === dice[1]
+  s.dice = dice
+  s.again = false
+  g.events.push({ type: 'dice', seat, dice })
+  if (p.jail) {
+    if (!double && p.jail < 3) { p.jail++; note(g, seat, `掷出 ${dice[0]} + ${dice[1]}，没能出狱`); s.phase = 'end'; return }
+    if (double) note(g, seat, `掷出双 ${dice[0]}，出狱`)
+    else { charge(g, seat, null, BAIL, '出狱罚款'); note(g, seat, '第三回合仍未掷出双数，付罚款出狱') }
+    p.jail = 0
+    g.events.push({ type: 'free', seat })
+    s.walk = total
+    return proceed(g)
+  }
+  s.doubles = double ? s.doubles + 1 : 0
+  if (s.doubles === 3) { note(g, seat, '连续三次双数，超速了'); toJail(g, seat); return proceed(g) }
+  s.again = double
+  note(g, seat, `掷出 ${dice[0]} + ${dice[1]}${double ? '，还能再掷一次' : ''}`)
+  step(g, seat, total)
+  land(g)
+  proceed(g)
+}
+
+// ---------------- 拍卖、交易、破产、换人 ----------------
+
+/** 跳过出不起最低加价的人；只剩领先者或没人时落槌 */
+function advanceAuction(g: Game) {
+  const { s } = g, a = s.auction!
+  while (a.queue.length && a.queue[0] !== a.bidder && s.players[a.queue[0]!]!.cash < minBid(a)) a.queue.shift()
+  if (a.queue.length && a.queue[0] !== a.bidder) return
+  if (a.bidder !== null) {
+    pay(g, a.bidder, null, a.bid, '拍卖')
+    s.owner[a.at] = a.bidder
+    g.events.push({ type: 'own', seat: a.bidder, at: a.at })
+    note(g, a.bidder, `以 ${a.bid} 元拍下${lotAt(a.at).name}`)
+  } else note(g, null, `${lotAt(a.at).name}流拍`)
+  s.auction = null
+  proceed(g)
+}
+function transfer(s: MonopolyState, from: Seat, to: Seat, b: Bundle) {
+  for (const at of b.lots) s.owner[at] = to
+  s.players[to]!.pardons.push(...s.players[from]!.pardons.splice(0, b.pardons))
+}
+function bankrupt(g: Game, seat: Seat) {
+  const { s } = g, p = s.players[seat]!, heir = s.debts[0]!.to
+  let refund = 0
+  for (const at of ownedBy(s, seat)) {
+    const level = s.houses[at]!
+    if (level === HOTEL) s.bank.hotels++
+    else s.bank.houses += level
+    refund += (level * lotAt(at).house) / 2
+    s.houses[at] = 0
+    s.owner[at] = heir
+    if (heir === null) s.mortgaged[at] = false
+  }
+  pay(g, null, seat, refund, '变卖房屋')
+  pay(g, seat, heir, p.cash, '破产清算')
+  if (heir !== null) s.players[heir]!.pardons.push(...p.pardons)
+  p.pardons = []
+  p.out = true
+  p.jail = 0
+  s.debts = s.debts.filter((d) => d.from !== seat && d.to !== seat)
+  g.events.push({ type: 'bankrupt', seat, to: heir })
+  note(g, seat, heir === null ? '破产，资产收归银行' : `破产，资产归 @${heir}`)
+  const rest = alive(s)
+  if (rest.length === 1) return finish(g, rest, '其他玩家全部破产')
+  if (seat !== s.turn) { s.phase = 'end'; return proceed(g) }
+  s.forSale = null
+  s.walk = 0
+  nextTurn(g)
+}
+function nextTurn(g: Game) {
+  const { s } = g, n = s.players.length
+  const order = (seat: Seat) => (seat - s.start + n) % n
+  let next = (s.turn + 1) % n
+  while (s.players[next]!.out) next = (next + 1) % n
+  if (order(next) <= order(s.turn)) s.round++
+  const cap = s.cap || HARD_CAP
+  if (s.round > cap) {
+    s.round = cap
+    const top = Math.max(...alive(s).map((seat) => netWorth(s, seat)))
+    return finish(g, alive(s).filter((seat) => netWorth(s, seat) === top), `打满 ${cap} 回合，按总资产排名`)
+  }
+  s.turn = next
+  s.phase = 'roll'
+  s.doubles = 0
+  s.again = false
+  s.players[next]!.offers = 0
+  g.events.push({ type: 'turn', seat: next })
+}
+function finish(g: Game, winners: Seat[], reason: string) {
+  Object.assign(g.s, { phase: 'over', winners, reason, debts: [], forSale: null, auction: null, trade: null })
+  g.events.push({ type: 'over', winners })
+}
+
+const PHASE_HINT: Record<string, string> = { buy: '先决定买不买这块地', auction: '正在拍卖', debt: '先付清欠款', trade: '等对方回应交易', end: '本回合已经掷过骰子', roll: '先掷骰子' }
+
+export const engine: GameEngine<MonopolyState, MonopolyAction, MonopolyOptions> = {
+  defaultOptions: { rounds: 30, auctions: true },
+  init(players, seed, options) {
+    const rng = rngFrom(seed)
+    const rounds = Number(options.rounds)
+    const start = randInt(rng, players.length)
+    const blank = (): PlayerState => ({ cash: START_CASH, pos: 0, jail: 0, pardons: [], out: false, offers: 0, refused: [] })
+    return {
+      players: players.map(blank), owner: Array<Seat | null>(SIZE).fill(null), houses: Array<number>(SIZE).fill(0), mortgaged: Array<boolean>(SIZE).fill(false),
+      bank: { houses: 32, hotels: 12 }, start, turn: start, round: 1, cap: Number.isInteger(rounds) && rounds > 0 ? Math.min(rounds, HARD_CAP) : 0, auctions: options.auctions !== false,
+      phase: 'roll', dice: null, doubles: 0, again: false, forSale: null, walk: 0, debts: [], auction: null, trade: null,
+      piles: [shuffle(rng, DECKS[0].map((_, i) => i)), shuffle(rng, DECKS[1].map((_, i) => i))], left: [DECKS[0].length, DECKS[1].length], log: [], winners: null, reason: '',
+    }
+  },
+  active(s) {
+    if (s.phase === 'over') return []
+    if (s.phase === 'auction') return [s.auction!.queue[0]!]
+    if (s.phase === 'trade') return [s.trade!.to]
+    return [debtor(s) ?? s.turn]
+  },
+  validate(s, seat, action) {
+    if (s.phase === 'over') return '对局已经结束'
+    const p = s.players[seat]
+    if (!action || typeof action !== 'object' || !p) return '无法识别的操作'
+    if (!engine.active(s).includes(seat)) return '还没轮到你'
+    const at = (action as { at?: unknown }).at as number
+    switch (action.type) {
+      case 'roll': return s.phase === 'roll' ? null : PHASE_HINT[s.phase]!
+      case 'bail': return s.phase !== 'roll' || !p.jail ? '你不在监狱里' : p.cash < BAIL ? '现金不够，先抵押或变卖' : null
+      case 'pardon': return s.phase !== 'roll' || !p.jail ? '你不在监狱里' : p.pardons.length ? null : '你没有出狱卡'
+      case 'buy': return s.phase !== 'buy' ? '现在没有可买的地' : p.cash < lotAt(s.forSale!).price ? '现金不够，可以先抵押或放弃' : null
+      case 'decline': return s.phase === 'buy' ? null : '现在没有可买的地'
+      case 'bid': {
+        if (s.phase !== 'auction') return '现在没有拍卖'
+        if (!Number.isInteger(action.amount) || action.amount < minBid(s.auction!)) return `至少出价 ${minBid(s.auction!)} 元`
+        return action.amount > p.cash ? '现金不够' : null
+      }
+      case 'pass': return s.phase === 'auction' ? null : '现在没有拍卖'
+      case 'build': return canManage(s, seat) ? buildProblem(s, seat, at) : '现在不能盖房'
+      case 'redeem': return canManage(s, seat) ? redeemProblem(s, seat, at) : '现在不能赎回'
+      case 'sell': return canRaise(s, seat) ? sellProblem(s, seat, at) : '现在不能拆房'
+      case 'mortgage': return canRaise(s, seat) ? mortgageProblem(s, seat, at) : '现在不能抵押'
+      case 'offer': return canOffer(s, seat) ? tradeProblem(s, seat, action.to, action.give, action.want) : p.offers ? '这回合发起交易的次数用完了' : '现在不能发起交易'
+      case 'accept': case 'reject': return s.phase === 'trade' ? null : '没有待回应的交易'
+      case 'bankrupt': return s.phase !== 'debt' ? '还没到破产的地步' : liquid(s, seat) >= s.debts[0]!.amount ? '变卖或抵押资产还付得起' : null
+      case 'end': return s.phase === 'end' ? null : PHASE_HINT[s.phase]!
+      default: return '无法识别的操作'
+    }
+  },
+  reduce(state, seat, action, ctx) {
+    const s = JSON.parse(JSON.stringify(state)) as MonopolyState
+    const g: Game = { s, events: [], rng: rngFrom(ctx.rand) }
+    const p = s.players[seat]!
+    switch (action.type) {
+      case 'roll': roll(g); break
+      case 'bail': pay(g, seat, null, BAIL, '出狱罚款'); p.jail = 0; g.events.push({ type: 'free', seat }); note(g, seat, `付 ${BAIL} 元出狱`); break
+      case 'pardon': p.pardons.shift(); p.jail = 0; g.events.push({ type: 'free', seat }); note(g, seat, '用出狱卡出狱'); break
+      case 'buy': {
+        const at = s.forSale!
+        pay(g, seat, null, lotAt(at).price, '买地')
+        s.owner[at] = seat
+        s.forSale = null
+        g.events.push({ type: 'own', seat, at })
+        note(g, seat, `买下${lotAt(at).name}`)
+        proceed(g)
+        break
+      }
+      case 'decline': {
+        const at = s.forSale!
+        s.forSale = null
+        note(g, seat, `没有买${lotAt(at).name}`)
+        g.events.push({ type: 'decline', seat, at })
+        if (!s.auctions) { proceed(g); break }
+        const n = s.players.length
+        // 从下家开始叫价，放弃购买的人排在最后，也可以参与
+        s.auction = { at, bid: 0, bidder: null, queue: Array.from({ length: n }, (_, i) => (seat + 1 + i) % n).filter((o) => !s.players[o]!.out) }
+        s.phase = 'auction'
+        g.events.push({ type: 'auction', at })
+        advanceAuction(g)
+        break
+      }
+      case 'bid': {
+        const a = s.auction!
+        a.bid = action.amount
+        a.bidder = seat
+        a.queue.push(a.queue.shift()!)
+        g.events.push({ type: 'bid', seat, amount: action.amount })
+        note(g, seat, `为${lotAt(a.at).name}出价 ${action.amount} 元`)
+        advanceAuction(g)
+        break
+      }
+      case 'pass': s.auction!.queue.shift(); g.events.push({ type: 'pass', seat }); advanceAuction(g); break
+      case 'build': {
+        const level = ++s.houses[action.at]!
+        if (level === HOTEL) { s.bank.hotels--; s.bank.houses += 4 } else s.bank.houses--
+        pay(g, seat, null, lotAt(action.at).house, '盖房')
+        g.events.push({ type: 'build', seat, at: action.at, level })
+        note(g, seat, `在${lotAt(action.at).name}盖了${level === HOTEL ? '酒店' : `第 ${level} 栋房`}`)
+        break
+      }
+      case 'sell': {
+        const before = s.houses[action.at]!, after = levelAfterSale(s, action.at)
+        if (before === HOTEL) { s.bank.hotels++; s.bank.houses -= after } else s.bank.houses++
+        s.houses[action.at] = after
+        pay(g, null, seat, ((before - after) * lotAt(action.at).house) / 2, '拆房')
+        g.events.push({ type: 'sell', seat, at: action.at, level: after })
+        note(g, seat, `拆掉${lotAt(action.at).name}的${before === HOTEL ? '酒店' : '一栋房'}`)
+        break
+      }
+      case 'mortgage': s.mortgaged[action.at] = true; pay(g, null, seat, mortgageValue(action.at), '抵押'); g.events.push({ type: 'mortgage', seat, at: action.at }); note(g, seat, `抵押${lotAt(action.at).name}`); break
+      case 'redeem': s.mortgaged[action.at] = false; pay(g, seat, null, redeemCost(action.at), '赎回'); g.events.push({ type: 'redeem', seat, at: action.at }); note(g, seat, `赎回${lotAt(action.at).name}`); break
+      case 'offer': {
+        const copy = (b: Bundle): Bundle => ({ lots: [...b.lots], cash: b.cash, pardons: b.pardons })
+        s.trade = { from: seat, to: action.to, give: copy(action.give), want: copy(action.want), back: s.phase }
+        s.phase = 'trade'
+        p.offers++
+        g.events.push({ type: 'offer', from: seat, to: action.to })
+        note(g, seat, `向 @${action.to} 提出交易`)
+        break
+      }
+      case 'accept': case 'reject': {
+        const t = s.trade!
+        s.trade = null
+        s.phase = t.back
+        const from = s.players[t.from]!
+        if (action.type === 'accept') {
+          transfer(s, t.from, t.to, t.give)
+          transfer(s, t.to, t.from, t.want)
+          pay(g, t.from, t.to, t.give.cash, '交易')
+          pay(g, t.to, t.from, t.want.cash, '交易')
+          note(g, seat, `同意了 @${t.from} 的交易`)
+        } else {
+          from.refused = [...from.refused, { to: t.to, want: t.want.lots.join(), round: s.round }].slice(-8)
+          note(g, seat, `拒绝了 @${t.from} 的交易`)
+        }
+        g.events.push({ type: action.type, from: t.from, to: t.to, give: t.give, want: t.want })
+        break
+      }
+      case 'bankrupt': bankrupt(g, seat); break
+      case 'end': nextTurn(g); break
+    }
+    // 筹钱过程中一旦够付就自动结清
+    if (s.phase === 'debt' && action.type !== 'offer') proceed(g)
+    return { state: s, events: g.events }
+  },
+  result(s) {
+    if (!s.winners) return null
+    return { winners: s.winners, scores: s.players.map((p, seat) => (p.out ? 0 : netWorth(s, seat))), reason: s.reason }
+  },
+  view: (s) => ({ ...s, piles: [[], []] }),
+  score: (s, seat) => (s.players[seat]!.out ? '破产' : s.players[seat]!.cash),
+  ai: decide,
+}

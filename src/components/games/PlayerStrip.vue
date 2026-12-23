@@ -33,6 +33,7 @@ li.off { opacity: .7; }
 .face i { position: absolute; right: -3px; bottom: -3px; display: grid; place-items: center; width: 17px; height: 17px; border: 2px solid var(--surface); border-radius: 50%; background: var(--text-h); color: var(--surface); }
 .face .warn { background: var(--danger); }
 .who { flex: 1; min-width: 0; }
+.who small { white-space: nowrap; }
 b { display: block; overflow: hidden; font-size: 13.5px; font-weight: 600; color: var(--text-h); line-height: 1.35; text-overflow: ellipsis; white-space: nowrap; }
 em { margin-left: 5px; padding: 0 4px; border-radius: 5px; background: var(--accent-bg); color: var(--accent); font-size: 10.5px; font-style: normal; }
 small { display: block; font-size: 11.5px; line-height: 1.35; color: var(--text-faint); }

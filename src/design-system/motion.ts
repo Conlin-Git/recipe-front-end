@@ -27,7 +27,8 @@ export async function celebrate(kind: 'burst' | 'rain' = 'burst') {
  * 用 WAAPI 跑在合成线程，不触发布局；目标不在屏幕内时自动跳过。
  */
 export function flyTo(source: Element | null, target: Element | null, options: { duration?: number; arc?: number; content?: string } = {}) {
-  if (!source || !target || reducedMotion()) return Promise.resolve()
+  // 页面在后台时动画不推进，副本会堆积到切回前台才一起飞
+  if (!source || !target || document.hidden || reducedMotion()) return Promise.resolve()
   const a = source.getBoundingClientRect()
   const b = target.getBoundingClientRect()
   if (!a.width || !b.width) return Promise.resolve()

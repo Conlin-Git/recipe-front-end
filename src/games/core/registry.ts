@@ -18,6 +18,8 @@ export interface GameModule {
   soloSeats?: number[]
   /** 支持同一台设备轮流操作 */
   hotseat?: boolean
+  /** 终局演出需要的毫秒数，之后才弹出结算（默认 900） */
+  outro?: number
 }
 
 /** 不走回合制引擎的房间（小霸王、放映室）：界面直接使用房间连接收发消息，单机时 conn 为 null。 */

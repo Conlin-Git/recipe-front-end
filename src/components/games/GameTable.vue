@@ -60,7 +60,7 @@ watch(() => props.session.result, (result, old) => {
   setTimeout(() => {
     showResult.value = true
     if (won.value || (props.session.mode === 'local' && winners.value.some((s) => props.session.players[s]?.kind === 'human'))) { play('win'); void celebrate() } else play('lose')
-  }, 900)
+  }, props.module.outro ?? 900)
 }, { immediate: true })
 watch(() => props.session.result, (result) => { if (!result) { showResult.value = false; replay.value = null } })
 // 轮到自己时轻提示一声，切到后台时在标题上标出来
@@ -111,7 +111,7 @@ onBeforeUnmount(() => { ui.immersive = false; clearInterval(timer) })
     </header>
 
     <div class="body">
-      <div class="stage">
+      <div class="stage" :class="{ replaying: !!replay }">
         <p v-if="conn && conn.status.phase === 'reconnecting'" class="banner">网络断开，正在重连…</p>
         <p v-else-if="watching && !session.result" class="banner calm">你在观战</p>
         <button v-else-if="myPlayer?.autopilot" class="banner calm" type="button" @click="act({ t: 'seat', op: 'autopilot', seat: myPlayer.seat, on: false })">AI 正在替你打，点这里收回</button>
@@ -165,6 +165,7 @@ onBeforeUnmount(() => { ui.immersive = false; clearInterval(timer) })
 .chat-toggle i { position: absolute; top: 3px; right: 2px; min-width: 17px; padding: 0 4px; border-radius: 9px; background: var(--danger); color: #fff; font-size: 10.5px; font-style: normal; font-weight: 700; line-height: 17px; text-align: center; }
 .body { flex: 1; min-height: 0; display: flex; }
 .stage { position: relative; flex: 1; min-width: 0; min-height: 0; }
+.replaying { padding-bottom: calc(72px + env(safe-area-inset-bottom)); }
 .side { display: none; }
 .banner { position: absolute; z-index: 20; top: 6px; left: 50%; padding: 7px 16px; border: 0; border-radius: 99px; background: var(--danger); color: #fff; font-size: 13px; white-space: nowrap; transform: translateX(-50%); box-shadow: var(--shadow-2); }
 .calm { background: var(--text-h); color: var(--surface); }
