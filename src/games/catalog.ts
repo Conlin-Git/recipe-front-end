@@ -1,6 +1,9 @@
 /** 房间类项目的静态元数据：大厅、首页、命令面板与邀请页共用，不引入任何游戏代码。 */
 export type RoomKind =
   | 'jump' | 'gomoku' | 'nes' | 'azul' | 'machikoro' | 'splendor' | 'uno' | 'codenames' | 'monopoly' | 'burgundy' | 'catan'
+  | 'lasvegas' | 'camelup' | 'nimmt' | 'incan' | 'loveletter' | 'davinci' | 'kittens'
+  | 'seasalt' | 'kingdomino' | 'forsale' | 'carcassonne' | 'rummikub' | 'ticket' | 'wingspan'
+  | 'duel' | 'patchwork' | 'lostcities' | 'xiangqi' | 'tetris' | 'doudizhu' | 'holdem' | 'avalon'
   | 'draw' | 'watch' | 'undercover' | 'soup' | 'wheel' | 'typing'
 
 export type GameCategory = 'casual' | 'board' | 'strategy' | 'party'
@@ -31,17 +34,39 @@ export const CATEGORIES: Array<{ value: GameCategory | 'all'; label: string }> =
 export const GAMES: GameMeta[] = [
   { id: 'jump', name: '跳一跳', tagline: '长按蓄力，落在正中心有连击', category: 'casual', players: [1, 1], minutes: '1', solo: true, online: false, hue: '#6366f1' },
   { id: 'gomoku', name: '五子棋', tagline: '三档 AI、同屏对弈、在线对局', category: 'casual', players: [2, 2], minutes: '10', solo: true, online: true, hue: '#d97706' },
-  { id: 'nes', name: '小霸王 FC', tagline: '房主放卡带，朋友点链接当 2P', category: 'casual', players: [1, 2], minutes: '∞', solo: true, online: true, hue: '#e11d48' },
+  { id: 'tetris', name: '俄罗斯方块', tagline: '单人冲榜，或者把垃圾行丢给朋友', category: 'casual', players: [1, 2], minutes: '5', solo: true, online: true, hue: '#0891b2' },
+  { id: 'nes', name: '小霸王全能掌机', tagline: 'FC、GBA、SFC 卡带拖进来就玩', category: 'casual', players: [1, 2], minutes: '∞', solo: true, online: true, hue: '#e11d48' },
   { id: 'azul', name: '花砖物语', tagline: '拿砖、铺墙、连行连列得分', category: 'board', players: [2, 4], minutes: '30', solo: true, online: true, wide: true, hue: '#0284c7' },
   { id: 'machikoro', name: '骰子街', tagline: '掷骰收租，建起你的小城', category: 'board', players: [2, 4], minutes: '25', solo: true, online: true, hue: '#059669' },
   { id: 'splendor', name: '璀璨宝石', tagline: '收集宝石，滚起折扣引擎', category: 'board', players: [2, 4], minutes: '30', solo: true, online: true, wide: true, hue: '#0284c7' },
   { id: 'uno', name: 'UNO', tagline: '叠加、换牌、喊出 UNO', category: 'board', players: [2, 8], minutes: '15', solo: true, online: true, hue: '#e11d48' },
   { id: 'codenames', name: '行动代号', tagline: '一个词、一个数字，猜中队友', category: 'board', players: [2, 8], minutes: '20', solo: true, online: true, hue: '#6366f1' },
+  { id: 'lasvegas', name: '拉斯维加斯', tagline: '押骰子抢钞票，同数就一起白干', category: 'board', players: [2, 5], minutes: '15', solo: true, online: true, hue: '#d97706' },
+  { id: 'camelup', name: '骆驼大赛', tagline: '骆驼叠罗汉，押中领先者', category: 'board', players: [2, 8], minutes: '20', solo: true, online: true, wide: true, hue: '#d97706' },
+  { id: 'nimmt', name: '谁是牛头王', tagline: '同时亮牌，别当吃牛头的那个', category: 'board', players: [2, 10], minutes: '10', solo: true, online: true, hue: '#6366f1' },
+  { id: 'incan', name: '印加宝藏', tagline: '再走一步，还是见好就收', category: 'board', players: [3, 8], minutes: '10', solo: true, online: true, hue: '#059669' },
+  { id: 'loveletter', name: '情书', tagline: '手里只有一张牌的推理', category: 'board', players: [2, 6], minutes: '5', solo: true, online: true, hue: '#e11d48' },
+  { id: 'davinci', name: '达芬奇密码', tagline: '猜出对手的数字，守住自己的', category: 'board', players: [2, 4], minutes: '10', solo: true, online: true, hue: '#0284c7' },
+  { id: 'kittens', name: '炸弹猫', tagline: '摸到炸弹就出局，除非你会拆', category: 'board', players: [2, 5], minutes: '10', solo: true, online: true, hue: '#e11d48' },
+  { id: 'seasalt', name: '海盐与纸', tagline: '凑对、收集，喊停还是再赌一轮', category: 'board', players: [2, 4], minutes: '10', solo: true, online: true, hue: '#0891b2' },
+  { id: 'kingdomino', name: '多米诺王国', tagline: '拼地块连领地，皇冠让分数翻倍', category: 'board', players: [2, 4], minutes: '15', solo: true, online: true, wide: true, hue: '#059669' },
+  { id: 'forsale', name: '房产拍卖', tagline: '先抢房子，再暗标换支票', category: 'board', players: [3, 6], minutes: '15', solo: true, online: true, hue: '#6366f1' },
+  { id: 'rummikub', name: '拉密', tagline: '拆开桌面重新组合，先出完的赢', category: 'board', players: [2, 4], minutes: '20', solo: true, online: true, wide: true, hue: '#0284c7' },
+  { id: 'doudizhu', name: '斗地主', tagline: '叫分抢地主，两个农民一条心', category: 'board', players: [3, 3], minutes: '10', solo: true, online: true, hue: '#d97706' },
+  { id: 'holdem', name: '德州扑克', tagline: '纯积分筹码局，比的是胆量和算牌', category: 'board', players: [2, 8], minutes: '20', solo: true, online: true, hue: '#059669' },
+  { id: 'patchwork', name: '拼布艺术', tagline: '花纽扣和时间，拼满一床被子', category: 'board', players: [2, 2], minutes: '15', solo: true, online: true, wide: true, hue: '#e11d48' },
+  { id: 'lostcities', name: '失落的城市', tagline: '五条探险线，开了就先欠二十分', category: 'board', players: [2, 2], minutes: '10', solo: true, online: true, hue: '#0891b2' },
+  { id: 'xiangqi', name: '中国象棋', tagline: '三档 AI，能悔棋，能复盘', category: 'strategy', players: [2, 2], minutes: '15', solo: true, online: true, hue: '#d97706' },
+  { id: 'duel', name: '七大奇迹：对决', tagline: '军事、科技、文明，三条路都能赢', category: 'strategy', players: [2, 2], minutes: '30', solo: true, online: true, wide: true, hue: '#6366f1' },
+  { id: 'carcassonne', name: '卡卡颂', tagline: '拼城修路，把米宝放在对的地方', category: 'strategy', players: [2, 5], minutes: '30', solo: true, online: true, wide: true, hue: '#059669' },
+  { id: 'ticket', name: '车票之旅', tagline: '攒车厢、抢铁路，连起秘密车票', category: 'strategy', players: [2, 5], minutes: '30', solo: true, online: true, wide: true, hue: '#e11d48' },
+  { id: 'wingspan', name: '展翅翱翔', tagline: '四十八种鸟，搭出你的连锁栖息地', category: 'strategy', players: [2, 4], minutes: '30', solo: true, online: true, wide: true, hue: '#0891b2' },
   { id: 'monopoly', name: '经典大富翁', tagline: '买地盖楼、谈判交易、拍卖竞价', category: 'strategy', players: [2, 6], minutes: '60', solo: true, online: true, wide: true, hue: '#059669' },
   { id: 'burgundy', name: '勃艮第城堡', tagline: '两颗骰子，一整片领地的连锁', category: 'strategy', players: [2, 4], minutes: '60', solo: true, online: true, wide: true, hue: '#d97706' },
   { id: 'catan', name: '卡坦岛', tagline: '修路建村，和朋友换资源', category: 'strategy', players: [3, 4], minutes: '60', solo: true, online: true, wide: true, hue: '#d97706' },
   { id: 'draw', name: '你画我猜', tagline: '一人画，其他人抢答', category: 'party', players: [2, 8], minutes: '15', solo: false, online: true, hue: '#e11d48' },
-  { id: 'undercover', name: '谁是卧底', tagline: 'AI 出词，描述、投票、揪出卧底', category: 'party', players: [3, 8], minutes: '15', solo: false, online: true, hue: '#6366f1' },
+  { id: 'undercover', name: '谁是卧底', tagline: '每局换新词，描述、投票、揪出卧底', category: 'party', players: [3, 8], minutes: '15', solo: false, online: true, hue: '#6366f1' },
+  { id: 'avalon', name: '阿瓦隆', tagline: '组队、表决、出任务，开着语音找内鬼', category: 'party', players: [5, 10], minutes: '30', solo: true, online: true, hue: '#6366f1' },
   { id: 'soup', name: '海龟汤', tagline: 'AI 主持，只回答是、否、无关', category: 'party', players: [1, 8], minutes: '20', solo: true, online: true, hue: '#0891b2' },
   { id: 'watch', name: '同步放映室', tagline: '一起看、一起听，弹幕同屏', category: 'party', players: [1, 8], minutes: '∞', solo: true, online: true, hue: '#6366f1' },
   { id: 'wheel', name: '聚餐决断器', tagline: '每人投两个选项，大转盘定胜负', category: 'party', players: [1, 8], minutes: '2', solo: true, online: true, hue: '#0891b2' },

@@ -1,0 +1,24 @@
+import type { Explained } from '../core/registry'
+import type { Seat } from '../core/types'
+import { gemsLeft, insiders, percent, relicPrize, risk, ROUNDS, seatsOf, totalOf, type IncanAction, type IncanState } from './rules'
+
+/** 理由只引用公开信息：塌方概率、手上和路上的宝石、同行人数、名次 */
+function why(s: IncanState, seat: Seat, go: boolean): string {
+  const hand = s.hand[seat] ?? 0, rest = gemsLeft(s.path), prize = relicPrize(s), { chance } = risk(s), odds = `塌方概率 ${percent(chance)}`
+  if (!go) {
+    const parts = [hand ? `${odds}，先把手上 ${hand} 颗落袋` : `${odds}，见好就收`]
+    if (rest) parts.push(`路上还有 ${rest} 颗残留可以分`)
+    if (prize) parts.push(insiders(s).length === 1 ? `还能带走 ${prize} 分的遗物` : `要是只有自己回去，还能带走 ${prize} 分的遗物`)
+    return parts.join('；')
+  }
+  if (!hand && !rest && !prize) return '手上和路上都没有宝石，回去也是空手'
+  if (!chance) return '还没有陷阱能凑成一对，再翻一张不会塌方'
+  const behind = Math.max(0, ...seatsOf(s).filter((i) => i !== seat).map((i) => totalOf(s, i))) - totalOf(s, seat) - hand
+  if (s.round === ROUNDS && behind > 0) return `最后一轮，现在回去还差第一名 ${behind} 分；${odds}，再搏一张`
+  if (insiders(s).length === 1) return `洞里只剩自己，翻到的宝石全归自己；${odds}`
+  return hand ? `${odds}，手上只有 ${hand} 颗，继续走更划算` : `${odds}，手上还没有宝石，没什么可丢的`
+}
+export function explain(s: IncanState, seat: Seat, action: IncanAction): Explained {
+  const go = action.type === 'go'
+  return { text: go ? '继续深入' : '回营地', why: why(s, seat, go), targets: [`.incan [data-act="${action.type}"]`] }
+}

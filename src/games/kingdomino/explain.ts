@@ -1,0 +1,64 @@
+/** 解说与终局明细。explain 会拿到完整局面，也会拿到脱敏局面，只用两种都有的字段。 */
+import type { Explained, Summary } from '../core/registry'
+import type { Seat } from '../core/types'
+import { dominoName, TERRAINS } from './data'
+import { cellsOf, gridOf, spotsFor, tallies, tally, withTile, type KdAction, type KdState, type Kingdom, type Spot, type Tally } from './rules'
+
+export interface Gain { points: number; notes: string[] }
+/** 放上去能多几分，分别来自哪里 */
+export function gainOf(s: KdState, k: Kingdom, id: number, spot: Spot): Gain {
+  const before = tally(k, s), next = tally(withTile(k, id, spot), s), notes: string[] = []
+  const cells = cellsOf(spot)
+  for (const realm of next.realms) {
+    // 只说这块地碰到的领地；两格同属一片时只说一次
+    if (!realm.points || !realm.cells.some(([r, c]) => cells.some((x) => x[0] === r && x[1] === c))) continue
+    if (next.terrain[realm.kind]! > before.terrain[realm.kind]!) notes.push(`${TERRAINS[realm.kind]} ${realm.cells.length} 格 × ${realm.crowns} 冠`)
+  }
+  if (next.middle > before.middle) notes.push(`城堡居中 +${next.middle}`)
+  if (next.harmony > before.harmony) notes.push(`王国圆满 +${next.harmony}`)
+  return { points: next.total - before.total, notes }
+}
+/** 这块地现在放进王国，最多能多几分；放不下返回 null */
+export function bestGain(s: KdState, k: Kingdom, id: number): number | null {
+  const before = tally(k, s).total, all = spotsFor(gridOf(k, s.size), id).map((spot) => tally(withTile(k, id, spot), s).total - before)
+  return all.length ? Math.max(...all) : null
+}
+/** 选了这块，下一轮第几个行动 */
+export const orderOf = (s: KdState, id: number) => s.next.findIndex((x) => x.id === id) + 1
+
+export function explain(s: KdState, seat: Seat, a: KdAction): Explained {
+  const k = s.kingdoms[seat]!
+  if (a.type === 'pick') {
+    const best = bestGain(s, k, a.id), rank = orderOf(s, a.id)
+    return {
+      text: `选 ${a.id} 号${dominoName(a.id)}`,
+      why: `${best === null ? '眼下放不进王国，但能不让别人拿到' : best ? `放进王国最多能多 ${best} 分` : '先占住地形，以后接上皇冠就能得分'}；下一轮第 ${rank} 个行动`,
+      targets: [`[data-next="${a.id}"]`],
+    }
+  }
+  const id = s.row[s.step]?.id ?? 0
+  if (a.type === 'drop') return { text: `放不下 ${id} 号地块，只好弃掉`, why: '没有一处挨着同样的地形，或者会超出边界', targets: ['[data-hand]'] }
+  const { points, notes } = gainOf(s, k, id, a)
+  return {
+    text: `把 ${id} 号${dominoName(id)}拼进王国${points ? `，多得 ${points} 分` : ''}`,
+    why: notes.length ? notes.join('，') : '眼前不得分，为后面的皇冠占好位置',
+    targets: cellsOf(a).map(([r, c]) => `[data-board="${seat}"] [data-cell="${r},${c}"]`),
+  }
+}
+
+/** 终局明细的行：六种地形，加上开了的房规 */
+export function ledger(s: Pick<KdState, 'middle' | 'harmony'>, t: Tally): Array<{ label: string; value: number }> {
+  return [
+    ...TERRAINS.map((label, i) => ({ label, value: t.terrain[i]! })),
+    ...(s.middle ? [{ label: '居中', value: t.middle }] : []),
+    ...(s.harmony ? [{ label: '圆满', value: t.harmony }] : []),
+  ]
+}
+export function summarize(s: KdState): Summary {
+  const all = tallies(s), rows = all.map((t) => ledger(s, t))
+  return { breakdown: [
+    ...rows[0]!.map(({ label }, i) => ({ label, values: rows.map((r) => r[i]!.value) })),
+    { label: '最大领地（格）', values: all.map((t) => t.largest), plain: true },
+    { label: '皇冠总数', values: all.map((t) => t.crowns), plain: true },
+  ] }
+}

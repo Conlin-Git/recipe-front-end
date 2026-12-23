@@ -15,7 +15,7 @@ import { seats } from './helpers'
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const load = async (id: string) => (await loadGame(id as never)) as GameModule
 const people = (n: number): PlayerInfo[] => Array.from({ length: n }, (_, seat) => ({ seat, id: `local:${seat}`, name: `P${seat}`, avatar: null, kind: seat ? 'ai' : 'human', difficulty: 'easy', connected: true, autopilot: false }))
-const SEATS: Record<string, number> = { gomoku: 2, azul: 3, machikoro: 3, splendor: 3, uno: 4, codenames: 4, monopoly: 4, burgundy: 2, catan: 3 }
+const SEATS: Record<string, number> = { gomoku: 2, azul: 3, machikoro: 3, splendor: 3, uno: 4, codenames: 4, monopoly: 4, burgundy: 2, catan: 3, lasvegas: 4, camelup: 5, nimmt: 5, incan: 5, loveletter: 4, davinci: 4, xiangqi: 2, kingdomino: 3, rummikub: 3, kittens: 4, patchwork: 2, forsale: 5, seasalt: 4, holdem: 5, ticket: 4, avalon: 7, lostcities: 2, doudizhu: 3, wingspan: 3, carcassonne: 3, duel: 2 }
 
 /** 自对弈到结束，把每一步交给 visit */
 function selfPlay(m: GameModule, n: number, seed: number, visit: (state: any, seat: number, action: any) => void, limit = 2500) {
@@ -54,7 +54,7 @@ describe('动作解说', () => {
 })
 
 describe('终局得分构成', () => {
-  it.each(['azul', 'burgundy', 'catan', 'monopoly', 'splendor'])('%s：各项相加等于总分', async (id) => {
+  it.each(['azul', 'burgundy', 'catan', 'monopoly', 'splendor', 'lasvegas', 'camelup', 'nimmt', 'incan', 'loveletter', 'davinci', 'kingdomino', 'rummikub', 'kittens', 'patchwork', 'forsale', 'seasalt', 'holdem', 'ticket', 'lostcities', 'doudizhu', 'wingspan', 'carcassonne', 'duel'])('%s：各项相加等于总分', async (id) => {
     const m = await load(id)
     for (const seed of [4, 5, 6]) {
       const end = selfPlay(m, SEATS[id]!, seed, () => {})

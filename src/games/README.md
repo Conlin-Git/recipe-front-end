@@ -58,12 +58,27 @@ tests/unit/<id>.test.ts
 | `catan/resources/`、`devs/` | 360×520 | `res-0`…`res-4`（砖木羊麦矿）；`knight vp road plenty monopoly` |
 | `codenames/front-paper` | 480×300 | 词卡纸纹，半透明叠加 |
 | `codenames/agents/` | 480×300 | `red-1`…`3`、`blue-1`…`3`、`civil`、`assassin` |
+| `lasvegas/casinos/` | 480×200 | `c1`…`c6` |
+| `camelup/` | 256×256 透明底 | `camel-red`、`-yellow`、`-green`、`-blue`、`-white`、`-black`、`-crazy-white`；`oasis`、`desert` |
+| `incan/` | 320×320 | `hazards/snake spider mummy rock fire`、`gem`、`relic-1`…`relic-5` |
+| `loveletter/roles/` | 360×520 | `r1`…`r8`，按点数 |
+| `kittens/` | 360×520 | `bomb defuse attack favor nope shuffle skip future`、`cat-1`…`cat-5` |
+| `seasalt/cards/` | 320×440 | `crab boat fish swimmer shark shell octopus penguin sailor lighthouse shoal colony captain mermaid` |
+| `ticket/` | 400×260 | `red blue green yellow black loco` |
+| `avalon/` | 360×520 | `merlin percival loyal assassin morgana mordred oberon minion` |
+| `lostcities/` | 360×480，主体放中间偏下 | `desert sea forest volcano snow` |
+| `wingspan/birds/`、`habitats/` | 400×300 | `b1`…`b48`，名字见 `wingspan/data.ts`；`forest grassland wetland` |
+| `duel/wonders/`、`age-backs/` | 480×220 | `w1`…`w12`，顺序见 `duel/data.ts`；`a1`…`a3` |
+| `forsale/houses/` | 360×480 | `h1`…`h30`，名字见 `forsale/data.ts` |
 
 ## 事事有回响
 
 - 音效：`play(name)`（`design-system/sound.ts`）——`wood ceramic gem coin card dice step stamp pop slide tick combo success error alarm`，在 `session.onEvents` 里触发。
-- 飞行动效：`flyTo(source, target)`（`design-system/motion.ts`）让筹码、卡牌、金币从 A 飞到 B。
-- 状态变化用弹簧曲线 `var(--ease-spring)`；`prefers-reduced-motion` 已在全局处理。
+- 飞行动效：`flyTo(source, target)`（`design-system/motion.ts`）让筹码、卡牌、金币从 A 飞到 B，落地时目标轻弹一下；落点只是个小图标时用 `catcher` 指定由外面的钱包来弹。
+- 数字：分数、现金用 `components/ui/RollingNumber.vue` 滚动，增减用 `FloatingDelta.vue` 飘字。换了统计对象（切换座位）时给它们加 `:key`，否则会从别人的数字滚过来。
+- 卡牌：根节点加 `card-lift`（`style.css`）得到悬停抬起、扫光和触屏按压；组件自己的 `box-shadow` 末尾接上 `var(--lift-shadow)`。
+- 列表切换：容器加 `stagger`，子项带 `--i`，前 8 项递进淡入。
+- 状态变化用弹簧曲线 `var(--ease-spring)`；`prefers-reduced-motion` 已在全局处理，但带延迟的动画要自己放进 `@media (prefers-reduced-motion: no-preference)`。
 
 ## 测试
 
