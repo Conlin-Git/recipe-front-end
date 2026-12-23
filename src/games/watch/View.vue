@@ -7,6 +7,7 @@ import ChatPanel from '../../components/games/ChatPanel.vue'
 import DanmakuLayer from '../../components/games/DanmakuLayer.vue'
 import OnboardingTour from '../../components/games/OnboardingTour.vue'
 import RulesDialog from '../../components/games/RulesDialog.vue'
+import VoiceControl from '../../components/games/VoiceControl.vue'
 import UiButton from '../../components/ui/UiButton.vue'
 import UiSwitch from '../../components/ui/UiSwitch.vue'
 import { toast } from '../../composables/useToast'
@@ -16,9 +17,10 @@ import type { GameMeta } from '../catalog'
 import type { RoomConnection } from '../core/connection'
 import type { CustomModule, GameGuide } from '../core/registry'
 import { rtcSupported, StreamHost, StreamViewer, type ViewerState } from '../core/rtc'
+import type { VoiceRoom } from '../core/voice'
 import { parseUrl, RATES, targetOf, WatchSync, type WatchState } from './sync'
 
-const props = defineProps<{ conn: RoomConnection | null; meta: GameMeta; rules: CustomModule['rules']; guide?: GameGuide }>()
+const props = defineProps<{ conn: RoomConnection | null; meta: GameMeta; rules: CustomModule['rules']; guide?: GameGuide; voice?: VoiceRoom | null }>()
 const emit = defineEmits<{ exit: [] }>()
 const help = ref(false)
 const tour = ref<InstanceType<typeof OnboardingTour> | null>(null)
@@ -220,7 +222,8 @@ const fullscreen = () => {
 }
 async function copyLink() { try { await navigator.clipboard.writeText(`${location.origin}/games/watch?room=${props.conn!.code}`); toast.success('邀请链接已复制') } catch { toast.error('复制失败，请手动复制地址栏') } }
 function onKey(e: KeyboardEvent) {
-  if ((e.target as HTMLElement).closest('input, textarea, button, [role=dialog]') || !source.value || source.value.kind === 'share') return
+  // 按住空格说话时，语音控件已经用掉了这次空格，不再顺带暂停影片
+  if (e.defaultPrevented || (e.target as HTMLElement).closest('input, textarea, button, [role=dialog]') || !source.value || source.value.kind === 'share') return
   if (e.code === 'Space') { e.preventDefault(); toggle() }
   if (e.code === 'ArrowLeft' && canControl.value) seek(Math.max(0, position() - 10))
   if (e.code === 'ArrowRight' && canControl.value) seek(position() + 10)
@@ -254,6 +257,7 @@ onBeforeUnmount(() => {
       <strong>{{ title || '同步放映室' }}</strong>
       <template v-if="conn"><button class="chip code" type="button" @click="copyLink"><Copy :size="14" />{{ conn.code }}</button>
         <button class="icon-button people" type="button" :aria-label="`${members.length} 人在看`" @click="settings = true"><Users :size="18" /><i class="num">{{ members.length }}</i></button>
+        <VoiceControl v-if="voice" :voice="voice" />
         <button class="icon-button chat-btn" type="button" aria-label="聊天" @click="chat = true"><MessageCircle :size="19" /></button></template>
       <button class="icon-button" type="button" aria-label="规则" @click="help = true"><BookOpen :size="19" /></button>
     </header>
@@ -317,6 +321,8 @@ onBeforeUnmount(() => {
 .watch { display: flex; flex-direction: column; height: 100%; min-height: 0; }
 header { flex: none; display: flex; align-items: center; gap: 8px; padding: 6px 12px; }
 header strong { flex: 1; min-width: 0; overflow: hidden; color: var(--text-h); text-overflow: ellipsis; white-space: nowrap; }
+/* 手机竖屏放不下：片名单独占一行 */
+@media (max-width: 480px) { header { flex-wrap: wrap; } header strong:has(+ .chip) { order: 1; flex: 1 0 100%; padding-inline: 10px; font-size: 14px; } header .chip { margin-right: auto; } }
 .code { min-height: 32px; font-family: var(--mono); font-size: 13px; }
 .people { display: inline-flex; align-items: center; justify-content: center; gap: 4px; width: auto; padding: 0 8px; } .people i { font-style: normal; font-size: 13px; }
 .body { flex: 1; min-height: 0; display: flex; gap: 14px; padding: 0 14px 14px; }

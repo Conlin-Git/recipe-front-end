@@ -1,5 +1,6 @@
 /** RetroArch 核心的薄封装：启动、双手柄输入、即时存档与音画采集。核心与卡带都自托管。 */
 import type { Nostalgist } from 'nostalgist'
+import { audioContext } from '../../design-system/sound'
 import { idbDelete, idbGet, idbKeys, idbSet } from '../../utils/idb'
 import { BUTTONS, gamepadButtons, identify, maskOf, SYSTEMS, type System } from './systems'
 
@@ -57,6 +58,7 @@ export class Emulator {
     await requireCore(`${core}.js`, spec.tag)
     const { Nostalgist } = await import('nostalgist')
     // 模拟器没有公开音频输出，而且逐帧直连扬声器：在它创建 AudioContext 时把出口换成自己的增益节点，再分一路给推流
+    audioContext() // 全站共用的那个先建好，不能在下面替换期间才建，否则会被当成模拟器的
     const Native = window.AudioContext
     let tap: MediaStreamAudioDestinationNode | null = null
     window.AudioContext = class extends Native {
@@ -64,9 +66,11 @@ export class Emulator {
         super(options)
         const out = this.createGain()
         out.connect(super.destination)
-        tap = this.createMediaStreamDestination()
-        out.connect(tap)
-        Object.defineProperty(this, 'destination', { get: () => out })
+        const mine = this.createMediaStreamDestination()
+        out.connect(mine)
+        // 这期间打开麦克风，语音也会新建 AudioContext，但它们不往扬声器输出：以真正用到出口的为准
+        tap ??= mine
+        Object.defineProperty(this, 'destination', { get: () => { tap = mine; return out } })
       }
     }
     try {

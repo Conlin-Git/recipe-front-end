@@ -104,9 +104,9 @@ function connect(room: string, guest = '', password = '') {
   endSocial()
   social.value = new SocialRoom(next)
   social.value.onMute = (id, on) => voice.value?.setBlocked(id, on)
+  const talk = (voice.value = new VoiceRoom(next))
+  talk.onError = (message) => toast.error(message)
   if (engine.value) {
-    const talk = (voice.value = new VoiceRoom(next))
-    talk.onError = (message) => toast.error(message)
     const online = new OnlineSession(kind.value, engine.value, next)
     online.onError = (message) => toast.error(message)
     session.value = online
@@ -193,7 +193,7 @@ const waiting = computed(() => conn.value?.room.info?.status === 'waiting')
     <div v-else-if="conn?.status.fatal" class="center"><EmptyState :icon="Gamepad2" title="已离开房间" :description="conn.status.error"><UiButton variant="primary" @click="router.go(0)">重新进入</UiButton><UiButton @click="exit">回大厅</UiButton></EmptyState></div>
     <div v-else-if="!module || !view || !meta" class="center"><div class="skeleton load" /></div>
     <GuestJoin v-else-if="preview && !conn" :preview="preview" :meta="meta" @guest="onGuest" @member="connect(code, '', $event)" />
-    <component :is="view" v-else-if="isCustom(module) && (customSolo || conn?.room.info)" :conn="conn" :meta="meta" :rules="module.rules" :guide="module.guide" @exit="exit" />
+    <component :is="view" v-else-if="isCustom(module) && (customSolo || conn?.room.info)" :conn="conn" :meta="meta" :rules="module.rules" :guide="module.guide" :voice="voice" @exit="exit" />
     <GameTable v-else-if="session?.state && !waiting" :meta="meta" :module="engine!" :view="view" :session="session" :conn="conn" :voice="voice" @again="again" @exit="exit" />
     <RoomLobby v-else-if="conn?.room.info" :conn="conn" :meta="meta" :module="module" :starting="starting" :voice="voice" @start="start" />
     <div v-else-if="conn" class="center"><p>正在进入房间…</p></div>

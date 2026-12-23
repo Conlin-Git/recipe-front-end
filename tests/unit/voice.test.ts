@@ -359,7 +359,13 @@ describe('按键', () => {
     input.blur(); expect([press('keydown'), voice.live]).toEqual([true, true])
     input.focus(); press('keyup'); expect(voice.live).toBe(false) // 按着时点进了输入框，松开照样停
     input.blur(); press('keydown'); window.dispatchEvent(new Event('blur')); expect(voice.live).toBe(false)
-    press('keydown'); app.unmount(); expect(voice.live).toBe(false)
+    // 被房主禁麦后说不了话，空格还给页面（放映室要用它暂停）
+    FakeRoom.last.permit(false); await nextTick(); expect(press('keydown')).toBe(false)
+    FakeRoom.last.permit(true); await nextTick()
+    // 鼠标点麦克风不抢焦点，掌机的键盘才不会失灵；点击本身照常
+    const down = new MouseEvent('mousedown', { bubbles: true, cancelable: true })
+    host.querySelector('.mic')!.dispatchEvent(down); expect(down.defaultPrevented).toBe(true)
+    press('keydown'); expect(voice.live).toBe(true); app.unmount(); expect(voice.live).toBe(false)
     host.remove(); input.remove()
   })
 })

@@ -7,6 +7,7 @@ import { ChevronLeft, Copy, FastForward, Gamepad2, Maximize, MessageCircle, Paus
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import BaseDialog from '../../components/common/BaseDialog.vue'
 import ChatPanel from '../../components/games/ChatPanel.vue'
+import VoiceControl from '../../components/games/VoiceControl.vue'
 import UiButton from '../../components/ui/UiButton.vue'
 import { toast } from '../../composables/useToast'
 import { play } from '../../design-system/sound'
@@ -14,11 +15,12 @@ import { useUiStore } from '../../stores/ui'
 import { idbGet } from '../../utils/idb'
 import type { RoomConnection } from '../core/connection'
 import { rtcSupported, StreamHost, StreamViewer, type ViewerState } from '../core/rtc'
+import type { VoiceRoom } from '../core/voice'
 import { BUILTIN, CoreMissing, Emulator, importRom, localRoms, readGamepad, removeRom, slotKey, systemOf, type Cartridge, type SaveSlot } from './emulator'
 import { ACCEPT, maskOf, packInput, readInput, remoteKeys, SYSTEM_LIST, SYSTEMS, type PadButton, type System } from './systems'
 import TouchPad from './TouchPad.vue'
 
-const props = defineProps<{ conn: RoomConnection | null }>()
+const props = defineProps<{ conn: RoomConnection | null; voice?: VoiceRoom | null }>()
 const emit = defineEmits<{ exit: [] }>()
 const ui = useUiStore()
 const isPlayer1 = computed(() => !props.conn || props.conn.isHost)
@@ -221,6 +223,7 @@ const VIEWER_TEXT: Record<ViewerState, string> = { waiting: '等房主插上卡�
       <template v-if="conn"><button class="chip code" type="button" @click="copyLink"><Copy :size="14" />{{ conn.code }}</button>
         <span class="mate"><Gamepad2 :size="15" />{{ isPlayer2 ? (spec.two ? '你是 2P' : `${spec.tag} 是单人掌机，你在看`) : conn.mySeat === null ? '观战中' : mate ? `2P：${mate.name}${mate.connected ? '' : '（掉线）'}` : '等朋友加入' }}</span></template>
       <span class="gap" />
+      <VoiceControl v-if="voice" :voice="voice" />
       <button v-if="conn" class="icon-button" type="button" aria-label="聊天" @click="chat = true"><MessageCircle :size="19" /></button>
       <button class="icon-button" type="button" :aria-pressed="crt" aria-label="显像管效果" @click="crt = !crt"><Tv :size="19" /></button>
       <button class="icon-button" type="button" aria-label="全屏" @click="fullscreen"><Maximize :size="19" /></button>
@@ -323,6 +326,8 @@ video { width: 100%; height: 100%; object-fit: contain; image-rendering: pixelat
 .sheet { height: min(60dvh, 460px); }
 @media (max-width: 640px) { header { gap: 4px; padding-inline: 6px; } header strong:has(+ .chip) { display: none; } }
 @media (max-width: 640px), (pointer: coarse) { .deck { justify-content: flex-start; padding-inline: 8px; } .tv { width: min(100cqw, (100cqh - var(--pad, 250px)) * var(--ratio)); padding: 8px; border-radius: 18px; } .screen { border-radius: 12px; } .panel { gap: 6px; padding-top: 8px; } .panel small, .led { display: none; } .sw { padding: 0 9px; } .deck > .pad { width: 100%; margin-top: auto; } }
+/* 手机竖屏顶栏放不下：谁在玩单独占一行；矮屏上电视因此窄一点，按钮跟着收一点，四个仍排成一行 */
+@media (max-width: 480px) { header { flex-wrap: wrap; } .code { padding-inline: 10px; } .mate { order: 1; flex: 1 0 100%; padding-inline: 10px; } .sw { padding-inline: 7px; } }
 /* 矮屏（手机横屏、分屏窗口）：画面按高度铺满，控制按钮排在右侧 */
 @media (max-height: 500px) and (orientation: landscape) { .deck { flex-direction: row; justify-content: center; padding-block: 2px 6px; } .tv { flex-direction: row; gap: 10px; width: auto; height: 100cqh; padding: 8px; } .screen { height: calc(100cqh - 16px); } .panel { flex-direction: column; flex-wrap: nowrap; justify-content: center; padding: 0; } .keys { display: none; } }
 @media (pointer: coarse) and (orientation: landscape) { .deck > .pad { position: absolute; left: 0; right: 0; bottom: 0; pointer-events: none; } .deck > .pad > :deep(*) { pointer-events: auto; opacity: .75; } }
