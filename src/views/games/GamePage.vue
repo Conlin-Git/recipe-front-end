@@ -111,8 +111,10 @@ function onGuest(token: string) {
 
 async function create(setup: { size: number; password: string; options: object }) {
   creating.value = true
+  const own = version
   try {
     const room = await createRoom({ kind: kind.value, size: setup.size, password: setup.password || undefined, options: setup.options })
+    if (own !== version) return // 等待期间已经离开，不能再连进去占座位
     connect(room.code, '', setup.password)
     await router.replace({ query: { room: room.code } })
   } catch (e) { toast.error(e instanceof Error ? e.message : '创建失败，请重试') } finally { creating.value = false }
@@ -121,6 +123,7 @@ async function create(setup: { size: number; password: string; options: object }
 let lastSolo: { seats: number; difficulty: Difficulty; hotseat: boolean; options: object } | null = null
 async function solo(setup: NonNullable<typeof lastSolo>) {
   lastSolo = setup
+  const own = version
   if (!engine.value) { customSolo.value = true; return }
   const names = ['小麦', '阿橘', '团子', '豆包', '芝麻', '年糕', '布丁', '可乐']
   const players: PlayerInfo[] = Array.from({ length: setup.seats }, (_, seat) => {
@@ -132,8 +135,9 @@ async function solo(setup: NonNullable<typeof lastSolo>) {
     }
   })
   try {
-    const options = { ...engine.value.engine.defaultOptions, ...setup.options }
+    const options = { ...engine.value.engine.defaultOptions, ...setup.options, ...(setup.hotseat ? { hotseat: true } : {}) }
     const ready = engine.value.prepare ? await engine.value.prepare(options, { room: null }) : options
+    if (own !== version || !engine.value) return
     session.value?.dispose()
     const local = new LocalSession(kind.value, engine.value, players, ready)
     local.onError = (message) => toast.error(message)

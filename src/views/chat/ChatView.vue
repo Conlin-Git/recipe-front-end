@@ -72,9 +72,9 @@ async function open(id: number) {
   if (id !== Number(route.params.id)) await router.push(`/chat/${id}`)
   else await load(id)
 }
-async function load(id: number) {
+async function load(id: number, ready?: Promise<unknown>) {
   try {
-    await flow.selectConversation(id)
+    await flow.selectConversation(id, ready)
   } catch (e) {
     toast.error(e instanceof Error ? e.message : '会话加载失败')
     void router.replace('/chat')
@@ -102,19 +102,15 @@ onMounted(async () => {
   const id = Number(route.params.id)
   // 从其他页面回来时 store 里还留着上一个会话，先清掉再按地址加载
   flow.startNewConversation()
-  if (question) {
-    ui.draft = ''
-    ask(question)
-  }
+  ui.draft = ''
+  // 点进某个会话时只看会话，不替用户发东西
+  if (question && !id) ask(question)
   loadingList.value = true
-  try {
-    await flow.loadConversations()
-  } catch (e) {
-    toast.error(e instanceof Error ? e.message : '会话列表加载失败')
-  } finally {
-    loadingList.value = false
-  }
-  if (id && !question) await load(id)
+  const list = flow.loadConversations()
+    .catch((e) => { toast.error(e instanceof Error ? e.message : '会话列表加载失败') })
+    .finally(() => { loadingList.value = false })
+  // 历史与列表并行：加载期间输入框是锁住的，不会把追问发成新会话
+  if (id) await load(id, list)
 })
 onBeforeUnmount(() => { flow.stopPolling(); flow.stopWatching() })
 </script>

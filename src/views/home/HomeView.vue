@@ -49,12 +49,15 @@ const drafted = computed(() => (volunteer.items.length ? Object.fromEntries(TIER
 const GAMES: RoomKind[] = ['jump', 'gomoku', 'machikoro', 'splendor', 'catan', 'nes']
 const FOODS = [['🍅', '番茄'], ['🥚', '鸡蛋'], ['🥩', '肥牛']] as const
 
+/** 输入中的文字只留在本页，点了发送才交给对话页，否则没写完的半句话会被自动发出去 */
+const question = ref('')
 function submit() {
-  if (!ui.draft.trim()) return
+  if (!question.value.trim()) return
+  ui.draft = question.value
   if (auth.isLoggedIn) void router.push('/chat')
   else ui.requireLogin('/chat') // 草稿保留在 store，登录后自动发出
 }
-function ask(question: string) { ui.draft = question; submit() }
+function ask(text: string) { question.value = text; submit() }
 
 const terminal = ref(false)
 useKonami(() => { terminal.value = true; play('win'); void celebrate('rain'); void earn('konami') })
@@ -77,8 +80,8 @@ watch(() => auth.token, (token) => {
       <p class="badge"><i class="pulse" />{{ badge }}</p>
       <h1 id="ask-title">今天想探索点什么？</h1>
       <form @submit.prevent="submit">
-        <input v-model="ui.draft" aria-label="问阿福" :placeholder="placeholder" maxlength="4000" enterkeyhint="send" />
-        <button type="submit" aria-label="发送" :disabled="!ui.draft.trim()"><span>发送</span><Send :size="14" /></button>
+        <input v-model="question" aria-label="问阿福" :placeholder="placeholder" maxlength="4000" enterkeyhint="send" />
+        <button type="submit" aria-label="发送" :disabled="!question.trim()"><span>发送</span><Send :size="14" /></button>
       </form>
       <div class="quick">
         <button type="button" class="chip" @click="ask('冰箱剩番茄、鸡蛋、嫩豆腐，15 分钟能做什么？')"><span class="emoji">🍅</span>番茄鸡蛋新做法</button>

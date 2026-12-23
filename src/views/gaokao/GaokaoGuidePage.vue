@@ -9,6 +9,7 @@ import SegmentedControl from '../../components/ui/SegmentedControl.vue'
 import UiButton from '../../components/ui/UiButton.vue'
 import UiSwitch from '../../components/ui/UiSwitch.vue'
 import { toast } from '../../composables/useToast'
+import { useAuthStore } from '../../stores/auth'
 import { useFeatureResults } from '../../stores/featureResults'
 import { useVolunteerStore } from '../../stores/volunteer'
 import { fmt, rankAt } from '../../utils/gaokao'
@@ -22,10 +23,11 @@ const loading = ref(false)
 const failed = ref('')
 const more = ref(false)
 const metric = ref<'rank' | 'score'>('rank')
-const form = reactive({
+const blank = () => ({
   province: '四川', track: '', rank: undefined as number | undefined, score: undefined as number | undefined,
   regions: [] as string[], batch: '本科普通批', year: 2026, keywords: '', excludeSpecial: true,
 })
+const form = reactive(blank())
 
 const tracks = computed(() => options.value?.province_tracks[form.province] ?? [])
 const years = computed(() => Object.keys(options.value?.province_reference_batches[form.province] ?? {}).map(Number).sort((a, b) => b - a))
@@ -82,6 +84,12 @@ async function init() {
   }
 }
 onMounted(init)
+// 页面会保留在内存里：退出登录后清掉填过的位次，不留给下一个登录的人
+const auth = useAuthStore()
+watch(() => auth.token, (token) => { if (!token) { Object.assign(form, blank()); metric.value = 'rank'; if (options.value) settle() } })
+
+/** 当年 8 月起，新填表的就是下一届考生了 */
+function nextExamYear(now = new Date()) { return now.getMonth() >= 7 ? now.getFullYear() + 1 : now.getFullYear() }
 
 let controller: AbortController | null = null
 const cancel = () => { controller?.abort(); controller = null; loading.value = false }
@@ -97,7 +105,7 @@ async function submit() {
   loading.value = true
   try {
     reports.gaokao = await getGuide({
-      candidate_province: form.province, school_provinces: form.regions, candidate_year: Math.max(new Date().getFullYear() + 1, form.year + 1), reference_year: form.year,
+      candidate_province: form.province, school_provinces: form.regions, candidate_year: Math.max(nextExamYear(), form.year + 1), reference_year: form.year,
       track: form.track, rank: metric.value === 'rank' ? form.rank : undefined, score: metric.value === 'score' ? form.score : undefined,
       batch: form.batch, keywords: form.keywords.trim(), exclude_special: form.excludeSpecial, limit: 100, history_years: 5, sort_by: 'smart',
     }, own.signal)

@@ -36,11 +36,8 @@ function render() {
   }, true)
 }
 onMounted(async () => {
-  const [{ init, use }, { LineChart, BarChart }, { GridComponent, LegendComponent, MarkLineComponent, TooltipComponent }, { SVGRenderer }] = await Promise.all([
-    import('echarts/core'), import('echarts/charts'), import('echarts/components'), import('echarts/renderers'),
-  ])
+  const { init } = await import('./chart')
   if (gone || !el.value) return
-  use([LineChart, BarChart, GridComponent, LegendComponent, TooltipComponent, MarkLineComponent, SVGRenderer])
   chart = init(el.value, undefined, { renderer: 'svg' }) as unknown as typeof chart
   render()
   observer = new ResizeObserver(() => chart?.resize())

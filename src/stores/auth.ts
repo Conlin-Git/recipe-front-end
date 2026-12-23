@@ -4,10 +4,15 @@ import { isTokenUnexpired } from '../utils/jwt'
 
 const TOKEN_KEY = 'recipe_token'
 
+/** 浏览器禁用站点存储时读写都会抛错：登录态只留在内存里，刷新后重新登录，但不能让整站打不开 */
+function store(token: string) {
+  try { if (token) localStorage.setItem(TOKEN_KEY, token); else localStorage.removeItem(TOKEN_KEY) } catch { /* 仅本次有效 */ }
+}
 function initialToken() {
-  const saved = localStorage.getItem(TOKEN_KEY) ?? ''
+  let saved = ''
+  try { saved = localStorage.getItem(TOKEN_KEY) ?? '' } catch { return '' }
   if (isTokenUnexpired(saved)) return saved
-  localStorage.removeItem(TOKEN_KEY)
+  store('')
   return ''
 }
 
@@ -34,7 +39,7 @@ export const useAuthStore = defineStore('auth', {
     setToken(token: string) {
       this.sessionVersion++
       this.token = token
-      localStorage.setItem(TOKEN_KEY, token)
+      store(token)
     },
     setUser(user: User | null) {
       this.user = user
@@ -47,7 +52,7 @@ export const useAuthStore = defineStore('auth', {
       this.sessionVersion++
       this.token = ''
       this.user = null
-      localStorage.removeItem(TOKEN_KEY)
+      store('')
       // 通知后端吊销 token（fire-and-forget）。
       // 直接 fetch 不走 request()：401 时 request() 会回调 logout()，走它会无限递归
       if (token) {

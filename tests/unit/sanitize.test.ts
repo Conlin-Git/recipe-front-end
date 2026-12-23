@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest'
-import { safeUrl, sanitizeHtml } from '../../src/utils/sanitize'
+import { sanitizeHtml } from '../../src/utils/sanitize'
+import { safeUrl } from '../../src/utils/url'
 
 describe('sanitizeHtml', () => {
   it('移除脚本与事件属性', () => {

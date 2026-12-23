@@ -123,6 +123,8 @@ sync.onChange = async (next, from) => {
   state.value = next
   if (from && JSON.stringify(before) !== JSON.stringify(next.source)) sound('notify')
   if (shareHost && !sharing.value) stopShare(false)
+  // 共享者自己刷新过页面：画面已经没有了，把「正在共享」一并撤掉
+  if (from && sharing.value && !shareHost) { stopShare(true); return }
   await nextTick()
   await load()
   align(true)
@@ -186,6 +188,8 @@ function stopShare(announce: boolean) {
   if (video.value) video.value.srcObject = null
   if (announce && source.value?.kind === 'share') sync.update({ source: null, paused: true, position: 0 })
 }
+/** 先停共享再离开：外壳收到离开后会立刻断开房间，晚一步就通知不到其他人 */
+function leave() { if (sharing.value) stopShare(true); emit('exit') }
 function syncViewer() {
   if (watchingShare.value && !viewer && props.conn && rtcSupported()) {
     viewer = new StreamViewer(props.conn, 'share', (stream) => {
@@ -200,9 +204,9 @@ const retry = () => viewer?.retry()
 function unblock() { blocked.value = false; if (watchingShare.value) void video.value?.play().catch(() => {}); else align(true) }
 
 // ---------------- 弹幕与界面 ----------------
-if (props.conn) watch(() => props.conn!.chat.length, (n, old) => {
+if (props.conn) watch(() => props.conn!.chat.at(-1)?.id, () => {
   const last = props.conn!.chat.at(-1)
-  if (last && n > (old ?? 0) && danmaku.value) bullets.value?.fire(last.text, { mine: last.from === props.conn!.room.you })
+  if (last && danmaku.value) bullets.value?.fire(last.text, { mine: last.from === props.conn!.room.you })
 })
 function send() { const value = text.value.trim(); if (value && props.conn?.send({ t: 'chat', text: value })) { text.value = ''; sound('pop') } }
 watch([volume, muted], () => { if (video.value) { video.value.volume = volume.value; video.value.muted = muted.value } })
@@ -246,7 +250,7 @@ onBeforeUnmount(() => {
 <template>
   <div class="watch">
     <header data-tour="step-2">
-      <button class="icon-button" type="button" aria-label="离开" @click="emit('exit')"><ChevronLeft :size="21" /></button>
+      <button class="icon-button" type="button" aria-label="离开" @click="leave"><ChevronLeft :size="21" /></button>
       <strong>{{ title || '同步放映室' }}</strong>
       <template v-if="conn"><button class="chip code" type="button" @click="copyLink"><Copy :size="14" />{{ conn.code }}</button>
         <button class="icon-button people" type="button" :aria-label="`${members.length} 人在看`" @click="settings = true"><Users :size="18" /><i class="num">{{ members.length }}</i></button>

@@ -69,9 +69,26 @@ router.beforeResolve((to, from) => {
     transition.finished.catch(() => {})
   })
 })
-router.afterEach((to, from) => {
+/** 页面都在 #main 里滚动，浏览器不会替它复位：新页面从顶部开始，后退时回到离开的位置。 */
+const scrolls = new Map<number, number>()
+const scroller = () => document.getElementById('main')
+const entry = () => Number(history.state?.position ?? 0)
+let at = entry()
+let popped = false
+router.options.history.listen(() => { popped = true })
+router.beforeResolve(() => { scrolls.set(at, scroller()?.scrollTop ?? 0) })
+router.afterEach((to, from, failure) => {
   finishTransition?.()
   finishTransition = null
+  const back = popped
+  popped = false
+  if (failure) return
+  at = entry()
+  if (to.path !== from.path) {
+    const top = back ? scrolls.get(at) ?? 0 : 0
+    scroller()?.scrollTo({ top: 0, behavior: 'instant' })
+    if (top) void nextTick(() => scroller()?.scrollTo({ top, behavior: 'instant' }))
+  }
   // 只改查询参数时（同步房间码、筛选条件）保留页面自己设置的标题
   if (to.path === from.path && from !== START_LOCATION) return
   document.title = to.meta.title ? `${to.meta.title} · 阿福` : '阿福'
@@ -84,8 +101,18 @@ router.onError((error, to) => {
   finishTransition = null
   const stale = /dynamically imported module|Importing a module script failed|error loading dynamically|Failed to fetch/i.test(String(error))
   if (!stale) return
-  if (sessionStorage.getItem(RELOAD_KEY) === to.fullPath) return
-  sessionStorage.setItem(RELOAD_KEY, to.fullPath)
-  location.assign(to.fullPath)
+  try {
+    if (sessionStorage.getItem(RELOAD_KEY) === to.fullPath) return
+    sessionStorage.setItem(RELOAD_KEY, to.fullPath)
+  } catch { return /* 记不住是否刷新过，宁可不刷，避免反复刷新 */ }
+  // 离线缓存里的首页可能还是旧版：先换上新版再刷新，否则刷完还是引用不存在的代码块
+  void Promise.race([renewWorker().catch(() => {}), new Promise((r) => setTimeout(r, 4000))]).then(() => location.assign(to.fullPath))
 })
+async function renewWorker() {
+  const registration = await navigator.serviceWorker?.getRegistration()
+  if (!registration) return
+  const taken = new Promise((r) => navigator.serviceWorker.addEventListener('controllerchange', r, { once: true }))
+  await registration.update()
+  if (registration.installing || registration.waiting) await taken
+}
 router.isReady().then(() => sessionStorage.removeItem(RELOAD_KEY)).catch(() => {})

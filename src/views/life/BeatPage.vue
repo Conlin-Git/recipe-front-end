@@ -41,7 +41,8 @@ const up = () => { paint = null }
 
 function loadSong(next: Song) { Object.assign(song, structuredClone(next)); received.value = false; if (!playing.value) toggle() }
 function clear() { song.grid = emptySong().grid }
-watch(song, () => { history.replaceState(history.state, '', `#${encode(song)}`) }, { deep: true })
+// 路由离开时会用自己记下的地址改写当前这条历史，所以要连它的记录一起更新，后退回来旋律才还在
+watch(song, () => { const hash = `#${encode(song)}`; history.replaceState({ ...history.state, current: `${location.pathname}${location.search}${hash}` }, '', hash) }, { deep: true })
 const onHash = () => { const next = decode(location.hash); if (next && encode(next) !== encode(song)) { Object.assign(song, next); received.value = true } }
 async function share() {
   const url = `${location.origin}/life/beat#${encode(song)}`

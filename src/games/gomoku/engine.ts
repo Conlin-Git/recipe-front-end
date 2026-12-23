@@ -16,9 +16,11 @@ export interface GomokuState {
   /** 本地对局允许悔棋 */
   undo: boolean
   solo: boolean
+  /** 同一台设备轮流下：两个人都在旁边，谁点悔棋都行 */
+  hotseat?: boolean
 }
 export type GomokuAction = { type: 'place'; at: number } | { type: 'undo' } | { type: 'resign' }
-export interface GomokuOptions { first: 'random' | 'host' | 'guest'; undo: boolean }
+export interface GomokuOptions { first: 'random' | 'host' | 'guest'; undo: boolean; hotseat?: boolean }
 
 const DIRS = [[1, 0], [0, 1], [1, 1], [1, -1]] as const
 const colorOf = (s: Pick<GomokuState, 'black'>, seat: Seat): 1 | 2 => (seat === s.black ? 1 : 2)
@@ -46,7 +48,7 @@ export const engine: GameEngine<GomokuState, GomokuAction, GomokuOptions> = {
   init(players, seed, options) {
     const black = options.first === 'host' ? 0 : options.first === 'guest' ? 1 : randInt(rngFrom(seed), 2)
     const solo = players.filter((p) => p.kind === 'human').length < 2
-    return { board: Array(SIZE * SIZE).fill(0) as Cell[], black, turn: black, moves: [], line: [], winner: null, draw: false, undo: options.undo, solo }
+    return { board: Array(SIZE * SIZE).fill(0) as Cell[], black, turn: black, moves: [], line: [], winner: null, draw: false, undo: options.undo, solo, hotseat: !!options.hotseat }
   },
   active: (s) => (s.winner !== null || s.draw ? [] : [s.turn]),
   validate(s, seat, action) {
@@ -54,7 +56,10 @@ export const engine: GameEngine<GomokuState, GomokuAction, GomokuOptions> = {
     if (action.type === 'resign') return null
     if (action.type === 'undo') {
       if (!s.undo) return '这局不允许悔棋'
-      return s.moves.length < (s.solo ? 2 : 1) ? '还没有可以悔的棋' : seat === s.turn || !s.solo ? null : '等对手落子后再悔'
+      if (s.moves.length < (s.solo ? 2 : 1)) return '还没有可以悔的棋'
+      if (s.solo) return seat === s.turn ? null : '等对手落子后再悔'
+      // 联机时只能收回自己刚下的那一手，不能把对方的棋悔掉
+      return s.hotseat || seat !== s.turn ? null : '对方已经应了，不能再悔'
     }
     if (seat !== s.turn) return '还没轮到你'
     if (action.type !== 'place' || !Number.isInteger(action.at) || action.at < 0 || action.at >= SIZE * SIZE) return '位置不对'

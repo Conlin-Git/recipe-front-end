@@ -1,13 +1,10 @@
 <script setup lang="ts" generic="T extends string | number">
-/** 分段选择：滑块用 motion-v 共享布局动画，在选项间流动。支持方向键。 */
-import { motion } from 'motion-v'
-import { useId } from 'vue'
+/** 分段选择：滑块在选项间流动。支持方向键。 */
 import { play } from '../../design-system/sound'
-import { slideSpring } from '../../design-system/motion'
+import SlideThumb from './SlideThumb.vue'
 
 const props = defineProps<{ options: Array<{ value: T; label: string; count?: number; disabled?: boolean }>; label: string; block?: boolean; small?: boolean }>()
 const model = defineModel<T>({ required: true })
-const id = useId()
 
 function select(value: T) {
   if (value === model.value) return
@@ -32,7 +29,7 @@ function move(event: KeyboardEvent, step: number) {
       v-for="option in options" :key="option.value" type="button" role="radio" :aria-checked="option.value === model"
       :tabindex="option.value === model ? 0 : -1" :disabled="option.disabled" @click="select(option.value)"
     >
-      <motion.span v-if="option.value === model" class="thumb" :layout-id="`seg-${id}`" :transition="slideSpring" />
+      <SlideThumb v-if="option.value === model" class="thumb" />
       <span class="text">{{ option.label }}<small v-if="option.count !== undefined" class="num">{{ option.count }}</small></span>
     </button>
   </div>

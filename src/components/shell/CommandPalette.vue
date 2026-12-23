@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { AudioLines, ChefHat, Gamepad2, GraduationCap, House, KeyRound, Keyboard, MessageCircle, Moon, Music4, Palette, Plus, Refrigerator, Search, Settings, Sprout, StickyNote, TableProperties, User, Volume2 } from 'lucide-vue-next'
-import { computed, nextTick, onMounted, ref, watch, type Component } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch, type Component } from 'vue'
 import { useRouter } from 'vue-router'
 import { soundOn } from '../../design-system/sound'
 import { toggleTheme } from '../../design-system/theme'
@@ -62,19 +62,24 @@ async function move(step: number) {
   await nextTick()
   list.value?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' })
 }
-onMounted(() => input.value?.focus())
+const exit = ref<HTMLButtonElement | null>(null)
+/** 面板里只有输入框和关闭按钮能获得焦点，Tab 在两者之间循环，不跑到背后的页面 */
+function cycle() { (document.activeElement === input.value ? exit.value : input.value)?.focus() }
+let opener: HTMLElement | null = null
+onMounted(() => { opener = document.activeElement as HTMLElement | null; input.value?.focus() })
+onBeforeUnmount(() => opener?.focus?.({ preventScroll: true }))
 </script>
 
 <template>
   <Teleport to="body">
-    <div class="scrim" @click.self="emit('close')" @keydown.esc="emit('close')">
+    <div class="scrim" @click.self="emit('close')" @keydown.esc="emit('close')" @keydown.tab.prevent="cycle">
       <div class="palette" role="dialog" aria-modal="true" aria-label="命令面板">
-        <header><span>⌘K 快速命令面板</span><button type="button" @click="emit('close')">ESC</button></header>
+        <header><span>⌘K 快速命令面板</span><button ref="exit" type="button" @click="emit('close')">ESC</button></header>
         <label class="search">
           <Search :size="18" aria-hidden="true" />
           <input
             ref="input" v-model="query" placeholder="搜索页面、游戏或操作" role="combobox" aria-expanded="true" aria-controls="palette-list" aria-label="搜索页面、游戏或操作"
-            @keydown.down.prevent="move(1)" @keydown.up.prevent="move(-1)" @keydown.enter.prevent="!$event.isComposing && choose(results[index])"
+            @keydown.down.prevent="move(1)" @keydown.up.prevent="move(-1)" @keydown.enter.prevent="!$event.isComposing && $event.keyCode !== 229 && choose(results[index])"
           />
         </label>
         <ul id="palette-list" ref="list" role="listbox">

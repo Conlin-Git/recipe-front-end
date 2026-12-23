@@ -18,6 +18,8 @@ const myColor = computed(() => (props.session.mySeat === s.value.black ? 1 : 2))
 const ghost = computed(() => { const at = armed.value ?? hover.value; return at !== null && !s.value.board[at] && props.session.isMyTurn ? at : null })
 const stones = computed(() => s.value.moves.map((at, i) => ({ at, n: i + 1, color: s.value.board[at], ...xy(at) })))
 const lineEnds = computed(() => { const l = s.value.line; return l.length ? { a: xy(l[0]!), b: xy(l.at(-1)!) } : null })
+/** 联机时只能收回自己刚下、对方还没应的那一手 */
+const canUndo = computed(() => s.value.moves.length >= (s.value.solo ? 2 : 1) && (s.value.solo || !!s.value.hotseat || !props.session.isMyTurn))
 const names = computed(() => props.session.players.map((p) => p.name))
 
 props.session.onEvents((events) => {
@@ -65,7 +67,7 @@ function onUp(e: PointerEvent) {
     <footer data-tour="step-3">
       <p data-tour="step-2"><i :class="s.board && s.turn === s.black ? 'b' : 'w'" />{{ session.result ? '对局结束' : armed !== null ? '再点一次确认落子' : session.isMyTurn ? `轮到你，执${myColor === 1 ? '黑' : '白'}` : `等 ${names[s.turn]} 落子` }}</p>
       <template v-if="session.mySeat !== null && !session.result && session.mode !== 'replay'">
-        <UiButton v-if="s.undo" size="sm" :disabled="s.moves.length < 2" @click="session.dispatch({ type: 'undo' })"><Undo2 :size="15" />悔棋</UiButton>
+        <UiButton v-if="s.undo" size="sm" :disabled="!canUndo" @click="session.dispatch({ type: 'undo' })"><Undo2 :size="15" />悔棋</UiButton>
         <UiButton size="sm" variant="ghost" @click="session.dispatch({ type: 'resign' })"><Flag :size="15" />认输</UiButton>
       </template>
     </footer>

@@ -100,7 +100,12 @@ export const engine: GameEngine<DrawState, DrawAction, DrawOptions> = {
     switch (action.type) {
       case 'choose': return { state: begin(s, action.index, ctx.now), events: [{ type: 'start' }] }
       case 'giveup': return { state: reveal(s, ctx.now), events: [{ type: 'reveal' }] }
-      case 'away': return { state: { ...s, away: [...s.away.filter((i) => i !== seat), seat] }, events: [] }
+      case 'away': {
+        const next: DrawState = { ...s, away: [...s.away.filter((i) => i !== seat), seat] }
+        // 猜中的人加上离开的人已经是全部：没人要猜了，不用干等
+        const all = s.solved.length > 0 && next.solved.length + next.away.length >= s.seats - 1
+        return { state: all ? reveal(next, ctx.now) : next, events: all ? [{ type: 'reveal' }] : [] }
+      }
       case 'guess': {
         const answer = clean(s.word!.text), text = clean(action.text)
         const hit = text === answer

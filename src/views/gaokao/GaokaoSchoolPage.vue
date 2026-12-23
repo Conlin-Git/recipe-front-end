@@ -12,7 +12,7 @@ import UiButton from '../../components/ui/UiButton.vue'
 import { useFeatureResults } from '../../stores/featureResults'
 import { useUiStore } from '../../stores/ui'
 import { fmt, tagsOf } from '../../utils/gaokao'
-import { safeUrl } from '../../utils/sanitize'
+import { safeUrl } from '../../utils/url'
 
 const route = useRoute()
 const router = useRouter()

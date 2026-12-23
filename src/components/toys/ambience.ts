@@ -151,8 +151,9 @@ function apply(id: TrackId) {
 }
 export function setTrack(id: TrackId, value: number) {
   ambience.mix[id] = value
-  if (value > 0) ambience.playing = true
-  apply(id)
+  // 从暂停状态推起一条音轨：之前留着音量的其他音轨也要一起响，否则显示在播却没有声音
+  if (value > 0 && !ambience.playing) setPlaying(true)
+  else apply(id)
   save()
 }
 export function setMaster(value: number) { ambience.master = value; if (bus) bus.gain.setTargetAtTime(value, audioContext().currentTime, 0.05) }

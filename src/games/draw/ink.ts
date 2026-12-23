@@ -9,12 +9,16 @@ type Packet = { turn: number } & (
   | { k: 'start'; id: number; color: string; size: number; points: number[] }
   | { k: 'move'; id: number; points: number[] }
   | { k: 'undo' } | { k: 'clear' } | { k: 'ask' }
-  | { k: 'sync'; first: boolean; strokes: Stroke[] })
+  | { k: 'sync'; first: boolean; last: boolean; strokes: Stroke[] })
 
 const FLUSH_MS = 33
 const COLOR = /^#[0-9a-f]{6}$/i
 const validPoints = (p: unknown): p is number[] => Array.isArray(p) && p.length % 2 === 0 && p.length <= 4000 && p.every((n) => Number.isFinite(n))
-const validStroke = (s: Stroke) => !!s && COLOR.test(s.color) && s.size > 0 && s.size <= 80 && validPoints(s.points)
+/** 笔画粗细上限：发送端和接收端用同一个，超出的整笔会被丢弃 */
+export const MAX_SIZE = 80
+/** 橡皮比同档画笔粗一些 */
+export const eraserSize = (size: number) => Math.min(MAX_SIZE, size * 1.6)
+const validStroke = (s: Stroke) => !!s && COLOR.test(s.color) && s.size > 0 && s.size <= MAX_SIZE && validPoints(s.points)
 
 export class Ink {
   strokes: Stroke[] = []
@@ -27,7 +31,9 @@ export class Ink {
   private current: Stroke | null = null
   private buffer: number[] = []
   private timer: ReturnType<typeof setTimeout> | undefined
+  /** 正在等别人补发完整笔迹；syncing 是正在补发的那个人 */
   private wanting = false
+  private syncing = ''
   private scale = 1
   onChange: () => void = () => {}
 
@@ -45,6 +51,8 @@ export class Ink {
     this.current = null
     this.buffer = []
     clearTimeout(this.timer)
+    this.timer = undefined
+    this.wanting = false
     this.redraw()
     if (midway) this.ask()
   }
@@ -98,14 +106,15 @@ export class Ink {
     }
     if (p.k === 'sync') {
       if (!this.wanting || !Array.isArray(p.strokes)) return
-      if (p.first) this.strokes = []
+      if (p.first) { this.strokes = []; this.syncing = from } else if (from !== this.syncing) return
       this.strokes.push(...p.strokes.filter(validStroke))
+      // 收完才算结束：补发途中画手还在落笔，不能因为先收到一笔新的就丢掉整份补发
+      if (p.last) this.wanting = false
       this.redraw()
       this.onChange()
       return
     }
     if (from !== this.role.drawerId()) return
-    this.wanting = false
     if (p.k === 'start') { if (!validStroke(p)) return; const s = { id: p.id, color: p.color, size: p.size, points: p.points }; this.strokes.push(s); this.paint(s, 0) }
     else if (p.k === 'move') {
       const s = this.strokes.at(-1)
@@ -118,14 +127,15 @@ export class Ink {
   }
   /** 单条消息有大小上限，按点数分批 */
   private reply(to: string) {
+    this.flush() // 先把还没广播的几个点发完，补发里已经包含它们，否则对方会重复收到
     let batch: Stroke[] = [], count = 0, first = true
-    const flush = () => { this.send({ k: 'sync', first, strokes: batch }, to); first = false; batch = []; count = 0 }
+    const flush = (last = false) => { this.send({ k: 'sync', first, last, strokes: batch }, to); first = false; batch = []; count = 0 }
     for (const s of this.strokes) {
       batch.push(s)
       count += s.points.length
       if (count > 9000) flush()
     }
-    if (batch.length || first) flush()
+    flush(true)
   }
 
   // ---- 绘制 ----

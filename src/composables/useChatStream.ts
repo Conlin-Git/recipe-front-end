@@ -144,7 +144,8 @@ export function useChatStream() {
     chatStore.setStreaming(false)
   }
 
-  async function selectConversation(id: number) {
+  /** ready：需要先等的列表请求（刷新进来时，是否正在生成要看列表），与历史并行，不会拒绝 */
+  async function selectConversation(id: number, ready?: Promise<unknown>) {
     if (id === chatStore.currentConversationId) return
     // 生成中也可自由切换：切走只是停止观看，后端继续生成（完成后来未读红点）
     stopWatching()
@@ -157,11 +158,17 @@ export function useChatStream() {
     // 首屏只取最近一页（够上下文即可），更早的下拉加载
     chatStore.setLoadingHistory(true)
     try {
-      const page = await getHistory(id)
+      let [page] = await Promise.all([getHistory(id), ready])
       if (!active()) return
+      // 两个请求之间回答可能恰好写完：历史里还没有，列表又说已不在生成，补拉一次
+      if (ready && page.messages.at(-1)?.role === 'user' && !chatStore.generatingIds.includes(id)) {
+        page = await getHistory(id)
+        if (!active()) return
+      }
       chatStore.setMessages(page.messages, page.has_more)
     } catch (error) {
-      if (active()) chatStore.resetConversation()
+      if (!active()) return // 已经切到别的会话或离开：迟到的失败与当前画面无关
+      chatStore.resetConversation()
       throw error
     } finally {
       if (active()) chatStore.setLoadingHistory(false)
@@ -277,11 +284,13 @@ export function useChatStream() {
         }
       }
       // 回答落库晚于进入会话时的已读标记：正在观看的当前会话补一次已读
+      let read: Promise<unknown> = Promise.resolve()
       if (chatStore.currentConversationId === cid) {
         chatStore.markConversationRead(cid)
-        markConversationRead(cid).catch(() => {})
+        read = markConversationRead(cid).catch(() => {})
       }
-      void syncConversation(cid).catch(() => {})
+      // 等已读写完再同步，否则可能读到旧状态，又把刚看完的会话标成未读
+      void read.then(() => syncConversation(cid)).catch(() => {})
     } catch (e) {
       if (!active()) return // 主动终止：detached 由 stop() 设置
       if (attempt < MAX_RETRY) {
@@ -329,6 +338,9 @@ export function useChatStream() {
     await watchStream(cid, '0', true)
   }
 
+  /** 发送请求还没返回就点了停止：此时还没有生成可停，记下来等拿到会话后立刻停 */
+  let stopWanted = false
+
   async function send(text: string) {
     const content = text.trim()
     if (!content || chatStore.pending || chatStore.loadingHistory || chatStore.streaming || chatStore.detachedGenerating)
@@ -344,6 +356,7 @@ export function useChatStream() {
     chatStore.addMessage({ role: 'assistant', content: '', turn_id: clientTurnId })
     chatStore.setLastStreamEventId('0')
     chatStore.setPending(true)
+    stopWanted = false
 
     let cid: number
     try {
@@ -365,10 +378,14 @@ export function useChatStream() {
     if (token !== auth.token) return
     chatStore.addGeneratingId(cid)
     if (!active()) { await syncConversation(cid); return }
-    chatStore.setPending(false)
     chatStore.setCurrentConversation(cid)
     // 新会话：刷新侧边栏列表，让新会话出现
     if (isNewConversation) void syncConversation(cid).catch(() => {})
+    if (stopWanted) {
+      await halt(cid)
+      if (!active()) return
+    }
+    chatStore.setPending(false)
     await watchStream(cid, '0')
   }
 
@@ -377,8 +394,12 @@ export function useChatStream() {
    * 已输出的部分被后端抛弃、只留用户问题，拉历史对齐后输入框立即可用。
    */
   async function stop() {
+    if (chatStore.pending) { stopWanted = true; return }
     const cid = chatStore.currentConversationId
-    if (!cid) return
+    if (cid) await halt(cid)
+  }
+  /** 停下之后当前观看随之作废（currentView 失效）；没停成则保持原样继续观看 */
+  async function halt(cid: number) {
     const active = currentView()
     try {
       await stopChat(cid)

@@ -11,13 +11,14 @@ import VolunteerPanel from '../../components/gaokao/VolunteerPanel.vue'
 import EmptyState from '../../components/ui/EmptyState.vue'
 import SegmentedControl from '../../components/ui/SegmentedControl.vue'
 import UiButton from '../../components/ui/UiButton.vue'
+import { toast } from '../../composables/useToast'
 import { useVolunteerActions } from '../../composables/useVolunteerActions'
 import { play } from '../../design-system/sound'
 import { useFeatureResults } from '../../stores/featureResults'
 import { useUiStore } from '../../stores/ui'
 import { useVolunteerStore } from '../../stores/volunteer'
 import { fmt, tagsOf, tierRange, toVolunteer } from '../../utils/gaokao'
-import { safeUrl } from '../../utils/sanitize'
+import { safeUrl } from '../../utils/url'
 
 const PAGE = 20
 const router = useRouter()
@@ -85,7 +86,7 @@ function add(s: SchoolRow, g?: GroupLine) {
   if (rank.value) profile.rank = rank.value
   if (p.score) profile.score = p.score
   play(has(s, g) ? 'slide' : 'pop')
-  void volunteer.add(toVolunteer(s, g), profile)
+  volunteer.add(toVolunteer(s, g), profile).catch((e) => toast.error(e instanceof Error ? e.message : '加入失败，请重试'))
 }
 function askSchool(s: SchoolRow) {
   const p = result.value!.profile

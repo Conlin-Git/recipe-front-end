@@ -44,15 +44,17 @@ async function loadOlder() {
   const el = list.value
   if (!el || !props.loadMore || loadingOlder.value || !hasMoreHistory.value || loadingHistory.value) return
   loadingOlder.value = true
+  const cid = currentConversationId.value
   const height = el.scrollHeight
   const top = el.scrollTop
   try {
     await props.loadMore()
     await nextTick()
+    if (currentConversationId.value !== cid) return // 途中切了会话，滚动位置归新会话管
     // 前插后补偿高度，让视口停在原来的消息上
     el.scrollTop = el.scrollHeight - height + top
   } catch { /* 网络失败时停在原处，再次上滑会重试 */ } finally {
-    loadingOlder.value = false
+    if (currentConversationId.value === cid) loadingOlder.value = false
   }
 }
 
@@ -62,7 +64,7 @@ watch(() => messages.value.at(-1)?.key, () => {
   if (messages.value.at(-1)?.role === 'assistant' && busy.value) following.value = true
   if (following.value) toBottom()
 })
-watch(currentConversationId, () => { following.value = true; toBottom() })
+watch(currentConversationId, () => { loadingOlder.value = false; following.value = true; toBottom() })
 onMounted(() => {
   const content = list.value?.firstElementChild
   if (!content) return

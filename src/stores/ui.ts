@@ -9,7 +9,7 @@ export const useUiStore = defineStore('ui', {
     aboutOpen: false,
     /** 登录成功后跳转的地址 */
     redirect: '' as string,
-    /** 首页输入框的草稿：未登录时保留，登录后自动带入对话 */
+    /** 要带到对话页自动发出的问题：未登录时保留到登录成功，取消登录即作废 */
     draft: '',
     /** 手机上进入对局时隐藏底部导航，把高度让给棋盘 */
     immersive: false,

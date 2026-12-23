@@ -49,31 +49,45 @@ export const useVolunteerStore = defineStore('volunteer', () => {
     timer = setTimeout(() => void flush(), 800)
   }
 
-  async function flush() {
+  let saving: Promise<void> | null = null
+  /**
+   * 立即保存。同一时刻只有一个保存在途：两个请求带着同一个版本号，后到的会被判为冲突，把刚改的内容冲掉。
+   * 返回时最新修改已经存好；没存上时 status 为 error，联网后或下次调用会重试。
+   */
+  function flush(): Promise<void> {
     clearTimeout(timer)
+    if (saving) return saving.then(() => (status.value === 'dirty' ? flush() : undefined))
     const list = current.value
-    if (!list || status.value !== 'dirty') return
+    if (!list || (status.value !== 'dirty' && status.value !== 'error')) return Promise.resolve()
+    return (saving = save(list).finally(() => { saving = null }))
+  }
+  async function save(list: VolunteerList) {
+    const token = auth.token
     status.value = 'saving'
     try {
       const saved = await saveVolunteer(list.id, { title: list.title, profile: list.profile, items: list.items, revision: list.revision })
       list.revision = saved.revision
       list.updated_at = saved.updated_at
       // 保存期间又有新修改时 status 已回到 dirty，由新的定时器接力
-      if ((status.value as string) === 'saving') status.value = 'idle'
+      if (token === auth.token && (status.value as string) === 'saving') status.value = 'idle'
     } catch (e) {
+      if (token !== auth.token) return // 已经换了账号，旧账号的失败与现在无关
       status.value = 'error'
-      if (e instanceof ApiError && e.status === 409) {
+      // 409 在别处改过，404 在别处删了：都以云端为准，否则会一直卡在存不上的这张表
+      if (e instanceof ApiError && (e.status === 409 || e.status === 404)) {
         await load(true)
         status.value = 'idle'
       }
       toast.error(e instanceof Error ? e.message : '志愿表保存失败')
     }
   }
+  addEventListener('online', () => { if (status.value === 'error') void flush() })
 
   async function add(item: VolunteerItem, profile: VolunteerProfile) {
     if (ids.value.has(item.id)) return remove(item.id)
     await load()
     const list = current.value ?? (await create(profile))
+    if (ids.value.has(item.id)) return // 建表期间连点，或云端本来就有
     if (list.items.length >= 120) return toast.error('一张志愿表最多 120 个志愿')
     if (!list.items.length) list.profile = profile
     // 按门槛从高到低插入，默认就是合理的填报顺序

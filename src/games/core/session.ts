@@ -189,7 +189,8 @@ export class OnlineSession extends BaseSession {
         this.publish(m.view.state, m.view.events ?? [])
       }),
       conn.on('reject', (m) => { if (m.cid === this.pendingCid) { this.data.busy = false; this.pendingCid = '' } this.onError(m.message) }),
-      conn.on('error', (m) => { this.data.busy = false; if (!conn.status.fatal) this.onError(m.message) }),
+      // 聊天太快之类的提示与手头的动作无关，不能提前解锁
+      conn.on('error', (m) => { if (m.code !== 'too_fast') this.data.busy = false; if (!conn.status.fatal) this.onError(m.message) }),
       conn.on('host', (m) => this.takeOver(m as unknown as HostHandover)),
       conn.on('request', (m) => this.process(m as unknown as ActionRequest)),
     )
@@ -265,6 +266,8 @@ export class OnlineSession extends BaseSession {
       if (this.aiTimers.has(player.seat)) continue
       const snapshot = this.full
       this.aiTimers.set(player.seat, setTimeout(async () => {
+        // 等待期间局面已变：旧局面不用再算
+        if (this.full !== snapshot) { this.aiTimers.delete(player.seat); return this.drive() }
         const action = await this.think(snapshot, player)
         this.aiTimers.delete(player.seat)
         // 思考期间局面已变（真人回归、其他人先动）：按最新局面重新安排

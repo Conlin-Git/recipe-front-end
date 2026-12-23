@@ -93,12 +93,15 @@ export class StreamViewer {
     this.channel = channel
     this.onStream = onStream
     this.onState = onState
-    this.offs.push(conn.onRelay(channel, (data, from) => void this.handle(data as Signal, from)), conn.on('welcome', () => this.hello()))
+    this.offs.push(conn.onRelay(channel, (data, from) => void this.handle(data as Signal, from)), // 信令断线重连不影响已经连上的点对点画面，不要重新协商
+      conn.on('welcome', () => { if (this.pc?.connectionState !== 'connected') this.hello() }))
     this.onState('waiting')
     this.hello()
   }
   private hello() { this.conn.relay(this.channel, { kind: 'hello' } satisfies Signal) }
-  retry() { this.tries = 0; this.reset(); this.onState('connecting'); this.hello() }
+  retry() { this.tries = 0; this.reset(); this.onState('connecting'); this.call() }
+  /** 请求画面并计时：对方已经离开时不会有回应，到点继续重试直至提示失败 */
+  private call() { this.hello(); clearTimeout(this.timer); this.timer = setTimeout(() => this.recover(), 12_000) }
   private reset() { clearTimeout(this.timer); this.pc?.close(); this.pc = null; this.input = null; this.early = [] }
 
   private async handle(signal: Signal, from: string) {
@@ -139,7 +142,7 @@ export class StreamViewer {
     clearTimeout(this.timer)
     if (++this.tries > 3) { this.onState('failed'); return }
     this.onState('connecting')
-    this.timer = setTimeout(() => this.hello(), 1200)
+    this.timer = setTimeout(() => this.call(), 1200)
   }
   send(data: Uint8Array<ArrayBuffer>) { if (this.input?.readyState === 'open') this.input.send(data) }
   dispose() { this.offs.forEach((off) => off()); this.reset() }

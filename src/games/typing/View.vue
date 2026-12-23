@@ -46,9 +46,13 @@ let submitted = false
 async function submit() {
   if (submitted || !playing.value || s.value.done[props.session.mySeat!]) return
   submitted = true
-  // 两人几乎同时交卷，等手头的动作确认后再发
-  for (let i = 0; i < 20 && props.session.busy; i++) await new Promise((r) => setTimeout(r, 60))
-  props.session.dispatch({ type: 'finish', correct: mine.correct, keys: mine.keys, wrong: mine.wrong })
+  const seat = props.session.mySeat!
+  const score = { type: 'finish' as const, correct: mine.correct, keys: mine.keys, wrong: mine.wrong }
+  // 两人几乎同时交卷时先等手头的动作；刚好在重连就等连上再发。约 2.5 秒后仍没交上会按 0 分算，所以要确认记上了
+  for (let i = 0, tries = 0; i < 40 && tries < 3 && !s.value.done[seat]; i++) {
+    if (!props.session.busy && (!props.conn || props.conn.status.phase === 'open')) { props.session.dispatch(score); tries++ }
+    await new Promise((r) => setTimeout(r, 60))
+  }
 }
 watch(phase, (p) => { if (p === 'end') { play('success'); void submit() } })
 /** 双方都交卷后，标出胜者；彩带和胜利音效由对局外壳负责 */
@@ -61,7 +65,7 @@ const leaders = computed(() => props.session.result?.winners ?? [])
     <div class="arena" data-tour="step-2">
       <TypingBoard ref="board" :text="text" :mode="s.options.mode" :disabled="phase !== 'run' || !playing" :rival="rival" @progress="Object.assign(mine, $event)" />
       <Transition name="count" mode="out-in"><div v-if="phase === 'ready'" :key="count" class="count num">{{ count > 3 ? '准备' : count }}</div></Transition>
-      <p v-if="phase === 'end' && !session.result" class="count small">时间到，正在比对成绩</p>
+      <p v-if="phase === 'end' && !session.result && session.mode !== 'replay'" class="count small">时间到，正在比对成绩</p>
     </div>
     <p class="clock num" data-tour="step-3" :class="{ hurry: phase === 'run' && seconds <= 10 }">{{ phase === 'ready' ? s.options.seconds : seconds }}</p>
   </div>

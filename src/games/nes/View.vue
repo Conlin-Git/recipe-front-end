@@ -49,31 +49,40 @@ watch(crt, (on) => { try { localStorage.setItem('afu_crt', on ? 'on' : 'off') } 
 const refresh = async () => { try { carts.value = await localRoms() } catch { carts.value = [] } }
 
 // ---------------- 房主：启动、存档、推流 ----------------
+/** 启动序号：加载要好几秒，期间离开页面或换了房主，这次启动就作废 */
+let boot = 0
+let booting: HTMLCanvasElement | null = null
 async function launch(cart: Cartridge) {
+  if (loading.value) return
+  stop()
+  const own = boot
   loading.value = cart.name
   play('stamp')
+  const canvas = (booting = document.createElement('canvas'))
   try {
-    stop()
-    const canvas = document.createElement('canvas')
     canvasBox.value!.replaceChildren(canvas)
-    emulator.value = await NesEmulator.launch(canvas, cart)
+    const next = await NesEmulator.launch(canvas, cart)
+    if (own !== boot) { next.exit(); canvas.remove(); return }
+    emulator.value = next
     paused.value = false
     await readSlots()
+    if (own !== boot) return
     if (props.conn && rtcSupported()) {
-      streamHost = new StreamHost(props.conn, 'nes', emulator.value.capture(canvas), onRemoteInput)
+      streamHost = new StreamHost(props.conn, 'nes', next.capture(canvas), onRemoteInput)
       streamHost.onPeers = (n) => { viewers.value = n }
     }
   } catch (e) {
+    if (own !== boot) { canvas.remove(); return }
     console.error('[nes]', e)
     stop()
     toast.error('卡带启动失败，换一张试试')
-  } finally { loading.value = '' }
+  } finally { loading.value = ''; booting = null }
 }
 /** 每个观众各有递增序号，乱序到达的旧状态直接丢弃。 */
 let lastSeq = -1
 let lastInputAt = 0
 function onRemoteInput(from: string, data: ArrayBuffer) {
-  if (props.conn?.room.info?.seats[1]?.id !== from || data.byteLength < 5) return
+  if (mate.value?.id !== from || data.byteLength < 5) return // 换过房主后，2P 不一定坐在 1 号位
   const view = new DataView(data)
   const seq = view.getUint32(0)
   if (seq <= lastSeq && lastSeq - seq < 1e6) return
@@ -82,6 +91,9 @@ function onRemoteInput(from: string, data: ArrayBuffer) {
   emulator.value?.setPad(2, view.getUint8(4))
 }
 function stop() {
+  boot++
+  // 画布离开页面后，模拟器会把它挂到 body 上继续加载；先藏起来，等加载完再移除
+  if (booting) booting.style.display = 'none'
   streamHost?.dispose(); streamHost = null
   emulator.value?.exit(); emulator.value = null
   canvasBox.value?.replaceChildren()
@@ -123,6 +135,8 @@ function onKey(e: KeyboardEvent) {
   if (e.type === 'keydown') keyboard.add(b)
   else keyboard.delete(b)
 }
+/** 按着键切走窗口时收不到松开事件，不清掉角色会一直跑 */
+const releaseKeys = () => keyboard.clear()
 let raf = 0
 function loop() {
   raf = requestAnimationFrame(loop)
@@ -165,13 +179,13 @@ onMounted(() => {
   fit.observe(screen.value!)
   void refresh()
   if (!isPlayer1.value) startViewer()
-  addEventListener('keydown', onKey); addEventListener('keyup', onKey)
+  addEventListener('keydown', onKey); addEventListener('keyup', onKey); addEventListener('blur', releaseKeys)
   raf = requestAnimationFrame(loop)
 })
 onBeforeUnmount(() => {
   ui.immersive = false
   cancelAnimationFrame(raf)
-  removeEventListener('keydown', onKey); removeEventListener('keyup', onKey)
+  removeEventListener('keydown', onKey); removeEventListener('keyup', onKey); removeEventListener('blur', releaseKeys)
   fit?.disconnect()
   streamViewer?.dispose()
   stop()
@@ -216,7 +230,7 @@ const VIEWER_TEXT: Record<ViewerState, string> = { waiting: '等房主插上卡�
         <div v-if="isPlayer1" class="panel">
           <button type="button" class="sw red" :disabled="!emulator" @click="stop(); refresh()"><Power :size="15" />换卡</button>
           <button type="button" class="sw" :disabled="!emulator" @click="togglePause"><Play v-if="paused" :size="15" /><Pause v-else :size="15" />{{ paused ? '继续' : '暂停' }}</button>
-          <button type="button" class="sw" :disabled="!emulator" @click="emulator?.restart()"><RotateCcw :size="15" />重启</button>
+          <button type="button" class="sw" :disabled="!emulator" @click="emulator?.restart(); paused = false"><RotateCcw :size="15" />重启</button>
           <button type="button" class="sw" :disabled="!emulator" @click="saving = true"><Save :size="15" />存档</button>
           <span class="led" :class="{ lit: !!emulator }" />
           <small v-if="conn && emulator">{{ viewers ? `${viewers} 人正在看你的画面` : '画面会自动推给进来的朋友' }}</small>

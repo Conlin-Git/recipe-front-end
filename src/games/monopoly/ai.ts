@@ -15,7 +15,7 @@ const round10 = (n: number) => Math.round(n / 10) * 10
 
 type Owner = Array<Seat | null>
 /** 还能收几轮租。回合越少、对手越少，成组越不值钱 */
-const horizon = (s: MonopolyState) => Math.min(24, (s.cap || 60) - s.round) * (alive(s).length - 1)
+const horizon = (s: MonopolyState) => Math.max(0, Math.min(24, s.cap ? s.cap - s.round : 24)) * (alive(s).length - 1)
 /** 集齐一组并盖到三栋的预期收益，按造价打折：绿色贵、回本慢，橙红最划算 */
 const SET_INCOME = GROUPS.slice(0, STATION).map((lots, group) => {
   const cost = lots.length * 3 * lotAt(lots[0]!).house

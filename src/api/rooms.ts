@@ -8,7 +8,7 @@ export const createRoom = (data: { kind: string; size: number; password?: string
 export const listRooms = () => request<RoomPreview[]>('/rooms')
 export const previewRoom = (code: string) => request<RoomPreview>(`/rooms/${encodeURIComponent(code)}`)
 export const joinAsGuest = (code: string, nickname: string, password = '') => request<{ token: string; name: string; code: string }>(`/rooms/${encodeURIComponent(code)}/guest`, { method: 'POST', body: JSON.stringify({ nickname, password }) })
-export const getRoomLog = (code: string) => request<{ seed: number; options: object; seats: never[]; log: Array<{ version: number; seat: number | null; action: unknown; rand: number; now: number }> }>(`/rooms/${code}/log`)
+export const getRoomLog = (code: string) => request<{ seed: number; options: object; startedAt?: number; seats: never[]; log: Array<{ version: number; seat: number | null; action: unknown; rand: number; now: number }> }>(`/rooms/${code}/log`)
 
 export const submitScore = (game: string, score: number, detail?: object) => request<{ best: number; record: boolean; unlocked: Unlocked[] }>('/games/scores', { method: 'POST', body: JSON.stringify({ game, score, detail }) })
 export const getLeaderboard = (game: string, limit = 20) => request<Array<{ user_id: number; name: string; avatar: string | null; score: number; plays: number }>>(`/games/leaderboard/${game}?limit=${limit}`)

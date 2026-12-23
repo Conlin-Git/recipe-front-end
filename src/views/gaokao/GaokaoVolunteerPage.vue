@@ -27,11 +27,13 @@ async function init() {
 onMounted(init)
 onBeforeUnmount(() => void store.flush())
 
+/** 没存上时先留在这张表：切走后就没有机会重试，修改会悄悄丢掉（失败原因已提示） */
+async function saved() { await store.flush(); return store.status !== 'error' }
 async function add() {
-  await store.flush()
+  if (!(await saved())) return
   try { await store.create(store.current?.profile ?? {}, `志愿表 ${store.lists.length + 1}`) } catch (e) { toast.error(e instanceof Error ? e.message : '新建失败') }
 }
-async function pick(id: number) { await store.flush(); store.currentId = id }
+async function pick(id: number) { if (await saved()) store.currentId = id }
 async function destroy() {
   try { await store.destroy(store.current!.id); confirming.value = false } catch (e) { toast.error(e instanceof Error ? e.message : '删除失败') }
 }

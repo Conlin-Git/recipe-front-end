@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Plus, X } from 'lucide-vue-next'
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import UiButton from '../../components/ui/UiButton.vue'
 import { celebrate, reducedMotion } from '../../design-system/motion'
 import { play, vibrate } from '../../design-system/sound'
@@ -23,13 +23,17 @@ const angle = ref(0)
 const flap = ref(0)
 let raf = 0
 
-const slice = computed(() => 360 / Math.max(1, s.value.items.length))
+/** 转动期间盘面固定为起转那一刻的选项：中途有人加选项会改变每片大小，指针就停不到结果上了 */
+const frozen = shallowRef<WheelItem[] | null>(null)
+const disc = computed(() => frozen.value ?? s.value.items)
+const slice = computed(() => 360 / Math.max(1, disc.value.length))
 const polar = (deg: number, r: number) => { const a = ((deg - 90) * Math.PI) / 180; return `${(100 + r * Math.cos(a)).toFixed(2)} ${(100 + r * Math.sin(a)).toFixed(2)}` }
-const paths = computed(() => s.value.items.map((item, i) => {
+// 相邻两片（含首尾相接处）不撞色
+const colorAt = (i: number, total: number) => COLORS[i === total - 1 && i % COLORS.length === 0 && i > 0 ? 3 : i % COLORS.length]!
+const list = computed(() => s.value.items.map((item, i) => ({ item, color: colorAt(i, s.value.items.length) })))
+const paths = computed(() => disc.value.map((item, i) => {
   const from = i * slice.value, to = from + slice.value
-  // 相邻两片（含首尾相接处）不撞色
-  const color = COLORS[i === s.value.items.length - 1 && i % COLORS.length === 0 && i > 0 ? 3 : i % COLORS.length]!
-  return { item, color, mid: from + slice.value / 2, d: s.value.items.length === 1 ? 'M100 4A96 96 0 1 1 99.9 4Z' : `M100 100L${polar(from, 96)}A96 96 0 ${slice.value > 180 ? 1 : 0} 1 ${polar(to, 96)}Z` }
+  return { item, color: colorAt(i, disc.value.length), mid: from + slice.value / 2, d: disc.value.length === 1 ? 'M100 4A96 96 0 1 1 99.9 4Z' : `M100 100L${polar(from, 96)}A96 96 0 ${slice.value > 180 ? 1 : 0} 1 ${polar(to, 96)}Z` }
 }))
 const fontSize = computed(() => Math.min(11, Math.max(5.6, slice.value * 0.34)))
 /** 指针在正上方：让第 index 片的 offset 处停在 0° */
@@ -38,6 +42,7 @@ const mod = (v: number) => ((v % 360) + 360) % 360
 
 function spin(state: WheelState) {
   const info = state.spin!
+  frozen.value = state.items // 先换成这次的盘面再算落点：上一次可能还没播完，每片大小不一样
   const index = state.items.findIndex((i) => i.id === info.id)
   const from = angle.value
   const total = info.turns * 360 + mod(rest(index, info.offset) - from)
@@ -49,6 +54,8 @@ function spin(state: WheelState) {
     flap.value = 0
     angle.value = from + total
     winner.value = state.items[index]!
+    frozen.value = null
+    if (s.value.items !== state.items) settle()
     play('win')
     vibrate([20, 40, 20])
     void celebrate()
@@ -68,6 +75,12 @@ function spin(state: WheelState) {
   }
   raf = requestAnimationFrame(frame)
 }
+/** 盘面变了（有人加减选项）：重新对准上次的结果 */
+function settle() {
+  const info = s.value.spin, index = s.value.items.findIndex((i) => i.id === winner.value?.id)
+  if (info && index >= 0) angle.value = rest(index, info.offset)
+}
+watch(() => s.value.items, () => { if (!spinning.value) settle() })
 props.session.onEvents((events, state) => {
   for (const e of events) {
     if (e.type === 'spin') spin(state)
@@ -94,7 +107,7 @@ function add(value: string) { const v = value.trim(); if (!v || full.value) retu
         <circle cx="100" cy="100" r="99" fill="var(--text-h)" />
         <g :style="{ transform: `rotate(${angle}deg)` }" class="turn">
           <circle v-if="!s.items.length" cx="100" cy="100" r="96" fill="var(--surface-3)" />
-          <g v-for="p in paths" :key="p.item.id"><path :d="p.d" :fill="p.color" stroke="#fff" stroke-width="1" :opacity="winner && !spinning && winner.id !== p.item.id ? .42 : 1" /><text :transform="`rotate(${p.mid} 100 100) translate(100 ${s.items.length > 12 ? 9 : 13}) rotate(90)`" :font-size="fontSize" dominant-baseline="central" fill="#fff">{{ p.item.text.length > 8 ? `${p.item.text.slice(0, 7)}…` : p.item.text }}</text></g>
+          <g v-for="p in paths" :key="p.item.id"><path :d="p.d" :fill="p.color" stroke="#fff" stroke-width="1" :opacity="winner && !spinning && winner.id !== p.item.id ? .42 : 1" /><text :transform="`rotate(${p.mid} 100 100) translate(100 ${disc.length > 12 ? 9 : 13}) rotate(90)`" :font-size="fontSize" dominant-baseline="central" fill="#fff">{{ p.item.text.length > 8 ? `${p.item.text.slice(0, 7)}…` : p.item.text }}</text></g>
         </g>
       </svg>
       <button type="button" class="go press" :disabled="spinning || s.items.length < 2 || !seated || session.busy" @click="session.dispatch({ type: 'spin' })">{{ spinning ? '…' : winner ? '再转' : '转' }}</button>
@@ -105,7 +118,7 @@ function add(value: string) { const v = value.trim(); if (!v || full.value) retu
       <form v-if="seated" data-tour="step-2" @submit.prevent="add(text)"><input v-model="text" class="input" maxlength="14" :disabled="full" :placeholder="full ? `你的 ${quota(s)} 个都投好了` : '餐厅、电影、想去的地方'" aria-label="新增选项" enterkeyhint="done" /><UiButton type="submit" variant="primary" :disabled="full || !text.trim()" aria-label="加入"><Plus :size="18" /></UiButton></form>
       <div v-if="seated && !full" class="ideas"><button v-for="t in ideas" :key="t" type="button" class="chip" data-silent @click="add(t)">{{ t }}</button></div>
       <TransitionGroup tag="ul" name="item">
-        <li v-for="p in paths" :key="p.item.id" :class="{ win: winner?.id === p.item.id }"><i :style="{ background: p.color }" /><span>{{ p.item.text }}</span><small v-if="s.seats > 1">{{ session.players[p.item.seat]?.name }}</small><button v-if="seated && !spinning && (p.item.seat === session.mySeat || session.mySeat === 0)" class="icon-button" type="button" :aria-label="`拿掉 ${p.item.text}`" @click="session.dispatch({ type: 'remove', id: p.item.id })"><X :size="16" /></button></li>
+        <li v-for="p in list" :key="p.item.id" :class="{ win: winner?.id === p.item.id }"><i :style="{ background: p.color }" /><span>{{ p.item.text }}</span><small v-if="s.seats > 1">{{ session.players[p.item.seat]?.name }}</small><button v-if="seated && !spinning && (p.item.seat === session.mySeat || session.mySeat === 0)" class="icon-button" type="button" :aria-label="`拿掉 ${p.item.text}`" @click="session.dispatch({ type: 'remove', id: p.item.id })"><X :size="16" /></button></li>
       </TransitionGroup>
       <p v-if="s.history.length > 1" class="history">之前转到：{{ s.history.slice(0, -1).join('、') }}</p>
     </section>

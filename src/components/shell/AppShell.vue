@@ -1,11 +1,9 @@
 <script setup lang="ts">
 import { Gamepad2, GraduationCap, House, MessageCircle, Moon, Search, Settings, Sprout, Sun, Volume2, VolumeX } from 'lucide-vue-next'
-import { motion } from 'motion-v'
 import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, watch } from 'vue'
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
 import { getMe } from '../../api/user'
 import { toast } from '../../composables/useToast'
-import { slideSpring } from '../../design-system/motion'
 import { play, soundOn } from '../../design-system/sound'
 import { theme, toggleTheme } from '../../design-system/theme'
 import { useAuthStore } from '../../stores/auth'
@@ -13,6 +11,7 @@ import { useChatStore } from '../../stores/chat'
 import { useFeatureResults } from '../../stores/featureResults'
 import { useUiStore } from '../../stores/ui'
 import UserAvatar from '../common/UserAvatar.vue'
+import SlideThumb from '../ui/SlideThumb.vue'
 import UiButton from '../ui/UiButton.vue'
 import BrandMark from './BrandMark.vue'
 
@@ -41,6 +40,7 @@ const isMac = /Mac|iPhone|iPad/.test(navigator.userAgent)
 watch(() => auth.token, (token) => {
   chat.$reset()
   reports.clear()
+  if (!token) ui.draft = ''
   if (!token && route.meta.auth === true) void router.replace('/')
 }, { flush: 'sync' })
 
@@ -60,7 +60,12 @@ function onLoggedIn() {
   ui.authOpen = false
   if (target) void router.push(target)
 }
-function closeAuth() { ui.authOpen = false; ui.redirect = '' }
+function closeAuth() {
+  if (!ui.authOpen) return // 登录成功时弹窗也会通知关闭，那时问题正等着对话页取走，不能清
+  ui.authOpen = false
+  ui.redirect = ''
+  ui.draft = ''
+}
 function flipSound() { soundOn.value = !soundOn.value; if (soundOn.value) play('toggle', true); toast.success(soundOn.value ? '触感微音效已开启' : '已静音') }
 function flipTheme() { toggleTheme(); play('slide'); toast.success(theme.value === 'dark' ? '已切换至深空暗黑模式' : '已切换至柔和浅色模式') }
 
@@ -86,7 +91,7 @@ onBeforeUnmount(() => { removeEventListener('keydown', onKeydown); removeEventLi
       <RouterLink to="/" class="brand press" aria-label="阿福空间首页"><BrandMark /><strong>阿福空间</strong></RouterLink>
       <nav class="tabs" aria-label="主导航">
         <RouterLink v-for="item in nav" :key="item.to" :to="item.to" :aria-current="active === item.to ? 'page' : undefined">
-          <motion.span v-if="active === item.to" class="thumb" layout-id="nav-thumb" :transition="slideSpring" />
+          <SlideThumb v-if="active === item.to" class="thumb" />
           <span>{{ item.label }}</span>
         </RouterLink>
       </nav>
@@ -117,7 +122,7 @@ onBeforeUnmount(() => { removeEventListener('keydown', onKeydown); removeEventLi
 
     <nav v-if="!ui.immersive" class="tabbar" aria-label="主导航">
       <RouterLink v-for="item in nav" :key="item.to" :to="item.to" :aria-current="active === item.to ? 'page' : undefined">
-        <motion.span v-if="active === item.to" class="thumb" layout-id="tab-thumb" :transition="slideSpring" />
+        <SlideThumb v-if="active === item.to" class="thumb" />
         <component :is="item.icon" :size="20" :stroke-width="active === item.to ? 2.2 : 1.9" /><span>{{ item.short }}</span>
       </RouterLink>
     </nav>

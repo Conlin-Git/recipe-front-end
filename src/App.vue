@@ -9,8 +9,9 @@ import { warmPublicKey } from './utils/passwordCrypto'
 const crashed = ref(false)
 onErrorCaptured((error, _instance, info) => {
   console.error('[app]', info, error)
-  // 事件回调里的异常不影响已渲染的界面，只有渲染和生命周期出错才切兜底页
-  if (/render|setup|mounted|updated/i.test(info)) crashed.value = true
+  // 只有渲染和初始化出错才会缺块，切到兜底页；事件、生命周期里的异常（如请求失败）不影响已渲染的界面。
+  // 生产环境的 info 是错误编号链接：0 为 setup，1 为 render，15 为数据变化后的重新渲染
+  if (/^((render|setup) function|component update)$|#runtime-(0|1|15)$/.test(info)) crashed.value = true
   return false
 })
 const reload = () => location.assign('/')

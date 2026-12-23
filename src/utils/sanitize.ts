@@ -20,5 +20,3 @@ export function sanitizeHtml(html: string): string {
     ALLOW_DATA_ATTR: false,
   })
 }
-
-export const safeUrl = (url?: string | null) => (url && /^https?:\/\//i.test(url) ? url : undefined)

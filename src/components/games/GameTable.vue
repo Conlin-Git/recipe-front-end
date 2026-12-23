@@ -76,7 +76,7 @@ watch(() => props.session.isMyTurn, (mine) => {
   if (mine) play('notify')
   document.title = mine ? `轮到你了 · ${props.meta.name}` : `${props.meta.name} · 阿福`
 })
-watch(() => props.conn?.chat.length, (n, old) => { if (!chat.value && (n ?? 0) > (old ?? 0)) unread.value++ })
+watch(() => props.conn?.chat.at(-1)?.id, (id) => { if (id && !chat.value) unread.value++ })
 watch(chat, (open) => { if (open) unread.value = 0 })
 
 async function startReplay() {
@@ -85,7 +85,7 @@ async function startReplay() {
     else {
       const data = await getRoomLog(props.conn!.code)
       const log = data.log.filter((e) => e.seat !== null).map((e) => ({ seat: e.seat!, action: e.action, rand: e.rand, now: e.now }))
-      replay.value = new ReplaySession(props.module, { players: props.session.players, seed: data.seed, options: data.options, startedAt: log[0]?.now ?? 0, log })
+      replay.value = new ReplaySession(props.module, { players: props.session.players, seed: data.seed, options: data.options, startedAt: data.startedAt ?? log[0]?.now ?? 0, log })
     }
     showResult.value = false
   } catch (e) { toast.error(e instanceof Error ? e.message : '复盘加载失败') }

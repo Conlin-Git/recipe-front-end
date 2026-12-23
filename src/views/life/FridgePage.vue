@@ -19,6 +19,8 @@ const router = useRouter()
 const tab = computed({ get: () => (route.query.tab === 'slot' ? 'slot' : 'fridge'), set: (v) => { void router.replace({ query: v === 'slot' ? { tab: v } : {} }) } })
 const popular = ref<string[]>([])
 const matches = ref<string[]>([])
+/** matches 对应的是哪个词：打字快时联想还停在上一个词 */
+const matchedFor = ref('')
 const keyword = ref('')
 const picked = ref<string[]>(read())
 const result = ref<FridgeResult | null>(null)
@@ -38,9 +40,15 @@ let typing: ReturnType<typeof setTimeout> | undefined
 watch(keyword, (word) => {
   clearTimeout(typing)
   if (!word.trim()) { matches.value = []; return }
-  typing = setTimeout(async () => { try { const list = await suggestIngredients(word.trim()); if (keyword.value === word) matches.value = list } catch { matches.value = [] } }, 180)
+  typing = setTimeout(async () => { try { const list = await suggestIngredients(word.trim()); if (keyword.value === word) { matches.value = list; matchedFor.value = word } } catch { matches.value = [] } }, 180)
 })
 const choices = computed(() => (keyword.value.trim() ? matches.value : popular.value).filter((n) => !picked.value.includes(n)))
+
+/** 回车：联想跟得上就取第一个，跟不上就用输入的原文 */
+function submit() {
+  if (!keyword.value.trim()) return
+  toggle((matchedFor.value === keyword.value ? choices.value[0] : undefined) ?? keyword.value)
+}
 
 let version = 0
 async function search() {
@@ -80,7 +88,7 @@ const groups = computed(() => (result.value ? [
       <section class="card fridge">
         <div class="door"><TransitionGroup name="food" tag="div" class="shelf"><button v-for="n in picked" :key="n" type="button" class="food" :aria-label="`拿走${n}`" @click="toggle(n)">{{ n }}<X :size="14" /></button><span v-if="!picked.length" key="none" class="none">冰箱还是空的</span></TransitionGroup>
           <UiButton v-if="picked.length > 1" size="sm" variant="ghost" @click="picked = []; search()">清空</UiButton></div>
-        <form class="find" @submit.prevent="toggle(choices[0] ?? keyword)"><Search :size="18" /><input v-model="keyword" maxlength="12" placeholder="找别的食材" aria-label="搜索食材" enterkeyhint="done" /></form>
+        <form class="find" @submit.prevent="submit"><Search :size="18" /><input v-model="keyword" maxlength="12" placeholder="找别的食材" aria-label="搜索食材" enterkeyhint="done" /></form>
         <div class="choices"><button v-for="n in choices" :key="n" type="button" class="chip" data-silent @click="toggle(n)"><Plus :size="14" />{{ n }}</button>
           <button v-if="keyword.trim() && !matches.length" type="button" class="chip" @click="toggle(keyword)"><Plus :size="14" />就用“{{ keyword.trim() }}”</button></div>
       </section>

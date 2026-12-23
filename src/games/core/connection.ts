@@ -46,6 +46,7 @@ export class RoomConnection {
   private retryTimer: ReturnType<typeof setTimeout> | undefined
   private heartbeat: ReturnType<typeof setInterval> | undefined
   private lastSeen = 0
+  private openedAt = 0
 
   constructor(code: string, token: () => string, password = '') {
     this.code = code
@@ -77,8 +78,11 @@ export class RoomConnection {
 
   private open() {
     if (this.disposed) return
+    const previous = this.socket
+    this.openedAt = Date.now()
     const scheme = location.protocol === 'https:' ? 'wss' : 'ws'
     const socket = (this.socket = new WebSocket(`${scheme}://${location.host}/api/v1/ws/rooms/${this.code}`))
+    previous?.close() // 同一时刻只留一条连接：旧的若晚一步完成握手，会把新的顶下线
     socket.onopen = () => {
       this.lastSeen = Date.now()
       // 凭证放在首条消息里而不是 URL，避免进入反代访问日志
@@ -115,7 +119,11 @@ export class RoomConnection {
   /** 切回前台或网络恢复时立即重连，不等退避计时。 */
   private readonly wake = () => {
     if (document.hidden || this.disposed || this.status.fatal) return
-    if (this.status.phase === 'reconnecting') { clearTimeout(this.retryTimer); this.open() } else this.send({ t: 'ping' })
+    if (this.status.phase !== 'reconnecting') { this.send({ t: 'ping' }); return }
+    // 切回前台和网络恢复常常同时触发；刚发起的重连先等它几秒，不重复开
+    if (this.socket && this.socket.readyState <= WebSocket.OPEN && Date.now() - this.openedAt < 5000) return
+    clearTimeout(this.retryTimer)
+    this.open()
   }
 
   private receive(message: Message) {

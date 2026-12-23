@@ -55,7 +55,8 @@ export class WatchSync {
   }
   private receive(packet: Packet, from: string) {
     if (packet?.k === 'ask') {
-      if (this.state.rev > 0 && this.conn!.isHost) this.conn!.relay('watch', { k: 'state', state: this.state } satisfies Packet, from)
+      // 平时由房主回答；房主自己刷新后手里是空的，要靠其他人还给他
+      if (this.state.rev > 0 && (this.conn!.isHost || from === this.conn!.room.info?.host)) this.conn!.relay('watch', { k: 'state', state: this.state } satisfies Packet, from)
       return
     }
     if (packet?.k !== 'state' || !valid(packet.state)) return

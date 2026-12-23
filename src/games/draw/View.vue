@@ -9,7 +9,7 @@ import { play } from '../../design-system/sound'
 import type { RoomConnection } from '../core/connection'
 import type { GameSession } from '../core/types'
 import { drawerOf, type DrawAction, type DrawState } from './engine'
-import { H, Ink, PAPER, W } from './ink'
+import { eraserSize, H, Ink, PAPER, W } from './ink'
 
 const props = defineProps<{ session: GameSession<DrawState, DrawAction>; conn: RoomConnection | null }>()
 const COLORS = ['#0f172a', '#8b8f98', '#d43b2f', '#ef7d22', '#f2c230', '#3f9b46', '#2f9fc4', '#2b52b5', '#7c4bb5', '#e070a8', '#8a5a34', '#f0c9a4']
@@ -79,7 +79,7 @@ function down(e: PointerEvent) {
   if (!canDraw.value || pen !== null || e.button > 0) return
   pen = e.pointerId
   canvas.value!.setPointerCapture(e.pointerId)
-  ink!.start(...point(e), erasing.value ? PAPER : color.value, erasing.value ? size.value * 1.6 : size.value)
+  ink!.start(...point(e), erasing.value ? PAPER : color.value, erasing.value ? eraserSize(size.value) : size.value)
 }
 function move(e: PointerEvent) {
   if (e.pointerId !== pen) return

@@ -16,7 +16,7 @@ function send(value: string, emote = false) {
   if (props.conn.send({ t: 'chat', text: clean, emote })) { if (!emote && value === text.value) text.value = ''; play('pop') }
 }
 const bottom = () => nextTick(() => { if (list.value) list.value.scrollTop = list.value.scrollHeight })
-watch(() => props.conn.chat.length, bottom)
+watch(() => props.conn.chat.at(-1)?.id, bottom) // 满 120 条后长度不再变化，要看最后一条
 onMounted(bottom)
 </script>
 
