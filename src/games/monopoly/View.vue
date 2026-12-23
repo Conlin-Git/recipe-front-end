@@ -8,12 +8,14 @@ import type { GameEvent, GameSession, Seat } from '../core/types'
 import Assets from './Assets.vue'
 import Board from './Board.vue'
 import Console from './Console.vue'
-import { DECK_NAME, DECKS, JAIL } from './data'
+import { BOARD, GROUP_NAMES, isLot, JAIL, STATION, UTILITY } from './data'
 import Deed from './Deed.vue'
 import Dice from './Dice.vue'
-import type { Bundle, MonopolyAction, MonopolyState } from './rules'
+import DrawnCard from './DrawnCard.vue'
+import { lotOps, type Op } from './ops'
+import { BAIL, canOffer, rentOf, SALARY, type Bundle, type MonopolyAction, type MonopolyState } from './rules'
 import TradeDialog from './TradeDialog.vue'
-import { BOARD_SIZE, fill, SEAT_COLORS } from './ui'
+import { BOARD_SIZE, fill, levelText, money, SEAT_COLORS } from './ui'
 
 const props = defineProps<{ session: GameSession<MonopolyState, MonopolyAction> }>()
 
@@ -141,8 +143,24 @@ const viewing = ref<Seat>(me.value ?? 0)
 watch(me, (seat) => { if (seat !== null) viewing.value = seat })
 watch(() => can.value && s.value.phase === 'debt', (on) => { if (on && me.value !== null) viewing.value = me.value })
 const trading = ref(false)
-watch(can, (on) => { if (on) inspect.value = null; else trading.value = false })
+/** 刚在地契上盖房、抵押过：动画放完后让地契继续开着，方便接着操作 */
+let keep = false
+watch(can, (on) => { if (on && !keep) inspect.value = null; if (on) keep = false; else trading.value = false })
+function operate(type: Op['type']) { const at = inspect.value; if (at === null || !can.value || props.session.busy) return; keep = true; props.session.dispatch({ type, at }) }
+/** 从地契发起交易时预选这块地 */
+const pick = ref<number | null>(null)
+const tradeWith = computed(() => (pick.value === null ? viewing.value : s.value.owner[pick.value] ?? viewing.value))
+const dealable = computed(() => can.value && me.value !== null && canOffer(s.value, me.value) && inspect.value !== null && s.value.owner[inspect.value] != null)
+function openTrade(at: number | null) { pick.value = at; trading.value = true; if (at !== null) inspect.value = null }
 function send(to: Seat, give: Bundle, want: Bundle) { trading.value = false; act({ type: 'offer', to, give, want }) }
+/** 棋盘格的悬停说明：地价、现在的过路费、特殊格规则 */
+const SPECIAL: Record<string, string> = { go: `经过或停在这里，领 ${money(SALARY)}`, jail: '路过是探监，不受影响；被抓进来才算坐牢', parking: '歇一回合脚，什么都不会发生', police: `直接进监狱，不领起点的钱。掷双数、付 ${money(BAIL)} 或用出狱卡离开`, chance: '抽一张机会卡：可能移动、得钱或罚款', fate: '抽一张命运卡：多半和钱有关' }
+const tips = computed(() => BOARD.map((space, at) => {
+  if (!isLot(space)) return `${space.name}|${space.kind === 'tax' ? `停在这里付 ${money(space.amount!)}` : SPECIAL[space.kind]}`
+  const owner = s.value.owner[at], rent = space.group === UTILITY ? `骰子点数 ×${rentOf(s.value, at, 1) || space.rent[0]}` : money(owner == null ? space.rent[0]! : rentOf(s.value, at, 0))
+  const state = owner == null ? `无主，买下要 ${money(space.price)}` : `${names.value[owner]}的地${space.group < STATION ? `，${levelText(s.value.houses[at]!)}` : ''}`
+  return `${space.name} · ${GROUP_NAMES[space.group]}|${state}。${s.value.mortgaged[at] ? '抵押中，不收过路费' : `过路费 ${rent}`}`
+}))
 const lot = computed(() => s.value.forSale ?? s.value.auction?.at ?? null)
 const focus = computed(() => inspect.value ?? lot.value)
 
@@ -157,37 +175,47 @@ const boardPx = computed(() => (wide.value ? Math.min(size.value.h, size.value.w
 /** 棋盘够大时，行动区直接放进棋盘中央 */
 const roomy = computed(() => boardPx.value >= 600)
 const consoleProps = computed(() => ({ s: s.value, me: me.value, names: names.value, can: can.value, busy: props.session.busy, playable: playable.value, dice: dice.value, rolling: rolling.value, drawn: drawn.value }))
-const card = computed(() => (drawn.value ? { name: DECK_NAME[drawn.value.deck], ...DECKS[drawn.value.deck][drawn.value.id]! } : null))
 </script>
 
 <template>
   <div ref="root" class="mp" :class="{ wide, short: wide && size.h < 430 }">
-    <div class="boardbox" :style="{ width: `${boardPx}px`, height: `${boardPx}px` }">
+    <div class="boardbox" data-tour="step-2" :style="{ width: `${boardPx}px`, height: `${boardPx}px` }">
       <PanZoom v-slot="{ scale }" :width="BOARD_SIZE" :height="BOARD_SIZE" :padding="4">
-        <Board :s="s" :positions="positions" :names="names" :focus="focus" :turn="s.turn" :hop="hop" @inspect="inspect = inspect === $event ? null : $event">
+        <Board :tips="tips" :s="s" :positions="positions" :names="names" :focus="focus" :turn="s.turn" :hop="hop" @inspect="inspect = inspect === $event ? null : $event">
           <!-- 中央内容按真实像素排版，不随棋盘缩小 -->
           <div class="center" :style="{ width: `${736 * scale}px`, height: `${736 * scale}px`, transform: `scale(${1 / scale})` }">
-            <Console v-if="roomy" v-bind="consoleProps" roomy @act="act" @trade="trading = true" />
+            <Console v-if="roomy" v-bind="consoleProps" roomy @act="act" @trade="openTrade(null)" />
             <Deed v-else-if="lot !== null && !rolling" :key="lot" class="deal" :at="lot" :s="s" :names="names" compact />
             <template v-else>
               <Dice :values="dice" :rolling="rolling" :size="Math.min(46, boardPx * 0.13)" />
-              <div v-if="card && drawn" :key="`${drawn.deck}-${drawn.id}`" class="card" :class="`d${drawn.deck}`"><small>{{ card.name }}</small>{{ card.text }}</div>
+              <DrawnCard v-if="drawn" :key="`${drawn.deck}-${drawn.id}`" v-bind="drawn" small />
               <ul v-else class="log"><li v-for="(l, i) in s.log.slice(-3).reverse()" :key="s.log.length - i"><i v-if="l.seat !== null" :style="{ background: SEAT_COLORS[l.seat] }" />{{ l.seat === null ? '' : names[l.seat] }} {{ fill(l.text, names) }}</li></ul>
             </template>
           </div>
         </Board>
       </PanZoom>
-      <Transition name="pop"><div v-if="inspect !== null" class="peek"><Deed :at="inspect" :s="s" :names="names" /><button class="icon-button close" type="button" aria-label="关闭地契" @click="inspect = null"><X :size="18" /></button></div></Transition>
+      <Transition name="pop"><div v-if="inspect !== null" class="peek"><Deed :at="inspect" :s="s" :names="names" :ops="lotOps(s, me, can, inspect)" :trade="dealable" :busy="session.busy" :compact="boardPx < 430" @op="operate" @trade="openTrade(inspect)" /><button class="icon-button close" type="button" aria-label="关闭地契" @click="inspect = null"><X :size="18" /></button></div></Transition>
     </div>
     <div class="panel">
-      <Console v-if="!roomy" v-bind="consoleProps" :roomy="false" @act="act" @trade="trading = true" />
-      <Assets v-model="viewing" :s="s" :me="me" :names="names" :can="can" :busy="session.busy" :floats="floats" @act="act" @inspect="inspect = $event" />
+      <Console v-if="!roomy" v-bind="consoleProps" :roomy="false" @act="act" @trade="openTrade(null)" />
+      <Assets data-tour="step-3" v-model="viewing" :s="s" :me="me" :names="names" :can="can" :busy="session.busy" :floats="floats" @act="act" @inspect="inspect = $event" />
     </div>
-    <TradeDialog v-if="me !== null" :open="trading" :s="s" :me="me" :names="names" :busy="session.busy" :first="viewing" @close="trading = false" @send="send" />
+    <TradeDialog v-if="me !== null" :open="trading" :s="s" :me="me" :names="names" :busy="session.busy" :first="tradeWith" :pick="pick" @close="trading = false" @send="send" />
   </div>
 </template>
 
 <style scoped>
+/* 棋盘专用的一组颜色：浅色是瓷白格面配青绿绒布，深色是深石板格面配墨绿绒布与烫金描边 */
+.mp {
+  --mp-board-bg: #33475b; --mp-line: #46586c; --mp-tile-bg: #fbfcfe; --mp-felt-a: #dceee6; --mp-felt-b: #bfdccf; --mp-felt-ink: #14302a; --mp-felt-ink-2: #35544b; --mp-emblem: #1d5a4a;
+  --mp-ink: #1c2534; --mp-ink-2: #5a6678; --mp-icon: #43506a; --mp-orange: #d9671d; --mp-blue: #2b6fb3; --mp-tan: #8a6426; --mp-red: #c9251f; --mp-cell: #ee9a4d; --mp-bars: #4b3017;
+  --mp-hatch-a: #dfe4ea; --mp-hatch-b: #8b95a3; --mp-hover: #0f172a0d; --mp-card-paper: #ffffff; --mp-card-line: #0f172a1f; --mp-stripe: #f1f5f9; --mp-gold: #c79a3a;
+}
+[data-theme='dark'] .mp {
+  --mp-board-bg: #0a1220; --mp-line: #8d74404d; --mp-tile-bg: #161f33; --mp-felt-a: #0f2421; --mp-felt-b: #0b191d; --mp-felt-ink: #e6f2ec; --mp-felt-ink-2: #a5bfb5; --mp-emblem: #7fd0b4;
+  --mp-ink: #edf2fa; --mp-ink-2: #9aa9c0; --mp-icon: #c3cee0; --mp-orange: #f59e52; --mp-blue: #6fb1f2; --mp-tan: #dcb468; --mp-red: #f2685f; --mp-cell: #a7602a; --mp-bars: #1d1108;
+  --mp-hatch-a: #26314a; --mp-hatch-b: #5b6a86; --mp-hover: #ffffff0f; --mp-card-paper: #131b2e; --mp-card-line: #c79a3a59; --mp-stripe: #1a243b; --mp-gold: #d8b45c;
+}
 .mp { display: flex; flex-direction: column; align-items: center; gap: 6px; height: 100%; padding: 0 8px max(8px, env(safe-area-inset-bottom)); overflow: hidden; }
 .mp.wide { flex-direction: row; align-items: flex-start; justify-content: center; gap: 12px; padding: 4px 12px max(10px, env(safe-area-inset-bottom)); }
 .boardbox { position: relative; flex: none; }
@@ -199,15 +227,12 @@ const card = computed(() => (drawn.value ? { name: DECK_NAME[drawn.value.deck], 
 .panel :deep(.assets) { flex: 1 0 auto; height: 0; min-height: min(270px, 100%); }
 .short .panel :deep(.assets) { height: auto; }
 .center { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 6px; transform-origin: 0 0; }
-.log { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; color: #2b3d32; font-size: 12px; line-height: 1.45; text-align: center; text-wrap: balance; }
+.log { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; color: var(--mp-felt-ink-2); font-size: 12px; line-height: 1.45; text-align: center; text-wrap: balance; }
 .log i { display: inline-block; width: 8px; height: 8px; margin-right: 4px; border-radius: 50%; }
 .log li:not(:first-child) { opacity: .65; }
 .deal { max-width: 262px; animation: rise .34s var(--ease-spring); }
-.card { max-width: 230px; padding: 8px 12px 10px; border-radius: 12px; background: #ffe1c4; color: #4b2a0d; font-size: 13.5px; font-weight: 600; line-height: 1.45; text-align: center; box-shadow: 0 5px 16px #0003; animation: rise .34s var(--ease-spring); }
-.card small { display: block; font-size: 12px; opacity: .75; }
-.card.d1 { background: #d5e6fb; color: #143456; }
 @keyframes rise { from { transform: translateY(20px) scale(.86); opacity: 0; } }
-.peek { position: absolute; z-index: 4; left: 50%; top: 50%; width: min(250px, 72%); transform: translate(-50%, -50%); }
+.peek { position: absolute; z-index: 4; left: 50%; top: 50%; width: min(286px, 78%); transform: translate(-50%, -50%); }
 .close { position: absolute; right: -14px; top: -14px; border: 1px solid var(--border); border-radius: 50%; background: var(--surface); color: var(--text-h); box-shadow: var(--shadow-2); }
 .close:hover { background: var(--surface-2); }
 .pop-enter-active { transition: transform .34s var(--ease-spring), opacity .15s; }

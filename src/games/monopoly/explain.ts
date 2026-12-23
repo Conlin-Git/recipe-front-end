@@ -1,0 +1,36 @@
+import type { Explained, Summary } from '../core/registry'
+import type { Seat } from '../core/types'
+import { lotAt } from './data'
+import { BAIL, groupOf, mortgageValue, ownedBy, redeemCost, type MonopolyAction, type MonopolyState } from './rules'
+import { bundleText, money } from './ui'
+
+export function explain(s: MonopolyState, seat: Seat, a: MonopolyAction): Explained {
+  const acts = ['.console .acts'], at = (n: number) => [`[data-at="${n}"]`, ...acts]
+  const progress = (n: number) => { const g = groupOf(n), have = g.filter((x) => s.owner[x] === seat).length + 1; return have === g.length ? '买下就集齐同色，租金翻倍还能盖房' : have > 1 ? `同色已有 ${have - 1} 块，离集齐更近` : '早期多占地，后面才有租金和谈判筹码' }
+  switch (a.type) {
+    case 'roll': return { text: '掷骰子', targets: acts }
+    case 'bail': return { text: `付 ${money(BAIL)} 出狱`, why: '前期待在狱里会错过买地', targets: acts }
+    case 'pardon': return { text: '用出狱卡离开监狱', targets: acts }
+    case 'buy': return { text: `买下${lotAt(s.forSale!).name}`, why: progress(s.forSale!), targets: at(s.forSale!) }
+    case 'decline': return { text: s.auctions ? `不买${lotAt(s.forSale!).name}，拿去拍卖` : `不买${lotAt(s.forSale!).name}`, why: '留住现金，避免付不起租', targets: acts }
+    case 'bid': return { text: `出价 ${money(a.amount)}`, why: `${lotAt(s.auction!.at).name}标价 ${money(lotAt(s.auction!.at).price)}`, targets: acts }
+    case 'pass': return { text: '放弃竞价', why: '再加价就不划算了', targets: acts }
+    case 'build': return { text: `在${lotAt(a.at).name}${s.houses[a.at] === 4 ? '升级酒店' : '盖房'}`, why: `花 ${money(lotAt(a.at).house)}，租金涨到 ${money(lotAt(a.at).rent[s.houses[a.at]! + 1]!)}`, targets: at(a.at) }
+    case 'sell': return { text: `拆掉${lotAt(a.at).name}的一级建筑`, why: `换回 ${money(lotAt(a.at).house / 2)}`, targets: at(a.at) }
+    case 'mortgage': return { text: `抵押${lotAt(a.at).name}`, why: `换 ${money(mortgageValue(a.at))} 应急`, targets: at(a.at) }
+    case 'redeem': return { text: `赎回${lotAt(a.at).name}`, why: `付 ${money(redeemCost(a.at))}，恢复收租`, targets: at(a.at) }
+    case 'offer': return { text: `向 @${a.to} 提议：给 ${bundleText(a.give)}，换 ${bundleText(a.want)}`, why: '换到手的更有用', targets: acts }
+    case 'accept': return { text: '接受交易', targets: acts }
+    case 'reject': return { text: '拒绝交易', why: '对方得到的更多', targets: acts }
+    case 'bankrupt': return { text: '宣布破产', targets: acts }
+    case 'end': return { text: '结束回合', targets: acts }
+  }
+}
+export function summarize(s: MonopolyState): Summary {
+  const of = (pick: (at: number) => number) => s.players.map((p, seat) => (p.out ? 0 : ownedBy(s, seat).reduce((n, at) => n + pick(at), 0)))
+  return { breakdown: [
+    { label: '现金', values: s.players.map((p) => (p.out ? 0 : p.cash)) },
+    { label: '地产（抵押按一半）', values: of((at) => (s.mortgaged[at] ? mortgageValue(at) : lotAt(at).price)) },
+    { label: '房屋与酒店', values: of((at) => s.houses[at]! * lotAt(at).house) },
+  ] }
+}

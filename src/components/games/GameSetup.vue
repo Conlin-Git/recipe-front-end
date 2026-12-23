@@ -7,6 +7,7 @@ import { isCustom, type GameModule, type RoomModule } from '../../games/core/reg
 import type { Difficulty } from '../../games/core/types'
 import SegmentedControl from '../ui/SegmentedControl.vue'
 import UiButton from '../ui/UiButton.vue'
+import AssetImage from './AssetImage.vue'
 import GameArt from './GameArt.vue'
 import GameOptions from './GameOptions.vue'
 
@@ -42,7 +43,7 @@ function start() {
 
 <template>
   <div class="setup" :style="{ '--hue': meta.hue }">
-    <section class="hero"><GameArt :kind="meta.id" class="big" /><h1>{{ meta.name }}</h1><p>{{ meta.tagline }}</p><UiButton size="sm" variant="ghost" @click="emit('rules')"><BookOpen :size="15" />怎么玩</UiButton></section>
+    <section class="hero"><AssetImage :src="`covers/${meta.id}`" class="cover"><template #fallback><GameArt :kind="meta.id" class="big" /></template></AssetImage><h1>{{ meta.name }}</h1><p>{{ meta.tagline }}</p><UiButton size="sm" variant="ghost" @click="emit('rules')"><BookOpen :size="15" />怎么玩</UiButton></section>
     <form class="card form" @submit.prevent="start">
       <SegmentedControl v-if="modes.length > 1" v-model="mode" block label="游戏方式" :options="modes" />
       <div v-if="engine && seatChoices.length > 1" class="row"><span>{{ mode === 'online' ? '座位数' : '总人数' }}</span><SegmentedControl v-model="seats" small label="人数" :options="seatChoices.map((n) => ({ value: n, label: `${n}` }))" /></div>
@@ -58,7 +59,7 @@ function start() {
 <style scoped>
 .setup { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 420px); align-items: center; gap: 24px 56px; max-width: 920px; min-height: 100%; margin: 0 auto; padding: 32px 24px; }
 .hero { display: grid; justify-items: start; gap: 8px; }
-.big { width: 176px; height: 132px; margin-bottom: 18px; }
+.big { width: 176px; height: 132px; margin-bottom: 18px; } .cover { width: min(320px, 100%); aspect-ratio: 16 / 10; margin-bottom: 18px; border-radius: 18px; object-fit: cover; box-shadow: var(--shadow-2); }
 h1 { font-size: clamp(30px, 5vw, 44px); letter-spacing: -.03em; }
 .hero p { font-size: 17px; margin-bottom: 8px; }
 .form { display: grid; gap: 24px; padding: 30px; }

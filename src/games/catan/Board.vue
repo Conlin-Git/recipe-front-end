@@ -1,9 +1,11 @@
 <script setup lang="ts">
 /** 岛屿画面：地形、数字、港口、道路、房子、强盗，以及可建位置的高亮。点击就近吸附到最近的可选目标。 */
 import { computed } from 'vue'
-import { hexPoints, toPixel, type Point } from '../core/hex'
+import AssetImage from '../../components/games/AssetImage.vue'
+import { assetUrl } from '../../utils/gameAssets'
 import { ANY_PORT, GRID, LAND_NAME, RES_NAME, pips } from './data'
 import type { CatanState } from './engine'
+import { centers, H, hexPoints, mids, S, verts, W } from './layout'
 import { DESERT, LAND_COLOR, SEAT_COLOR } from './palette'
 import ResIcon from './ResIcon.vue'
 
@@ -11,11 +13,6 @@ export type Pick = 'road' | 'town' | 'city' | 'robber' | null
 const props = defineProps<{ state: CatanState; mode: Pick; spots: number[]; armed: number | null; color: string; pulse: Set<number> }>()
 const emit = defineEmits<{ choose: [at: number, touch: boolean] }>()
 
-const S = 62, W = 680, H = 628
-const at = (p: Point, k = S) => ({ x: W / 2 + p.x * k, y: H / 2 + p.y * k })
-const centers = GRID.hexes.map((h) => at(toPixel(h)))
-const verts = GRID.vertices.map((v) => at(v))
-const mids = GRID.edges.map((e) => at(e))
 const shape = centers.map((c) => hexPoints(c, S, 1.5))
 const coast = centers.map((c) => hexPoints(c, S + 9))
 /** 路的两端各留出一点，露出顶点 */
@@ -35,21 +32,26 @@ const DECOR = [
   'M-30-6V-24M-20-6V-30M-10-8V-34M0-10V-36M10-8V-34M20-6V-30M30-6V-24',
   'M-36-6-20-32-10-18 2-40 16-18 24-28 37-6Z',
 ] as const
+/** 可替换的地形图，按 LAND_NAME 的顺序；-1 是沙漠 */
+const TERRAIN = ['brick', 'wood', 'sheep', 'wheat', 'ore'] as const
+const terrain = (land: number) => `catan/terrains/${land === -1 ? 'desert' : TERRAIN[land]}`
 const robber = computed(() => centers[props.state.robber]!)
 
+/** click 在 WebKit 上是 MouseEvent，没有 pointerType，用按下时记录的类型 */
+let pointer = ''
 function click(e: MouseEvent) {
   if (!props.mode || !props.spots.length) return
   const r = (e.currentTarget as SVGElement).getBoundingClientRect()
   const x = ((e.clientX - r.left) / r.width) * W, y = ((e.clientY - r.top) / r.height) * H
   let near = -1, min = props.mode === 'robber' ? S : 46
   for (const i of props.spots) { const p = places.value[i]!, d = Math.hypot(p.x - x, p.y - y); if (d < min) { min = d; near = i } }
-  if (near !== -1) emit('choose', near, (e as PointerEvent).pointerType === 'touch')
+  if (near !== -1) emit('choose', near, pointer === 'touch')
 }
 </script>
 
 <template>
   <div class="island" :style="{ width: `${W}px`, height: `${H}px` }">
-    <svg :viewBox="`0 0 ${W} ${H}`" role="img" aria-label="岛屿" :class="{ live: !!mode }" @click="click">
+    <svg :viewBox="`0 0 ${W} ${H}`" role="img" aria-label="岛屿" :class="{ live: !!mode }" :data-tap="mode ? '' : undefined" @pointerdown="pointer = $event.pointerType" @click="click">
       <polygon v-for="(p, i) in coast" :key="`c${i}`" :points="p" fill="#ecd9a8" stroke="#ecd9a8" stroke-width="8" stroke-linejoin="round" />
       <g v-for="(p, i) in ports" :key="`p${i}`" class="port">
         <path :d="`M${p.a.x} ${p.a.y}L${p.x} ${p.y}L${p.b.x} ${p.b.y}`" fill="none" stroke="#6d4a28" stroke-width="6" stroke-linecap="round" stroke-dasharray="7 4" />
@@ -61,7 +63,8 @@ function click(e: MouseEvent) {
       <g v-for="(p, i) in shape" :key="`h${i}`" class="hexa" :class="{ pulse: pulse.has(i), dim: state.robber === i }">
         <title>{{ state.lands[i] === -1 ? '沙漠，不产出' : `${LAND_NAME[state.lands[i]!]}，${state.numbers[i]} 点产${RES_NAME[state.lands[i]!]}` }}</title>
         <polygon :points="p" :fill="state.lands[i] === -1 ? DESERT : LAND_COLOR[state.lands[i]!]" stroke="#0002" stroke-width="1.5" />
-        <g :transform="`translate(${centers[i]!.x} ${centers[i]!.y - 6})`" class="decor">
+        <template v-if="assetUrl(terrain(state.lands[i]!))"><clipPath :id="`catan-hex-${i}`"><polygon :points="p" /></clipPath><AssetImage svg :src="terrain(state.lands[i]!)" :x="centers[i]!.x - S" :y="centers[i]!.y - S" :width="S * 2" :height="S * 2" :clip-path="`url(#catan-hex-${i})`" /></template>
+        <g v-else :transform="`translate(${centers[i]!.x} ${centers[i]!.y - 6})`" class="decor">
           <path v-if="state.lands[i] === -1" d="M-34-8Q-20-26-4-12T34-12M-26 12Q-8-2 8 10T32 8" fill="none" stroke="#b99a5e" stroke-width="3" stroke-linecap="round" />
           <path v-else :d="DECOR[state.lands[i]!]" :class="`l${state.lands[i]}`" />
         </g>

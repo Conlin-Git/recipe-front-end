@@ -50,18 +50,20 @@ async function submit() {
   for (let i = 0; i < 20 && props.session.busy; i++) await new Promise((r) => setTimeout(r, 60))
   props.session.dispatch({ type: 'finish', correct: mine.correct, keys: mine.keys, wrong: mine.wrong })
 }
-watch(phase, (p) => { if (p === 'end') void submit() })
+watch(phase, (p) => { if (p === 'end') { play('success'); void submit() } })
+/** 双方都交卷后，标出胜者；彩带和胜利音效由对局外壳负责 */
+const leaders = computed(() => props.session.result?.winners ?? [])
 </script>
 
 <template>
   <div class="duel">
-    <ul class="lanes"><li v-for="r in rows" :key="r.seat" :class="{ me: r.me }"><b>{{ r.name }}</b><span class="track"><i :style="{ transform: `scaleX(${r.part})` }" /></span><em class="num">{{ r.speed }}<small>{{ unitOf(s.options.mode) }}</small></em><small class="num acc">{{ r.accuracy }}%</small></li></ul>
-    <div class="arena">
+    <ul class="lanes" data-tour="step-1"><li v-for="r in rows" :key="r.seat" :class="{ me: r.me, won: leaders.includes(r.seat) }"><b>{{ r.name }}</b><span class="track"><i :style="{ transform: `scaleX(${r.part})` }" /></span><em class="num">{{ r.speed }}<small>{{ unitOf(s.options.mode) }}</small></em><small class="num acc">{{ r.accuracy }}%</small></li></ul>
+    <div class="arena" data-tour="step-2">
       <TypingBoard ref="board" :text="text" :mode="s.options.mode" :disabled="phase !== 'run' || !playing" :rival="rival" @progress="Object.assign(mine, $event)" />
       <Transition name="count" mode="out-in"><div v-if="phase === 'ready'" :key="count" class="count num">{{ count > 3 ? '准备' : count }}</div></Transition>
       <p v-if="phase === 'end' && !session.result" class="count small">时间到，正在比对成绩</p>
     </div>
-    <p class="clock num" :class="{ hurry: phase === 'run' && seconds <= 10 }">{{ phase === 'ready' ? s.options.seconds : seconds }}</p>
+    <p class="clock num" data-tour="step-3" :class="{ hurry: phase === 'run' && seconds <= 10 }">{{ phase === 'ready' ? s.options.seconds : seconds }}</p>
   </div>
 </template>
 
@@ -73,6 +75,8 @@ watch(phase, (p) => { if (p === 'end') void submit() })
 .track { flex: 1; height: 12px; overflow: hidden; border-radius: 99px; background: var(--surface-3); }
 .track i { display: block; height: 100%; border-radius: 99px; background: var(--hue-toys); transform-origin: left; transition: transform .3s var(--ease-out); }
 .me .track i { background: var(--accent); }
+.won .track i { background: linear-gradient(90deg, #f59e0b, #fbbf24); } .won b { color: var(--warning); } .won em { animation: cheer .6s var(--ease-spring) 2; }
+@keyframes cheer { 50% { transform: scale(1.28); } }
 .lanes em { flex: 0 0 84px; font-size: 19px; font-style: normal; font-weight: 700; text-align: right; color: var(--text-h); }
 .lanes small { margin-left: 3px; font-size: 12px; font-weight: 400; color: var(--text-faint); }
 .acc { flex: 0 0 38px; text-align: right; }

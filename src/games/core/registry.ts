@@ -3,6 +3,25 @@ import type { Component } from 'vue'
 import type { RoomKind } from '../catalog'
 import type { GameEngine, OptionField, Seat } from './types'
 
+/** 首玩引导的一步：高亮带 data-tour="step-N" 的元素，N 从 1 开始 */
+export interface TourStep { title: string; text: string }
+/** 规则弹窗顶部的图文速览 */
+export interface GameGuide {
+  /** 一句话胜利目标 */
+  goal: string
+  /** 一个回合的三步 */
+  flow: Array<{ title: string; text: string }>
+  /** 图例与速查：色块、造价等 */
+  legend?: { title: string; items: Array<{ color?: string; label: string; text?: string; chips?: Array<{ color: string; text: string }> }> }
+  tour: TourStep[]
+}
+/** 高亮位置：选择器，或某个元素里的一块（按宽高比例，给整张 SVG 棋盘用） */
+export type HintTarget = string | { in: string; x: number; y: number; w: number; h: number }
+/** 对一个动作的中文说明。文案里的 @n 由外壳换成座位 n 的名字 */
+export interface Explained { text: string; why?: string; targets?: HintTarget[] }
+/** 终局得分构成：每行一个得分项，按座位给值。plain 的行只作参考，不标最高 */
+export interface Summary { breakdown?: Array<{ label: string; values: number[]; plain?: boolean }> }
+
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export interface GameModule {
   engine: GameEngine<any, any, any>
@@ -20,6 +39,16 @@ export interface GameModule {
   hotseat?: boolean
   /** 终局演出需要的毫秒数，之后才弹出结算（默认 900） */
   outro?: number
+  guide?: GameGuide
+  /** 解说一个动作：复盘逐步解说与「提示一步」共用。state 是动作发生前的局面 */
+  explain?: (state: any, seat: Seat, action: any) => Explained
+  /** 单机时提供「提示一步」，需要有本地 AI 和 explain */
+  hint?: boolean
+  /** 单机与同屏时提供「悔棋」 */
+  undo?: boolean
+  /** 复盘时可以切换「全明牌 / 某位玩家的视角」 */
+  secrets?: boolean
+  summarize?: (state: any) => Summary
 }
 
 /** 不走回合制引擎的房间（小霸王、放映室）：界面直接使用房间连接收发消息，单机时 conn 为 null。 */
@@ -27,6 +56,7 @@ export interface CustomModule {
   custom: true
   view: () => Promise<{ default: Component }>
   rules: GameModule['rules']
+  guide?: GameGuide
 }
 export type RoomModule = GameModule | CustomModule
 export const isCustom = (m: RoomModule): m is CustomModule => 'custom' in m

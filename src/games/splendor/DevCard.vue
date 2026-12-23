@@ -1,6 +1,7 @@
 <script setup lang="ts">
 /** 发展卡。short 非空时盖一层「还差哪几颗」。 */
 import { computed } from 'vue'
+import CardArt from './CardArt.vue'
 import { cardOf, GEM_NAMES } from './cards'
 import GemIcon from './GemIcon.vue'
 
@@ -13,12 +14,7 @@ const label = computed(() => `${card.value.level} 级${GEM_NAMES[card.value.colo
 
 <template>
   <span class="dev" :class="[`c${card.color}`, { ok, focus, small }]" role="img" :aria-label="label">
-    <svg class="art" viewBox="0 0 100 70" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
-      <!-- 一级矿山、二级商船、三级宫殿 -->
-      <g v-if="card.level === 1"><path d="M0 70V48l18-20 14 14 20-30 22 32 10-10 16 18v18z" opacity=".34" /><path d="M0 70V60l26-16 20 14 22-20 32 24v8z" opacity=".5" /><path d="M52 12l9 13-7 3-5-4-6 3z" fill="#fff" opacity=".5" /></g>
-      <g v-else-if="card.level === 2"><path d="M22 48h58l-10 14H32z" opacity=".55" /><path d="M50 8v40M50 10c16 6 20 20 18 32H50zM47 14c-12 8-16 18-16 28h16z" opacity=".42" /><path d="M0 64q8-5 16 0t16 0 16 0 16 0 16 0 20 0v6H0z" opacity=".5" /></g>
-      <g v-else><path d="M10 70V44h14V30l7-9 7 9v14h6V26c0-10 12-10 12-20 0 10 12 10 12 20v18h6V30l7-9 7 9v14h4v26z" opacity=".46" /><path d="M46 70V54a4 4 0 0 1 8 0v16z" fill="#fff" opacity=".18" /></g>
-    </svg>
+    <CardArt :level="card.level" :color="card.color" /><span class="veil" />
     <span class="top"><b class="num">{{ card.points || '' }}</b><i class="gem"><GemIcon :color="card.color" /></i></span>
     <span v-if="lacking.length" class="lack"><em>还差</em><i v-for="x in lacking" :key="x.c"><span><GemIcon :color="x.c" /></span>{{ x.n }}</i></span>
     <span class="costs"><i v-for="x in costs" :key="x.c" :class="`p${x.c}`"><span><GemIcon :color="x.c" /></span>{{ x.n }}</i></span>
@@ -27,9 +23,10 @@ const label = computed(() => `${card.value.level} 级${GEM_NAMES[card.value.colo
 
 <style scoped>
 .dev { position: relative; display: flex; flex-direction: column; justify-content: space-between; width: 100%; height: 100%; padding: 5% 6% 6%; overflow: hidden; border: 1px solid #0003; border-radius: 9px; color: #fff; container-type: inline-size; box-shadow: inset 0 1px 0 #fff6, 0 1px 2px #0004, 0 3px 8px #0003; transition: box-shadow .18s; }
-.art { position: absolute; inset: 22% 0 0; width: 100%; height: 78%; fill: #000; }
+/* 上下压暗一点，保证分数和成本读得清 */
+.veil { position: absolute; inset: 0; background: linear-gradient(#0000004d, transparent 34%, transparent 58%, #0000003d); }
+.c0 .veil { background: linear-gradient(#ffffffa6, transparent 36%); }
 .c0 { background: linear-gradient(165deg, #fffdf7, #d9d1be); color: #2b2820; } .c1 { background: linear-gradient(165deg, #6ba2f3, #1b4a9c); } .c2 { background: linear-gradient(165deg, #53c48f, #0f5f3c); } .c3 { background: linear-gradient(165deg, #f07c74, #8c1f27); } .c4 { background: linear-gradient(165deg, #757a89, #22242c); }
-.c0 .art { opacity: .5; }
 .top { position: relative; display: flex; align-items: flex-start; justify-content: space-between; min-height: 26cqw; }
 b { font-size: 31cqw; font-weight: 800; line-height: .9; text-shadow: 0 1px 2px #0006; }
 .c0 b { text-shadow: 0 1px 0 #fff; }

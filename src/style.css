@@ -43,6 +43,8 @@
   --shadow-2: 0 14px 34px -14px rgba(15, 23, 42, 0.2);
   --shadow-3: 0 28px 64px -20px rgba(15, 23, 42, 0.3);
   --scrim: rgba(15, 23, 42, 0.4);
+  /* 游戏桌面：柔和冷灰蓝底加一束居中的光 */
+  --table-felt: radial-gradient(90% 70% at 50% 34%, #ffffff, transparent 72%), #eef2f7;
   color-scheme: light;
 }
 
@@ -84,6 +86,7 @@
   --shadow-2: 0 18px 40px -14px rgba(0, 0, 0, 0.75);
   --shadow-3: 0 32px 72px -20px rgba(0, 0, 0, 0.85);
   --scrim: rgba(0, 0, 0, 0.55);
+  --table-felt: radial-gradient(90% 70% at 50% 34%, #16203a, transparent 72%), #0c1222;
   color-scheme: dark;
 }
 

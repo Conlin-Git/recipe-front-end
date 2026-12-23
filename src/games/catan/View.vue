@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Dices, Handshake, Landmark, Layers, Milestone, Shield, Swords, X } from 'lucide-vue-next'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import AssetImage from '../../components/games/AssetImage.vue'
 import PanZoom from '../../components/games/PanZoom.vue'
 import UiButton from '../../components/ui/UiButton.vue'
 import { flyTo } from '../../design-system/motion'
@@ -221,12 +222,14 @@ props.session.onEvents((events) => {
   }
 })
 const PIP: Record<number, number[]> = { 1: [4], 2: [2, 6], 3: [2, 4, 6], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] }
+/** 发展卡的可替换插画，按 CARDS 的顺序 */
+const DEV_ART = ['knight', 'vp', 'road', 'plenty', 'monopoly'] as const
 const KINDS: Build[] = ['road', 'town', 'city', 'card']
 const showTray = computed(() => me.value !== null && hand.value !== null && props.session.mode !== 'replay')
 </script>
 
 <template>
-  <div ref="root" class="cat">
+  <div ref="root" class="cat"><div class="layout">
     <ul class="seats">
       <li v-for="(n, i) in s.count" :key="i" :data-seat="i" :class="{ now: session.active.includes(i) }" :style="{ '--c': SEAT_COLOR[i], '--i': SEAT_INK[i] }">
         <span class="nm"><i />{{ i === me ? '我' : session.players[i]?.name }}</span>
@@ -235,7 +238,7 @@ const showTray = computed(() => me.value !== null && hand.value !== null && prop
       </li>
     </ul>
 
-    <div class="sea">
+    <div class="sea" data-tour="step-1">
       <PanZoom :width="680" :height="628" :padding="4">
         <Board :state="s" :mode="mode" :spots="spots" :armed="armed" :color="SEAT_COLOR[me ?? 0]!" :pulse="pulse" @choose="choose" />
       </PanZoom>
@@ -245,6 +248,7 @@ const showTray = computed(() => me.value !== null && hand.value !== null && prop
       <Transition name="sheet">
         <div v-if="s.phase === 'steal' && mine" class="sheet card"><p>抢谁的牌？</p><UiButton v-for="v in s.victims" :key="v" size="sm" @click="send({ type: 'steal', from: v })"><i class="dot" :style="{ background: SEAT_COLOR[v] }" />{{ name(v) }} · {{ s.count[v] }} 张</UiButton></div>
         <div v-else-if="card !== null" class="sheet card">
+          <AssetImage :src="`catan/devs/${DEV_ART[card]}`" class="devpic" />
           <div class="words"><b>{{ CARDS[card]!.name }}</b><span>{{ CARDS[card]!.text }}</span><small v-if="cardWhy">{{ cardWhy }}</small></div>
           <div v-if="!cardWhy && (card === PLENTY || card === MONOPOLY)" class="picks"><button v-for="r in RES" :key="r" type="button" class="res" :class="{ sel: picks.includes(r) }" :aria-label="RES_NAME[r]" @click="pickRes(r)"><ResIcon :res="r" /><em v-if="picks.filter((x) => x === r).length" class="num">{{ picks.filter((x) => x === r).length }}</em></button></div>
           <UiButton v-if="!cardWhy" size="sm" variant="primary" :disabled="!ready" @click="playCard">打出</UiButton>
@@ -271,9 +275,9 @@ const showTray = computed(() => me.value !== null && hand.value !== null && prop
           </div>
         </div>
         <template v-else>
-          <div class="line">
+          <div class="line" data-tour="step-2">
             <span class="lab">{{ owe ? '弃' : '我给' }}</span>
-            <button v-for="r in RES" :key="r" type="button" class="res" :class="{ sel: giving[r], none: !hand[r] }" :data-hand="r" :aria-label="`${RES_NAME[r]} ${hand[r]} 张${giving[r] ? `，选了 ${giving[r]} 张` : ''}`" @click="addGive(r)"><ResIcon :res="r" /><b class="num">{{ hand[r]! - giving[r]! }}</b><em v-if="giving[r]" class="num">−{{ giving[r] }}</em><small v-if="!owe && me !== null" class="num">{{ rate(s, me, r) }}:1</small></button>
+            <button v-for="r in RES" :key="r" type="button" class="res" :class="{ sel: giving[r], none: !hand[r] }" :data-hand="r" :aria-label="`${RES_NAME[r]} ${hand[r]} 张${giving[r] ? `，选了 ${giving[r]} 张` : ''}`" @click="addGive(r)"><AssetImage :src="`catan/resources/res-${r}`" class="photo"><template #fallback><ResIcon :res="r" /></template></AssetImage><b class="num">{{ hand[r]! - giving[r]! }}</b><em v-if="giving[r]" class="num">−{{ giving[r] }}</em><small v-if="!owe && me !== null" class="num">{{ rate(s, me, r) }}:1</small></button>
             <UiButton v-if="owe" class="side-btn" size="sm" variant="primary" :disabled="sum(giving) !== owe" @click="send({ type: 'discard', cards: [...giving] })">弃 {{ sum(giving) }}/{{ owe }}</UiButton>
             <UiButton v-else class="side-btn" size="sm" :variant="bank?.ok ? 'primary' : 'secondary'" :disabled="!myMain" @click="toBank">{{ bank ? `银行 ${bank.n}换1` : '银行' }}</UiButton>
           </div>
@@ -283,15 +287,15 @@ const showTray = computed(() => me.value !== null && hand.value !== null && prop
             <UiButton class="side-btn" size="sm" :variant="canOffer && !bank?.ok ? 'primary' : 'secondary'" :disabled="!myMain" @click="toAll">问大家</UiButton>
           </div>
         </template>
-        <div class="builds">
-          <button v-for="k in KINDS" :key="k" type="button" class="build" :class="{ can: myMain && me !== null && !buildReason(s, me, k), sel: building === k }" :aria-label="`${BUILD_NAME[k]}，需要 ${costText(k)}，还剩 ${leftOf(k)}`" @click="start(k)">
+        <div class="builds" data-tour="step-3">
+          <button v-for="k in KINDS" :key="k" type="button" class="build" :data-tip="`${BUILD_NAME[k]}|要 ${costText(k)}，还剩 ${leftOf(k)}。${me === null ? '' : buildReason(s, me, k) ?? '现在就能建'}`" :class="{ can: myMain && me !== null && !buildReason(s, me, k), sel: building === k }" :aria-label="`${BUILD_NAME[k]}，需要 ${costText(k)}，还剩 ${leftOf(k)}`" @click="start(k)">
             <b>{{ BUILD_NAME[k] }}<small class="num">{{ leftOf(k) }}</small></b>
             <span class="cost"><template v-for="(n, r) in COST[k]" :key="r"><i v-for="x in n" :key="`${r}-${x}`" :class="{ miss: hand[r]! < x }" :title="RES_NAME[r]"><ResIcon :res="r" /></i></template></span>
           </button>
         </div>
         <div class="foot">
           <div class="mycards">
-            <template v-for="(n, k) in devs ?? []" :key="k"><button v-if="n" type="button" class="dev" :class="{ sel: card === k, can: mine && me !== null && !playReason(s, me, k) }" @click="card = card === k ? null : k"><Shield v-if="k === KNIGHT" :size="14" /><Landmark v-else :size="14" />{{ CARDS[k]!.name }}<em v-if="n > 1" class="num">×{{ n }}</em><small v-if="k === POINT">+{{ n }}</small></button></template>
+            <template v-for="(n, k) in devs ?? []" :key="k"><button v-if="n" type="button" class="dev" :data-tip="`${CARDS[k]!.name}|${CARDS[k]!.text}`" :class="{ sel: card === k, can: mine && me !== null && !playReason(s, me, k) }" @click="card = card === k ? null : k"><Shield v-if="k === KNIGHT" :size="14" /><Landmark v-else :size="14" />{{ CARDS[k]!.name }}<em v-if="n > 1" class="num">×{{ n }}</em><small v-if="k === POINT">+{{ n }}</small></button></template>
             <span v-if="!devs?.some(Boolean)" class="nocard">还没有发展卡</span>
           </div>
           <UiButton v-if="mine && s.phase === 'roll'" variant="primary" @click="send({ type: 'roll' })"><Dices :size="18" />掷骰</UiButton>
@@ -301,11 +305,13 @@ const showTray = computed(() => me.value !== null && hand.value !== null && prop
       </template>
       <p v-else class="legend"><span v-for="r in RES" :key="r"><i><ResIcon :res="r" /></i>{{ LAND_NAME[r] }}产{{ RES_NAME[r] }}</span></p>
     </section>
-  </div>
+  </div></div>
 </template>
 
 <style scoped>
-.cat { display: grid; grid-template: 'seats' auto 'sea' minmax(0, 1fr) 'panel' auto / minmax(0, 1fr); height: 100%; container-type: size; overflow: hidden; }
+.cat { height: 100%; container-type: size; overflow: hidden; }
+/* 容器查询只能作用于容器内部的元素，网格放在里面这一层 */
+.layout { display: grid; grid-template: 'seats' auto 'sea' minmax(0, 1fr) 'panel' auto / minmax(0, 1fr); height: 100%; }
 .seats { grid-area: seats; display: flex; gap: 5px; margin: 0; padding: 4px 8px; list-style: none; }
 .seats li { flex: 1 1 0; min-width: 0; padding: 3px 7px; border: 1.5px solid var(--border); border-radius: 11px; background: var(--surface); font-size: 12px; line-height: 1.45; transition: border-color .2s; }
 .seats .now { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-bg); }
@@ -343,7 +349,9 @@ const showTray = computed(() => me.value !== null && hand.value !== null && prop
 .res { position: relative; flex: 1 1 0; display: flex; align-items: center; justify-content: center; gap: 3px; min-width: 40px; height: 44px; padding: 0 3px; border: 1.5px solid var(--border); border-radius: 12px; background: var(--surface-2); color: var(--text-h); transition: border-color .15s, transform .34s var(--ease-spring); }
 .res:active { transform: scale(.92); }
 .res :deep(svg) { width: 24px; height: 24px; }
-.res b { font-size: 16px; }
+.res b { position: relative; font-size: 16px; }
+.photo { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 10px; object-fit: cover; } .photo ~ b { padding: 0 6px; border-radius: 8px; background: #0b1220b3; color: #fff; line-height: 1.4; }
+.devpic { width: 52px; height: 75px; border-radius: 9px; object-fit: cover; }
 .res em { position: absolute; right: -4px; top: -6px; min-width: 21px; padding: 0 4px; border-radius: 10px; background: var(--accent); color: var(--on-accent); font-size: 12px; font-style: normal; font-weight: 700; line-height: 19px; text-align: center; }
 .res small { position: absolute; left: 4px; bottom: 0; color: var(--text); font-size: 10px; line-height: 13px; }
 .res.sel { border-color: var(--accent); background: var(--accent-bg); }
@@ -378,14 +386,15 @@ const showTray = computed(() => me.value !== null && hand.value !== null && prop
 .legend span { display: inline-flex; align-items: center; gap: 4px; }
 .legend i { width: 18px; height: 18px; }
 
-/* 桌面与手机横屏：岛在左，操作在右 */
+/* 桌面与手机横屏：岛在左，右栏从上到下是玩家、动态、操作，动态占剩余高度 */
 @container (min-width: 700px) {
-  .sea { position: absolute; inset: 0 min(352px, 45cqw) 0 0; border-radius: 0 18px 18px 0; }
-  .seats { position: absolute; right: 0; top: 0; width: min(352px, 45cqw); flex-wrap: wrap; padding: 6px 10px; }
+  .layout { grid-template: 'sea seats' auto 'sea log' minmax(0, 1fr) 'sea panel' auto / minmax(0, 1fr) min(352px, 45cqw); }
+  .sea { border-radius: 0 18px 18px 0; }
+  .seats { flex-wrap: wrap; padding: 6px 10px; }
   .seats li { flex: 1 1 calc(50% - 6px); display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; padding: 7px 10px; }
   .seats .nm { flex: 1 0 100%; font-size: 13.5px; }
   .stat { font-size: 13px; }
-  .panel { position: absolute; right: 0; bottom: 0; width: min(352px, 45cqw); gap: 10px; padding: 12px 12px 14px; background: none; }
+  .panel { min-width: 0; gap: 10px; padding: 12px 12px 14px; background: none; }
   .prompt { white-space: normal; font-size: 15px; }
   .build { min-height: 56px; }
 }
@@ -402,9 +411,9 @@ const showTray = computed(() => me.value !== null && hand.value !== null && prop
   .side-btn { width: 74px; }
   .line { gap: 4px; }
 }
-@container (min-width: 1000px) { .sea { inset: 0 380px 0 0; } .seats, .panel, .log { width: 380px !important; } }
+@container (min-width: 1000px) { .layout { grid-template-columns: minmax(0, 1fr) 380px; } }
 @container (min-width: 700px) and (min-height: 600px) {
-  .log { position: absolute; right: 0; top: 122px; bottom: 296px; width: min(352px, 45cqw); display: flex; flex-direction: column; justify-content: flex-end; gap: 4px; margin: 0; padding: 0 18px; overflow: hidden; list-style: none; font-size: 13.5px; }
+  .log { grid-area: log; min-width: 0; min-height: 0; display: flex; flex-direction: column; justify-content: flex-end; gap: 4px; margin: 0; padding: 0 18px; overflow: hidden; list-style: none; font-size: 13.5px; }
   .log li { overflow: hidden; color: var(--text); text-overflow: ellipsis; white-space: nowrap; }
   .log li:last-child { color: var(--text-h); font-weight: 600; }
   .log-enter-active, .log-move { transition: transform .34s var(--ease-spring), opacity .25s; }

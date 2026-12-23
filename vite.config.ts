@@ -2,6 +2,7 @@ import tailwindcss from '@tailwindcss/vite'
 import vue from '@vitejs/plugin-vue'
 import { defineConfig } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
+import { gameAssets } from './vite.game-assets.ts'
 
 const backend = process.env.VITE_BACKEND ?? 'http://127.0.0.1:8000'
 
@@ -10,6 +11,7 @@ export default defineConfig({
   plugins: [
     vue(),
     tailwindcss(),
+    gameAssets(),
     VitePWA({
       registerType: 'autoUpdate',
       manifest: {

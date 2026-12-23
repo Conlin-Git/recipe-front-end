@@ -188,6 +188,8 @@ props.session.onEvents((events) => {
             <b class="num">{{ r.count }}</b>
           </div>
           <span v-if="flying?.seat === r.seat" class="proxy"><UnoCard :id="flying.card" /></span>
+          <!-- 复盘的全明牌视角：把手牌逐张列出来 -->
+          <div v-if="session.mode === 'replay' && s.hands[r.seat]!.length" class="open"><span v-for="id in s.hands[r.seat]" :key="id"><UnoCard :id="id" /></span></div>
           <p><i v-if="!session.result && r.seat === nextUp && s.turn !== r.seat">下家</i><span>{{ r.name }}</span></p>
           <button v-if="canCatch && s.open === r.seat" type="button" class="catch" @click="send({ type: 'catch' })"><Hand :size="16" />抓</button>
           <em v-if="bubble?.seat === r.seat" :key="bubble.key" class="bubble">{{ bubble.text }}</em>
@@ -198,7 +200,7 @@ props.session.onEvents((events) => {
         <svg class="orbit" :class="{ back: s.dir < 0 }" viewBox="0 0 320 200" aria-hidden="true">
           <g><path d="M34 84C52 34 108 12 160 12s108 22 126 72" /><path d="M296 66l-8 26-22-16" /><path d="M286 116c-18 50-74 72-126 72S52 166 34 116" /><path d="M24 134l8-26 22 16" /></g>
         </svg>
-        <button type="button" class="deck" :class="{ call: canDraw && !usable.size, open: canDraw }" :disabled="!canDraw" data-deck :aria-label="s.pending ? `摸 ${s.pending} 张` : `摸牌，牌堆剩 ${s.left} 张`" @click="send({ type: 'draw' })">
+        <button type="button" class="deck" :class="{ call: canDraw && !usable.size, open: canDraw }" :disabled="!canDraw" data-deck data-tour="step-2" :aria-label="s.pending ? `摸 ${s.pending} 张` : `摸牌，牌堆剩 ${s.left} 张`" @click="send({ type: 'draw' })">
           <span v-for="i in Math.min(4, Math.max(1, Math.ceil(s.left / 20)))" :key="i" class="layer" :style="{ '--i': i - 1 }"><UnoCard :id="null" /></span>
           <small class="num">{{ s.left }}</small>
           <strong v-if="canDraw">{{ s.pending ? `摸 ${s.pending} 张` : '摸牌' }}</strong>
@@ -210,7 +212,7 @@ props.session.onEvents((events) => {
         <span class="live" aria-live="polite"><svg viewBox="0 0 20 20" aria-hidden="true"><circle v-if="s.color === 'r'" cx="10" cy="10" r="7" /><path v-else-if="s.color === 'y'" d="M10 2.5 18 17H2z" /><rect v-else-if="s.color === 'g'" x="3.5" y="3.5" width="13" height="13" rx="2" /><path v-else-if="s.color === 'b'" d="M10 1.5 18 10l-8 8.5L2 10z" /></svg>{{ s.color ? `${COLOR_NAMES[s.color]}色` : '待选色' }}</span>
       </section>
 
-      <section class="bar" :class="{ turn: session.isMyTurn && !session.result }">
+      <section class="bar" data-tour="step-3" :class="{ turn: session.isMyTurn && !session.result }">
         <p>{{ hint }}</p>
         <div v-if="live" class="acts">
           <button v-if="canCatch" type="button" class="shout grab" @click="send({ type: 'catch' })"><Hand :size="18" />抓 {{ nameOf(s.open!) }}</button>
@@ -221,7 +223,7 @@ props.session.onEvents((events) => {
         </div>
       </section>
 
-      <section ref="box" class="hand" :class="{ scroll: fan.scroll, wait: !session.isMyTurn }" :aria-label="`${session.mySeat === null ? nameOf(me) : '我'}的手牌，${s.counts[me]} 张`" @pointerdown.capture="pointer = $event.pointerType">
+      <section ref="box" class="hand" data-tour="step-1" :class="{ scroll: fan.scroll, wait: !session.isMyTurn }" :aria-label="`${session.mySeat === null ? nameOf(me) : '我'}的手牌，${s.counts[me]} 张`" @pointerdown.capture="pointer = $event.pointerType">
         <div class="fan" :data-seat="me" :style="{ width: `${fan.total}px`, height: `${fan.height}px` }">
           <button v-for="(card, i) in slots" :key="card ?? i" type="button" class="held" :class="{ can: card && canAct && usable.has(card), cannot: canAct && s.phase !== 'color' && !(card && usable.has(card)), armed: card && armed === card, fresh: card && s.drawn === card }" :style="place(i)" :aria-disabled="!(card && usable.has(card))" @click="tap(card)">
             <span class="face" :data-card="card ?? undefined"><UnoCard :id="card" /></span>
@@ -262,6 +264,7 @@ i, em { font-style: normal; }
 .backs > span { width: 21px; margin: 0 -7px; transform: rotate(calc(var(--i) * 7deg)) translateY(calc(var(--i) * var(--i) * .7px)); transform-origin: 50% 120%; }
 .backs b { position: absolute; right: -8px; bottom: -2px; min-width: 22px; padding: 0 5px; border: 2px solid var(--surface); border-radius: 11px; background: var(--text-h); color: var(--surface); font-size: 13px; line-height: 18px; text-align: center; }
 .few .backs b { background: var(--danger); }
+.open { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px; max-width: 100%; max-height: 74px; overflow-y: auto; } .open span { width: 22px; }
 .rival p { display: flex; align-items: center; justify-content: center; gap: 4px; max-width: 100%; font-size: 12px; line-height: 1.4; color: var(--text-h); }
 .rival p span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rival p i { flex: none; padding: 0 4px; border-radius: 5px; background: var(--surface-3); color: var(--text); font-size: 10.5px; }

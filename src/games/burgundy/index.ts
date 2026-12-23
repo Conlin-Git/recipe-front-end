@@ -1,5 +1,7 @@
 import type { GameModule } from '../core/registry'
 import { engine } from './engine'
+import { explain, summarize } from './explain'
+import { guide } from './guide'
 
 export default {
   engine,
@@ -8,6 +10,11 @@ export default {
   options: [
     { key: 'land', label: '领地', hint: '六张领地分区不同，打法偏向也不同', type: 'select', choices: [{ value: 'same', label: '所有人用同一张' }, { value: 'each', label: '每人一张不同的' }] },
   ],
+  explain,
+  summarize,
+  hint: true,
+  undo: true,
+  guide,
   rules: [
     { title: '目标', items: ['用板块填满自己的领地。共 5 个阶段、每阶段 5 轮，最后分数最高的人获胜；同分时领地空格少的胜。'] },
     { title: '每一轮', items: [

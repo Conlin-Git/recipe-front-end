@@ -169,12 +169,12 @@ const waiting = computed(() => conn.value?.room.info?.status === 'waiting')
     <div v-else-if="conn?.status.fatal" class="center"><EmptyState :icon="Gamepad2" title="已离开房间" :description="conn.status.error"><UiButton variant="primary" @click="router.go(0)">重新进入</UiButton><UiButton @click="exit">回大厅</UiButton></EmptyState></div>
     <div v-else-if="!module || !view || !meta" class="center"><div class="skeleton load" /></div>
     <GuestJoin v-else-if="preview && !conn" :preview="preview" :meta="meta" @guest="onGuest" @member="connect(code, '', $event)" />
-    <component :is="view" v-else-if="isCustom(module) && (customSolo || conn?.room.info)" :conn="conn" :meta="meta" :rules="module.rules" @exit="exit" />
+    <component :is="view" v-else-if="isCustom(module) && (customSolo || conn?.room.info)" :conn="conn" :meta="meta" :rules="module.rules" :guide="module.guide" @exit="exit" />
     <GameTable v-else-if="session?.state && !waiting" :meta="meta" :module="engine!" :view="view" :session="session" :conn="conn" @again="again" @exit="exit" />
     <RoomLobby v-else-if="conn?.room.info" :conn="conn" :meta="meta" :module="module" :starting="starting" @start="start" />
     <div v-else-if="conn" class="center"><p>正在进入房间…</p></div>
     <div v-else class="setup-scroll"><GameSetup :key="kind" :meta="meta" :module="module" :creating="creating" @solo="solo" @create="create" @rules="rules = true" /></div>
-    <RulesDialog v-if="module && meta" :open="rules" :name="meta.name" :rules="module.rules" @close="rules = false" />
+    <RulesDialog v-if="module && meta" :open="rules" :name="meta.name" :rules="module.rules" :guide="module.guide" @close="rules = false" />
   </div>
 </template>
 

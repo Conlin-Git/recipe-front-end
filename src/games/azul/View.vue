@@ -211,7 +211,7 @@ onBeforeUnmount(() => { alive = false; observer?.disconnect() })
         </button>
       </section>
 
-      <section ref="pool" class="pool" :class="{ ready }" aria-label="工厂与中央">
+      <section ref="pool" class="pool" data-tour="step-1" :class="{ ready }" aria-label="工厂与中央">
         <p class="meta">第 {{ shown.round }} 轮 · 袋里 {{ shown.bagLeft }} 块</p>
         <div class="plates" :style="{ width: `${layout.width + 2}px`, gap: `${layout.rowGap}px ${layout.gap}px`, '--gy': `${layout.rowGap / 2}px`, '--gx': `${layout.gap / 2}px` }">
           <div v-for="(tiles, f) in shown.factories" :key="`${shown.round}-${f}`" class="plate" :class="{ empty: !tiles.length }" :style="{ width: `${layout.size}px`, height: `${layout.size}px`, '--tile': `${layout.size * 0.335}px`, animationDelay: `${f * 45}ms` }">
@@ -232,8 +232,8 @@ onBeforeUnmount(() => { alive = false; observer?.disconnect() })
       </section>
 
       <section class="mine" :class="{ on: shown.turn === main && !session.result }">
-        <header><b>{{ nameOf(main) }}</b><i v-if="shown.first === main && !shown.marker">下轮先手</i><small>{{ floorNow }}</small><button v-if="main !== me && !animating" type="button" class="back" @click="main = me">回到{{ session.mySeat === null ? '第一位' : '我的板子' }}</button><em class="num">{{ shown.boards[main]!.score }}<span>分</span></em></header>
-        <BoardSvg class="big" :board="shown.boards[main]!" :seat="main" :roomy="roomy" :pick="main === me ? pick : null" :lit="litOf(main)" :pops="popsOf(main)" @row="drop" />
+        <header><b>{{ nameOf(main) }}</b><i v-if="shown.first === main && !shown.marker">下轮先手</i><small>{{ floorNow }}</small><button v-if="main !== me && !animating" type="button" class="back" @click="main = me">回到{{ session.mySeat === null ? '第一位' : '我的板子' }}</button><em class="num" data-tour="step-3">{{ shown.boards[main]!.score }}<span>分</span></em></header>
+        <BoardSvg class="big" data-tour="step-2" :board="shown.boards[main]!" :seat="main" :roomy="roomy" :pick="main === me ? pick : null" :lit="litOf(main)" :pops="popsOf(main)" @row="drop" />
       </section>
 
       <footer class="tip" aria-live="polite"><p>{{ tip }}</p><UiButton v-if="pick" size="sm" @click="picked = null"><X :size="15" />重选</UiButton></footer>

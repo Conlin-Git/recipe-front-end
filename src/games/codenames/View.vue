@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Bookmark, Infinity as InfinityIcon, Minus, Plus, Send, Skull } from 'lucide-vue-next'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import AssetImage from '../../components/games/AssetImage.vue'
 import UiButton from '../../components/ui/UiButton.vue'
 import { play, vibrate } from '../../design-system/sound'
 import type { GameSession } from '../core/types'
@@ -91,6 +92,8 @@ const hint = computed(() => {
 })
 const identity = computed(() => (me.value ? `你是${TEAM_NAME[me.value.team]}${me.value.master ? '队长' : '队员'}` : props.session.mode === 'replay' ? '复盘视角：显示全部身份' : '观战中'))
 const history = computed(() => s.value.history.map((h, i) => ({ ...h, i })).reverse())
+/** 翻开后的人物图：红蓝各三张轮换，路人和刺客各一张 */
+const agentOf = (color: number, at: number) => `codenames/agents/${color === 0 ? `red-${(at % 3) + 1}` : color === 1 ? `blue-${(at % 3) + 1}` : color === 2 ? 'civil' : 'assassin'}`
 </script>
 
 <template>
@@ -101,14 +104,14 @@ const history = computed(() => s.value.history.map((h, i) => ({ ...h, i })).reve
           <b class="num left">{{ t.left }}</b>
           <span class="who"><strong>{{ TEAM_NAME[t.team] }}</strong><small>队长 {{ t.master }}</small><small v-if="t.agents" class="agents">队员 {{ t.agents }}</small></span>
         </div>
-        <div class="clue" :class="over ? '' : `c${s.turn}`" aria-live="polite">
+        <div class="clue" data-tour="step-2" :class="over ? '' : `c${s.turn}`" aria-live="polite">
           <template v-if="clue"><strong :key="s.history.length" class="word">{{ clue.word }}<i class="num">{{ countText(clue.count) }}</i></strong><small>{{ guesses }}</small></template>
           <template v-else-if="over"><strong class="word">{{ TEAM_NAME[s.winner!] }}获胜</strong></template>
           <template v-else><span class="dots" aria-hidden="true"><i /><i /><i /></span><small>{{ TEAM_NAME[s.turn] }}出线索</small></template>
         </div>
       </header>
 
-      <div class="board" role="group" aria-label="词卡">
+      <div class="board" data-tour="step-1" role="group" aria-label="词卡">
         <button
           v-for="(w, at) in s.words" :key="w" type="button" class="cell"
           :class="[s.key[at] !== null ? `k${s.key[at]}` : '', { open: s.open[at], hint: s.key[at] !== null && !s.open[at], armed: armed === at, can: canFlip && !s.open[at] }]"
@@ -116,13 +119,13 @@ const history = computed(() => s.value.history.map((h, i) => ({ ...h, i })).reve
           :aria-pressed="canFlip && !s.open[at] ? armed === at : undefined" :tabindex="s.open[at] ? -1 : 0" @click="tap(at)"
         >
           <span class="inner">
-            <span class="face front"><span class="label">{{ w }}</span><Skull v-if="s.key[at] === 3 && !s.open[at]" class="omen" :size="15" /></span>
+            <span class="face front"><AssetImage src="codenames/front-paper" class="paper" /><span class="label">{{ w }}</span><Skull v-if="s.key[at] === 3 && !s.open[at]" class="omen" :size="15" /></span>
             <span class="face back">
-              <svg v-if="s.open[at]" viewBox="0 0 48 40" aria-hidden="true">
+              <AssetImage v-if="s.open[at]" class="agent" :src="agentOf(s.key[at]!, at)"><template #fallback><svg viewBox="0 0 48 40" aria-hidden="true">
                 <template v-if="s.key[at] === 3"><path d="M24 4c-9 0-15 6-15 14 0 5 2 8 5 10v5h20v-5c3-2 5-5 5-10 0-8-6-14-15-14z" fill="#e9e4da" /><circle cx="18" cy="19" r="4" fill="#17151a" /><circle cx="30" cy="19" r="4" fill="#17151a" /><path d="M24 24l-2 4h4zM20 33v-3M24 33v-3M28 33v-3" fill="#17151a" stroke="#17151a" stroke-width="1.4" /></template>
                 <template v-else-if="s.key[at] === 2"><circle cx="24" cy="15" r="7" fill="#7d6a4a" /><path d="M10 38c1-9 7-13 14-13s13 4 14 13z" fill="#7d6a4a" /></template>
                 <template v-else><path d="M11 15h26c-3-2-5-3-6-3L29 4H19l-2 8c-1 0-3 1-6 3z" fill="#fff" fill-opacity=".92" /><path d="M17 16h14c0 5-3 9-7 9s-7-4-7-9z" fill="#fff" fill-opacity=".7" /><path d="M9 38c1-8 6-11 10-12l5 6 5-6c4 1 9 4 10 12z" fill="#fff" fill-opacity=".92" /></template>
-              </svg>
+              </svg></template></AssetImage>
               <span class="label">{{ w }}</span>
             </span>
           </span>
@@ -130,7 +133,7 @@ const history = computed(() => s.value.history.map((h, i) => ({ ...h, i })).reve
         </button>
       </div>
 
-      <footer class="foot">
+      <footer class="foot" data-tour="step-3">
         <p class="tip"><em :class="me ? `t${me.team}` : ''">{{ identity }}</em><span>{{ hint }}</span></p>
         <form v-if="canClue" class="give" @submit.prevent="send">
           <input v-model="word" class="input" maxlength="20" placeholder="线索词" aria-label="线索词" autocomplete="off" enterkeyhint="send" />
@@ -165,7 +168,7 @@ const history = computed(() => s.value.history.map((h, i) => ({ ...h, i })).reve
 </template>
 
 <style scoped>
-.cn { --red: #c8402f; --blue: #2d62b8; --man: #cdb68c; --kill: #1d1b21; position: relative; display: flex; gap: 14px; height: 100%; padding: 6px 12px max(10px, env(safe-area-inset-bottom)); container-type: size; overflow: hidden; }
+.cn { --red: #c8402f; --blue: #2d62b8; --man: #cdb68c; --kill: #1d1b21; --card-a: #fdfdfb; --card-b: #ebeef3; --card-line: #c7d0dd; --card-ink: #1e293b; --omen: #1d1b21; --hatch: #0f172a08; position: relative; display: flex; gap: 14px; height: 100%; padding: 6px 12px max(10px, env(safe-area-inset-bottom)); container-type: size; overflow: hidden; }
 .cn::after { content: ''; position: absolute; inset: 0; z-index: 5; pointer-events: none; opacity: 0; background: radial-gradient(circle, #5a060900 20%, #7a0a0fcc 100%), #4a050855; }
 .doom::after { animation: doom .72s ease-out; }
 .doom .scene { animation: quake .5s ease-out; }
@@ -206,9 +209,15 @@ const history = computed(() => s.value.history.map((h, i) => ({ ...h, i })).reve
 .inner { position: absolute; inset: 0; transform-style: preserve-3d; transition: transform .34s var(--ease-spring); }
 .open .inner { transform: rotateY(180deg); }
 .face { position: absolute; inset: 0; display: grid; place-items: center; border-radius: 11px; overflow: hidden; backface-visibility: hidden; -webkit-backface-visibility: hidden; box-shadow: 0 1px 2px #0003, 0 3px 8px #0002; }
-.front { background: linear-gradient(168deg, #fbf7ec, #ece3cf); color: #26231d; border: 1px solid #cfc3a8; }
+.front { background: repeating-linear-gradient(135deg, var(--hatch) 0 1px, transparent 1px 7px), linear-gradient(168deg, var(--card-a), var(--card-b)); color: var(--card-ink); border: 1px solid var(--card-line); }
+.front .label { position: relative; }
+/* 纸纹只作质感叠加，不能盖住队长看的身份色条 */
+.paper { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: .4; mix-blend-mode: multiply; }
+[data-theme='dark'] .paper { opacity: .22; mix-blend-mode: soft-light; }
+/* 夜间换成深灰蓝的机密档案卡 */
+[data-theme='dark'] .cn { --card-a: #1c2538; --card-b: #141c2c; --card-line: #33415c; --card-ink: #e3e9f4; --omen: #ff9d94; --hatch: #ffffff08; }
 .back { transform: rotateY(180deg); grid-template-rows: minmax(0, 1fr) auto; padding: 4px 2px 5px; }
-.back svg { width: 100%; height: 100%; min-height: 0; }
+.back svg, .agent { width: 100%; height: 100%; min-height: 0; object-fit: cover; border-radius: 7px; }
 .label { font-size: clamp(16px, 2.7cqw, 25px); font-weight: 700; letter-spacing: .02em; line-height: 1.2; white-space: nowrap; }
 .back .label { font-size: clamp(12px, 1.7cqw, 16px); font-weight: 600; opacity: .95; }
 .k0 .back { background: linear-gradient(160deg, #d9523f, #ad3022); color: #fff; }
@@ -216,12 +225,14 @@ const history = computed(() => s.value.history.map((h, i) => ({ ...h, i })).reve
 .k2 .back { background: linear-gradient(160deg, #dccaa4, #c0a878); color: #4a3c22; }
 .k3 .back { background: linear-gradient(160deg, #35313c, #0f0e12); color: #f1ece2; }
 /* 队长提示：卡面仍是纸色正面，只加底部色条和淡染 */
-.hint .front { --k: var(--man); background: linear-gradient(0deg, var(--k) 0 7px, color-mix(in srgb, var(--k) 20%, #f8f3e6) 7px); border-color: var(--k); padding-bottom: 6px; }
+.hint .front { --k: var(--man); background: linear-gradient(0deg, var(--k) 0 7px, color-mix(in srgb, var(--k) 20%, var(--card-a)) 7px); border-color: var(--k); padding-bottom: 6px; }
 .hint.k0 .front { --k: var(--red); }
 .hint.k1 .front { --k: var(--blue); }
-.hint.k2 .front { background: linear-gradient(0deg, #b59c6c 0 7px, #f6f0e2 7px); }
+.hint.k2 .front { background: linear-gradient(0deg, #b59c6c 0 7px, var(--card-a) 7px); }
 .hint.k3 .front { --k: var(--kill); background: linear-gradient(0deg, var(--k) 0 7px, #bdb7bf 7px); }
-.omen { position: absolute; top: 4px; right: 4px; color: var(--kill); }
+[data-theme='dark'] .hint.k0 .front { --k: #e2604e; } [data-theme='dark'] .hint.k1 .front { --k: #5a8fe6; }
+[data-theme='dark'] .hint.k3 .front { background: linear-gradient(0deg, #ff9d94 0 7px, #0b0a0f 7px); border-color: #ff9d9480; }
+.omen { position: absolute; top: 4px; right: 4px; color: var(--omen); }
 .can:hover .front { filter: brightness(1.04); box-shadow: 0 2px 4px #0003, 0 8px 18px #0003; }
 .armed { z-index: 2; }
 .armed .inner { transform: translateY(-3px) scale(1.05); }

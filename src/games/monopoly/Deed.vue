@@ -1,51 +1,83 @@
 <script setup lang="ts">
-/** 地契卡：租金表与当前归属。compact 用两列，给手机下半屏用。 */
+/**
+ * 精装地契卡：城市插画横幅、租金阶梯、归属与抵押，可选的快捷操作。
+ * compact 压低横幅、租金分两列，用在棋盘中央和手机上。
+ */
+import { ArrowRightLeft } from 'lucide-vue-next'
 import { computed } from 'vue'
 import { GROUPS, lotAt, STATION, UTILITY } from './data'
+import DeedArt from './DeedArt.vue'
+import type { Op } from './ops'
 import { hasSet, mortgageValue, redeemCost, type MonopolyState } from './rules'
-import { GROUP_COLORS, GROUP_INK, money, SEAT_COLORS } from './ui'
+import { GROUP_COLORS, levelText, money, SEAT_COLORS, TOKENS } from './ui'
 
-const props = defineProps<{ at: number; s: MonopolyState; names: string[]; compact?: boolean }>()
+const props = defineProps<{ at: number; s: MonopolyState; names: string[]; compact?: boolean; ops?: Op[]; trade?: boolean; busy?: boolean }>()
+const emit = defineEmits<{ op: [type: Op['type']]; trade: [] }>()
 const lot = computed(() => lotAt(props.at))
 const owner = computed(() => props.s.owner[props.at] ?? null)
+const level = computed(() => props.s.houses[props.at]!)
 const count = computed(() => GROUPS[lot.value.group]!.filter((at) => owner.value !== null && props.s.owner[at] === owner.value).length)
 const rows = computed(() => {
-  const { rent, group } = lot.value, level = props.s.houses[props.at]!, live = owner.value !== null && !props.s.mortgaged[props.at]
+  const { rent, group } = lot.value, live = owner.value !== null && !props.s.mortgaged[props.at]
   if (group === STATION) return rent.map((r, i) => ({ label: `持有 ${i + 1} 站`, value: money(r), on: live && count.value === i + 1 }))
   if (group === UTILITY) return [{ label: '持有 1 个', value: '点数 ×4', on: live && count.value === 1 }, { label: '持有 2 个', value: '点数 ×10', on: live && count.value === 2 }]
   const set = hasSet(props.s, props.at)
   return [
-    { label: '空地', value: money(rent[0]!), on: live && !level && !set }, { label: '集齐同色', value: money(rent[0]! * 2), on: live && !level && set },
-    ...[1, 2, 3, 4].map((n) => ({ label: `${n} 栋房`, value: money(rent[n]!), on: live && level === n })), { label: '酒店', value: money(rent[5]!), on: live && level === 5 },
+    { label: '空地', value: money(rent[0]!), on: live && !level.value && !set }, { label: '集齐同色', value: money(rent[0]! * 2), on: live && !level.value && set },
+    ...[1, 2, 3, 4].map((n) => ({ label: `${n} 栋房`, value: money(rent[n]!), on: live && level.value === n })), { label: '酒店', value: money(rent[5]!), on: live && level.value === 5 },
   ]
 })
 </script>
 
 <template>
-  <article class="deed" :class="{ compact }">
-    <header :style="{ background: GROUP_COLORS[lot.group], color: GROUP_INK[lot.group] }"><b>{{ lot.name }}</b><span class="num">{{ money(lot.price) }}</span></header>
+  <article class="deed" :class="{ compact }" :style="{ '--g': GROUP_COLORS[lot.group] }">
+    <header>
+      <DeedArt :at="at" />
+      <span class="shade" />
+      <b><i />{{ lot.name }}</b><span class="price num">{{ money(lot.price) }}</span>
+      <span v-if="level" class="built" role="img" :aria-label="levelText(level)">
+        <svg v-if="level === 5" viewBox="0 0 30 20"><path d="M3 18V9l5-6h14l5 6v9z" fill="#c9372c" stroke="#ffe3a3" stroke-width="1.600" stroke-linejoin="round" /><path d="M9 11h2v3H9zM14 11h2v3h-2zM19 11h2v3h-2z" fill="#ffe3a3" /></svg>
+        <svg v-for="i in level === 5 ? 0 : level" v-else :key="i" viewBox="0 0 16 16"><path d="M2.500 14V7.500L8 2.500l5.500 5V14z" fill="#1f9a57" stroke="#fff" stroke-width="1.400" stroke-linejoin="round" /></svg>
+      </span>
+    </header>
     <dl><div v-for="r in rows" :key="r.label" :class="{ on: r.on }"><dt>{{ r.label }}</dt><dd class="num">{{ r.value }}</dd></div></dl>
-    <p>
-      <span v-if="lot.house">盖房每栋 {{ money(lot.house) }}</span><span>{{ s.mortgaged[at] ? `抵押中，赎回 ${money(redeemCost(at))}` : `抵押得 ${money(mortgageValue(at))}` }}</span>
-      <span v-if="owner !== null" class="owner"><i :style="{ background: SEAT_COLORS[owner] }" />{{ names[owner] }}</span>
+    <p class="state">
+      <span v-if="owner !== null" class="owner"><i :style="{ background: SEAT_COLORS[owner] }"><component :is="TOKENS[owner]" :size="11" /></i>{{ names[owner] }}</span><span v-else>无主</span>
+      <span>{{ s.mortgaged[at] ? `抵押中，赎回 ${money(redeemCost(at))}` : `抵押得 ${money(mortgageValue(at))}` }}</span>
+      <span v-if="lot.house">每栋房 {{ money(lot.house) }}</span>
     </p>
-    <slot />
+    <div v-if="ops?.length || trade" class="ops">
+      <button v-for="o in ops" :key="o.type" type="button" class="press" :class="{ up: o.type === 'build' }" :disabled="!!o.problem || busy" :title="o.problem ?? undefined" @click="emit('op', o.type)">{{ o.label }}<small class="num">{{ o.amount > 0 ? '+' : '−' }}{{ Math.abs(o.amount) }}</small></button>
+      <button v-if="trade" type="button" class="press" :disabled="busy" @click="emit('trade')"><ArrowRightLeft :size="14" />交易</button>
+    </div>
   </article>
 </template>
 
 <style scoped>
-.deed { width: 100%; border: 1px solid #b9b3a3; border-radius: 14px; background: #fffdf6; color: #26282d; overflow: hidden; box-shadow: 0 4px 14px #0003; text-align: left; }
-header { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 7px 14px; font-size: 18px; }
-header span { font-size: 15px; font-weight: 650; }
-dl { margin: 0; padding: 6px 8px 2px; font-size: 13.5px; }
-dl div { display: flex; justify-content: space-between; padding: 1.5px 7px; border-radius: 6px; }
-dl .on { background: #ffe3b8; font-weight: 700; }
+.deed { width: 100%; overflow: hidden; border: 1px solid var(--mp-card-line); border-radius: 16px; background: var(--mp-card-paper); color: var(--mp-ink); box-shadow: 0 10px 28px -8px #0006; text-align: left; }
+header { position: relative; height: 120px; color: #fff; }
+.shade { position: absolute; inset: 30% 0 0; background: linear-gradient(transparent, #0b1220d9); }
+header b { position: absolute; left: 14px; bottom: 9px; display: flex; align-items: center; gap: 9px; font-size: 21px; letter-spacing: .04em; line-height: 1.3; text-shadow: 0 1px 4px #000a; }
+header b i { width: 6px; height: 22px; border-radius: 3px; background: var(--g); box-shadow: 0 0 0 1.5px #ffffffb0; }
+.price { position: absolute; right: 14px; bottom: 11px; font-size: 16px; font-weight: 700; text-shadow: 0 1px 4px #000a; }
+.built { position: absolute; right: 10px; top: 9px; display: flex; gap: 2px; padding: 3px 5px; border-radius: 9px; background: #0b1220a6; } .built svg { width: 16px; height: 16px; } .built svg:only-child { width: auto; min-width: 16px; }
+dl { margin: 0; padding: 7px 8px 3px; font-size: 13.5px; }
+dl div { position: relative; display: flex; align-items: center; justify-content: space-between; padding: 2.5px 10px 2.5px 18px; border-radius: 7px; }
+dl div:nth-child(odd) { background: var(--mp-stripe); }
+dl .on { background: var(--accent-solid) !important; color: #fff; font-weight: 700; }
+dl .on::before { content: ''; position: absolute; left: 7px; width: 6px; height: 6px; border-radius: 50%; background: #fff; }
 dd { margin: 0; }
-p { display: flex; flex-wrap: wrap; gap: 2px 14px; padding: 4px 15px 9px; font-size: 12.5px; color: #64666c; }
-.owner { display: inline-flex; align-items: center; gap: 5px; color: #26282d; font-weight: 600; }
-.owner i { width: 10px; height: 10px; border-radius: 50%; }
-.compact header { padding-block: 5px; font-size: 16px; }
-.compact dl { display: grid; grid-template-columns: 1fr 1fr; gap: 0 4px; padding-inline: 4px; font-size: 12.5px; }
-.compact dl div { padding-inline: 5px; }
-.compact p { padding-bottom: 6px; }
+.state { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 13px; padding: 6px 15px 11px; font-size: 12.5px; color: var(--mp-ink-2); }
+.owner { display: inline-flex; align-items: center; gap: 6px; color: var(--mp-ink); font-weight: 600; }
+.owner i { display: grid; place-items: center; width: 19px; height: 19px; border-radius: 50%; color: #fff; }
+.ops { display: flex; gap: 7px; padding: 0 12px 12px; }
+.ops button { flex: 1 1 0; display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 5px; min-height: 40px; padding: 2px 6px; border: 1px solid var(--border-strong); border-radius: 11px; background: var(--surface-2); color: var(--text-h); font-size: 13px; font-weight: 600; line-height: 1.25; }
+.ops small { font-size: 11.5px; font-weight: 500; color: var(--text); }
+.ops .up:enabled { border-color: transparent; background: #1f8a4c; color: #fff; } .ops .up:enabled small { color: #d9f5e4; }
+.ops button:disabled { opacity: .42; }
+.compact { border-radius: 14px; }
+.compact header { height: 62px; } .compact header b { left: 11px; bottom: 5px; font-size: 16px; } .compact header b i { height: 17px; width: 5px; } .compact .price { right: 11px; bottom: 6px; font-size: 14px; } .compact .built { top: 5px; right: 7px; }
+.compact dl { display: grid; grid-template-columns: 1fr 1fr; gap: 1px 4px; padding: 5px 5px 1px; font-size: 12.5px; }
+.compact dl div { padding: 1px 7px 1px 15px; } .compact dl .on::before { left: 5px; } .compact dl div:nth-child(odd) { background: none; } .compact dl div:nth-child(4n + 1), .compact dl div:nth-child(4n + 2) { background: var(--mp-stripe); }
+.compact .state { padding: 4px 11px 7px; font-size: 12px; gap: 1px 10px; }
 </style>

@@ -1,5 +1,7 @@
 import type { GameModule } from '../core/registry'
 import { engine } from './engine'
+import { explain, summarize } from './explain'
+import { guide } from './guide'
 
 export default {
   engine,
@@ -8,6 +10,11 @@ export default {
   options: [
     { key: 'target', label: '获胜分数', type: 'select', choices: [{ value: 8, label: '8 分，快一点' }, { value: 10, label: '10 分' }, { value: 12, label: '12 分，久一点' }] },
   ],
+  explain,
+  summarize,
+  hint: true,
+  undo: true,
+  guide,
   rules: [
     { title: '目标', items: ['在自己的回合里先达到目标分数（默认 10 分）就赢。村庄 1 分，城市 2 分，最长道路和最大骑士各 2 分，胜利点卡每张 1 分。'] },
     { title: '开局', items: ['按顺序每人放一个村庄和一条路，再倒着来一遍。第二个村庄会立刻得到周围地块的资源。'] },

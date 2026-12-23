@@ -1,5 +1,7 @@
 import type { GameModule } from '../core/registry'
 import { engine } from './engine'
+import { explain } from './explain'
+import { guide } from './guide'
 
 export default {
   engine,
@@ -11,6 +13,11 @@ export default {
     { key: 'swap', label: '7-0 换牌', hint: '出 7 指定一人换手牌，出 0 全体按方向传手牌', type: 'switch' },
     { key: 'challenge', label: '可以质疑变色 +4', hint: '对方有同色可出则自己摸 4，否则质疑者摸 6', type: 'switch' },
   ],
+  explain,
+  hint: true,
+  undo: true,
+  secrets: true,
+  guide,
   rules: [
     { title: '目标', items: ['每人 7 张，轮流出一张和弃牌堆顶同颜色或同牌面的牌，先出完的人获胜。', '赢家收下其他人剩牌的点数：数字按面值，跳过、反转、+2 各 20，变色牌各 50。'] },
     { title: '功能牌', items: ['跳过：下一位停一回合。反转：改变出牌方向，两人时等于跳过。', '+2：下一位摸 2 张并停一回合。', '变色：任何时候都能出，指定接下来的颜色。变色 +4：指定颜色，下一位摸 4 张并停一回合。'] },

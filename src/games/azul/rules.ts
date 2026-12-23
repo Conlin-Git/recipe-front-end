@@ -18,6 +18,8 @@ export interface Board {
   /** 样式行 0–4，第 r 行容量 r + 1；空行 color 为 -1 */
   lines: Line[]
   floor: number[]
+  /** 地板线累计实际扣掉的分，终局明细用；更新前开始的对局没有这一项 */
+  lost?: number
 }
 export interface AzulState {
   boards: Board[]

@@ -30,7 +30,7 @@ const die = ref(0)
 /** 用工人把骰点调到几点 */
 const pip = ref(1)
 const slot = ref<number | null>(null)
-const info = ref<{ tile: number; from: 'depot' | 'black' | 'store' | 'land' } | null>(null)
+const info = ref<{ tile: number; from: 'depot' | 'black' | 'store' | 'land' | 'opponent' } | null>(null)
 const choices = ref<Array<{ tile: number; action: BurgundyAction }>>([])
 const confirmEnd = ref(false)
 const rolling = ref(false)
@@ -92,7 +92,9 @@ function send(action: BurgundyAction) {
   props.session.dispatch(action)
 }
 // ---------------- 点击 ----------------
-function tapMarket(tile: number, from: 'depot' | 'black') {
+const tipOf = (tile: number) => { const d = describe(tile); return `${d.name}|${d.text}` }
+/** opponent：对手暂存区的板块，只看说明 */
+function tapMarket(tile: number, from: 'depot' | 'black' | 'opponent') {
   play('tick')
   choices.value = []
   info.value = info.value?.tile === tile ? null : { tile, from }
@@ -265,8 +267,8 @@ const marketCount = computed(() => takeable.value.size + loadable.value.size)
 <template>
   <div ref="root" class="burg" :class="`tab-${tab}`">
     <nav class="tabs" aria-label="切换区域">
-      <button type="button" :aria-pressed="tab === 'market'" @click="tab = 'market'"><Store :size="16" />仓库<i v-if="acting && marketCount" class="num">{{ marketCount }}</i></button>
-      <button type="button" :aria-pressed="tab === 'land'" @click="tab = 'land'"><Hammer :size="16" />领地<i v-if="acting && spots.size" class="num">{{ spots.size }}</i></button>
+      <button type="button" data-tour="step-2" :aria-pressed="tab === 'market'" @click="tab = 'market'"><Store :size="16" />仓库<i v-if="acting && marketCount" class="num">{{ marketCount }}</i></button>
+      <button type="button" data-tour="step-3" :aria-pressed="tab === 'land'" @click="tab = 'land'"><Hammer :size="16" />领地<i v-if="acting && spots.size" class="num">{{ spots.size }}</i></button>
     </nav>
 
     <section class="market" aria-label="仓库">
@@ -275,7 +277,7 @@ const marketCount = computed(() => takeable.value.size + loadable.value.size)
         <span class="pile" :aria-label="`本阶段还有 ${pile.length} 块货物`"><i v-for="(g, i) in pile" :key="i" class="good num" :style="{ background: GOODS_COLOR[g] }">{{ g + 1 }}</i></span>
         <span v-if="s.white" class="white" title="白骰决定货物放进几号仓库"><Die :value="s.white" pale :rolling="rolling" /></span>
       </header>
-      <div class="depots">
+      <div class="depots" data-tour="step-2">
         <div v-for="(d, i) in s.depots" :key="i" class="depot" :class="{ lit: loadable.has(i), here: acting && !top && pip === i + 1 }">
           <component :is="loadable.has(i) ? 'button' : 'div'" class="head" :type="loadable.has(i) ? 'button' : undefined" @click="loadable.has(i) && send({ type: 'ship', depot: i })">
             <span class="no"><Die :value="i + 1" pale /></span>
@@ -284,16 +286,16 @@ const marketCount = computed(() => takeable.value.size + loadable.value.size)
           </component>
           <div class="tiles">
             <template v-for="(t, k) in d.tiles" :key="k">
-              <button v-if="t !== -1" class="hex" :class="{ on: takeable.has(t), buy: !takeable.has(t) && buyable.has(t), sel: info?.tile === t }" type="button" :data-tile="t" :aria-label="`${i + 1} 号仓库，${describe(t).name}`" @click="tapMarket(t, 'depot')"><svg viewBox="-28 -32 56 64"><TileArt :id="t" /></svg></button>
+              <button v-if="t !== -1" class="hex" :class="{ on: takeable.has(t), buy: !takeable.has(t) && buyable.has(t), sel: info?.tile === t }" type="button" :data-tile="t" :data-tip="tipOf(t)" :aria-label="`${i + 1} 号仓库，${describe(t).name}`" @click="tapMarket(t, 'depot')"><svg viewBox="-28 -32 56 64"><TileArt :id="t" /></svg></button>
               <span v-else class="hex gone"><svg viewBox="-28 -32 56 64"><polygon points="24,-14 24,14 0,28 -24,14 -24,-14 0,-28" fill="none" :stroke="COLORS[slotKind(i, k)]" stroke-width="2" stroke-dasharray="4 4" opacity=".5" /></svg></span>
             </template>
           </div>
         </div>
       </div>
       <div class="black">
-        <span class="tag"><Coins :size="14" />黑市，每回合可花 2 银买一块</span>
+        <span class="tag"><b>黑市</b><Coins :size="14" />每回合可花 2 银买一块</span>
         <template v-for="(t, k) in s.black" :key="k">
-          <button v-if="t !== -1" class="hex" :class="{ buy: buyable.has(t), sel: info?.tile === t }" type="button" :data-tile="t" :aria-label="`黑市，${describe(t).name}`" @click="tapMarket(t, 'black')"><svg viewBox="-28 -32 56 64"><TileArt :id="t" /></svg></button>
+          <button v-if="t !== -1" class="hex" :class="{ buy: buyable.has(t), sel: info?.tile === t }" type="button" :data-tile="t" :data-tip="tipOf(t)" :aria-label="`黑市，${describe(t).name}`" @click="tapMarket(t, 'black')"><svg viewBox="-28 -32 56 64"><TileArt :id="t" /></svg></button>
           <span v-else class="hex gone" />
         </template>
       </div>
@@ -305,8 +307,8 @@ const marketCount = computed(() => takeable.value.size + loadable.value.size)
           <span class="ord num">{{ i + 1 }}</span><span class="nm">{{ seat === me ? '我' : name(seat) }}</span><span class="sail num"><Anchor :size="11" />{{ s.players[seat]!.pos }}</span>
         </button>
       </header>
-      <svg class="map" :viewBox="`0 0 ${W} ${H}`" role="img" :aria-label="`${name(shown)} 的领地，${land.name}`">
-        <g v-for="(c, at) in cells" :key="at" :data-cell="at" class="cell" :class="{ spot: spots.has(at), glow: glow.has(at), filled: board.cells[at] !== -1 }" @click="tapCell(at)">
+      <svg class="map" data-tour="step-3" :viewBox="`0 0 ${W} ${H}`" role="img" :aria-label="`${name(shown)} 的领地，${land.name}`">
+        <g v-for="(c, at) in cells" :key="at" :data-cell="at" :data-tip="board.cells[at] === -1 ? `${KIND_NAME[land.kinds[at]!]} · ${land.dice[at]} 点|要用 ${land.dice[at]} 点的骰子放${KIND_NAME[land.kinds[at]!]}，并挨着已放好的板块` : tipOf(board.cells[at]!)" class="cell" :class="{ spot: spots.has(at), glow: glow.has(at), filled: board.cells[at] !== -1 }" @click="tapCell(at)">
           <polygon :points="outline[at]" :fill="COLORS[land.kinds[at]!]" class="ground" />
           <g v-if="board.cells[at] !== -1" :key="board.cells[at]" class="put" :style="{ transformOrigin: `${c.x}px ${c.y}px` }"><g :transform="`translate(${c.x} ${c.y}) scale(1.01)`"><TileArt :id="board.cells[at]!" /></g></g>
           <template v-else><circle :cx="c.x" :cy="c.y" r="12.500" class="disc" /><text :x="c.x" :y="c.y + 5.500" class="num">{{ land.dice[at] }}</text></template>
@@ -318,7 +320,7 @@ const marketCount = computed(() => takeable.value.size + loadable.value.size)
         <div><dt>得分</dt><dd :key="`v${shown}`"><RollNum :value="board.vp" /></dd></div>
         <div><dt>银</dt><dd :key="`s${shown}`"><RollNum :value="board.silver" /></dd></div>
         <div><dt>工人</dt><dd :key="`w${shown}`"><RollNum :value="board.workers" /></dd></div>
-        <div v-if="shown !== me" class="wide"><dt>暂存</dt><dd><template v-for="(t, k) in board.store" :key="k"><button v-if="t !== -1" class="hex mini" type="button" :aria-label="describe(t).name" @click="tapMarket(t, 'depot')"><svg viewBox="-28 -32 56 64"><TileArt :id="t" /></svg></button></template><span v-if="board.store.every((t) => t === -1)">空</span></dd></div>
+        <div v-if="shown !== me" class="wide"><dt>暂存</dt><dd><template v-for="(t, k) in board.store" :key="k"><button v-if="t !== -1" class="hex mini" type="button" :data-tip="tipOf(t)" :aria-label="describe(t).name" @click="tapMarket(t, 'opponent')"><svg viewBox="-28 -32 56 64"><TileArt :id="t" /></svg></button></template><span v-if="board.store.every((t) => t === -1)">空</span></dd></div>
         <div v-if="shown !== me" class="wide"><dt>货物</dt><dd><i v-for="x in goodsList(board.goods)" :key="x.g" class="good num" :style="{ background: GOODS_COLOR[x.g] }">{{ x.g + 1 }}<em>×{{ x.n }}</em></i><span v-if="!board.goods.some(Boolean)">无</span></dd></div>
         <div v-if="board.bonus.length" class="wide"><dt>颜色奖励</dt><dd><i v-for="b in board.bonus" :key="b.kind" class="medal" :class="{ big: b.big }" :style="{ background: COLORS[b.kind] }" :title="`${KIND_NAME[b.kind]}${b.big ? '第一' : '第二'}`" /></dd></div>
       </dl>
@@ -345,7 +347,7 @@ const marketCount = computed(() => takeable.value.size + loadable.value.size)
     <footer class="dock">
       <p class="prompt" :class="{ hot: session.isMyTurn && !session.result }">{{ prompt }}</p>
       <div v-if="mine" class="tray">
-        <div class="group dice">
+        <div class="group dice" data-tour="step-1">
           <button v-for="i in [0, 1]" :key="i" type="button" class="dieb" :class="{ sel: acting && !top && die === i && !mine.used[i], spent: mine.used[i] }" :disabled="mine.used[i] || !acting || !!top" :aria-label="`${mine.dice[i]} 点骰子${mine.used[i] ? '，已使用' : ''}`" @click="choose(i)"><Die :value="mine.dice[i]!" :rolling="rolling" /></button>
           <div class="step" :class="{ off: !acting || top || mine.used[die] }">
             <button type="button" aria-label="减一点" @click="nudge(-1)"><Minus :size="17" /></button>
@@ -354,10 +356,10 @@ const marketCount = computed(() => takeable.value.size + loadable.value.size)
           </div>
         </div>
         <div class="group store" aria-label="暂存区">
-          <button v-for="(t, i) in mine.store" :key="i" type="button" class="hex" :data-store="i" :class="{ on: t !== -1 && fits.has(i), sel: slot === i, empty: t === -1 }" :aria-label="t === -1 ? '空的暂存格' : `暂存区，${describe(t).name}`" @click="tapStore(i)"><svg viewBox="-28 -32 56 64"><TileArt v-if="t !== -1" :id="t" /><polygon v-else points="24,-14 24,14 0,28 -24,14 -24,-14 0,-28" class="hole" /></svg></button>
+          <button v-for="(t, i) in mine.store" :key="i" type="button" class="hex" :data-store="i" :data-tip="t === -1 ? undefined : tipOf(t)" :class="{ on: t !== -1 && fits.has(i), sel: slot === i, empty: t === -1 }" :aria-label="t === -1 ? '空的暂存格' : `暂存区，${describe(t).name}`" @click="tapStore(i)"><svg viewBox="-28 -32 56 64"><TileArt v-if="t !== -1" :id="t" /><polygon v-else points="24,-14 24,14 0,28 -24,14 -24,-14 0,-28" class="hole" /></svg></button>
         </div>
         <div class="group wares" aria-label="货物">
-          <button v-for="x in goodsList(mine.goods)" :key="x.g" type="button" class="ware num" :class="{ on: sellable.has(x.g) }" :style="{ '--g': GOODS_COLOR[x.g] }" :aria-label="`${GOODS_NAME[x.g]} ${x.n} 块${sellable.has(x.g) ? '，可以卖' : ''}`" @click="tapGood(x.g)"><i>{{ x.g + 1 }}</i>×{{ x.n }}<small v-if="sellable.has(x.g)">+{{ x.n * sellRate(s) }}分</small></button>
+          <button v-for="x in goodsList(mine.goods)" :key="x.g" type="button" class="ware num" :data-good="x.g" :class="{ on: sellable.has(x.g) }" :style="{ '--g': GOODS_COLOR[x.g] }" :aria-label="`${GOODS_NAME[x.g]} ${x.n} 块${sellable.has(x.g) ? '，可以卖' : ''}`" @click="tapGood(x.g)"><i>{{ x.g + 1 }}</i>×{{ x.n }}<small v-if="sellable.has(x.g)">+{{ x.n * sellRate(s) }}分</small></button>
           <span v-if="!mine.goods.some(Boolean)" class="none">没有货物</span>
         </div>
         <div class="group purse"><span title="银"><Coins :size="15" /><RollNum :value="mine.silver" /></span><span title="工人"><Hammer :size="15" /><RollNum :value="mine.workers" /></span></div>
@@ -375,7 +377,7 @@ const marketCount = computed(() => takeable.value.size + loadable.value.size)
 </template>
 
 <style scoped>
-.burg { position: relative; display: grid; grid-template: 'tabs' auto 'main' minmax(0, 1fr) 'dock' auto / minmax(0, 1fr); height: 100%; container-type: size; overflow: hidden; }
+.burg { --bk-disc: #ffffff; --bk-disc-ink: #1e293b; --bk-black: linear-gradient(150deg, #27364d, #1e293b); --bk-black-line: #d9b25c80; --bk-black-ink: #f1d08a; --bk-black-glow: none; position: relative; display: grid; grid-template: 'tabs' auto 'main' minmax(0, 1fr) 'dock' auto / minmax(0, 1fr); height: 100%; container-type: size; overflow: hidden; }
 .market, .land { grid-area: main; min-height: 0; min-width: 0; display: flex; flex-direction: column; gap: 6px; padding: 6px 10px; overflow-y: auto; }
 .tab-market .land, .tab-land .market { display: none; }
 .tabs { grid-area: tabs; display: flex; gap: 6px; padding: 4px 10px 0; }
@@ -409,8 +411,9 @@ const marketCount = computed(() => takeable.value.size + loadable.value.size)
 .hex.buy::after { background: #aeb9c4; }
 .hex.sel { transform: translateY(-3px) scale(1.08); z-index: 1; }
 .hex.gone { opacity: .7; }
-.black { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 3px; padding: 5px 4px 6px; border-radius: 14px; background: #24262d; }
-.black .tag { flex: 1 0 100%; display: flex; align-items: center; justify-content: center; gap: 5px; color: #d9dde5; font-size: 12px; line-height: 1.3; }
+.black { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 3px; padding: 5px 4px 6px; border: 1px solid var(--bk-black-line); border-radius: 14px; background: var(--bk-black); box-shadow: var(--bk-black-glow); }
+.black .tag { flex: 1 0 100%; display: flex; align-items: center; justify-content: center; gap: 6px; background: none; color: #d5dcea; font-size: 12px; line-height: 1.3; }
+.black .tag b { padding: 1px 8px; border: 1px solid var(--bk-black-line); border-radius: 6px; color: var(--bk-black-ink); font-size: 12px; letter-spacing: .1em; }
 .black .hex { width: clamp(36px, 10.3cqw, 50px); }
 
 .seats { display: flex; gap: 5px; overflow-x: auto; scrollbar-width: none; }
@@ -424,8 +427,8 @@ const marketCount = computed(() => takeable.value.size + loadable.value.size)
 .cell { cursor: pointer; }
 .ground { fill-opacity: .5; stroke: var(--canvas); stroke-width: 1.5; transition: fill-opacity .2s; }
 [data-theme='dark'] .ground { fill-opacity: .58; }
-.disc { fill: #fffdf6; stroke: #0002; }
-.cell text { fill: #2a2622; font-size: 16px; font-weight: 700; text-anchor: middle; }
+.disc { fill: var(--bk-disc); stroke: var(--border-strong); }
+.cell text { fill: var(--bk-disc-ink); font-size: 16px; font-weight: 700; text-anchor: middle; }
 .spot .ground { fill-opacity: 1; }
 .ring { fill: none; stroke: #ffb300; stroke-width: 4; stroke-linejoin: round; animation: ring 1s ease-in-out infinite alternate; }
 @keyframes ring { from { stroke-opacity: .55; } to { stroke-opacity: 1; stroke-width: 5.500; } }
@@ -442,10 +445,10 @@ const marketCount = computed(() => takeable.value.size + loadable.value.size)
 .medal.big { width: 22px; height: 22px; border-color: #f1b340; }
 
 .floats { position: absolute; z-index: 12; left: 50%; top: 74px; display: grid; justify-items: center; gap: 6px; margin: 0; padding: 0; list-style: none; transform: translateX(-50%); pointer-events: none; }
-.floats li { padding: 6px 14px; border-radius: 99px; background: #1e2026f0; color: #fff; font-size: 14px; font-weight: 600; white-space: nowrap; box-shadow: var(--shadow-2); }
-.floats .t-vp { background: #a4650a; }
-.floats .t-extra { background: #a52f48; }
-.floats .t-silver { background: #56636f; }
+.floats li { padding: 6px 14px; border: 1px solid var(--border); border-radius: 99px; background: var(--surface); color: var(--text-h); font-size: 14px; font-weight: 600; white-space: nowrap; box-shadow: var(--shadow-2); }
+.floats .t-vp { border-color: transparent; background: #a4650a; color: #fff; }
+.floats .t-extra { border-color: transparent; background: #a52f48; color: #fff; }
+.floats .t-silver { border-color: transparent; background: #56636f; color: #fff; }
 .float-enter-active { transition: transform .34s var(--ease-spring), opacity .2s; }
 .float-leave-active { transition: transform .3s, opacity .3s; }
 .float-enter-from { opacity: 0; transform: translateY(16px) scale(.7); }
@@ -489,6 +492,8 @@ const marketCount = computed(() => takeable.value.size + loadable.value.size)
 .purse span { display: inline-flex; align-items: center; gap: 4px; color: var(--text-h); font-size: 16px; }
 .purse { gap: 12px; }
 .go { gap: 6px; min-height: 40px; }
+
+[data-theme='dark'] .burg { --bk-disc: #1a243b; --bk-disc-ink: #eef2f9; --bk-black: #0a0f1c; --bk-black-line: #8b7bf073; --bk-black-ink: #c4b8ff; --bk-black-glow: 0 0 18px -6px #8b7bf0a6; }
 
 /* 桌面：仓库和领地并排 */
 @container (min-width: 700px) and (min-height: 431px) {

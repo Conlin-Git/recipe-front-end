@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import { ChevronLeft, RotateCcw, Trophy } from 'lucide-vue-next'
+import { BookOpen, ChevronLeft, RotateCcw, Trophy } from 'lucide-vue-next'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { getLeaderboard, submitScore } from '../../api/rooms'
 import UserAvatar from '../../components/common/UserAvatar.vue'
+import OnboardingTour from '../../components/games/OnboardingTour.vue'
+import RulesDialog from '../../components/games/RulesDialog.vue'
 import UiButton from '../../components/ui/UiButton.vue'
 import { announceUnlocked } from '../../composables/useAchievements'
 import { celebrate } from '../../design-system/motion'
@@ -10,9 +12,15 @@ import { play } from '../../design-system/sound'
 import { theme } from '../../design-system/theme'
 import { useAuthStore } from '../../stores/auth'
 import { useUiStore } from '../../stores/ui'
+import type { GameMeta } from '../catalog'
+import type { RoomConnection } from '../core/connection'
+import type { CustomModule, GameGuide } from '../core/registry'
 import { JumpWorld } from './world'
 
+defineProps<{ conn: RoomConnection | null; meta: GameMeta; rules: CustomModule['rules']; guide?: GameGuide }>()
 const emit = defineEmits<{ exit: [] }>()
+const help = ref(false)
+const tour = ref<InstanceType<typeof OnboardingTour> | null>(null)
 const auth = useAuthStore()
 const ui = useUiStore()
 const canvas = ref<HTMLCanvasElement | null>(null)
@@ -48,7 +56,7 @@ function restart() { over.value = false; world?.reset() }
 function down(e: Event) { if (over.value) return; e.preventDefault(); hint.value = false; world?.press() }
 function up() { world?.release() }
 function onKey(e: KeyboardEvent) {
-  if (e.code !== 'Space' || (e.target as HTMLElement).closest?.('button, input, a')) return
+  if (e.code !== 'Space' || (e.target as HTMLElement).closest?.('button, input, a, [role=dialog]')) return
   e.preventDefault()
   if (e.type === 'keydown' && !e.repeat) { if (over.value) restart(); else down(e) }
   if (e.type === 'keyup') up()
@@ -73,9 +81,10 @@ onBeforeUnmount(() => {
 <template>
   <div class="jump">
     <div ref="box" class="stage" @pointerdown="down" @contextmenu.prevent>
-      <canvas ref="canvas" aria-label="跳一跳" />
+      <canvas ref="canvas" data-tour="step-1" aria-label="跳一跳" />
       <button class="icon-button back" type="button" aria-label="返回" @pointerdown.stop @click="emit('exit')"><ChevronLeft :size="22" /></button>
-      <div class="hud"><strong :key="score" class="num">{{ score }}</strong><span v-if="combo > 1">连击 ×{{ combo }}</span></div>
+      <button class="icon-button help" type="button" aria-label="规则" @pointerdown.stop @click="help = true"><BookOpen :size="19" /></button>
+      <div class="hud"><strong :key="score" class="num" data-tour="step-2">{{ score }}</strong><span v-if="combo > 1">连击 ×{{ combo }}</span></div>
       <p v-if="hint" class="hint">按住蓄力，松开起跳。落在正中心有连击加分。</p>
       <Transition name="over">
         <div v-if="over" class="over" @pointerdown.stop>
@@ -92,6 +101,8 @@ onBeforeUnmount(() => {
       <ol v-if="board.length"><li v-for="(r, i) in board" :key="r.user_id" :class="{ me: r.user_id === auth.user?.id }"><span class="num">{{ i + 1 }}</span><UserAvatar role="user" :avatar-url="r.avatar" :size="28" /><b>{{ r.name }}</b><em class="num">{{ r.score }}</em></li></ol>
       <p v-else>还没有人上榜，第一名等你</p>
     </aside>
+    <RulesDialog :open="help" :name="meta.name" :rules="rules" :guide="guide" :tour="!!guide" @close="help = false" @tour="tour?.start()" />
+    <OnboardingTour v-if="guide" ref="tour" :id="meta.id" :steps="guide.tour" />
   </div>
 </template>
 
@@ -99,7 +110,7 @@ onBeforeUnmount(() => {
 .jump { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 14px; height: 100%; padding: 12px 16px 16px; }
 .stage { position: relative; min-height: 0; overflow: hidden; border-radius: 24px; background: linear-gradient(180deg, var(--surface-3), var(--surface-2)); touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: pointer; }
 canvas { width: 100%; height: 100%; max-width: none; }
-.back { position: absolute; top: 10px; left: 10px; background: color-mix(in srgb, var(--surface) 70%, transparent); }
+.back, .help { position: absolute; z-index: 1; top: 10px; left: 10px; background: color-mix(in srgb, var(--surface) 70%, transparent); } .help { right: 10px; left: auto; }
 .hud { position: absolute; top: 16px; left: 0; right: 0; display: grid; justify-items: center; pointer-events: none; }
 .hud strong { font-size: 54px; line-height: 1; font-weight: 750; color: var(--text-h); letter-spacing: -.03em; animation: bump .34s var(--ease-spring); }
 .hud span { margin-top: 4px; font-weight: 700; color: #c98a00; }

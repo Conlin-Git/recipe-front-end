@@ -33,8 +33,10 @@ const rows = computed(() => [0, 1, 2, 3, 4].map((r) => {
   const can = !!p && !rowReason(props.board, r, p.color)
   const drop = can ? spill(props.board, r, p!.count) : 0
   const ghosts = can ? Math.min(p!.count, r + 1 - line.count) : 0
+  // 放不了时把原因直接告诉玩家，放得了时预告会怎样
+  const line2 = p && (rowReason(props.board, r, p.color) ?? `放进第 ${r + 1} 行${drop ? `，会掉 ${drop} 块到地板` : line.count + ghosts > r ? '，正好填满' : `，还差 ${r + 1 - line.count - ghosts} 块填满`}`)
   return {
-    r, can, drop,
+    r, can, drop, tip: line2 || undefined,
     slots: Array.from({ length: r + 1 }, (_, k) => ({ k, color: k < line.count ? line.color : -1, ghost: k >= line.count && k < line.count + ghosts })),
     cells: [0, 1, 2, 3, 4].map((c) => ({ c, color: colorAt(r, c), on: !!props.board.wall[r * 5 + c], aim: can && colOf(r, p!.color) === c })),
   }
@@ -54,7 +56,7 @@ const popAt = (p: Pop) => (p.row < 0 ? { x: floorX(3) + 18, y: floorTop.value + 
   <svg class="board" :class="{ picking: !!pick }" :viewBox="`0 0 ${W} ${H}`" :data-board="seat" @pointerleave="hover = null">
     <rect class="plate" x="1" y="1" :width="W - 2" :height="H - 2" rx="16" />
     <g
-      v-for="row in rows" :key="row.r" class="row" :class="{ can: row.can, no: pick && !row.can, hot: hover === row.r }"
+      v-for="row in rows" :key="row.r" class="row" :class="{ can: row.can, no: pick && !row.can, hot: hover === row.r }" :data-tip="row.tip" :data-tip-tap="pick && !row.can ? '' : undefined"
       :role="row.can ? 'button' : undefined" :tabindex="row.can ? 0 : undefined" :aria-label="row.can ? `放进第 ${row.r + 1} 行${row.drop ? `，掉 ${row.drop} 块` : ''}` : undefined"
       @click="choose(row.r)" @keydown.enter="choose(row.r)" @pointerenter="enter($event, row.r)"
     >

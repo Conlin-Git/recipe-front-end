@@ -26,13 +26,38 @@ tests/unit/<id>.test.ts
 ## 界面
 
 - 会话：`session.state / players / mySeat / active / isMyTurn / busy / dispatch(action) / onEvents(fn)`。观战时 `mySeat` 为 `null`，复盘时 `mode === 'replay'`，两种情况都要能正常显示、不能操作。
-- 外壳（`GameTable.vue`）已经提供：玩家条与分数（实现 `engine.score`）、聊天、规则、托管、结算、复盘、离开。界面里不要重复做。
+- 外壳（`GameTable.vue`）已经提供：玩家条与分数（实现 `engine.score`）、聊天、规则、托管、结算、复盘、离开、新手引导、提示一步、悔棋、悬停说明。界面里不要重复做。
+- 引导：`guide.ts` 写目标、回合三步、图例和引导文案，界面里给对应区域加 `data-tour="step-1"` 等锚点；手机上收进标签页的区域，在标签按钮上再加一个同名锚点。
+- 悬停说明：加 `data-tip="标题|正文"` 即可，鼠标悬停、键盘聚焦、手指长按都会显示；点了没反应的地方再加 `data-tip-tap`，轻点就说明原因。
+- 解说：`explain.ts` 把动作翻译成一句中文，复盘解说与「提示一步」共用；`summarize` 返回终局得分构成，各项相加应等于总分。
 - 组件占满父容器（`height: 100%`），自己处理溢出。用容器查询（`container-type: size` + `cqw / cqh`）适配，手机竖屏 375×640 可用区域、手机横屏、桌面 1000×760 都要完整可用。
 - 信息密度高的棋盘用 `components/games/PanZoom.vue` 包住（手机双指缩放、单指平移），操作按钮和手牌放在画布外的固定区域，点击目标 ≥ 40px。
 - 颜色用 `style.css` 里的变量（`--surface / --surface-2 / --border / --text-h / --text / --accent …`），明暗主题都要清楚。游戏道具（牌、砖、宝石、棋子）用写死的拟物色。
-- 图形用 SVG / CSS 画，不引入图片和新依赖，不用 emoji 当道具图形。图标用 `lucide-vue-next`。
+- 图形用 SVG / CSS 画，不引入新依赖，不用 emoji 当道具图形。图标用 `lucide-vue-next`。需要可替换插画的位置用 `AssetImage`，见下方「素材」。
 - 可操作的东西要有可见提示（高亮、描边、可点光标）；不可操作时说明原因。始终有一行提示告诉玩家现在该做什么。
 - scoped 样式里不要用 `ghost / primary / secondary / danger / sm / md / lg / block / done` 作类名，会和 `UiButton` 冲突。
+
+## 素材
+
+`components/games/AssetImage.vue` 是可替换素材位：`public/game-assets/` 里有对应图片就用图片，没有就显示 `fallback` 插槽里的矢量图。放一张生效一张，不用改代码；支持 webp / avif / png / jpg / svg，扩展名随意。图片清单在构建时生成（`vite.game-assets.ts`），线上换图后需要重新构建。
+
+| 路径 | 建议尺寸 | 命名 |
+|---|---|---|
+| `covers/` | 640×400 | 游戏 id，如 `azul` |
+| `monopoly/center-emblem` | 800×800 透明底 | 棋盘中央纹章 |
+| `monopoly/deeds/` | 480×220 | `g色组-序号`，如 `g0-0` 敦煌、`g7-1` 北京 |
+| `monopoly/stations/`、`utilities/` | 480×220 | `st-0`…`st-3`；`util-power`、`util-water` |
+| `monopoly/cards/` | 480×680 | `chance-bg`、`fate-bg` |
+| `monopoly/corners/` | 256×256 | `go`、`jail`、`parking`、`gotojail` |
+| `splendor/tiers/` | 400×560 | `l等级-c颜色`，颜色 0 白 1 蓝 2 绿 3 红 4 黑 |
+| `splendor/nobles/` | 360×360 | `noble-0`…`noble-9` |
+| `machikoro/buildings/`、`landmarks/` | 400×300 | 建筑 / 地标 id，见 `machikoro/cards.ts` |
+| `burgundy/hex-bg/` | 256×256 | `castle ship animal mine building cloister` |
+| `burgundy/cloisters/` | 128×128 | `c0`…`c25`，顺序见 `burgundy/data.ts` 的 `CLOISTERS` |
+| `catan/terrains/` | 320×320 | `wood brick sheep wheat ore desert` |
+| `catan/resources/`、`devs/` | 360×520 | `res-0`…`res-4`（砖木羊麦矿）；`knight vp road plenty monopoly` |
+| `codenames/front-paper` | 480×300 | 词卡纸纹，半透明叠加 |
+| `codenames/agents/` | 480×300 | `red-1`…`3`、`blue-1`…`3`、`civil`、`assassin` |
 
 ## 事事有回响
 

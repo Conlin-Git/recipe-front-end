@@ -4,9 +4,10 @@ import { ArrowRightLeft, Ban, Check, Dices, Gavel, LogOut, Ticket } from 'lucide
 import { computed } from 'vue'
 import UiButton from '../../components/ui/UiButton.vue'
 import type { Seat } from '../core/types'
-import { DECK_NAME, DECKS, lotAt } from './data'
+import { lotAt } from './data'
 import Deed from './Deed.vue'
 import Dice from './Dice.vue'
+import DrawnCard from './DrawnCard.vue'
 import { alive, BAIL, canOffer, debtor, liquid, MAX_OFFERS, minBid, type MonopolyAction, type MonopolyState } from './rules'
 import { bundleText, fill, money, SEAT_COLORS } from './ui'
 
@@ -21,7 +22,6 @@ const debt = computed(() => (props.s.phase === 'debt' ? props.s.debts[0]! : null
 const broke = computed(() => !!debt.value && props.me === debt.value.from && liquid(props.s, props.me) < debt.value.amount)
 const bids = computed(() => { const a = props.s.auction; if (!a || !p.value) return []; const least = minBid(a); return [least, least + 40, least + 90].filter((n, i) => !i || n <= p.value!.cash) })
 const dealable = computed(() => props.me !== null && canOffer(props.s, props.me))
-const card = computed(() => (props.drawn ? DECKS[props.drawn.deck][props.drawn.id]! : null))
 const recent = computed(() => (props.roomy ? props.s.log.slice(-5).reverse() : []))
 
 const hint = computed(() => {
@@ -45,11 +45,11 @@ const hint = computed(() => {
 </script>
 
 <template>
-  <section class="console" :class="roomy ? 'roomy' : 'compact'" aria-live="polite">
+  <section class="console" data-tour="step-1" :class="roomy ? 'roomy' : 'compact'" aria-live="polite">
     <div class="line"><Dice v-if="roomy" :values="dice" :rolling="rolling" :size="46" /><p class="hint"><i v-if="s.phase !== 'over'" :style="{ background: SEAT_COLORS[s.turn] }" />{{ hint }}</p></div>
 
-    <Deed v-if="roomy && lot !== null && !rolling" :key="lot" class="deal" :at="lot" :s="s" :names="names" />
-    <div v-else-if="card && drawn && roomy" :key="`${drawn.deck}-${drawn.id}`" class="card" :class="`d${drawn.deck}`"><small>{{ DECK_NAME[drawn.deck] }}</small>{{ card.text }}</div>
+    <Deed v-if="roomy && lot !== null && !rolling" :key="lot" class="deal" :at="lot" :s="s" :names="names" compact />
+    <DrawnCard v-else-if="drawn && roomy" :key="`${drawn.deck}-${drawn.id}`" v-bind="drawn" />
     <div v-if="s.trade" class="offer">
       <p><b>{{ names[s.trade.from] }} 给出</b>{{ bundleText(s.trade.give) }}</p><ArrowRightLeft :size="18" /><p><b>{{ names[s.trade.to] }} 给出</b>{{ bundleText(s.trade.want) }}</p>
     </div>
@@ -88,20 +88,17 @@ const hint = computed(() => {
 .hint { font-size: 15.5px; font-weight: 600; line-height: 1.45; color: var(--text-h); text-align: center; text-wrap: balance; }
 .hint i, .log i { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 50%; vertical-align: 0; }
 .acts { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
-.deal { max-width: 250px; animation: rise .34s var(--ease-spring); }
+.deal { max-width: 290px; animation: rise .34s var(--ease-spring); }
 @keyframes rise { from { transform: translateY(26px) scale(.86); opacity: 0; } }
-.card { width: min(290px, 100%); padding: 12px 18px 15px; border-radius: 14px; background: #ffe1c4; color: #4b2a0d; font-size: 15.5px; font-weight: 600; line-height: 1.5; text-align: center; box-shadow: 0 5px 16px #0003; animation: rise .34s var(--ease-spring); }
-.card small { display: block; font-size: 12.5px; opacity: .75; }
-.card.d1 { background: #d5e6fb; color: #143456; }
 .offer { display: flex; align-items: center; gap: 10px; width: 100%; max-width: 400px; padding: 9px 13px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); color: var(--text-h); font-size: 14px; line-height: 1.5; }
 .offer p { flex: 1; min-width: 0; }
 .offer b { display: block; font-size: 12.5px; font-weight: 500; color: var(--text); }
 .log { display: grid; gap: 3px; width: 100%; max-width: 400px; margin: 0; padding: 0; list-style: none; font-size: 13px; line-height: 1.5; }
 .log b { margin-right: 5px; font-weight: 600; }
 .log li:not(:first-child) { opacity: .72; }
-/* 棋盘中央是固定的浅绿台面，字色不随主题变 */
-.roomy .hint { color: #1b2a21; font-size: 17px; }
-.roomy .log { color: #33463b; text-align: center; }
+/* 棋盘中央是绒布台面，字色跟着台面走 */
+.roomy .hint { color: var(--mp-felt-ink); font-size: 17px; }
+.roomy .log { color: var(--mp-felt-ink-2); text-align: center; }
 .compact { gap: 7px; }
 .compact .hint { font-size: 14.5px; }
 </style>

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Check, Dices, Landmark, RotateCw } from 'lucide-vue-next'
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
+import AssetImage from '../../components/games/AssetImage.vue'
 import UiButton from '../../components/ui/UiButton.vue'
 import { flyTo } from '../../design-system/motion'
 import { play, vibrate } from '../../design-system/sound'
@@ -157,6 +158,7 @@ const act = (action: MachiAction) => { if (ready.value) props.session.dispatch(a
 
 type Pick = { kind: 'card'; id: CardId } | { kind: 'mark'; id: MarkId }
 const picked = ref<Pick | null>(null)
+const tipOf = (id: CardId) => `${CARD[id].name} · ${rangeText(CARD[id])} 点|${CARD[id].text}`
 const isCard = (id: CardId) => picked.value?.kind === 'card' && picked.value.id === id
 const isMark = (id: MarkId) => picked.value?.kind === 'mark' && picked.value.id === id
 function choose(p: Pick) { picked.value = picked.value?.id === p.id ? null : p; play('tick') }
@@ -195,6 +197,12 @@ const swap = ref<{ target: Seat | null; take: CardId | null; give: CardId | null
 const cardsOf = (t: Town) => (Object.keys(CARD) as CardId[]).filter((id) => count(t, id))
 /** 换建筑时，直接从下面自己的城里点一张交出去 */
 const givable = (id: CardId) => phase.value === 'trade' && main.value === me.value && minor(id)
+/** 点已建成的建筑：换建筑时交出它，其余时候看触发点数和收益 */
+function tapOwned(id: CardId) {
+  if (!givable(id)) return choose({ kind: 'card', id })
+  picked.value = null
+  swap.value = { ...swap.value, give: id }
+}
 const rivals = computed(() => shown.value.towns.map((_, i) => (me.value + i) % shown.value.towns.length).filter((i) => i !== me.value))
 function trade() { const { target, take, give } = swap.value; if (target !== null && take && give) act({ type: 'trade', target, take, give }) }
 
@@ -231,8 +239,8 @@ const tip = computed(() => {
       <section class="foes" aria-label="其他玩家的城">
         <button v-for="seat in others" :key="seat" type="button" class="foe" :class="{ on: shown.turn === seat && !session.result }" :data-town="seat" @click="main = seat">
           <span class="who"><b>{{ nameOf(seat) }}</b><span class="wallet num" data-wallet><Coin />{{ shown.towns[seat]!.coins }}<i v-for="g in gainsOf(seat)" :key="g.id" class="gain" :class="{ bad: g.bad }">{{ g.text }}</i></span></span>
-          <span class="flags"><span v-for="m in marks" :key="m.id" class="flag" :class="{ up: has(shown.towns[seat]!, m.id) }" :title="m.name"><svg viewBox="0 0 48 36" aria-hidden="true" v-html="MARK_ART[m.id]" /></span></span>
-          <span class="chips"><span v-for="id in cardsOf(shown.towns[seat]!)" :key="id" class="chip-card num" :class="[CARD[id].color, { pulse: pulse === `${seat}-${id}` }]" :data-card="id"><b>{{ rangeText(CARD[id]) }}</b><em>{{ CARD[id].name }}</em><small v-if="count(shown.towns[seat]!, id) > 1">×{{ count(shown.towns[seat]!, id) }}</small></span></span>
+          <span class="flags"><span v-for="m in marks" :key="m.id" class="flag" :class="{ up: has(shown.towns[seat]!, m.id) }" :data-tip="`${m.name}|${m.text}`"><svg viewBox="0 0 48 36" aria-hidden="true" v-html="MARK_ART[m.id]" /></span></span>
+          <span class="chips"><span v-for="id in cardsOf(shown.towns[seat]!)" :key="id" class="chip-card num" :class="[CARD[id].color, { pulse: pulse === `${seat}-${id}` }]" :data-card="id" :data-tip="tipOf(id)"><b>{{ rangeText(CARD[id]) }}</b><em>{{ CARD[id].name }}</em><small v-if="count(shown.towns[seat]!, id) > 1">×{{ count(shown.towns[seat]!, id) }}</small></span></span>
         </button>
       </section>
 
@@ -246,15 +254,15 @@ const tip = computed(() => {
         </span>
       </section>
 
-      <section class="shop" aria-label="市场">
+      <section class="shop" data-tour="step-2" aria-label="市场">
         <div v-if="phase === 'tv'" class="panel">
           <button v-for="seat in rivals" :key="seat" type="button" class="target press" :disabled="!shown.towns[seat]!.coins" @click="act({ type: 'tv', target: seat })"><b>{{ nameOf(seat) }}</b><span class="wallet num"><Coin />{{ shown.towns[seat]!.coins }}</span><em>收 {{ Math.min(5, shown.towns[seat]!.coins) }} 块</em></button>
         </div>
         <div v-else-if="phase === 'trade'" class="panel swap">
-          <div v-for="seat in rivals" :key="seat"><h4>拿{{ nameOf(seat) }}的</h4><div class="line"><button v-for="id in cardsOf(shown.towns[seat]!).filter(minor)" :key="id" type="button" @click="swap = { ...swap, target: seat, take: id }"><BuildingCard mini :card="id" :count="count(shown.towns[seat]!, id)" :picked="swap.target === seat && swap.take === id" /></button></div></div>
+          <div v-for="seat in rivals" :key="seat"><h4>拿{{ nameOf(seat) }}的</h4><div class="line"><button v-for="id in cardsOf(shown.towns[seat]!).filter(minor)" :key="id" type="button" @click="picked = null; swap = { ...swap, target: seat, take: id }"><BuildingCard mini :card="id" :count="count(shown.towns[seat]!, id)" :picked="swap.target === seat && swap.take === id" /></button></div></div>
         </div>
         <TransitionGroup v-else tag="div" name="pile" class="market" :class="{ few: shown.piles.length <= 10 }">
-          <button v-for="p in shown.piles" :key="p.card" type="button" class="pile" :data-pile="p.card" :aria-label="`${CARD[p.card].name}，${rangeText(CARD[p.card])} 点，${CARD[p.card].cost} 块，余 ${p.left} 张。${CARD[p.card].text}`" @click="choose({ kind: 'card', id: p.card })">
+          <button v-for="p in shown.piles" :key="p.card" type="button" class="pile" :data-pile="p.card" :data-tip="tipOf(p.card)" :aria-label="`${CARD[p.card].name}，${rangeText(CARD[p.card])} 点，${CARD[p.card].cost} 块，余 ${p.left} 张。${CARD[p.card].text}`" @click="choose({ kind: 'card', id: p.card })">
             <BuildingCard :card="p.card" :left="p.left" :picked="isCard(p.card)" :note="noteOf(p.card)" :dim="!!noteOf(p.card)" />
           </button>
         </TransitionGroup>
@@ -266,22 +274,22 @@ const tip = computed(() => {
           <button v-if="main !== me && !animating" type="button" class="back" @click="main = me">回到{{ session.mySeat === null ? '第一位' : '我的城' }}</button>
           <span class="wallet big num" data-wallet><Coin />{{ mainTown.coins }}<i v-for="g in gainsOf(main)" :key="g.id" class="gain" :class="{ bad: g.bad }">{{ g.text }}</i></span>
         </header>
-        <div class="marks">
-          <button v-for="m in marks" :key="m.id" type="button" class="mark" :class="{ up: has(mainTown, m.id), can: main === me && phase === 'buy' && !shortage(myTown, { kind: 'mark', id: m.id }), picked: isMark(m.id) }" :aria-label="`${m.name}，${has(mainTown, m.id) ? '已建成' : `${m.cost} 块`}。${m.text}`" @click="choose({ kind: 'mark', id: m.id })">
-            <svg viewBox="0 0 48 36" aria-hidden="true" v-html="MARK_ART[m.id]" /><b>{{ m.name }}</b><small class="num"><Check v-if="has(mainTown, m.id)" :size="13" /><template v-else><Coin />{{ m.cost }}</template></small>
+        <div class="marks" data-tour="step-3">
+          <button v-for="m in marks" :key="m.id" type="button" class="mark" :data-mark="m.id" :data-tip="`${m.name} · ${m.cost} 块|${m.text}`" :class="{ up: has(mainTown, m.id), can: main === me && phase === 'buy' && !shortage(myTown, { kind: 'mark', id: m.id }), picked: isMark(m.id) }" :aria-label="`${m.name}，${has(mainTown, m.id) ? '已建成' : `${m.cost} 块`}。${m.text}`" @click="choose({ kind: 'mark', id: m.id })">
+            <AssetImage class="shot" :src="`machikoro/landmarks/${m.id}`"><template #fallback><svg class="shot" viewBox="0 0 48 36" aria-hidden="true" v-html="MARK_ART[m.id]" /></template></AssetImage><b>{{ m.name }}</b><small class="num"><Check v-if="has(mainTown, m.id)" :size="13" /><template v-else><Coin />{{ m.cost }}</template></small>
           </button>
         </div>
         <div class="owned">
-          <component
-            :is="givable(id) ? 'button' : 'span'" v-for="id in cardsOf(mainTown)" :key="id" class="own" :class="{ give: givable(id) }" :type="givable(id) ? 'button' : undefined" :aria-label="givable(id) ? `交出${CARD[id].name}` : undefined" :data-card="id"
-            @click="givable(id) && (swap = { ...swap, give: id })"
-          ><BuildingCard mini :card="id" :count="count(mainTown, id)" :pulse="pulse === `${main}-${id}`" :picked="phase === 'trade' && swap.give === id" :dim="phase === 'trade' && !givable(id)" /></component>
+          <button
+            v-for="id in cardsOf(mainTown)" :key="id" type="button" class="own" :class="{ give: givable(id) }" :data-card="id" :data-tip="tipOf(id)"
+            :aria-label="givable(id) ? `交出${CARD[id].name}` : `${CARD[id].name}，${rangeText(CARD[id])} 点。${CARD[id].text}`" @click="tapOwned(id)"
+          ><BuildingCard mini :card="id" :count="count(mainTown, id)" :pulse="pulse === `${main}-${id}`" :picked="givable(id) ? swap.give === id : isCard(id)" :dim="phase === 'trade' && !givable(id)" /></button>
         </div>
       </section>
 
-      <footer class="act" :class="{ stack: phase === 'rolled' }">
+      <footer class="act" data-tour="step-1" :class="{ stack: phase === 'rolled' }">
         <div class="say" aria-live="polite">
-          <p v-if="detail && (!ready || phase === 'buy')" class="info"><i :class="detail.tone">{{ detail.tag }}</i><b>{{ detail.name }}</b><span>{{ detail.text }}</span></p>
+          <p v-if="detail" class="info"><i :class="detail.tone">{{ detail.tag }}</i><b>{{ detail.name }}</b><span>{{ detail.text }}</span></p>
           <p v-else>{{ tip }}</p>
         </div>
         <div v-if="ready" class="btns">
@@ -309,7 +317,8 @@ const tip = computed(() => {
 </template>
 
 <style scoped>
-.mk { height: 100%; container-type: size; overflow: hidden; }
+.mk { --mk-card: linear-gradient(#ffffff, #f2f6fb); --mk-ink: #1e293b; --mk-ink-2: #64748b; height: 100%; container-type: size; overflow: hidden; }
+[data-theme='dark'] .mk { --mk-card: linear-gradient(#172033, #111827); --mk-ink: #eef2f9; --mk-ink-2: #94a3b8; }
 .layout { display: grid; grid-template: "foes" auto "mid" auto "shop" minmax(0, 1fr) "mine" auto "act" auto / minmax(0, 1fr); gap: 7px; height: 100%; padding: 4px 8px max(6px, env(safe-area-inset-bottom)); }
 .red { --tone: #c0432f; }
 .blue { --tone: #3a78bd; }
@@ -332,6 +341,7 @@ const tip = computed(() => {
 .flags { display: flex; gap: 2px; }
 .flag { flex: 0 1 26px; padding: 1px; border-radius: 5px; background: var(--surface-3); filter: grayscale(1); opacity: .4; }
 .flag.up { background: #f6d98b; filter: none; opacity: 1; }
+[data-theme='dark'] .flag.up { background: #d977064d; box-shadow: inset 0 0 0 1px #d9770699; }
 .chips { display: flex; flex-wrap: wrap; align-content: flex-start; gap: 3px; }
 .chip-card { display: inline-flex; align-items: center; border-radius: 6px; background: var(--tone); color: #fff; font-size: 11px; line-height: 17px; }
 .chip-card b { padding: 0 4px; font-weight: 750; }
@@ -378,14 +388,15 @@ const tip = computed(() => {
 .back { padding: 2px 8px; border: 1px solid var(--border-strong); border-radius: 99px; background: var(--surface); font-size: 12.5px; color: var(--text-h); }
 .marks { display: flex; align-items: center; gap: 5px; }
 .mark { flex: 1 1 0; display: grid; justify-items: center; min-width: 0; padding: 2px 1px 3px; border: 1.5px dashed var(--border-strong); border-radius: 10px; background: var(--surface-2); color: var(--text-h); --coin: 12px; transition: transform .34s var(--ease-spring), border-color .2s; }
-.mark > svg { width: min(100%, 36px); opacity: .6; filter: grayscale(.9); transition: filter .4s, opacity .4s; }
+.mark :deep(.shot) { width: min(100%, 36px); aspect-ratio: 4 / 3; border-radius: 6px; object-fit: cover; opacity: .6; filter: grayscale(.9); transition: filter .4s, opacity .4s; }
 .mark b { max-width: 100%; overflow: hidden; font-size: 11.5px; font-weight: 600; line-height: 1.3; white-space: nowrap; }
 .mark small { display: flex; align-items: center; gap: 2px; min-height: 16px; font-size: 12px; font-weight: 700; line-height: 1.3; }
 .mark.up { border-style: solid; border-color: #d9a233; background: linear-gradient(#fdf0cb, #f5d88c); color: #4a3510; animation: raise .34s var(--ease-spring); }
-.mark.up > svg { opacity: 1; filter: none; }
+[data-theme='dark'] .mark.up { border-color: #d9770680; background: radial-gradient(90% 90% at 50% 0, #d9770642, transparent), #1a2133; color: #fbe3b4; box-shadow: 0 0 14px -4px #d9770699; }
+.mark.up :deep(.shot) { opacity: 1; filter: none; }
 @keyframes raise { from { transform: translateY(12px) scale(.8); } }
 .mark.can { border-style: solid; border-color: var(--success); }
-.mark.can > svg { opacity: 1; filter: none; }
+.mark.can :deep(.shot) { opacity: 1; filter: none; }
 .mark.picked { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); transform: translateY(-2px); }
 .owned { grid-column: 1 / -1; display: flex; gap: 5px; margin: -5px -8px -5px; padding: 8px 8px 7px; overflow-x: auto; scrollbar-width: none; }
 .own { flex: 0 0 50px; height: 58px; padding: 0; border: 0; background: none; }
@@ -447,7 +458,7 @@ const tip = computed(() => {
   .marks, .marks:has(:nth-child(5)) { gap: 8px; }
   .marks:has(:nth-child(5)) b { font-size: 12.5px; letter-spacing: 0; }
   .mark { flex: 0 0 74px; align-content: center; }
-  .mark > svg { width: 52px; }
+  .mark :deep(.shot) { width: 52px; }
   .mark b { font-size: 12.5px; }
   .owned { flex-wrap: wrap; gap: 6px; max-height: 162px; margin: -4px; padding: 7px; overflow-y: auto; }
   .own { flex-basis: 60px; height: 71px; }

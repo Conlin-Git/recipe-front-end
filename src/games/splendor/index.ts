@@ -1,10 +1,18 @@
 import type { GameModule } from '../core/registry'
 import { engine } from './engine'
+import { explain, summarize } from './explain'
+import { guide } from './guide'
 
 export default {
   engine,
   view: () => import('./View.vue'),
   hotseat: true,
+  explain,
+  summarize,
+  hint: true,
+  undo: true,
+  secrets: true,
+  guide,
   rules: [
     { title: '目标', items: ['买发展卡、吸引贵族攒声望。有人到 15 分后打完当前这一轮，分数最高的获胜。', '同分时发展卡更少的获胜，仍然相同则并列。'] },
     { title: '每回合四选一', items: ['拿 3 颗不同颜色的宝石；银行剩的颜色不足 3 种时，有几种拿几种。', '拿 2 颗同色宝石，要求这种颜色当时至少还有 4 颗。', '保留一张桌面上的卡，或直接保留牌堆顶（别人看不到内容）。最多同时保留 3 张；黄金还有剩时顺带得 1 枚。', '买下一张桌面上的卡或自己保留的卡。'] },

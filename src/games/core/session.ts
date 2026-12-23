@@ -17,7 +17,7 @@ abstract class BaseSession implements GameSession<any, any> {
   protected readonly kind: string
   protected readonly module: GameModule
   protected readonly data = shallowReactive({
-    state: null as any, players: [] as PlayerInfo[], result: null as GameResult | null, busy: false, mySeat: null as Seat | null, thinking: null as Seat | null,
+    state: null as any, players: [] as PlayerInfo[], result: null as GameResult | null, busy: false, mySeat: null as Seat | null, thinking: null as Seat | null, epoch: 0, undoable: 0,
   })
   private readonly listeners = new Set<Listener>()
   onError: (message: string) => void = () => {}
@@ -32,6 +32,8 @@ abstract class BaseSession implements GameSession<any, any> {
   get result() { return this.data.result }
   get busy() { return this.data.busy }
   get thinking() { return this.data.thinking }
+  /** 悔棋一次加一：界面据此整体重建，不残留半截的选择和动画 */
+  get epoch() { return this.data.epoch }
   get active(): Seat[] { return this.data.state && !this.data.result ? this.module.engine.active(this.data.state) : [] }
   get isMyTurn() { return this.data.mySeat !== null && this.active.includes(this.data.mySeat) }
 
@@ -74,6 +76,10 @@ export class LocalSession extends BaseSession {
   private timer: ReturnType<typeof setTimeout> | undefined
   private deadlineTimer: ReturnType<typeof setTimeout> | undefined
   private disposed = false
+  /** 每次真人动作之前的局面，悔棋时弹出 */
+  private readonly past: Array<{ state: any; log: number }> = []
+  /** 悔掉的动作用过的随机数：重走时按原顺序再用，悔棋不能用来重掷骰子、重摸牌 */
+  private fate: number[] = []
 
   constructor(kind: string, module: GameModule, players: PlayerInfo[], options: object) {
     super(kind, module)
@@ -93,9 +99,10 @@ export class LocalSession extends BaseSession {
     this.data.result = this.module.engine.result(this.full)
     this.publish(this.viewOf(this.full, this.data.mySeat), this.eventsOf(events, this.data.mySeat, this.full))
   }
-  private apply(seat: Seat, action: unknown, ctx: ActionContext = { rand: freshSeed(), now: Date.now() }): string | null {
+  private apply(seat: Seat, action: unknown, ctx: ActionContext = { rand: this.fate[0] ?? freshSeed(), now: Date.now() }): string | null {
     const reason = this.module.engine.validate(this.full, seat, action, ctx)
     if (reason) return reason
+    this.fate.shift()
     const { state, events } = this.module.engine.reduce(this.full, seat, action, ctx)
     this.full = state
     this.replay.log.push({ seat, action, ...ctx })
@@ -123,8 +130,32 @@ export class LocalSession extends BaseSession {
   }
   dispatch(action: unknown) {
     if (this.data.mySeat === null || this.data.result) return
+    const before = { state: this.full, log: this.replay.log.length }
     const reason = this.apply(this.data.mySeat, action)
-    if (reason) this.onError(reason)
+    if (reason) { this.onError(reason); return }
+    this.past.push(before)
+    this.data.undoable = this.data.result ? 0 : this.past.length
+  }
+  get canUndo() { return this.data.undoable > 0 && !this.data.result }
+  /** 回到上一次真人动作之前；之后 AI 走的几步一并撤销。 */
+  undo() {
+    if (!this.canUndo) return
+    const { state, log } = this.past.pop()!
+    this.fate = [...this.replay.log.slice(log).map((entry) => entry.rand), ...this.fate]
+    this.replay.log.length = log
+    this.full = state
+    this.data.undoable = this.past.length
+    this.data.epoch++
+    this.refresh([])
+    this.schedule()
+  }
+  /** 单人局让 AI 按大师水平替我想一步，只返回建议，不落子。局面已变或想不出来时返回 null。 */
+  async suggest(): Promise<unknown> {
+    const seat = this.data.mySeat, snapshot = this.full
+    if (seat === null || !this.isMyTurn || this.humans().length !== 1) return null
+    const action = await computeAi(this.kind, this.viewOf(snapshot, seat), seat, 'hard')
+    if (this.disposed || this.full !== snapshot) return null
+    return this.module.engine.validate(snapshot, seat, action, { rand: 0, now: Date.now() }) ? null : action
   }
   dispose() { this.disposed = true; clearTimeout(this.timer); clearTimeout(this.deadlineTimer) }
 }
@@ -285,20 +316,32 @@ export function rebuild(module: GameModule, data: ReplayData): any[] {
 }
 export class ReplaySession implements GameSession<any, any> {
   readonly mode = 'replay' as const
-  private readonly data = shallowReactive({ index: 0 })
+  private readonly data = shallowReactive({ index: 0, seat: null as Seat | null })
+  private readonly module: GameModule
   readonly states: any[]
+  readonly log: LogEntry[]
   readonly players: PlayerInfo[]
-  readonly mySeat = null
   readonly active: Seat[] = []
   readonly isMyTurn = false
   readonly result = null
   readonly busy = false
   constructor(module: GameModule, replay: ReplayData) {
+    this.module = module
     this.states = rebuild(module, replay)
+    this.log = replay.log
     this.players = replay.players
     this.data.index = this.states.length - 1
   }
-  get state() { return this.states[this.data.index] }
+  /** 选定视角后按那位玩家能看到的内容脱敏；null 为全明牌 */
+  get state() {
+    const state = this.states[this.data.index]
+    return this.data.seat === null || !this.module.engine.view ? state : this.module.engine.view(state, this.data.seat)
+  }
+  get mySeat() { return this.data.seat }
+  get seat() { return this.data.seat }
+  set seat(value: Seat | null) { this.data.seat = value }
+  /** 走到当前局面的那一步动作；第 0 步是开局 */
+  get entry(): LogEntry | null { return this.log[this.data.index - 1] ?? null }
   get index() { return this.data.index }
   set index(value: number) { this.data.index = Math.max(0, Math.min(this.states.length - 1, value)) }
   dispatch() {}

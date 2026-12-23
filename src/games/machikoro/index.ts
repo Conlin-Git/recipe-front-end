@@ -1,11 +1,17 @@
 import type { GameModule } from '../core/registry'
 import { engine } from './engine'
+import { explain } from './explain'
+import { guide } from './guide'
 
 export default {
   engine,
   view: () => import('./View.vue'),
   hotseat: true,
   options: [{ key: 'harbor', label: '港口扩展', hint: '多 10 种建筑，港口和机场也要建成；市场改为 10 摞随机供应', type: 'switch' }],
+  explain,
+  hint: true,
+  undo: true,
+  guide,
   rules: [
     { title: '目标', items: ['掷骰子收租、买建筑，最先建成全部地标的人立刻获胜。基础版 4 个地标，港口扩展 6 个。'] },
     { title: '一个回合', items: ['掷骰子，按点数结算收入，然后买一张建筑或建一座地标，也可以不买。', '建成火车站后可以选择掷 1 颗或 2 颗。'] },

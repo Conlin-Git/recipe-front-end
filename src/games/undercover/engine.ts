@@ -78,7 +78,8 @@ export const engine: GameEngine<UndercoverState, UndercoverAction, UndercoverOpt
   },
   validate(s, seat, action, ctx) {
     switch (action?.type) {
-      case 'words': return s.phase !== 'deal' || seat !== 0 ? '已经发过词了' : word(action.civilian) && word(action.undercover) && action.civilian !== action.undercover ? null : '词语不合适'
+      // 由谁的浏览器去要词都行：通常是房主，他掉线时换别人，先到的算数
+      case 'words': return s.phase !== 'deal' ? '已经发过词了' : word(action.civilian) && word(action.undercover) && action.civilian !== action.undercover ? null : '词语不合适'
       case 'say': {
         if (s.phase !== 'describe' || speaker(s) !== seat) return '还没轮到你描述'
         if (typeof action.text !== 'string' || !action.text.trim()) return '说点什么吧'

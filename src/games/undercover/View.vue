@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Eye, EyeOff, SendHorizontal } from 'lucide-vue-next'
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { getUndercoverWords } from '../../api/party'
 import UserAvatar from '../../components/common/UserAvatar.vue'
 import UiButton from '../../components/ui/UiButton.vue'
@@ -24,29 +24,47 @@ const canVote = computed(() => s.value.phase === 'vote' && me.value !== null && 
 const lastSay = (seat: number) => s.value.says.filter((x) => x.seat === seat).at(-1)
 const roundSays = (seat: number) => s.value.says.filter((x) => x.seat === seat)
 
-// 由 0 号座位的浏览器向 AI 主持要词；失败或超时引擎会用内置词
+// 由房主的浏览器向 AI 主持要词；房主没入座或掉线时换成第一个在线的玩家。失败或超时引擎会用内置词
 const USED = 'afu_undercover_used'
+const dealer = computed(() => {
+  const online = props.session.players.filter((p) => p.kind === 'human' && p.connected && !p.autopilot)
+  return (online.find((p) => p.id === props.conn?.room.info?.host) ?? online[0])?.seat ?? null
+})
+let dealing = false
 async function deal() {
-  if (props.session.mode === 'replay' || s.value.phase !== 'deal' || me.value !== 0) return
+  if (props.session.mode === 'replay' || s.value.phase !== 'deal' || me.value === null || me.value !== dealer.value || dealing) return
+  dealing = true
   let used: string[] = []
   try { used = JSON.parse(localStorage.getItem(USED) ?? '[]') } catch { /* 首次使用 */ }
   try {
     const { civilian, undercover } = await getUndercoverWords(s.value.options.theme, used)
     if (s.value.phase === 'deal') props.session.dispatch({ type: 'words', civilian, undercover })
     try { localStorage.setItem(USED, JSON.stringify([...used, civilian, undercover].slice(-60))) } catch { /* 不影响本局 */ }
-  } catch { if (s.value.phase === 'deal') props.session.dispatch({ type: 'words', ...FALLBACK[Math.floor(Math.random() * FALLBACK.length)]! }) }
+  } catch { if (s.value.phase === 'deal') props.session.dispatch({ type: 'words', ...FALLBACK[Math.floor(Math.random() * FALLBACK.length)]! }) } finally { dealing = false }
 }
 const FALLBACK = [{ civilian: '汤圆', undercover: '元宵' }, { civilian: '酱油', undercover: '醋' }, { civilian: '沙发', undercover: '懒人椅' }, { civilian: '蝴蝶', undercover: '蜻蜓' }, { civilian: '机场', undercover: '火车站' }]
 onMounted(deal)
+watch(dealer, () => { void deal() })
 watch(() => s.value.phase, (phase) => { choice.value = null; if (phase === 'vote') play('alarm') })
 watch(() => s.value.mine, (word) => { if (word !== null) { shown.value = true; play('card') } })
 
+// 投票揭示：先亮出局的人，再翻开身份
+const verdict = ref<{ seat: number | null; key: number } | null>(null)
+const timers = new Set<ReturnType<typeof setTimeout>>()
+const later = (fn: () => void, ms: number) => { const t = setTimeout(() => { timers.delete(t); fn() }, ms); timers.add(t) }
+onBeforeUnmount(() => timers.forEach(clearTimeout))
+function reveal(seat: number | null) {
+  verdict.value = { seat, key: Date.now() }
+  if (seat !== null) later(() => play('stamp'), 900)
+  later(() => play(seat === null ? 'slide' : s.value.out?.role === 'civilian' ? 'lose' : 'success'), 1000)
+  later(() => { verdict.value = null }, 3000)
+}
 props.session.onEvents((events) => {
   for (const e of events) {
     if (e.type === 'say') play('pop')
     if (e.type === 'vote') play('stamp')
     if (e.type === 'tie') play('error')
-    if (e.type === 'out') { play(e.seat === null ? 'slide' : 'lose'); vibrate(40) }
+    if (e.type === 'out') { play('alarm'); vibrate(40); reveal(e.seat ?? null) }
   }
 })
 function say() { const value = text.value.trim(); if (!value) return; props.session.dispatch({ type: 'say', text: value }); text.value = '' }
@@ -62,9 +80,9 @@ const hint = computed(() => {
 
 <template>
   <div class="undercover">
-    <div class="status"><strong>{{ hint }}</strong><span v-if="s.phase !== 'over'" class="num" :class="{ hurry: seconds <= 10 }">{{ seconds }}</span></div>
+    <div class="status" data-tour="step-3"><strong>{{ hint }}</strong><span v-if="s.phase !== 'over'" class="num" :class="{ hurry: seconds <= 10 }">{{ seconds }}</span></div>
 
-    <ul class="players">
+    <ul class="players" data-tour="step-2">
       <li v-for="(p, i) in session.players" :key="p.seat">
         <button
           type="button" :disabled="!canVote || i === me || !candidates(s).includes(i)" :aria-pressed="choice === i"
@@ -76,24 +94,29 @@ const hint = computed(() => {
           <span v-for="x in roundSays(i).slice(0, -1)" :key="x.round" class="old">{{ x.text }}</span>
           <span v-if="lastSay(i)" class="say">{{ lastSay(i)!.text }}</span>
           <span v-else class="say wait">{{ talking === i ? '正在想…' : s.alive[i] ? '还没说' : '' }}</span>
-          <span v-if="(s.phase === 'reveal' || s.tie) && s.tally[i]" class="tally num">{{ s.tally[i] }} 票</span>
+          <span v-if="(s.phase === 'reveal' || s.tie) && s.tally[i]" class="tally num"><i v-for="n in s.tally[i]" :key="n" :style="{ animationDelay: `${n * 0.12}s` }" />{{ s.tally[i] }} 票</span>
         </button>
       </li>
     </ul>
 
     <div class="dock">
-      <button v-if="me !== null && s.mine !== null" type="button" class="secret press" :class="{ shown }" :aria-label="shown ? '盖住词卡' : '查看词卡'" @click="shown = !shown; play('card')">
+      <button v-if="me !== null && s.mine !== null" type="button" class="secret press" data-tour="step-1" :class="{ shown }" :aria-label="shown ? '盖住词卡' : '查看词卡'" @click="shown = !shown; play('card')">
         <small>你的词</small><strong>{{ shown ? s.mine || '你是白板' : '点开看' }}</strong><component :is="shown ? EyeOff : Eye" :size="17" />
       </button>
       <p v-if="s.words" class="words">平民词 <b>{{ s.words.civilian }}</b>，卧底词 <b>{{ s.words.undercover }}</b></p>
       <form v-if="s.phase === 'describe' && talking === me && session.mode !== 'replay'" @submit.prevent="say"><input v-model="text" class="input" maxlength="40" autocomplete="off" enterkeyhint="send" placeholder="别太直白，也别太离谱" aria-label="描述" /><UiButton type="submit" variant="primary" :disabled="!text.trim() || session.busy"><SendHorizontal :size="17" />说</UiButton></form>
       <div v-if="canVote" class="ballot"><UiButton @click="session.dispatch({ type: 'vote', target: -1 })">弃票</UiButton><UiButton variant="primary" :disabled="choice === null || session.busy" @click="session.dispatch({ type: 'vote', target: choice! })">{{ choice === null ? '先选一个人' : `投给 ${nameOf(choice)}` }}</UiButton></div>
     </div>
+
+    <Transition name="verdict"><div v-if="verdict" :key="verdict.key" class="verdict" aria-hidden="true"><div class="plate">
+      <template v-if="verdict.seat !== null"><small>{{ s.tally[verdict.seat] }} 票，出局的是</small><UserAvatar role="user" :avatar-url="session.players[verdict.seat]?.avatar" :size="72" /><strong>{{ nameOf(verdict.seat) }}</strong>
+        <span class="turn"><i>?</i><b v-if="s.roles[verdict.seat]" :class="s.roles[verdict.seat]!">{{ ROLE_NAME[s.roles[verdict.seat]!] }}</b></span></template>
+      <strong v-else>没有人出局</strong></div></div></Transition>
   </div>
 </template>
 
 <style scoped>
-.undercover { display: flex; flex-direction: column; gap: 12px; height: 100%; min-height: 0; max-width: 940px; margin: 0 auto; padding: 8px 16px 16px; }
+.undercover { position: relative; display: flex; flex-direction: column; gap: 12px; height: 100%; min-height: 0; max-width: 940px; margin: 0 auto; padding: 8px 16px 16px; }
 .status { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 40px; }
 .status strong { font-size: clamp(17px, 2.4vw, 21px); color: var(--text-h); line-height: 1.35; }
 .status span { flex: none; min-width: 44px; padding: 4px 10px; border-radius: 99px; background: var(--surface-3); color: var(--text-h); font-weight: 700; text-align: center; }
@@ -104,7 +127,7 @@ const hint = computed(() => {
 .players .votable { border-color: var(--border-strong); cursor: pointer; }
 .players .votable:hover { transform: translateY(-2px); }
 .players .picked { border-color: var(--danger); box-shadow: 0 0 0 3px color-mix(in srgb, var(--danger) 22%, transparent); }
-.players .dead { opacity: .62; background: var(--surface-2); }
+.players .dead { opacity: .62; background: var(--surface-2); filter: grayscale(.8); transition: opacity .6s .9s, filter .6s .9s, background-color .6s .9s; }
 .who { display: flex; align-items: center; gap: 9px; }
 .who b { flex: 1; min-width: 0; overflow: hidden; color: var(--text-h); font-size: 15px; text-overflow: ellipsis; white-space: nowrap; }
 .who small { margin-left: 6px; font-size: 12px; font-weight: 400; color: var(--text-faint); }
@@ -114,7 +137,16 @@ const hint = computed(() => {
 .say { font-size: 15px; line-height: 1.45; color: var(--text-h); overflow-wrap: anywhere; }
 .old { font-size: 12.5px; line-height: 1.4; color: var(--text-faint); overflow-wrap: anywhere; }
 .wait { color: var(--text-faint); font-size: 14px; }
-.tally { position: absolute; right: 12px; bottom: 10px; font-weight: 700; color: var(--danger); }
+.tally { position: absolute; right: 12px; bottom: 10px; display: flex; align-items: center; gap: 3px; font-weight: 700; color: var(--danger); }
+.tally i { width: 8px; height: 8px; border-radius: 50%; background: var(--danger); animation: ballot .34s var(--ease-spring) backwards; } .tally i:last-of-type { margin-right: 5px; }
+@keyframes ballot { from { opacity: 0; transform: translateY(-14px) scale(1.8); } }
+.verdict { position: absolute; z-index: 10; inset: 0; display: grid; place-items: center; background: color-mix(in srgb, var(--canvas) 62%, transparent); backdrop-filter: blur(5px); pointer-events: none; }
+.plate { display: grid; justify-items: center; gap: 8px; min-width: 240px; padding: 26px 34px; border: 1px solid var(--border-strong); border-radius: 24px; background: var(--surface); box-shadow: var(--shadow-3); animation: arrive .5s var(--ease-spring) both; } .plate strong { font-size: 24px; color: var(--text-h); }
+@keyframes arrive { from { opacity: 0; transform: translateY(40px) scale(.8); } }
+.turn { position: relative; display: grid; place-items: center; min-width: 108px; height: 42px; perspective: 500px; } .turn > * { grid-area: 1 / 1; display: grid; place-items: center; width: 100%; height: 100%; border-radius: 13px; font-size: 18px; font-style: normal; font-weight: 700; backface-visibility: hidden; }
+.turn i { background: var(--surface-3); color: var(--text); animation: hide-side .5s .85s ease-in both; } .turn b { background: #6366f1; color: #fff; animation: show-side .5s .85s ease-out both; } .turn .undercover { display: grid; padding: 0; margin: 0; max-width: none; min-height: 0; background: #dc2626; } .turn .blank { background: #64748b; }
+@keyframes hide-side { to { transform: rotateY(180deg); } } @keyframes show-side { from { transform: rotateY(-180deg); } }
+.verdict-enter-active, .verdict-leave-active { transition: opacity .25s; } .verdict-enter-from, .verdict-leave-to { opacity: 0; }
 .dock { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .secret { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 18px; border: 0; border-radius: 16px; background: var(--hue); color: #fff; }
 .secret small { opacity: .8; font-size: 13px; }

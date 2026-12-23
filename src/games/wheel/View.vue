@@ -88,7 +88,7 @@ function add(value: string) { const v = value.trim(); if (!v || full.value) retu
 
 <template>
   <div class="wheel">
-    <div class="disc">
+    <div class="disc" data-tour="step-1">
       <svg class="pointer" viewBox="0 0 24 34" :style="{ transform: `translateX(-50%) rotate(${flap}deg)` }" aria-hidden="true"><path d="M12 34 2 12a10.5 10.5 0 1 1 20 0Z" fill="var(--text-h)" /><circle cx="12" cy="10" r="4" fill="var(--surface)" /></svg>
       <svg class="face" viewBox="0 0 200 200" role="img" :aria-label="s.items.length ? `转盘：${s.items.map((i) => i.text).join('、')}` : '空转盘'">
         <circle cx="100" cy="100" r="99" fill="var(--text-h)" />
@@ -102,7 +102,7 @@ function add(value: string) { const v = value.trim(); if (!v || full.value) retu
 
     <section class="panel">
       <p class="verdict" aria-live="polite"><template v-if="winner"><small>就它了</small><strong>{{ winner.text }}</strong></template><template v-else-if="spinning"><small>转起来了</small><strong>…</strong></template><template v-else><small>{{ s.items.length < 2 ? '至少放两个选项才能转' : '准备好了就转' }}</small><strong>{{ s.items.length }} 个选项</strong></template></p>
-      <form v-if="seated" @submit.prevent="add(text)"><input v-model="text" class="input" maxlength="14" :disabled="full" :placeholder="full ? `你的 ${quota(s)} 个都投好了` : '餐厅、电影、想去的地方'" aria-label="新增选项" enterkeyhint="done" /><UiButton type="submit" variant="primary" :disabled="full || !text.trim()" aria-label="加入"><Plus :size="18" /></UiButton></form>
+      <form v-if="seated" data-tour="step-2" @submit.prevent="add(text)"><input v-model="text" class="input" maxlength="14" :disabled="full" :placeholder="full ? `你的 ${quota(s)} 个都投好了` : '餐厅、电影、想去的地方'" aria-label="新增选项" enterkeyhint="done" /><UiButton type="submit" variant="primary" :disabled="full || !text.trim()" aria-label="加入"><Plus :size="18" /></UiButton></form>
       <div v-if="seated && !full" class="ideas"><button v-for="t in ideas" :key="t" type="button" class="chip" data-silent @click="add(t)">{{ t }}</button></div>
       <TransitionGroup tag="ul" name="item">
         <li v-for="p in paths" :key="p.item.id" :class="{ win: winner?.id === p.item.id }"><i :style="{ background: p.color }" /><span>{{ p.item.text }}</span><small v-if="s.seats > 1">{{ session.players[p.item.seat]?.name }}</small><button v-if="seated && !spinning && (p.item.seat === session.mySeat || session.mySeat === 0)" class="icon-button" type="button" :aria-label="`拿掉 ${p.item.text}`" @click="session.dispatch({ type: 'remove', id: p.item.id })"><X :size="16" /></button></li>

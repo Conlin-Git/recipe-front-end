@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { LoaderCircle, SendHorizontal, Sparkles } from 'lucide-vue-next'
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { askSoup, generateSoup, listSoups, revealSoup, type SoupPuzzle } from '../../api/party'
 import SegmentedControl from '../../components/ui/SegmentedControl.vue'
 import UiButton from '../../components/ui/UiButton.vue'
@@ -54,8 +54,21 @@ async function giveup() {
   await send({ type: 'giveup' })
 }
 async function reveal() { try { await send({ type: 'reveal', answer: (await revealSoup(s.value.puzzle!.id)).answer }) } catch (e) { toast.error(e instanceof Error ? e.message : '汤底没有取到') } }
-// 达到人数后，由最后同意的人负责取汤底；他掉线时按钮仍可由任何人再点
-watch(agreed, (yes) => { if (yes && s.value.phase === 'ask' && s.value.giveup.at(-1) === props.session.mySeat) void reveal() })
+// 达到人数后，由最后同意的人负责取汤底；他掉线时由房主代劳，房主也不在就轮到第一个在线的玩家
+const revealer = computed(() => {
+  if (!agreed.value || s.value.phase !== 'ask') return null
+  const online = props.session.players.filter((p) => p.kind === 'human' && p.connected && !p.autopilot)
+  const last = online.find((p) => p.seat === s.value.giveup.at(-1))
+  return (last ?? online.find((p) => p.id === props.conn?.room.info?.host) ?? online[0])?.seat ?? null
+})
+let revealTimer: ReturnType<typeof setTimeout> | undefined
+watch(revealer, (seat, old) => {
+  clearTimeout(revealTimer)
+  if (seat === null || seat !== props.session.mySeat || props.session.mode === 'replay') return
+  // 接替掉线的人时稍等一下：他可能已经提交，只是结果还在路上
+  revealTimer = setTimeout(() => { if (revealer.value === props.session.mySeat) void reveal() }, old === null ? 0 : 1500)
+})
+onBeforeUnmount(() => clearTimeout(revealTimer))
 
 props.session.onEvents((events) => {
   for (const e of events) {
@@ -69,7 +82,7 @@ props.session.onEvents((events) => {
 
 <template>
   <div class="soup">
-    <section v-if="s.phase === 'pick'" class="menu">
+    <section v-if="s.phase === 'pick'" class="menu" data-tour="step-1">
       <h2>选一碗汤</h2>
       <form v-if="seated" class="cook" @submit.prevent="cook"><input v-model="theme" class="input" maxlength="20" placeholder="主题，比如 校园、旅行（可不填）" aria-label="主题" /><UiButton type="submit" variant="primary" :loading="cooking"><Sparkles v-if="!cooking" :size="16" />{{ cooking ? '正在熬' : '让 AI 现编' }}</UiButton></form>
       <ul><li v-for="p in menu" :key="p.id"><button type="button" class="press" :disabled="!seated || cooking" @click="pick(p)"><span><b>{{ p.title }}</b><small>{{ p.level }}</small></span><p>{{ p.surface }}</p></button></li></ul>
@@ -78,7 +91,7 @@ props.session.onEvents((events) => {
     <template v-else-if="s.puzzle">
       <section class="surface"><header><b>{{ s.puzzle.title }}</b><small>{{ s.puzzle.level }}</small></header><p>{{ s.puzzle.surface }}</p>
         <Transition name="open"><div v-if="s.answer" class="answer"><b>汤底</b><p>{{ s.answer }}</p></div></Transition></section>
-      <ol ref="log" class="log" aria-live="polite">
+      <ol ref="log" class="log" data-tour="step-2" aria-live="polite">
         <li v-if="!s.lines.length" class="none">还没有人提问。可以先问：故事里有几个人？</li>
         <li v-for="(l, i) in s.lines" :key="i" :class="[l.verdict, { mine: l.seat === session.mySeat }]">
           <p><small v-if="session.players.length > 1">{{ nameOf(l.seat) }}</small><i v-if="l.guess">推理</i>{{ l.question }}</p>
@@ -86,7 +99,7 @@ props.session.onEvents((events) => {
         </li>
         <li v-if="asking" class="pending"><LoaderCircle :size="16" />主持人在想</li>
       </ol>
-      <form v-if="s.phase === 'ask' && seated" class="dock" @submit.prevent="ask">
+      <form v-if="s.phase === 'ask' && seated" class="dock" data-tour="step-3" @submit.prevent="ask">
         <div class="row"><SegmentedControl v-model="mode" small label="提问方式" :options="[{ value: 'ask', label: '提问' }, { value: 'guess', label: '说出真相' }]" />
           <UiButton v-if="!agreed" size="sm" variant="ghost" @click="giveup">{{ s.giveup.includes(session.mySeat!) ? '再想想' : '看汤底' }}<template v-if="s.seats > 1"> {{ s.giveup.length }}/{{ needed(s) }}</template></UiButton>
           <UiButton v-else size="sm" @click="reveal">揭晓汤底</UiButton></div>

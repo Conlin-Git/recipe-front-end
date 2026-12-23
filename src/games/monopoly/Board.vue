@@ -3,10 +3,11 @@
 import { ArrowBigLeft, CircleParking, Droplets, Gem, Receipt, Siren, Sparkles, TrainFront, Zap } from 'lucide-vue-next'
 import { computed } from 'vue'
 import { BOARD, isLot, JAIL } from './data'
+import AssetImage from '../../components/games/AssetImage.vue'
 import type { MonopolyState } from './rules'
 import { CORNER, GROUP_COLORS, rectOf, SEAT_COLORS, TOKENS } from './ui'
 
-const props = defineProps<{ s: MonopolyState; positions: number[]; names: string[]; focus: number | null; turn: number; hop: number }>()
+const props = defineProps<{ s: MonopolyState; positions: number[]; names: string[]; focus: number | null; turn: number; hop: number; tips: string[] }>()
 const emit = defineEmits<{ inspect: [at: number] }>()
 const BAR = 27
 const cells = BOARD.map((space, at) => {
@@ -51,22 +52,24 @@ const tokens = computed(() => props.s.players.flatMap((p, seat) => {
   <div class="mb">
     <svg viewBox="0 0 1000 1000" role="group" aria-label="棋盘">
       <defs>
-        <pattern id="mp-hatch" width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="14" height="14" fill="#dcd8cd" fill-opacity=".72" /><path d="M0 0V14" stroke="#8d877a" stroke-width="5" stroke-opacity=".55" /></pattern>
-        <linearGradient id="mp-felt" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#d5e9d9" /><stop offset="1" stop-color="#bfdcc8" /></linearGradient>
+        <pattern id="mp-hatch" width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="14" height="14" fill="var(--mp-hatch-a)" fill-opacity=".72" /><path d="M0 0V14" stroke="var(--mp-hatch-b)" stroke-width="5" stroke-opacity=".55" /></pattern>
+        <linearGradient id="mp-felt" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--mp-felt-a)" /><stop offset="1" stop-color="var(--mp-felt-b)" /></linearGradient>
+        <radialGradient v-for="(c, i) in SEAT_COLORS" :id="`mp-token-${i}`" :key="i" cx=".34" cy=".26" r=".95"><stop offset="0" :stop-color="`color-mix(in srgb, ${c} 45%, #fff)`" /><stop offset=".42" :stop-color="c" /><stop offset="1" :stop-color="`color-mix(in srgb, ${c} 62%, #000)`" /></radialGradient>
       </defs>
-      <rect width="1000" height="1000" rx="20" fill="#2c3a32" />
-      <rect x="6" y="6" width="988" height="988" rx="15" fill="#f8f6ee" />
-      <rect :x="CORNER" :y="CORNER" :width="1000 - CORNER * 2" :height="1000 - CORNER * 2" fill="url(#mp-felt)" stroke="#2c3a32" stroke-width="2" />
+      <rect width="1000" height="1000" rx="20" fill="var(--mp-board-bg)" />
+      <rect x="6" y="6" width="988" height="988" rx="15" fill="var(--mp-tile-bg)" />
+      <rect :x="CORNER" :y="CORNER" :width="1000 - CORNER * 2" :height="1000 - CORNER * 2" fill="url(#mp-felt)" stroke="var(--mp-line)" stroke-width="2" />
+      <rect :x="CORNER + 10" :y="CORNER + 10" :width="980 - CORNER * 2" :height="980 - CORNER * 2" rx="12" fill="none" stroke="var(--mp-gold)" stroke-opacity=".38" stroke-width="1.5" />
       <g
-        v-for="c in cells" :key="c.at" v-memo="[s.owner[c.at], s.houses[c.at], s.mortgaged[c.at], focus === c.at]" class="cell" :class="{ lot: c.lot }"
+        v-for="c in cells" :key="c.at" v-memo="[s.owner[c.at], s.houses[c.at], s.mortgaged[c.at], focus === c.at, tips[c.at]]" class="cell" :data-at="c.at" :data-tip="tips[c.at]" :class="{ lot: c.lot }"
         :role="c.lot ? 'button' : undefined" :aria-label="c.lot ? `${c.lot.name}${s.owner[c.at] === null ? '，无主' : `，${names[s.owner[c.at]!]}`}` : undefined" @click="c.lot && emit('inspect', c.at)"
       >
-        <rect :x="c.r.x" :y="c.r.y" :width="c.r.w" :height="c.r.h" fill="transparent" stroke="#2c3a32" stroke-width="2" />
+        <rect :x="c.r.x" :y="c.r.y" :width="c.r.w" :height="c.r.h" class="tile" fill="transparent" stroke="var(--mp-line)" stroke-width="2" />
         <template v-if="c.lot">
           <rect v-if="s.owner[c.at] !== null" :x="c.r.x + 1" :y="c.r.y + 1" :width="c.r.w - 2" :height="c.r.h - 2" :fill="SEAT_COLORS[s.owner[c.at]!]" fill-opacity=".17" />
           <rect v-if="s.mortgaged[c.at]" :x="c.r.x + 1" :y="c.r.y + 1" :width="c.r.w - 2" :height="c.r.h - 2" fill="url(#mp-hatch)" />
           <rect v-if="c.lot.kind === 'lot'" :x="c.bar.x + 1" :y="c.bar.y + 1" :width="c.bar.w - 2" :height="c.bar.h - 2" :fill="c.color" />
-          <component :is="icon(c.at)" v-if="icon(c.at)" :x="c.cx - 19" :y="c.flat ? c.cy - 52 : c.cy - 38" :size="38" color="#3c414c" :stroke-width="1.9" />
+          <component :is="icon(c.at)" v-if="icon(c.at)" :x="c.cx - 19" :y="c.flat ? c.cy - 52 : c.cy - 38" :size="38" color="var(--mp-icon)" :stroke-width="1.9" />
           <text :x="c.cx" :y="c.lot.kind === 'lot' ? (c.flat ? c.cy + 2 : c.cy + 1) : c.flat ? c.cy + 14 : c.cy + 22" class="name" :class="{ long: c.lot.name.length > 2, wide: c.lot.name.length > 3 && c.flat }">{{ c.lot.name }}</text>
           <text v-if="c.lot.kind === 'lot' || c.flat" :x="c.cx" :y="c.flat ? c.cy + (c.lot.kind === 'lot' ? 32 : 38) : c.cy + 29" class="price">{{ c.lot.price }}</text>
           <rect v-if="s.owner[c.at] !== null" :x="c.edge.x" :y="c.edge.y" :width="c.edge.w" :height="c.edge.h" rx="4" :fill="SEAT_COLORS[s.owner[c.at]!]" />
@@ -78,27 +81,35 @@ const tokens = computed(() => props.s.players.flatMap((p, seat) => {
         </template>
         <template v-else-if="c.space.kind === 'chance' || c.space.kind === 'fate' || c.space.kind === 'tax'">
           <text v-if="c.space.kind === 'chance'" :x="c.cx" :y="c.flat ? c.cy - 6 : c.cy + 2" class="mark">?</text>
-          <component :is="icon(c.at)" v-else :x="c.cx - 21" :y="c.flat ? c.cy - 48 : c.cy - 36" :size="42" :color="c.space.kind === 'fate' ? '#2b6fb3' : '#7a5b2a'" :stroke-width="1.8" />
+          <component :is="icon(c.at)" v-else :x="c.cx - 21" :y="c.flat ? c.cy - 48 : c.cy - 36" :size="42" :color="c.space.kind === 'fate' ? 'var(--mp-blue)' : 'var(--mp-tan)'" :stroke-width="1.8" />
           <text :x="c.cx" :y="c.flat ? c.cy + 28 : c.cy + 30" class="name" :class="{ long: c.space.name.length > 2 }">{{ c.space.name }}</text>
           <text v-if="c.space.amount && c.flat" :x="c.cx" :y="c.cy + 50" class="price">付 {{ c.space.amount }}</text>
         </template>
-        <template v-else-if="c.space.kind === 'go'"><ArrowBigLeft :x="c.r.x + 34" :y="c.r.y + 8" :size="62" color="#c9251f" fill="#c9251f" /><text :x="c.r.x + 65" :y="c.r.y + 98" class="name">起点</text><text :x="c.r.x + 65" :y="c.r.y + 121" class="price">领 200</text></template>
+        <template v-else-if="c.space.kind === 'go'"><AssetImage svg src="monopoly/corners/go" :x="c.r.x + 30" :y="c.r.y + 4" width="70" height="70"><template #fallback><ArrowBigLeft :x="c.r.x + 34" :y="c.r.y + 8" :size="62" color="var(--mp-red)" fill="var(--mp-red)" /></template></AssetImage><text :x="c.r.x + 65" :y="c.r.y + 98" class="name">起点</text><text :x="c.r.x + 65" :y="c.r.y + 121" class="price">领 200</text></template>
         <template v-else-if="c.space.kind === 'jail'">
-          <rect :x="c.r.x + 36" :y="c.r.y + 2" width="92" height="90" fill="#ee9a4d" stroke="#2c3a32" stroke-width="2" /><path v-for="i in 5" :key="i" :d="`M${c.r.x + 36 + i * 15.3} ${c.r.y + 3}v88`" stroke="#4b3017" stroke-width="3.5" stroke-opacity=".5" />
+          <rect :x="c.r.x + 36" :y="c.r.y + 2" width="92" height="90" fill="var(--mp-cell)" stroke="var(--mp-line)" stroke-width="2" /><AssetImage svg src="monopoly/corners/jail" :x="c.r.x + 37" :y="c.r.y + 3" width="90" height="88"><template #fallback><path v-for="i in 5" :key="i" :d="`M${c.r.x + 36 + i * 15.3} ${c.r.y + 3}v88`" stroke="var(--mp-bars)" stroke-width="3.5" stroke-opacity=".5" /></template></AssetImage>
           <text :x="c.r.x + 82" :y="c.r.y + 85" class="tiny">监狱</text><text :x="c.r.x + 18" :y="c.r.y + 40" class="tiny">探</text><text :x="c.r.x + 18" :y="c.r.y + 64" class="tiny">监</text>
         </template>
-        <template v-else-if="c.space.kind === 'parking'"><CircleParking :x="c.r.x + 34" :y="c.r.y + 14" :size="62" color="#2b6fb3" :stroke-width="1.8" /><text :x="c.r.x + 65" :y="c.r.y + 106" class="name long">免费停车</text></template>
-        <template v-else><Siren :x="c.r.x + 34" :y="c.r.y + 14" :size="62" color="#c9251f" :stroke-width="1.8" /><text :x="c.r.x + 65" :y="c.r.y + 106" class="name long">进监狱</text></template>
+        <template v-else-if="c.space.kind === 'parking'"><AssetImage svg src="monopoly/corners/parking" :x="c.r.x + 28" :y="c.r.y + 8" width="74" height="74"><template #fallback><CircleParking :x="c.r.x + 34" :y="c.r.y + 14" :size="62" color="var(--mp-blue)" :stroke-width="1.8" /></template></AssetImage><text :x="c.r.x + 65" :y="c.r.y + 106" class="name long">免费停车</text></template>
+        <template v-else><AssetImage svg src="monopoly/corners/gotojail" :x="c.r.x + 28" :y="c.r.y + 8" width="74" height="74"><template #fallback><Siren :x="c.r.x + 34" :y="c.r.y + 14" :size="62" color="var(--mp-red)" :stroke-width="1.8" /></template></AssetImage><text :x="c.r.x + 65" :y="c.r.y + 106" class="name long">进监狱</text></template>
         <rect v-if="focus === c.at" class="focus" :x="c.r.x + 2" :y="c.r.y + 2" :width="c.r.w - 4" :height="c.r.h - 4" rx="6" />
       </g>
       <g v-for="t in tokens" :key="t.seat" class="token" :class="{ now: t.seat === turn }" :data-token="t.seat" :style="{ transform: `translate(${t.x}px, ${t.y}px)` }">
         <g :key="t.seat === turn ? hop : 0" :class="{ hop: t.seat === turn && hop }">
-          <ellipse cx="0" cy="19" rx="17" ry="5" fill="#000" opacity=".25" /><circle r="20" :fill="SEAT_COLORS[t.seat]" stroke="#fff" stroke-width="3.5" />
+          <ellipse cx="0" cy="20" rx="18" ry="5.5" fill="#000" opacity=".32" /><circle v-if="t.seat === turn && hop" class="ripple" cy="18" r="20" fill="none" :stroke="SEAT_COLORS[t.seat]" stroke-width="3" />
+          <circle cy="2.5" r="20.500" :fill="`color-mix(in srgb, ${SEAT_COLORS[t.seat]} 50%, #000)`" /><circle class="face" r="20" :fill="`url(#mp-token-${t.seat})`" stroke="#fff" stroke-width="3" /><path d="M-13-8A16 16 0 0 1 5-15" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".65" />
           <component :is="TOKENS[t.seat]" x="-12.5" y="-12.5" :size="25" color="#fff" :stroke-width="2.3" />
         </g>
       </g>
     </svg>
-    <div class="middle"><slot /></div>
+    <div class="middle">
+      <div class="emblem" aria-hidden="true"><AssetImage src="monopoly/center-emblem"><template #fallback>
+        <svg viewBox="0 0 400 400"><g fill="none" stroke="currentColor"><circle cx="200" cy="200" r="178" stroke-width="3" /><circle cx="200" cy="200" r="168" stroke-width="1" stroke-dasharray="2 7" /><path d="M46 246H354" stroke-width="2" /></g>
+          <path fill="currentColor" d="M70 246V206h20v-28h22v20h14v-58h10l6-16 6 16h10v72h12v-38h26v-46l14-24 14 24v46h22v30h14v-60h24v44h16v-22h18v50h16v30ZM62 262h276l-10 14H72ZM92 286h216l-12 14H104ZM130 310h140l-20 14H150Z" /></svg>
+      </template></AssetImage></div>
+      <div v-for="(n, d) in s.left" :key="d" class="deck" :class="`k${d}`" aria-hidden="true"><i /><i /><b>{{ d ? '命运' : '机会' }}<small class="num">{{ n }}</small></b></div>
+      <slot />
+    </div>
   </div>
 </template>
 
@@ -107,20 +118,29 @@ const tokens = computed(() => props.s.players.flatMap((p, seat) => {
 svg { max-width: none; }
 .mb > svg { width: 1000px; height: 1000px; border-radius: 20px; overflow: hidden; }
 .middle { position: absolute; inset: 132px; }
-text { text-anchor: middle; fill: #23262b; font-weight: 600; pointer-events: none; }
+.middle > :slotted(*) { position: relative; }
+.emblem { position: absolute; inset: 12%; color: var(--mp-emblem); opacity: .11; pointer-events: none; } .emblem :deep(img), .emblem svg { width: 100%; height: 100%; object-fit: contain; } .emblem:has(img) { opacity: .5; }
+/* 两叠牌放在台面对角，只作展示 */
+.deck { position: absolute; width: 124px; height: 84px; pointer-events: none; } .deck.k0 { left: 26px; top: 26px; rotate: -8deg; } .deck.k1 { right: 26px; bottom: 26px; rotate: -8deg; }
+.deck > * { position: absolute; inset: 0; border: 2px solid #ffe3a3b0; border-radius: 11px; background: linear-gradient(145deg, #f0a04a, #cf5f1a); box-shadow: 0 3px 6px #0004; } .deck.k1 > * { background: linear-gradient(145deg, #5a8ae0, #2a4fa6); }
+.deck i:first-child { transform: translate(6px, 6px); } .deck i:nth-child(2) { transform: translate(3px, 3px); }
+.deck b { display: grid; place-content: center; justify-items: center; color: #fff3d6; font-size: 27px; line-height: 1.25; } .deck small { font-size: 17px; font-weight: 500; opacity: .85; }
+text { text-anchor: middle; fill: var(--mp-ink); font-weight: 600; pointer-events: none; }
 .name { font-size: 29px; font-weight: 700; }
 .name.long { font-size: 20px; }
 .name.wide { font-size: 18.5px; }
-.price { font-size: 21px; fill: #55595f; }
-.mark { font-size: 56px; font-weight: 800; fill: #d9671d; }
+.price { font-size: 21px; fill: var(--mp-ink-2); }
+.mark { font-size: 56px; font-weight: 800; fill: var(--mp-orange); }
 .tiny { font-size: 20px; font-weight: 700; }
 .pawned { font-size: 21px; fill: #fff; }
 .cell.lot { cursor: pointer; }
-.cell.lot:hover > rect:first-child { fill: #0000000d; }
+.cell.lot:hover > .tile { fill: var(--mp-hover); }
 .focus { fill: none; stroke: #ff6a2b; stroke-width: 6; animation: pulse .7s ease-in-out infinite alternate; }
 @keyframes pulse { from { stroke-opacity: .45; } }
 .token { transition: transform .13s ease-out; pointer-events: none; }
-.token.now circle { stroke: #ffe08a; }
+.token.now .face { stroke: #ffe08a; }
+.ripple { transform-origin: 0 18px; animation: ripple .5s ease-out both; }
+@keyframes ripple { from { transform: scale(.5, .16); opacity: .9; } to { transform: scale(1.9, .6); opacity: 0; } }
 .hop { animation: hop .13s ease-out; }
 @keyframes hop { 50% { transform: translateY(-13px) scale(1.12); } }
 .house { animation: drop .34s var(--ease-spring) both; }

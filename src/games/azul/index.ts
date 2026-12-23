@@ -1,11 +1,18 @@
 import type { GameModule } from '../core/registry'
 import { engine } from './engine'
+import { explain, summarize } from './explain'
+import { guide } from './guide'
 
 export default {
   engine,
   view: () => import('./View.vue'),
   hotseat: true,
   outro: 3200,
+  explain,
+  summarize,
+  hint: true,
+  undo: true,
+  guide,
   rules: [
     { title: '目标', items: ['轮流拿砖、填满样式行，把砖铺上墙得分。有人铺满一整横行后，打完这一轮就结束，分高者胜。'] },
     { title: '拿砖', items: ['从一个工厂拿走一种颜色的全部砖，剩下的推到中央；或者从中央拿走一种颜色的全部砖。', '每轮第一个从中央拿砖的人同时拿到起始标记：占地板线一格，下一轮先手。'] },

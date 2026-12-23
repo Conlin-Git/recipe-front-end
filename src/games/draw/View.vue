@@ -116,14 +116,14 @@ const status = computed(() => {
 
 <template>
   <div class="draw">
-    <div class="head">
+    <div class="head" data-tour="step-1">
       <div class="word" :class="{ open: !!s.word }"><template v-if="s.phase === 'choose' || s.phase === 'over'"><b>{{ status }}</b></template><template v-else><span v-for="(c, i) in mask" :key="i" class="cell">{{ c }}</span></template></div>
       <p v-if="s.phase === 'draw' || s.phase === 'reveal'">{{ status }}<template v-if="s.category && !s.word">，类别是{{ s.category }}</template></p>
       <span v-if="s.phase !== 'over'" class="clock num" :class="{ hurry: seconds <= 10 && s.phase === 'draw' }" :style="{ '--p': progress }"><i>{{ seconds }}</i></span>
     </div>
 
     <div class="main">
-      <div ref="paper" class="paper" :class="{ live: canDraw }">
+      <div ref="paper" class="paper" data-tour="step-2" :class="{ live: canDraw }">
         <canvas ref="canvas" @pointerdown="down" @pointermove="move" @pointerup="up" @pointercancel="up" />
         <DanmakuLayer ref="bullets" />
         <div v-if="s.phase === 'choose'" class="cover">
@@ -143,7 +143,7 @@ const status = computed(() => {
       </ul>
     </div>
 
-    <div v-if="canDraw" class="tools">
+    <div v-if="canDraw" class="tools" data-tour="step-3">
       <div class="colors" role="radiogroup" aria-label="颜色"><button v-for="c in COLORS" :key="c" type="button" role="radio" data-silent :aria-checked="!erasing && c === color" :aria-label="c" :style="{ background: c }" @click="color = c; erasing = false; play('tick')" /></div>
       <div class="ops">
         <button v-for="n in SIZES" :key="n" class="icon-button size" type="button" data-silent :aria-pressed="n === size" :aria-label="`粗细 ${n}`" @click="size = n; play('tick')"><i :style="{ width: `${6 + n / 3}px`, height: `${6 + n / 3}px`, background: erasing ? 'var(--border-strong)' : color }" /></button>
@@ -153,7 +153,7 @@ const status = computed(() => {
         <UiButton size="sm" @click="session.dispatch({ type: 'giveup' })"><SkipForward :size="15" />跳过</UiButton>
       </div>
     </div>
-    <form v-else-if="canGuess" class="guess" @submit.prevent="guess">
+    <form v-else-if="canGuess" class="guess" data-tour="step-3" @submit.prevent="guess">
       <input v-model="text" class="input" maxlength="20" autocomplete="off" enterkeyhint="send" :placeholder="`${s.length} 个字`" aria-label="猜词" />
       <UiButton type="submit" variant="primary" :disabled="!text.trim() || session.busy"><SendHorizontal :size="17" />猜</UiButton>
     </form>
@@ -161,7 +161,9 @@ const status = computed(() => {
 </template>
 
 <style scoped>
-.draw { display: flex; flex-direction: column; gap: 10px; height: 100%; min-height: 0; padding: 6px 16px 14px; container-type: size; }
+/* 画布永远是白纸，明暗主题只换相框和外围 */
+[data-theme='dark'] .draw { --frame: #232d45; }
+.draw { --frame: #ffffff; display: flex; flex-direction: column; gap: 10px; height: 100%; min-height: 0; padding: 6px 16px 14px; container-type: size; }
 .head { flex: none; display: flex; align-items: center; gap: 14px; min-height: 44px; }
 .word { display: flex; gap: 6px; }
 .word b { font-size: 18px; color: var(--text-h); }
@@ -172,25 +174,26 @@ const status = computed(() => {
 .hurry { background: conic-gradient(var(--danger) calc(var(--p) * 1turn), var(--surface-3) 0); color: var(--danger); animation: beat 1s infinite; }
 @keyframes beat { 10% { transform: scale(1.12); } 30% { transform: none; } }
 .main { flex: 1; min-height: 0; display: flex; gap: 14px; justify-content: center; }
-.paper { position: relative; flex: none; align-self: start; width: min(100cqw - 32px - 214px, (100cqh - 190px) * 4 / 3); aspect-ratio: 4 / 3; overflow: hidden; border-radius: 18px; background: #fff; box-shadow: var(--shadow-2); }
+.paper { position: relative; flex: none; align-self: start; width: min(100cqw - 32px - 214px, (100cqh - 190px) * 4 / 3); aspect-ratio: 4 / 3; overflow: hidden; border-radius: 18px; background: #fff; box-shadow: 0 0 0 5px var(--frame), 0 0 0 6px var(--border-strong), var(--shadow-2); }
 canvas { width: 100%; height: 100%; touch-action: none; }
 .live canvas { cursor: crosshair; }
-.cover { position: absolute; z-index: 4; inset: 0; display: grid; place-content: center; gap: 12px; background: #fffffff0; color: #64748b; font-size: 17px; }
+.cover { position: absolute; z-index: 4; inset: 0; display: grid; place-content: center; gap: 12px; background: var(--surface-2); color: var(--text); font-size: 17px; }
 .choices { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; padding: 12px; }
-.choices button { display: grid; gap: 2px; min-width: 120px; padding: 16px 18px; border: 2px solid var(--hue); border-radius: 16px; background: #fff; }
-.choices b { font-size: 21px; color: #0f172a; }
-.choices small { font-size: 13px; color: #64748b; }
+.choices button { display: grid; gap: 2px; min-width: 120px; padding: 16px 18px; border: 2px solid var(--hue); border-radius: 16px; background: var(--surface); }
+.choices b { font-size: 21px; color: var(--text-h); }
+.choices small { font-size: 13px; color: var(--text); }
 .answer { position: absolute; z-index: 5; left: 50%; bottom: 14px; width: max-content; max-width: calc(100% - 24px); padding: 10px 24px 12px; border-radius: 18px; background: #0f172ae8; color: #fff; text-align: center; transform: translateX(-50%); }
 .answer strong { display: block; font-size: 26px; line-height: 1.3; }
 .answer small { color: #ffffffa8; font-size: 12.5px; }
 .answer ul { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 14px; margin: 4px 0 0; padding: 0; list-style: none; font-size: 13.5px; }
 .answer li b { color: #7ddba9; }
 .pop-enter-active { transition: transform .34s var(--ease-spring), opacity .2s; } .pop-enter-from { opacity: 0; transform: translateX(-50%) scale(.8); }
-.gallery { position: absolute; z-index: 5; inset: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); align-content: start; gap: 12px; padding: 14px; overflow: auto; background: #f8fafc; }
-.gallery p { color: #64748b; }
-figure { margin: 0; overflow: hidden; border-radius: 12px; background: #fff; box-shadow: var(--shadow-1); }
-figcaption { display: flex; align-items: center; justify-content: space-between; padding: 4px 4px 4px 12px; font-size: 12.5px; color: #64748b; }
-figcaption b { display: block; font-size: 15px; color: #0f172a; }
+.gallery { position: absolute; z-index: 5; inset: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); align-content: start; gap: 12px; padding: 14px; overflow: auto; background: var(--surface-2); }
+.gallery p { color: var(--text); }
+figure { margin: 0; overflow: hidden; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); box-shadow: var(--shadow-1); }
+figcaption { display: flex; align-items: center; justify-content: space-between; padding: 4px 4px 4px 12px; font-size: 12.5px; color: var(--text); }
+figcaption b { display: block; font-size: 15px; color: var(--text-h); }
+figure img { background: #fff; }
 .feed { flex: 0 1 200px; min-width: 0; margin: 0; padding: 12px 14px; overflow: auto; border: 1px solid var(--border); border-radius: 18px; background: var(--surface); list-style: none; font-size: 14px; }
 .feed li { display: flex; flex-wrap: wrap; gap: 0 7px; padding: 3px 0; overflow-wrap: anywhere; }
 .feed b { font-weight: 500; color: var(--text-faint); }

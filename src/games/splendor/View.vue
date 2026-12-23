@@ -10,6 +10,7 @@ import DevCard from './DevCard.vue'
 import { engine } from './engine'
 import GemChip from './GemChip.vue'
 import GemIcon from './GemIcon.vue'
+import NobleArt from './NobleArt.vue'
 import { bonusOf, HAND_LIMIT, pointsOf, quote, RESERVE_LIMIT, type SplendorAction, type SplendorState, sum } from './model'
 
 const props = defineProps<{ session: GameSession<SplendorState, SplendorAction> }>()
@@ -139,6 +140,11 @@ props.session.onEvents((events) => {
     if (e.seat === props.session.mySeat) vibrate(10)
   }
 })
+/** 贵族的来访条件，以及我还差几张 */
+function nobleTip(id: string) {
+  const need = costs(nobleOf(id).cost), lack = need.flatMap((x) => (my.value.bonus[x.c]! < x.n ? [`${x.n - my.value.bonus[x.c]!} 张${GEM_NAMES[x.c]}卡`] : []))
+  return `贵族 · ${NOBLE_POINTS} 分|需要 ${need.map((x) => `${x.n} 张${GEM_NAMES[x.c]}卡`).join('、')}，看的是买下的卡，不是宝石。${lack.length ? `还差 ${lack.join('、')}` : '条件已经满足'}`
+}
 const costs = (cost: number[]) => cost.flatMap((n, c) => (n ? [{ n, c }] : []))
 const onHover = (e: PointerEvent, id: string | null) => { if (e.pointerType === 'mouse') hover.value = id }
 </script>
@@ -159,14 +165,14 @@ const onHover = (e: PointerEvent, id: string | null) => { if (e.pointerType === 
         </article>
       </section>
 
-      <section class="nobles" aria-label="贵族">
-        <button v-for="id in s.nobles" :key="id" type="button" class="noble" :class="{ call: canAct && s.phase === 'noble' && s.choice.includes(id) }" :disabled="!(canAct && s.phase === 'noble' && s.choice.includes(id))" :aria-label="`贵族，${NOBLE_POINTS} 分，需要 ${costs(nobleOf(id).cost).map((x) => `${x.n} 张${GEM_NAMES[x.c]}`).join('、')}`" @click="tapNoble(id)">
-          <span class="crown"><Crown :size="15" /><b class="num">{{ NOBLE_POINTS }}</b></span>
+      <section class="nobles" data-tour="step-3" aria-label="贵族">
+        <button v-for="id in s.nobles" :key="id" type="button" class="noble" :class="{ call: canAct && s.phase === 'noble' && s.choice.includes(id) }" :data-noble="id" :data-tip="nobleTip(id)" data-tip-tap :aria-disabled="!(canAct && s.phase === 'noble' && s.choice.includes(id))" :aria-label="`贵族，${NOBLE_POINTS} 分，需要 ${costs(nobleOf(id).cost).map((x) => `${x.n} 张${GEM_NAMES[x.c]}`).join('、')}`" @click="tapNoble(id)">
+          <span class="face"><NobleArt :id="id" /><b class="num">{{ NOBLE_POINTS }}</b></span>
           <span class="needs"><i v-for="x in costs(nobleOf(id).cost)" :key="x.c" class="bonus num" :class="[`c${x.c}`, { met: my.bonus[x.c]! >= x.n }]">{{ x.n }}</i></span>
         </button>
       </section>
 
-      <section class="market" aria-label="发展卡">
+      <section class="market" data-tour="step-2" aria-label="发展卡">
         <div v-for="level in ROWS" :key="level" class="row">
           <button type="button" class="deck back" :class="[`l${level + 1}`, { focus: focus && 'level' in focus && focus.level === level, out: !s.left[level] }]" :data-deck="level" :disabled="!s.left[level]" :aria-label="`${level + 1} 级牌堆，剩 ${s.left[level]} 张`" @click="tapDeck(level)"><b>{{ 'I'.repeat(level + 1) }}</b><small class="num">{{ s.left[level] }}</small></button>
           <template v-for="(id, i) in s.table[level]" :key="id ?? `e${i}`">
@@ -176,7 +182,7 @@ const onHover = (e: PointerEvent, id: string | null) => { if (e.pointerType === 
         </div>
       </section>
 
-      <section class="bank" aria-label="银行">
+      <section class="bank" data-tour="step-1" aria-label="银行">
         <button v-for="(n, c) in s.bank" :key="c" type="button" class="pile" :class="{ out: !n, picked: picks.includes(c), gold: c === GOLD, open: canAct && s.phase === 'main' && c < GOLD && n > 0 }" :disabled="c === GOLD" :aria-label="`${GEM_NAMES[c]}，剩 ${n} 个`" @click="tapGem(c)">
           <span class="disc" :data-bank="c"><GemChip :color="c" :stack="n" /></span>
           <b class="num">{{ n }}</b><em v-if="picks.includes(c)" class="num">+{{ picks.filter((x) => x === c).length }}</em>
@@ -220,7 +226,7 @@ const onHover = (e: PointerEvent, id: string | null) => { if (e.pointerType === 
     </div>
 
     <div v-if="visit" :key="visit.key" class="visit" aria-live="polite">
-      <div class="guest"><Crown :size="34" /><p><b>贵族来访</b><span>{{ nameOf(visit.seat) }} 得 {{ NOBLE_POINTS }} 分</span></p><span class="needs"><i v-for="x in costs(nobleOf(visit.id).cost)" :key="x.c" class="bonus num" :class="`c${x.c}`">{{ x.n }}</i></span></div>
+      <div class="guest"><span class="face"><NobleArt :id="visit.id" /></span><p><b>贵族来访</b><span>{{ nameOf(visit.seat) }} 得 {{ NOBLE_POINTS }} 分</span></p><span class="needs"><i v-for="x in costs(nobleOf(visit.id).cost)" :key="x.c" class="bonus num" :class="`c${x.c}`">{{ x.n }}</i></span></div>
     </div>
   </div>
 </template>
@@ -252,13 +258,14 @@ i { font-style: normal; }
 .holds { display: none; }
 
 .nobles { flex: none; display: flex; justify-content: center; gap: 5px; }
-.noble { flex: 1; display: flex; align-items: center; justify-content: space-between; gap: 3px; max-width: 128px; min-width: 0; height: 42px; padding: 3px 6px; border: 1px solid #7a5a9c; border-radius: 9px; background: linear-gradient(150deg, #6b4a8e, #382349); color: #f6e3b0; box-shadow: inset 0 1px 0 #fff3; }
-.crown { display: grid; justify-items: center; }
-.crown b { font-size: 15px; line-height: 1; }
+.noble { cursor: default; flex: 1; display: flex; align-items: center; justify-content: space-between; gap: 3px; max-width: 128px; min-width: 0; height: 42px; padding: 3px 6px; border: 1px solid #7a5a9c; border-radius: 9px; background: linear-gradient(150deg, #6b4a8e, #382349); color: #f6e3b0; box-shadow: inset 0 1px 0 #fff3; }
+.face { position: relative; flex: none; align-self: stretch; width: 38px; margin: -3px 0 -3px -6px; overflow: hidden; border-radius: 8px 0 0 8px; }
+.face :deep(svg), .face :deep(img) { width: 100%; height: 100%; object-fit: cover; }
+.face b { position: absolute; left: 3px; bottom: 2px; min-width: 15px; padding: 0 3px; border-radius: 5px; background: #1d1129d9; color: #ffe3a3; font-size: 12.5px; line-height: 16px; text-align: center; }
 .needs { display: flex; gap: 2px; }
 .needs .bonus { width: 15px; height: 23px; border-radius: 3px; }
 .needs .met { box-shadow: 0 0 0 1.5px #45d991; }
-@container (max-width: 480px) { .noble { padding: 3px 5px; } .crown svg { display: none; } .needs .bonus { width: 13px; } }
+@container (max-width: 480px) { .noble { gap: 1px; padding: 3px 3px; } .face { width: 24px; margin-left: -3px; } .needs { gap: 1px; } .needs .bonus { width: 11px; font-size: 11px; } }
 .noble.call { cursor: pointer; border-color: #ffd977; animation: beckon .8s ease-in-out infinite alternate; }
 @keyframes beckon { to { transform: translateY(-3px); box-shadow: 0 0 0 3px #ffd97799, 0 6px 16px #0005; } }
 
@@ -324,6 +331,7 @@ button.keep { cursor: pointer; }
 /* 贵族来访：从右侧滑入再离开，不挡操作 */
 .visit { position: absolute; inset: 0; z-index: 30; display: grid; place-items: center; pointer-events: none; overflow: hidden; }
 .guest { display: flex; align-items: center; gap: 14px; padding: 14px 20px; border: 1.5px solid #e4c274; border-radius: 18px; background: linear-gradient(150deg, #76529b, #34203f); color: #fbe8b6; box-shadow: 0 18px 50px #0009; animation: arrive 1.65s var(--ease-out) both; }
+.guest .face { align-self: center; width: 64px; height: 64px; margin: 0; border: 2px solid #e4c274; border-radius: 14px; }
 .guest p { display: grid; font-size: 13px; line-height: 1.35; color: #f1e3f7; }
 .guest p b { font-size: 18px; color: #fff; }
 @keyframes arrive { 0% { transform: translateX(70cqw) rotate(6deg); opacity: 0; } 26%, 74% { transform: none; opacity: 1; } 100% { transform: translateY(26cqh) scale(.5); opacity: 0; } }
@@ -350,7 +358,7 @@ button.keep { cursor: pointer; }
   .coin span { display: block; width: 13px; height: 13px; margin-right: 3px; }
   .nobles { grid-area: nobles; gap: 9px; }
   .noble { height: 54px; padding: 4px 11px; border-radius: 12px; }
-  .crown b { font-size: 18px; }
+  .face { width: 52px; margin: -4px 0 -4px -11px; border-radius: 11px 0 0 11px; } .face b { font-size: 14px; line-height: 18px; }
   .needs { gap: 3px; }
   .needs .bonus { width: 20px; height: 29px; }
   .market { grid-area: market; }
@@ -373,6 +381,21 @@ button.keep { cursor: pointer; }
   .own b { margin-left: -13px; }
   .keep { width: 60px; height: 80px; }
 }
+/* 中等宽度：底栏放不下整套大尺寸，筹码随宽度收窄，保留牌和声望始终留在框内 */
+@container (min-width: 820px) and (max-width: 1079.98px) and (min-height: 480px) {
+  .mine { --own: clamp(46px, calc((100cqw - 590px) / 6), 72px); grid-template-columns: minmax(0, 1fr) auto; gap: 14px; }
+  .tray { gap: 12px; }
+  .purse { grid-template-columns: repeat(5, var(--own)) calc(var(--own) + 14px); gap: 4px; }
+  .acts { gap: 4px; }
+  .acts :deep(.ui-button) { padding: 0 9px; }
+  .own { gap: 2px; padding: 0; }
+  .own .disc { width: 25px; }
+  .own .bonus { width: 17px; height: 25px; font-size: 13px; }
+  .own .sum { font-size: 11px; letter-spacing: -.3px; }
+  .own b { margin-left: -9px; }
+  .keep { width: 47px; height: 64px; }
+  .total { padding-right: 0; }
+}
 /* 宽屏且够高时，对手的保留牌直接摊开 */
 @container (min-width: 960px) and (min-height: 660px) {
   .holds { display: flex; gap: 5px; margin-top: 7px; }
@@ -384,7 +407,7 @@ button.keep { cursor: pointer; }
 @container (min-width: 540px) and (max-height: 479.98px) {
   .grid { --gap: 4px; --ch: calc((100cqh - 18px) / 3); --cw: min(calc(var(--ch) * .8), calc((54cqw - 60px) / 4)); display: grid; grid-template: 'market rivals' auto 'market nobles' auto 'market bank' 1fr 'market mine' auto / auto minmax(0, 1fr); gap: 4px 10px; padding: 2px 10px 6px; }
   .rivals { grid-area: rivals; } .nobles { grid-area: nobles; } .market { grid-area: market; } .bank { grid-area: bank; align-items: center; } .mine { grid-area: mine; }
-  .noble { height: 32px; } .crown { display: flex; align-items: center; } .needs .bonus { height: 19px; }
+  .noble { height: 32px; } .needs .bonus { height: 19px; }
   .pile { height: 46px; padding-top: 3px; } .pile .disc { width: 34px; }
   .mine { padding: 3px 7px 5px; border-radius: 13px; }
   .tray { grid-template: 'purse stash total' auto / minmax(0, 1fr) auto auto; gap: 6px; margin-top: 2px; }

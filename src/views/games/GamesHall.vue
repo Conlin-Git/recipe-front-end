@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { Hash, RefreshCw } from 'lucide-vue-next'
+import { ChevronRight, Hash, RefreshCw } from 'lucide-vue-next'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { getStats, listRooms, type RoomPreview } from '../../api/rooms'
+import AssetImage from '../../components/games/AssetImage.vue'
 import FamicomSpotlight from '../../components/games/FamicomSpotlight.vue'
 import GameArt from '../../components/games/GameArt.vue'
 import PlayableTile from '../../components/games/PlayableTile.vue'
@@ -43,14 +44,14 @@ function join() {
     <FamicomSpotlight />
     <section v-if="rooms.length" class="rooms" aria-label="正在进行的房间">
       <div class="rooms-head"><h2>正在进行</h2><button class="icon-button" type="button" aria-label="刷新房间列表" @click="refresh"><RefreshCw :size="16" /></button></div>
-      <ul><li v-for="r in rooms" :key="r.code"><button type="button" class="card room press" @click="router.push(`/games/${r.kind}?room=${r.code}`)"><span><b>{{ gameById(r.kind)?.name ?? r.title }}</b><small>{{ r.host }} 的房间 · <span class="num">{{ r.code }}</span></small></span><em :class="r.status">{{ r.status === 'waiting' ? `${r.seated}/${r.capacity} 等人` : r.status === 'playing' ? '对局中，可观战' : '刚结束' }}</em><ArrowRight :size="16" /></button></li></ul>
+      <ul><li v-for="r in rooms" :key="r.code"><button type="button" class="card room press" @click="router.push(`/games/${r.kind}?room=${r.code}`)"><span><b>{{ gameById(r.kind)?.name ?? r.title }}</b><small>{{ r.host }} 的房间 · <span class="num">{{ r.code }}</span></small></span><em :class="r.status">{{ r.status === 'waiting' ? `${r.seated}/${r.capacity} 等人` : r.status === 'playing' ? '对局中，可观战' : '刚结束' }}</em><ChevronRight :size="16" /></button></li></ul>
     </section>
     <div class="bar"><SegmentedControl v-model="category" label="游戏分类" :options="CATEGORIES" class="cats" />
       <form class="join" @submit.prevent="join"><Hash :size="16" /><input v-model="code" maxlength="6" placeholder="输入房间码" aria-label="房间码" autocapitalize="characters" spellcheck="false" /><UiButton type="submit" size="sm" variant="primary" :disabled="code.trim().length !== 6">加入</UiButton></form></div>
     <div v-if="playable.length" class="grid two"><PlayableTile v-for="g in playable" :key="g.id" :game="g" :best="best" /></div>
     <div class="grid">
       <BentoCard v-for="g in others" :key="g.id" :to="`/games/${g.id}`" class="game" :style="{ '--hue': g.hue }">
-        <div class="preview"><GameArt :kind="g.id" /></div>
+        <div class="preview"><AssetImage :src="`covers/${g.id}`" class="cover"><template #fallback><GameArt :kind="g.id" /></template></AssetImage></div>
         <div class="title"><h3>{{ g.name }}</h3><span class="tag pill" :class="g.id === 'nes' ? 'rose' : TONES[g.category]">{{ labelOf(g.category) }}</span></div>
         <p>{{ g.tagline }}</p>
         <small>{{ playersText(g.players) }}<template v-if="g.minutes !== '∞'"> · 约 {{ g.minutes }} 分钟</template></small>
@@ -77,7 +78,8 @@ h2 { font-size: 15px; }
 .join input::placeholder { font: 400 13.5px var(--sans); letter-spacing: 0; color: var(--text-faint); text-transform: none; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 20px; } .two { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-bottom: 20px; }
 .game { display: flex; flex-direction: column; padding: 16px 18px 20px; }
-.preview { display: grid; place-items: center; height: 116px; margin-bottom: 18px; border: 1px solid var(--border); border-radius: 12px; background: radial-gradient(70% 90% at 50% 110%, color-mix(in srgb, var(--hue) 20%, transparent), transparent), var(--surface-2); }
+.preview { position: relative; display: grid; place-items: center; height: 116px; margin-bottom: 18px; overflow: hidden; border: 1px solid var(--border); border-radius: 12px; background: radial-gradient(70% 90% at 50% 110%, color-mix(in srgb, var(--hue) 20%, transparent), transparent), var(--surface-2); }
+.cover { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .title { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 h3 { font-size: 16px; } .title .tag { font-size: 11.5px; }
 .game p { flex: 1; margin-top: 7px; font-size: 13.5px; line-height: 1.65; }

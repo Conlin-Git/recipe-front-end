@@ -8,13 +8,14 @@ import { GROUP_NAMES, lotAt } from './data'
 import { alive, MAX_OFFERS, ownedBy, tradable, tradeProblem, type Bundle, type MonopolyState } from './rules'
 import { emptyBundle, GROUP_COLORS, money, SEAT_COLORS, TOKENS } from './ui'
 
-const props = defineProps<{ open: boolean; s: MonopolyState; me: Seat; names: string[]; busy: boolean; first: Seat | null }>()
+const props = defineProps<{ open: boolean; s: MonopolyState; me: Seat; names: string[]; busy: boolean; first: Seat | null; pick?: number | null }>()
 const emit = defineEmits<{ close: []; send: [to: Seat, give: Bundle, want: Bundle] }>()
 const partners = computed(() => alive(props.s).filter((seat) => seat !== props.me))
 const to = ref<Seat>(0)
 const give = reactive(emptyBundle()), want = reactive(emptyBundle())
-watch(() => props.open, (open) => { if (open) { to.value = props.first !== null && partners.value.includes(props.first) ? props.first : partners.value[0] ?? 0; Object.assign(give, emptyBundle()); Object.assign(want, emptyBundle()) } }, { immediate: true })
-watch(to, () => Object.assign(want, emptyBundle()))
+watch(() => props.open, (open) => { if (open) { to.value = props.first !== null && partners.value.includes(props.first) ? props.first : partners.value[0] ?? 0; Object.assign(give, emptyBundle()); Object.assign(want, emptyBundle()); if (props.pick != null && tradable(props.s, to.value, props.pick)) want.lots = [props.pick]; else if (props.pick != null && tradable(props.s, props.me, props.pick)) give.lots = [props.pick] } }, { immediate: true })
+// 换交易对象时清空「要对方的」；打开弹窗时的预选不算换人
+watch(to, (seat) => { if (want.lots.some((at) => props.s.owner[at] !== seat) || want.cash || want.pardons) Object.assign(want, emptyBundle()) })
 const sides = computed(() => [{ key: 'give', title: '我给', seat: props.me, bundle: give }, { key: 'want', title: `要 ${props.names[to.value]} 的`, seat: to.value, bundle: want }].map((side) => ({ ...side, player: props.s.players[side.seat]!, lots: ownedBy(props.s, side.seat).map((at) => ({ at, ...lotAt(at), ok: tradable(props.s, side.seat, at) })) })))
 const started = computed(() => [give, want].some((b) => b.lots.length || b.cash || b.pardons))
 const plain = (b: Bundle): Bundle => ({ lots: [...b.lots], cash: Number(b.cash) || 0, pardons: b.pardons })

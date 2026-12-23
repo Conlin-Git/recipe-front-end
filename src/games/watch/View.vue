@@ -1,21 +1,27 @@
 <script setup lang="ts">
 /** 同步放映室：直链 / 本地同片源 / WebRTC 共享标签页，三种来源共用一套播放控制与弹幕。 */
-import { ChevronLeft, Copy, FileVideo, Link2, Maximize, MessageCircle, MessageSquareOff, MonitorUp, Pause, Play, RefreshCw, SendHorizontal, Square, Users, Volume2, VolumeX } from 'lucide-vue-next'
+import { BookOpen, ChevronLeft, Copy, FileVideo, Link2, Maximize, MessageCircle, MessageSquareOff, MonitorUp, Pause, Play, RefreshCw, SendHorizontal, Square, Users, Volume2, VolumeX } from 'lucide-vue-next'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import BaseDialog from '../../components/common/BaseDialog.vue'
 import ChatPanel from '../../components/games/ChatPanel.vue'
 import DanmakuLayer from '../../components/games/DanmakuLayer.vue'
+import OnboardingTour from '../../components/games/OnboardingTour.vue'
+import RulesDialog from '../../components/games/RulesDialog.vue'
 import UiButton from '../../components/ui/UiButton.vue'
 import UiSwitch from '../../components/ui/UiSwitch.vue'
 import { toast } from '../../composables/useToast'
 import { play as sound } from '../../design-system/sound'
 import { useUiStore } from '../../stores/ui'
+import type { GameMeta } from '../catalog'
 import type { RoomConnection } from '../core/connection'
+import type { CustomModule, GameGuide } from '../core/registry'
 import { rtcSupported, StreamHost, StreamViewer, type ViewerState } from '../core/rtc'
 import { parseUrl, RATES, targetOf, WatchSync, type WatchState } from './sync'
 
-const props = defineProps<{ conn: RoomConnection | null }>()
+const props = defineProps<{ conn: RoomConnection | null; meta: GameMeta; rules: CustomModule['rules']; guide?: GameGuide }>()
 const emit = defineEmits<{ exit: [] }>()
+const help = ref(false)
+const tour = ref<InstanceType<typeof OnboardingTour> | null>(null)
 const ui = useUiStore()
 const sync = new WatchSync(props.conn)
 const state = ref<WatchState>(sync.state)
@@ -239,17 +245,18 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="watch">
-    <header>
+    <header data-tour="step-2">
       <button class="icon-button" type="button" aria-label="离开" @click="emit('exit')"><ChevronLeft :size="21" /></button>
       <strong>{{ title || '同步放映室' }}</strong>
       <template v-if="conn"><button class="chip code" type="button" @click="copyLink"><Copy :size="14" />{{ conn.code }}</button>
         <button class="icon-button people" type="button" :aria-label="`${members.length} 人在看`" @click="settings = true"><Users :size="18" /><i class="num">{{ members.length }}</i></button>
         <button class="icon-button chat-btn" type="button" aria-label="聊天" @click="chat = true"><MessageCircle :size="19" /></button></template>
+      <button class="icon-button" type="button" aria-label="规则" @click="help = true"><BookOpen :size="19" /></button>
     </header>
 
     <div class="body">
       <div class="left">
-        <div ref="stage" class="stage" @dragover.prevent @drop.prevent="openFile($event.dataTransfer?.files)">
+        <div ref="stage" class="stage" data-tour="step-1" @dragover.prevent @drop.prevent="openFile($event.dataTransfer?.files)">
           <video ref="video" playsinline preload="auto" :class="{ hide: !source || needFile || audioOnly }" @click="toggle" @error="onError" @loadedmetadata="duration = video!.duration; problem = ''; align(true)" @timeupdate="current = video!.currentTime" @waiting="waiting = true" @playing="waiting = false; blocked = false" @ended="onEnded" @play="onNative(false)" @pause="onNative(true)" />
           <div v-if="audioOnly && source && !needFile" class="vinyl" :class="{ on: !state.paused }" aria-hidden="true"><i /></div>
           <DanmakuLayer ref="bullets" />
@@ -292,6 +299,8 @@ onBeforeUnmount(() => {
       <aside v-if="conn" class="side"><ChatPanel :conn="conn" /></aside>
     </div>
 
+    <RulesDialog :open="help" :name="meta.name" :rules="rules" :guide="guide" :tour="!!guide" @close="help = false" @tour="tour?.start()" />
+    <OnboardingTour v-if="guide" ref="tour" :id="meta.id" :steps="guide.tour" />
     <BaseDialog v-if="conn" :open="chat" title="聊天" @close="chat = false"><div class="sheet"><ChatPanel :conn="conn" /></div></BaseDialog>
     <BaseDialog v-if="conn" :open="settings" :title="`${members.length} 人在看`" @close="settings = false">
       <ul class="members"><li v-for="m in members" :key="m.id">{{ m.name }}<small v-if="m.id === conn.room.info?.host">房主</small><UiButton v-if="conn.isHost && m.id !== conn.room.you" size="sm" variant="ghost" @click="conn.send({ t: 'kick', member: m.id })">请离</UiButton></li></ul>
@@ -308,19 +317,19 @@ header strong { flex: 1; min-width: 0; overflow: hidden; color: var(--text-h); t
 .people { display: inline-flex; align-items: center; justify-content: center; gap: 4px; width: auto; padding: 0 8px; } .people i { font-style: normal; font-size: 13px; }
 .body { flex: 1; min-height: 0; display: flex; gap: 14px; padding: 0 14px 14px; }
 .left { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
-.stage { position: relative; flex: 1; min-height: 0; display: grid; place-items: center; overflow: hidden; border-radius: 20px; background: #0d0e12; }
+.stage { position: relative; flex: 1; min-height: 0; display: grid; place-items: center; overflow: hidden; border-radius: 20px; background: #0b0c10; }
 .stage:fullscreen { border-radius: 0; }
 video { width: 100%; height: 100%; object-fit: contain; } .hide { visibility: hidden; position: absolute; }
-.pick { position: absolute; z-index: 4; inset: 0; display: grid; place-content: center; justify-items: center; gap: 14px; padding: 20px; background: #0d0e12; color: #b9bdc8; text-align: center; overflow: auto; }
-.pick h2 { color: #fff; font-size: clamp(20px, 3vw, 28px); }
+.pick { position: absolute; z-index: 4; inset: 0; display: grid; place-content: center; justify-items: center; gap: 14px; padding: 20px; border: 1px solid var(--border); border-radius: inherit; background: var(--surface); color: var(--text); text-align: center; overflow: auto; }
+.pick h2 { color: var(--text-h); font-size: clamp(20px, 3vw, 28px); }
 .pick p { max-width: 40ch; overflow-wrap: anywhere; }
-.pick form { display: flex; align-items: center; gap: 8px; width: min(520px, 86vw); padding: 6px 6px 6px 16px; border: 1px solid #3a3e4a; border-radius: 99px; background: #191b22; }
-.pick form input { flex: 1; min-width: 0; height: 40px; border: 0; outline: 0; background: none; color: #fff; font-size: 16px; }
+.pick form { display: flex; align-items: center; gap: 8px; width: min(520px, 86vw); padding: 6px 6px 6px 16px; border: 1px solid var(--border-strong); border-radius: 99px; background: var(--surface-2); }
+.pick form input { flex: 1; min-width: 0; height: 40px; border: 0; outline: 0; background: none; color: var(--text-h); font-size: 16px; }
 .pick form .ui-button { border-radius: 99px; }
 .ways { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
-.ways > * { display: grid; justify-items: start; gap: 3px; width: 232px; padding: 16px 18px; border: 1px solid #3a3e4a; border-radius: 18px; background: #191b22; color: #b9bdc8; text-align: left; cursor: pointer; }
-.ways > *:hover { border-color: #6d7488; } .ways b { margin-top: 6px; color: #fff; font-size: 16px; } .ways small { font-size: 13px; line-height: 1.5; } .ways button:disabled { opacity: .55; cursor: default; }
-.open { display: inline-flex; align-items: center; gap: 8px; min-height: 46px; padding: 0 22px; border-radius: 14px; background: #fff; color: #17181b; font-weight: 600; cursor: pointer; }
+.ways > * { display: grid; justify-items: start; gap: 3px; width: 232px; padding: 16px 18px; border: 1px solid var(--border); border-radius: 18px; background: var(--surface-2); color: var(--text); text-align: left; cursor: pointer; }
+.ways > *:hover { border-color: var(--accent-border); } .ways b { margin-top: 6px; color: var(--text-h); font-size: 16px; } .ways small { font-size: 13px; line-height: 1.5; } .ways button:disabled { opacity: .55; cursor: default; }
+.open { display: inline-flex; align-items: center; gap: 8px; min-height: 46px; padding: 0 22px; border-radius: 14px; background: var(--accent-solid); color: #fff; font-weight: 600; cursor: pointer; }
 .tap { width: 100%; border: 0; background: #0009; color: #fff; font-size: 17px; }
 .vinyl { width: min(46vh, 56%); aspect-ratio: 1; display: grid; place-items: center; border-radius: 50%; background: repeating-radial-gradient(circle, #1b1d24 0 3px, #111218 3px 6px); animation: spin 6s linear infinite paused; } .vinyl i { width: 34%; aspect-ratio: 1; border-radius: 50%; background: conic-gradient(var(--accent), #e3b23c, var(--accent)); } .vinyl.on { animation-play-state: running; }
 @keyframes spin { to { transform: rotate(1turn); } }

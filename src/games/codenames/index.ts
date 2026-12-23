@@ -1,17 +1,12 @@
-import { request } from '../../api/request'
-import { useAuthStore } from '../../stores/auth'
+import { askClue, askGuess } from '../../api/party'
 import type { GameModule } from '../core/registry'
 import type { Seat } from '../core/types'
 import { ASSASSIN, clueProblem, currentClue, engine, NEUTRAL, UNLIMITED, type CodenamesAction, type CodenamesState } from './engine'
+import { explain } from './explain'
+import { guide } from './guide'
 
 /** 同一条线索只问一次模型，后续翻牌按返回的把握顺序往下走 */
 let plan: { key: string; words: string[] } | null = null
-
-function post<T>(path: string, body: object): Promise<T> {
-  // 游客没有登录令牌，请求必然 401，直接走本地 AI
-  if (!useAuthStore().token) throw new Error('未登录')
-  return request<T>(path, { method: 'POST', body: JSON.stringify(body), signal: AbortSignal.timeout(20_000) })
-}
 
 /** 大模型队长与队员。返回内容一律在本地复核，不合法就抛错，由会话退回规则 AI。 */
 async function remoteAi(s: CodenamesState, _seat: Seat): Promise<CodenamesAction> {
@@ -19,7 +14,7 @@ async function remoteAi(s: CodenamesState, _seat: Seat): Promise<CodenamesAction
   if (s.phase === 'clue') {
     const of = (color: number) => closed.filter((c) => c.color === color).map((c) => c.word)
     const used = s.history.map((h) => h.word)
-    const answer = await post<{ clue: string; count: number }>('/party/codenames/clue', { mine: of(s.turn), theirs: of(1 - s.turn), neutral: of(NEUTRAL), assassin: of(ASSASSIN)[0], used })
+    const answer = await askClue({ mine: of(s.turn), theirs: of(1 - s.turn), neutral: of(NEUTRAL), assassin: of(ASSASSIN)[0], used })
     const word = String(answer?.clue ?? '').trim()
     const problem = clueProblem(s, word, answer?.count)
     if (problem || used.includes(word) || answer.count < 1) throw new Error(problem ?? '线索无效')
@@ -31,7 +26,7 @@ async function remoteAi(s: CodenamesState, _seat: Seat): Promise<CodenamesAction
   if (clue.picks.length >= goal) return { type: 'stop' }
   const key = `${s.words.join()}|${s.history.length}|${clue.word}`
   if (plan?.key !== key) {
-    const answer = await post<{ guesses: string[] }>('/party/codenames/guess', { clue: clue.word, count: goal, words: closed.map((c) => c.word) })
+    const answer = await askGuess({ clue: clue.word, count: goal, words: closed.map((c) => c.word) })
     const words = Array.isArray(answer?.guesses) ? answer.guesses.filter((w) => closed.some((c) => c.word === w)) : []
     if (!words.length) throw new Error('没有有效的猜测')
     plan = { key, words }
@@ -48,6 +43,9 @@ export default {
   remoteAi,
   soloSeats: [2, 4, 6, 8],
   options: [{ key: 'aiSpymaster', label: '队长由系统担任', hint: '所有人都当队员来猜。某队只有一个人时自动开启', type: 'switch' }],
+  explain,
+  hint: true,
+  guide,
   rules: [
     { title: '目标', items: ['桌上 25 个词，每个词背后藏着一个身份：先手队 9 张、后手队 8 张、路人 7 张、刺客 1 张。', '最先把自己队的词全部翻开的一方获胜。谁翻到刺客，谁立刻输。'] },
     { title: '分队', items: ['座位号单数红队、双数蓝队，每队最靠前的座位当队长，其余是队员。', '队长能看到所有身份，队员看不到。两个人玩时，队长由系统担任，你们各带一队对战。'] },

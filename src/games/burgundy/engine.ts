@@ -18,6 +18,8 @@ export interface Player {
   silver: number
   workers: number
   vp: number
+  /** 对局中的得分分项：铺设板块、填满区域与颜色、卖货。更新前开始的对局没有这一项 */
+  tally?: number[]
   /** 已放下的修道院能力 */
   know: number[]
   bonus: Array<{ kind: Kind; big: boolean }>
@@ -126,7 +128,7 @@ export const engine: GameEngine<BurgundyState, BurgundyAction, BurgundyOptions> 
         cells[CENTER] = decks.castle.pop()!
         const mine = Array<number>(6).fill(0)
         for (const g of goods.splice(0, 3)) mine[g]!++
-        return { land: lands[seat]!, cells, store: [-1, -1, -1], goods: mine, sold: Array<number>(6).fill(0), silver: 1, workers: place + 1, vp: 0, know: [], bonus: [], dice: [1, 1], used: [true, true], bought: false, pos: 0, stamp: n - place }
+        return { land: lands[seat]!, cells, store: [-1, -1, -1], goods: mine, sold: Array<number>(6).fill(0), silver: 1, workers: place + 1, vp: 0, tally: [0, 0, 0], know: [], bonus: [], dice: [1, 1], used: [true, true], bought: false, pos: 0, stamp: n - place }
       }),
       phase: 0, round: 0, step: 'roll', order: [], turn: 0, white: 0,
       depots: Array.from({ length: 6 }, () => ({ tiles: [], goods: [] })), black: [],
@@ -170,7 +172,7 @@ export const engine: GameEngine<BurgundyState, BurgundyAction, BurgundyOptions> 
 export function draft(s: BurgundyState): BurgundyState {
   return {
     ...s,
-    players: s.players.map((p) => ({ ...p, cells: [...p.cells], store: [...p.store], goods: [...p.goods], sold: [...p.sold], know: [...p.know], bonus: [...p.bonus], dice: [...p.dice], used: [...p.used] })),
+    players: s.players.map((p) => ({ ...p, cells: [...p.cells], store: [...p.store], goods: [...p.goods], sold: [...p.sold], know: [...p.know], bonus: [...p.bonus], dice: [...p.dice], used: [...p.used], ...(p.tally ? { tally: [...p.tally] } : {}) })),
     depots: s.depots.map((d) => ({ tiles: [...d.tiles], goods: [...d.goods] })),
     black: [...s.black], pending: [...s.pending], order: [...s.order],
     finished: Object.fromEntries(KINDS.map((k) => [k, [...s.finished[k]]])) as Record<Kind, Seat[]>,
@@ -308,9 +310,11 @@ export function apply(s: BurgundyState, seat: Seat, action: BurgundyAction, rand
   }
   settle(s, seat, events)
 }
-function gain(p: Player, seat: Seat, what: 'vp' | 'silver' | 'workers', n: number, why: string, events: GameEvent[]) {
+const PLACED = 0, FILLED = 1, SOLD = 2
+function gain(p: Player, seat: Seat, what: 'vp' | 'silver' | 'workers', n: number, why: string, events: GameEvent[], part = PLACED) {
   if (!n) return
   p[what] += n
+  if (what === 'vp' && p.tally) p.tally[part]! += n
   events.push({ type: 'gain', seat, what, n, why })
 }
 function roll(s: BurgundyState, rand: number, events: GameEvent[]) {
@@ -336,7 +340,7 @@ function sell(s: BurgundyState, p: Player, seat: Seat, good: number, events: Gam
   p.goods[good] = 0
   p.sold[good]! += n
   events.push({ type: 'sell', seat, good, n })
-  gain(p, seat, 'vp', n * sellRate(s), `卖出 ${n} 块货物`, events)
+  gain(p, seat, 'vp', n * sellRate(s), `卖出 ${n} 块货物`, events, SOLD)
   gain(p, seat, 'silver', has(p, SELL_SILVER) ? 2 : 1, '货款', events)
   if (has(p, SELL_WORKER)) gain(p, seat, 'workers', 1, '脚夫', events)
 }
@@ -352,14 +356,14 @@ function place(s: BurgundyState, p: Player, seat: Seat, tile: number, at: number
   if (t.kind === 'cloister') p.know.push(t.sub)
   if (region.every((c) => p.cells[c] !== -1)) {
     events.push({ type: 'region', seat, cells: region })
-    gain(p, seat, 'vp', AREA[region.length]! + PHASE_BONUS[s.phase]!, `填满 ${region.length} 格区域 +${AREA[region.length]}，阶段分 +${PHASE_BONUS[s.phase]}`, events)
+    gain(p, seat, 'vp', AREA[region.length]! + PHASE_BONUS[s.phase]!, `填满 ${region.length} 格区域 +${AREA[region.length]}，阶段分 +${PHASE_BONUS[s.phase]}`, events, FILLED)
     const done = s.finished[t.kind]
     if (land.byKind[t.kind].every((c) => p.cells[c] !== -1)) {
       done.push(seat)
       const n = s.players.length
       if (done.length <= 2) {
         p.bonus.push({ kind: t.kind, big: done.length === 1 })
-        gain(p, seat, 'vp', done.length === 1 ? n + 3 : n, done.length === 1 ? '首个填满这种颜色' : '第二个填满这种颜色', events)
+        gain(p, seat, 'vp', done.length === 1 ? n + 3 : n, done.length === 1 ? '首个填满这种颜色' : '第二个填满这种颜色', events, FILLED)
       }
     }
   }

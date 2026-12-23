@@ -35,7 +35,7 @@ export const engine: GameEngine<AzulState, AzulAction> = {
     const rng = rngFrom(seed)
     const first = randInt(rng, players.length)
     const s: AzulState = {
-      boards: players.map(() => ({ score: 0, wall: Array(25).fill(0), lines: Array.from({ length: 5 }, () => ({ color: -1, count: 0 })), floor: [] })),
+      boards: players.map(() => ({ score: 0, wall: Array(25).fill(0), lines: Array.from({ length: 5 }, () => ({ color: -1, count: 0 })), floor: [], lost: 0 })),
       factories: Array.from({ length: FACTORIES[players.length] ?? 9 }, () => []), center: [], marker: true,
       turn: first, first, round: 1, bag: Array(COLORS).fill(20), bagLeft: 100, lid: Array(COLORS).fill(0), lidLeft: 0, over: false,
     }
@@ -59,7 +59,7 @@ export const engine: GameEngine<AzulState, AzulAction> = {
   reduce(prev, seat, action, ctx) {
     const s: AzulState = {
       ...prev, factories: prev.factories.map((f) => [...f]), center: [...prev.center], bag: [...prev.bag], lid: [...prev.lid],
-      boards: prev.boards.map((b) => ({ score: b.score, wall: [...b.wall], lines: b.lines.map((l) => ({ ...l })), floor: [...b.floor] })),
+      boards: prev.boards.map((b) => ({ score: b.score, wall: [...b.wall], lines: b.lines.map((l) => ({ ...l })), floor: [...b.floor], lost: b.lost ?? 0 })),
     }
     const events: GameEvent[] = []
     const { from, color, row } = action
@@ -100,7 +100,9 @@ export const engine: GameEngine<AzulState, AzulAction> = {
       })
       if (!board.floor.length) return
       const points = floorPenalty(board.floor.length)
-      board.score = Math.max(0, board.score + points)
+      const before = board.score
+      board.score = Math.max(0, before + points)
+      board.lost = (board.lost ?? 0) + before - board.score
       for (const c of board.floor) if (c !== MARKER) discard(c)
       board.floor = []
       events.push({ type: 'floor', seat: i, points, score: board.score })

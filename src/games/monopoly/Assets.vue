@@ -4,7 +4,8 @@ import { Landmark } from 'lucide-vue-next'
 import { computed } from 'vue'
 import type { Seat } from '../core/types'
 import { GROUP_NAMES, GROUPS, lotAt, STATION, UTILITY } from './data'
-import { buildProblem, canManage, canRaise, hasSet, mortgageProblem, mortgageValue, netWorth, redeemCost, redeemProblem, rentOf, sellProblem, type MonopolyAction, type MonopolyState } from './rules'
+import { lotOps } from './ops'
+import { netWorth, rentOf, type MonopolyAction, type MonopolyState } from './rules'
 import { GROUP_COLORS, levelText, money, SEAT_COLORS, TOKENS } from './ui'
 
 const props = defineProps<{ s: MonopolyState; me: Seat | null; names: string[]; can: boolean; busy: boolean; floats: Array<{ id: number; seat: Seat; amount: number }> }>()
@@ -17,18 +18,6 @@ const groups = computed(() => GROUPS.flatMap((lots, group) => {
   return owned.length ? [{ group, lots: owned, total: lots.length, set: owned.length === lots.length && group < STATION }] : []
 }))
 const rent = (at: number) => (props.s.mortgaged[at] ? '抵押中' : lotAt(at).group === UTILITY ? `点数 ×${rentOf(props.s, at, 1)}` : `租 ${money(rentOf(props.s, at, 0))}`)
-interface Op { type: 'build' | 'sell' | 'mortgage' | 'redeem'; label: string; amount: number; problem: string | null }
-function ops(at: number): Op[] {
-  const { s, me } = props
-  if (!mine.value || me === null || s.phase === 'over') return []
-  const { house } = lotAt(at), level = s.houses[at]!, list: Op[] = []
-  const off = !props.can ? '还没轮到你' : null
-  if (hasSet(s, at) && house && level < 5 && !s.mortgaged[at]) list.push({ type: 'build', label: level === 4 ? '升酒店' : '盖房', amount: -house, problem: off ?? (canManage(s, me) ? buildProblem(s, me, at) : '现在不能盖房') })
-  if (level) list.push({ type: 'sell', label: '拆', amount: house / 2, problem: off ?? (canRaise(s, me) ? sellProblem(s, me, at) : '现在不能拆房') })
-  else if (s.mortgaged[at]) list.push({ type: 'redeem', label: '赎回', amount: -redeemCost(at), problem: off ?? (canManage(s, me) ? redeemProblem(s, me, at) : '现在不能赎回') })
-  else list.push({ type: 'mortgage', label: '抵押', amount: mortgageValue(at), problem: off ?? (canRaise(s, me) ? mortgageProblem(s, me, at) : '现在不能抵押') })
-  return list
-}
 </script>
 
 <template>
@@ -48,7 +37,7 @@ function ops(at: number): Op[] {
         <p class="cap"><i />{{ GROUP_NAMES[g.group] }}<span>{{ g.set ? '已集齐' : `${g.lots.length} / ${g.total}` }}</span></p>
         <div v-for="at in g.lots" :key="at" class="lot" :class="{ pawned: s.mortgaged[at] }">
           <button type="button" class="title" :aria-label="`查看${lotAt(at).name}地契`" @click="emit('inspect', at)"><b>{{ lotAt(at).name }}</b><small>{{ rent(at) }}{{ s.houses[at] ? ` · ${levelText(s.houses[at]!)}` : '' }}</small></button>
-          <button v-for="o in ops(at)" :key="o.type" type="button" class="op press" :class="{ up: o.type === 'build' }" :disabled="!!o.problem || busy" :title="o.problem ?? undefined" @click="emit('act', { type: o.type, at })">{{ o.label }}<small class="num">{{ o.amount > 0 ? '+' : '−' }}{{ Math.abs(o.amount) }}</small></button>
+          <button v-for="o in lotOps(s, me, can, at)" :key="o.type" type="button" class="op press" :class="{ up: o.type === 'build' }" :disabled="!!o.problem || busy" :title="o.problem ?? undefined" @click="emit('act', { type: o.type, at })">{{ o.label }}<small class="num">{{ o.amount > 0 ? '+' : '−' }}{{ Math.abs(o.amount) }}</small></button>
         </div>
       </div>
     </div>

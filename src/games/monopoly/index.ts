@@ -1,5 +1,7 @@
 import type { GameModule } from '../core/registry'
 import { engine } from './engine'
+import { explain, summarize } from './explain'
+import { guide } from './guide'
 
 export default {
   engine,
@@ -9,6 +11,11 @@ export default {
     { key: 'rounds', label: '回合上限', hint: '打满后按总资产排名', type: 'select', choices: [{ value: 15, label: '15 回合' }, { value: 20, label: '20 回合' }, { value: 30, label: '30 回合' }, { value: 50, label: '50 回合' }, { value: 0, label: '不限' }] },
     { key: 'auctions', label: '不买就拍卖', hint: '关闭后没人买的地留在原处', type: 'switch' },
   ],
+  explain,
+  summarize,
+  hint: true,
+  undo: true,
+  guide,
   rules: [
     { title: '目标', items: ['让其他人破产，自己留到最后。到了回合上限，总资产（现金 + 地价 + 房屋造价，抵押的地按一半算）最高的人获胜。'] },
     { title: '移动', items: ['每人开局 1500 元，掷两颗骰子前进，经过或停在起点领 200 元。', '掷出双数可以再走一次；连续三次双数直接进监狱。'] },
