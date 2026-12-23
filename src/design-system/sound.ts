@@ -145,5 +145,6 @@ export function chargeTone(): { set: (progress: number) => void; stop: () => voi
 }
 
 export function vibrate(pattern: number | number[]) {
-  if (soundOn.value) navigator.vibrate?.(pattern)
+  // 用户还没触摸过页面时浏览器会拒绝并报错
+  if (soundOn.value && navigator.userActivation?.hasBeenActive) navigator.vibrate?.(pattern)
 }

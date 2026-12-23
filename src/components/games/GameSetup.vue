@@ -1,0 +1,68 @@
+<script setup lang="ts">
+/** 开局设置：单人 / 同屏 / 联机三种方式。 */
+import { BookOpen, Link2, Monitor, Play, UsersRound } from 'lucide-vue-next'
+import { computed, reactive, ref } from 'vue'
+import type { GameMeta } from '../../games/catalog'
+import { isCustom, type GameModule, type RoomModule } from '../../games/core/registry'
+import type { Difficulty } from '../../games/core/types'
+import SegmentedControl from '../ui/SegmentedControl.vue'
+import UiButton from '../ui/UiButton.vue'
+import GameArt from './GameArt.vue'
+import GameOptions from './GameOptions.vue'
+
+const props = defineProps<{ meta: GameMeta; module: RoomModule; creating: boolean }>()
+const emit = defineEmits<{ solo: [setup: { seats: number; difficulty: Difficulty; hotseat: boolean; options: object }]; create: [setup: { size: number; password: string; options: object }]; rules: [] }>()
+
+const engine = computed(() => (isCustom(props.module) ? null : (props.module as GameModule)))
+const modes = computed(() => [
+  ...(props.meta.solo ? [{ value: 'solo', label: engine.value ? '和 AI 玩' : '自己玩' }] : []),
+  ...(engine.value?.hotseat ? [{ value: 'hotseat', label: '同屏对战' }] : []),
+  ...(props.meta.online ? [{ value: 'online', label: '和朋友联机' }] : []),
+])
+const mode = ref(modes.value[0]?.value ?? 'solo')
+const [min, max] = props.meta.players
+const seatChoices = computed(() => {
+  const list = mode.value === 'online' ? Array.from({ length: max - Math.max(2, min) + 1 }, (_, i) => Math.max(2, min) + i) : engine.value?.soloSeats ?? Array.from({ length: max - Math.max(2, min) + 1 }, (_, i) => Math.max(2, min) + i)
+  return list.filter((n) => n <= max)
+})
+const seats = ref(Math.min(max, Math.max(2, min)))
+const difficulty = ref<Difficulty>('normal')
+const password = ref('')
+const options = reactive({ ...(engine.value?.engine.defaultOptions ?? {}) })
+
+function start() {
+  const size = seatChoices.value.includes(seats.value) ? seats.value : seatChoices.value[0] ?? max
+  if (mode.value === 'online') emit('create', { size: engine.value ? size : max, password: password.value.trim(), options: { ...options } })
+  else emit('solo', { seats: size, difficulty: difficulty.value, hotseat: mode.value === 'hotseat', options: { ...options } })
+}
+</script>
+
+<template>
+  <div class="setup" :style="{ '--hue': meta.hue }">
+    <section class="hero"><GameArt :kind="meta.id" class="big" /><h1>{{ meta.name }}</h1><p>{{ meta.tagline }}</p><UiButton size="sm" variant="ghost" @click="emit('rules')"><BookOpen :size="15" />怎么玩</UiButton></section>
+    <form class="card form" @submit.prevent="start">
+      <SegmentedControl v-if="modes.length > 1" v-model="mode" block label="游戏方式" :options="modes" />
+      <div v-if="engine && seatChoices.length > 1" class="row"><span>{{ mode === 'online' ? '座位数' : '总人数' }}</span><SegmentedControl v-model="seats" small label="人数" :options="seatChoices.map((n) => ({ value: n, label: `${n}` }))" /></div>
+      <div v-if="engine && mode === 'solo'" class="row"><span>AI 水平</span><SegmentedControl v-model="difficulty" small label="AI 水平" :options="[{ value: 'easy', label: '轻松' }, { value: 'normal', label: '普通' }, { value: 'hard', label: '大师' }]" /></div>
+      <GameOptions v-if="engine?.options?.length" v-model="options" :fields="engine.options" />
+      <label v-if="mode === 'online'" class="row"><span>房间密码<small>可不填</small></span><input v-model="password" class="input pw" maxlength="20" autocomplete="off" /></label>
+      <UiButton type="submit" size="lg" variant="primary" block :loading="creating"><Link2 v-if="mode === 'online'" :size="18" /><Monitor v-else-if="mode === 'hotseat'" :size="18" /><Play v-else :size="18" />{{ mode === 'online' ? '创建房间' : '开始' }}</UiButton>
+      <p v-if="mode === 'online'" class="tip"><UsersRound :size="14" />创建后会得到邀请链接，朋友不注册也能填个昵称加入。人不够时可以让 AI 补位。</p>
+    </form>
+  </div>
+</template>
+
+<style scoped>
+.setup { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 420px); align-items: center; gap: 24px 56px; max-width: 920px; min-height: 100%; margin: 0 auto; padding: 32px 24px; }
+.hero { display: grid; justify-items: start; gap: 4px; }
+.big { width: 176px; height: 132px; margin-bottom: 18px; }
+h1 { font-size: clamp(30px, 5vw, 44px); letter-spacing: -.03em; }
+.hero p { font-size: 17px; margin-bottom: 8px; }
+.form { display: grid; gap: 18px; padding: 24px; }
+.row { display: flex; align-items: center; justify-content: space-between; gap: 14px; font-size: 15px; color: var(--text-h); }
+.row small { margin-left: 6px; color: var(--text-faint); }
+.pw { width: 170px; }
+.tip { display: flex; gap: 8px; font-size: 13px; line-height: 1.6; }
+.tip svg { margin-top: 3px; }
+@media (max-width: 760px) { .setup { grid-template-columns: minmax(0, 1fr); align-content: center; padding: 20px 18px; } .hero { justify-items: center; text-align: center; } .big { width: 124px; height: 93px; margin-bottom: 8px; } .hero p { font-size: 15px; } .form { padding: 18px; } }
+</style>

@@ -1,1 +1,186 @@
-<template><div class="page">建设中</div></template>
+<script setup lang="ts">
+/** 单款游戏的总入口：开局设置 → 等待室 → 对局，单机与联机共用。 */
+import { Gamepad2 } from 'lucide-vue-next'
+import { computed, onBeforeUnmount, ref, shallowRef, watch, type Component } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { createRoom, previewRoom, type RoomPreview } from '../../api/rooms'
+import GameSetup from '../../components/games/GameSetup.vue'
+import GameTable from '../../components/games/GameTable.vue'
+import GuestJoin from '../../components/games/GuestJoin.vue'
+import RoomLobby from '../../components/games/RoomLobby.vue'
+import RulesDialog from '../../components/games/RulesDialog.vue'
+import EmptyState from '../../components/ui/EmptyState.vue'
+import UiButton from '../../components/ui/UiButton.vue'
+import { toast } from '../../composables/useToast'
+import { gameById } from '../../games/catalog'
+import { RoomConnection } from '../../games/core/connection'
+import { isCustom, loadGame, type GameModule, type RoomModule } from '../../games/core/registry'
+import { LocalSession, OnlineSession } from '../../games/core/session'
+import type { Difficulty, PlayerInfo } from '../../games/core/types'
+import { useAuthStore } from '../../stores/auth'
+
+const route = useRoute()
+const router = useRouter()
+const auth = useAuthStore()
+const kind = computed(() => String(route.params.kind))
+const code = computed(() => String(route.query.room ?? '').toUpperCase())
+const meta = computed(() => gameById(kind.value))
+const module = shallowRef<RoomModule | null>(null)
+const view = shallowRef<Component | null>(null)
+const conn = shallowRef<RoomConnection | null>(null)
+const session = shallowRef<LocalSession | OnlineSession | null>(null)
+const customSolo = ref(false)
+const preview = ref<RoomPreview | null>(null)
+const error = ref('')
+const creating = ref(false)
+const starting = ref(false)
+const rules = ref(false)
+const engine = computed(() => (module.value && !isCustom(module.value) ? (module.value as GameModule) : null))
+
+const guestKey = (room: string) => `afu_guest_${room}`
+const readGuest = (room: string) => { try { return localStorage.getItem(guestKey(room)) ?? '' } catch { return '' } }
+
+function cleanup() {
+  session.value?.dispose()
+  session.value = null
+  conn.value?.dispose()
+  conn.value = null
+  customSolo.value = false
+  preview.value = null
+  starting.value = false
+}
+
+let version = 0
+watch([kind, code], async ([k, room]) => {
+  if (route.name !== 'game') return
+  const own = ++version
+  if (conn.value && conn.value.code === room) return // 刚建好房间，地址栏同步而已
+  cleanup()
+  error.value = ''
+  module.value = view.value = null
+  if (!meta.value) { error.value = '没有这款游戏'; return }
+  try {
+    if (room) {
+      const info = await previewRoom(room)
+      if (own !== version) return
+      // 从大厅输入房间码时不知道游戏类型，这里纠正到正确的游戏
+      if (info.kind !== k) return void router.replace({ path: `/games/${info.kind}`, query: { room } })
+      preview.value = info
+    }
+    const loaded = await loadGame(meta.value.id)
+    const component = (await loaded.view()).default
+    if (own !== version) return
+    module.value = loaded
+    view.value = component
+    document.title = `${meta.value.name} · 阿福`
+    if (room && auth.isLoggedIn && !preview.value?.hasPassword) connect(room)
+    else if (room && !auth.isLoggedIn && readGuest(room)) connect(room, readGuest(room))
+    else if (room && auth.isLoggedIn) connect(room) // 有密码但可能已是成员：先直连，失败再问密码
+  } catch (e) { if (own === version) error.value = e instanceof Error ? e.message : '加载失败，请重试' }
+}, { immediate: true })
+onBeforeUnmount(() => { version++; cleanup() })
+
+function connect(room: string, guest = '', password = '') {
+  conn.value?.dispose()
+  const next = new RoomConnection(room, () => guest || auth.token, password)
+  conn.value = next
+  // 会话必须先于首条消息创建：重连时完整局面就在 welcome 里，晚一步订阅就会错过
+  session.value?.dispose()
+  session.value = null
+  if (engine.value) {
+    const online = new OnlineSession(kind.value, engine.value, next)
+    online.onError = (message) => toast.error(message)
+    session.value = online
+  }
+  next.on('room', () => { starting.value = false })
+  next.on('error', (m) => {
+    if (!next.status.fatal) { toast.error(m.message); starting.value = false; return }
+    if (m.code === 'auth') {
+      // 凭证失效或需要密码：回到邀请页重新填写
+      try { localStorage.removeItem(guestKey(room)) } catch { /* 忽略 */ }
+      next.dispose()
+      if (conn.value === next) { session.value?.dispose(); session.value = null; conn.value = null }
+      if (password || guest) toast.error(m.message)
+    }
+  })
+}
+function onGuest(token: string) {
+  try { localStorage.setItem(guestKey(code.value), token) } catch { /* 不可写时刷新后需重新填昵称 */ }
+  connect(code.value, token)
+}
+
+async function create(setup: { size: number; password: string; options: object }) {
+  creating.value = true
+  try {
+    const room = await createRoom({ kind: kind.value, size: setup.size, password: setup.password || undefined, options: setup.options })
+    connect(room.code, '', setup.password)
+    await router.replace({ query: { room: room.code } })
+  } catch (e) { toast.error(e instanceof Error ? e.message : '创建失败，请重试') } finally { creating.value = false }
+}
+
+let lastSolo: { seats: number; difficulty: Difficulty; hotseat: boolean; options: object } | null = null
+async function solo(setup: NonNullable<typeof lastSolo>) {
+  lastSolo = setup
+  if (!engine.value) { customSolo.value = true; return }
+  const names = ['小麦', '阿橘', '团子', '豆包', '芝麻', '年糕', '布丁', '可乐']
+  const players: PlayerInfo[] = Array.from({ length: setup.seats }, (_, seat) => {
+    const human = setup.hotseat || seat === 0
+    return {
+      seat, id: `local:${seat}`, kind: human ? 'human' : 'ai', difficulty: setup.difficulty, connected: true, autopilot: false,
+      name: human ? (setup.hotseat ? `玩家 ${seat + 1}` : auth.user?.nickname || auth.user?.username || '你') : names[(seat - 1) % names.length]!,
+      avatar: human && seat === 0 ? auth.user?.avatar_url ?? null : null,
+    }
+  })
+  try {
+    const options = { ...engine.value.engine.defaultOptions, ...setup.options }
+    const ready = engine.value.prepare ? await engine.value.prepare(options, { room: null }) : options
+    session.value?.dispose()
+    const local = new LocalSession(kind.value, engine.value, players, ready)
+    local.onError = (message) => toast.error(message)
+    session.value = local
+  } catch (e) { toast.error(e instanceof Error ? e.message : '开局失败，请重试') }
+}
+async function start() {
+  const c = conn.value
+  if (!c) return
+  starting.value = true
+  try {
+    const options = { ...engine.value?.engine.defaultOptions, ...c.room.info?.options }
+    const ready = engine.value?.prepare ? await engine.value.prepare(options, { room: c.code }) : options
+    c.send({ t: 'start', options: ready })
+  } catch (e) { starting.value = false; toast.error(e instanceof Error ? e.message : '开局失败，请重试') }
+}
+function again() {
+  if (conn.value) conn.value.send({ t: 'lobby' })
+  else if (lastSolo) void solo(lastSolo)
+}
+function exit() {
+  if (conn.value) conn.value.send({ t: 'seat', op: 'leave' })
+  const online = !!conn.value
+  cleanup()
+  if (online) void router.push(auth.isLoggedIn ? '/games' : '/')
+}
+const waiting = computed(() => conn.value?.room.info?.status === 'waiting')
+</script>
+
+<template>
+  <div class="game">
+    <div v-if="error" class="center"><EmptyState :icon="Gamepad2" title="进不去这个房间" :description="error"><UiButton variant="primary" @click="router.push(auth.isLoggedIn ? '/games' : '/')">返回</UiButton></EmptyState></div>
+    <div v-else-if="conn?.status.fatal" class="center"><EmptyState :icon="Gamepad2" title="已离开房间" :description="conn.status.error"><UiButton variant="primary" @click="router.go(0)">重新进入</UiButton><UiButton @click="exit">回大厅</UiButton></EmptyState></div>
+    <div v-else-if="!module || !view || !meta" class="center"><div class="skeleton load" /></div>
+    <GuestJoin v-else-if="preview && !conn" :preview="preview" :meta="meta" @guest="onGuest" @member="connect(code, '', $event)" />
+    <component :is="view" v-else-if="isCustom(module) && (customSolo || conn?.room.info)" :conn="conn" :meta="meta" :rules="module.rules" @exit="exit" />
+    <GameTable v-else-if="session?.state && !waiting" :meta="meta" :module="engine!" :view="view" :session="session" :conn="conn" @again="again" @exit="exit" />
+    <RoomLobby v-else-if="conn?.room.info" :conn="conn" :meta="meta" :module="module" :starting="starting" @start="start" />
+    <div v-else-if="conn" class="center"><p>正在进入房间…</p></div>
+    <div v-else class="setup-scroll"><GameSetup :key="kind" :meta="meta" :module="module" :creating="creating" @solo="solo" @create="create" @rules="rules = true" /></div>
+    <RulesDialog v-if="module && meta" :open="rules" :name="meta.name" :rules="module.rules" @close="rules = false" />
+  </div>
+</template>
+
+<style scoped>
+.game { height: 100%; min-height: 0; }
+.center { display: grid; place-items: center; height: 100%; padding: 20px; }
+.load { width: min(420px, 80vw); height: 260px; border-radius: 24px; }
+.setup-scroll { height: 100%; overflow: auto; }
+</style>

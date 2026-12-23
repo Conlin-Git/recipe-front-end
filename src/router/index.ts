@@ -69,9 +69,11 @@ router.beforeResolve((to, from) => {
     transition.finished.catch(() => {})
   })
 })
-router.afterEach((to) => {
+router.afterEach((to, from) => {
   finishTransition?.()
   finishTransition = null
+  // 只改查询参数时（同步房间码、筛选条件）保留页面自己设置的标题
+  if (to.path === from.path && from !== START_LOCATION) return
   document.title = to.meta.title ? `${to.meta.title} · 阿福` : '阿福'
 })
 

@@ -1,0 +1,98 @@
+<script setup lang="ts">
+/**
+ * 大棋盘画布：手机上双指缩放、单指平移，双击复位；桌面 Ctrl + 滚轮缩放。
+ * 内容按 width × height 的设计尺寸绘制，默认缩放到完整可见。
+ */
+import { Maximize } from 'lucide-vue-next'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+
+const props = withDefaults(defineProps<{ width: number; height: number; maxScale?: number; padding?: number }>(), { maxScale: 3, padding: 8 })
+const box = ref<HTMLElement | null>(null)
+const size = ref({ w: 0, h: 0 })
+const view = ref({ x: 0, y: 0, k: 1 })
+const fit = computed(() => Math.max(0.05, Math.min((size.value.w - props.padding * 2) / props.width, (size.value.h - props.padding * 2) / props.height)))
+const scale = computed(() => fit.value * view.value.k)
+const style = computed(() => {
+  const left = (size.value.w - props.width * scale.value) / 2 + view.value.x
+  const top = (size.value.h - props.height * scale.value) / 2 + view.value.y
+  return { width: `${props.width}px`, height: `${props.height}px`, transform: `translate(${left}px, ${top}px) scale(${scale.value})` }
+})
+const zoomed = computed(() => view.value.k > 1.01 || Math.abs(view.value.x) > 2 || Math.abs(view.value.y) > 2)
+
+function clamp() {
+  const mx = Math.max(0, (props.width * scale.value - size.value.w) / 2 + 40)
+  const my = Math.max(0, (props.height * scale.value - size.value.h) / 2 + 40)
+  view.value.x = Math.min(mx, Math.max(-mx, view.value.x))
+  view.value.y = Math.min(my, Math.max(-my, view.value.y))
+}
+function zoomAt(px: number, py: number, factor: number) {
+  const k = Math.min(props.maxScale, Math.max(1, view.value.k * factor))
+  const real = k / view.value.k
+  const cx = px - size.value.w / 2 - view.value.x, cy = py - size.value.h / 2 - view.value.y
+  view.value = { k, x: view.value.x + cx * (1 - real), y: view.value.y + cy * (1 - real) }
+  clamp()
+}
+function reset() { view.value = { x: 0, y: 0, k: 1 } }
+
+const pointers = new Map<number, { x: number; y: number }>()
+let moved = false
+let start = { x: 0, y: 0 }
+function local(e: PointerEvent | WheelEvent) { const r = box.value!.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top } }
+function onDown(e: PointerEvent) {
+  if (e.button > 0) return
+  pointers.set(e.pointerId, local(e))
+  if (pointers.size === 1) { moved = false; start = local(e) }
+}
+function onMove(e: PointerEvent) {
+  const old = pointers.get(e.pointerId)
+  if (!old) return
+  const now = local(e)
+  if (pointers.size === 1) {
+    // 超过 8px 才算拖动，避免手指轻微抖动吞掉点击
+    if (!moved && Math.hypot(now.x - start.x, now.y - start.y) < 8) return
+    if (view.value.k > 1.01) {
+      if (!moved) box.value?.setPointerCapture(e.pointerId)
+      view.value.x += now.x - old.x
+      view.value.y += now.y - old.y
+      clamp()
+    }
+    moved = true
+  } else if (pointers.size === 2) {
+    const other = [...pointers].find(([id]) => id !== e.pointerId)![1]
+    const before = Math.hypot(old.x - other.x, old.y - other.y), after = Math.hypot(now.x - other.x, now.y - other.y)
+    zoomAt((now.x + other.x) / 2, (now.y + other.y) / 2, after / Math.max(1, before))
+    moved = true
+  }
+  pointers.set(e.pointerId, now)
+}
+function onUp(e: PointerEvent) { pointers.delete(e.pointerId) }
+/** 拖动或缩放结束时浏览器仍会派发 click，拦掉以免误触棋盘。 */
+function onClick(e: MouseEvent) { if (moved && view.value.k > 1.01) { e.stopPropagation(); e.preventDefault() } moved = false }
+function onWheel(e: WheelEvent) {
+  if (!e.ctrlKey && !e.metaKey) return
+  e.preventDefault()
+  const p = local(e)
+  zoomAt(p.x, p.y, Math.exp(-e.deltaY * 0.01))
+}
+let observer: ResizeObserver | null = null
+onMounted(() => {
+  observer = new ResizeObserver(([entry]) => { size.value = { w: entry!.contentRect.width, h: entry!.contentRect.height }; clamp() })
+  observer.observe(box.value!)
+  box.value!.addEventListener('wheel', onWheel, { passive: false })
+})
+onBeforeUnmount(() => observer?.disconnect())
+defineExpose({ reset, zoomAt })
+</script>
+
+<template>
+  <div ref="box" class="pz" @pointerdown="onDown" @pointermove="onMove" @pointerup="onUp" @pointercancel="onUp" @pointerleave="onUp" @click.capture="onClick">
+    <div class="stage" :style="style"><slot :scale="scale" /></div>
+    <button v-if="zoomed" class="reset press" type="button" aria-label="复位缩放" @click="reset"><Maximize :size="17" /></button>
+  </div>
+</template>
+
+<style scoped>
+.pz { position: relative; width: 100%; height: 100%; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
+.stage { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.reset { position: absolute; right: 10px; bottom: 10px; display: grid; place-items: center; width: 42px; height: 42px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); color: var(--text-h); box-shadow: var(--shadow-2); }
+</style>

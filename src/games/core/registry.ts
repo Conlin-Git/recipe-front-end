@@ -20,10 +20,19 @@ export interface GameModule {
   hotseat?: boolean
 }
 
-type Loader = () => Promise<{ default: GameModule }>
-const modules = import.meta.glob<{ default: GameModule }>('../*/index.ts') as Record<string, Loader>
+/** 不走回合制引擎的房间（小霸王、放映室）：界面直接使用房间连接收发消息，单机时 conn 为 null。 */
+export interface CustomModule {
+  custom: true
+  view: () => Promise<{ default: Component }>
+  rules: GameModule['rules']
+}
+export type RoomModule = GameModule | CustomModule
+export const isCustom = (m: RoomModule): m is CustomModule => 'custom' in m
 
-export async function loadGame(kind: RoomKind): Promise<GameModule> {
+type Loader = () => Promise<{ default: RoomModule }>
+const modules = import.meta.glob<{ default: RoomModule }>('../*/index.ts') as Record<string, Loader>
+
+export async function loadGame(kind: RoomKind): Promise<RoomModule> {
   const loader = modules[`../${kind}/index.ts`]
   if (!loader) throw new Error('这款游戏还没有准备好')
   return (await loader()).default
