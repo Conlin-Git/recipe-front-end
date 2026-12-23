@@ -40,11 +40,3 @@ export async function loadGame(kind: RoomKind): Promise<RoomModule> {
   return (await loader()).default
 }
 export const hasModule = (kind: string) => `../${kind}/index.ts` in modules
-
-/** Worker 里只加载规则引擎，不拉取界面代码 */
-const engines = import.meta.glob<{ engine: GameEngine<any, any, any> }>('../*/engine.ts')
-export async function loadEngine(kind: string) {
-  const loader = engines[`../${kind}/engine.ts`]
-  if (!loader) throw new Error(`缺少引擎：${kind}`)
-  return (await loader()).engine
-}

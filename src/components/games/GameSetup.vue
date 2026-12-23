@@ -14,8 +14,10 @@ const props = defineProps<{ meta: GameMeta; module: RoomModule; creating: boolea
 const emit = defineEmits<{ solo: [setup: { seats: number; difficulty: Difficulty; hotseat: boolean; options: object }]; create: [setup: { size: number; password: string; options: object }]; rules: [] }>()
 
 const engine = computed(() => (isCustom(props.module) ? null : (props.module as GameModule)))
+/** 单机只有一个座位（海龟汤、转盘）：没有 AI 对手 */
+const alone = computed(() => engine.value?.soloSeats?.length === 1 && engine.value.soloSeats[0] === 1)
 const modes = computed(() => [
-  ...(props.meta.solo ? [{ value: 'solo', label: engine.value ? '和 AI 玩' : '自己玩' }] : []),
+  ...(props.meta.solo ? [{ value: 'solo', label: engine.value && !alone.value ? '和 AI 玩' : '自己玩' }] : []),
   ...(engine.value?.hotseat ? [{ value: 'hotseat', label: '同屏对战' }] : []),
   ...(props.meta.online ? [{ value: 'online', label: '和朋友联机' }] : []),
 ])
@@ -25,7 +27,8 @@ const seatChoices = computed(() => {
   const list = mode.value === 'online' ? Array.from({ length: max - Math.max(2, min) + 1 }, (_, i) => Math.max(2, min) + i) : engine.value?.soloSeats ?? Array.from({ length: max - Math.max(2, min) + 1 }, (_, i) => Math.max(2, min) + i)
   return list.filter((n) => n <= max)
 })
-const seats = ref(Math.min(max, Math.max(2, min)))
+// 聚会类默认把座位开满，朋友点链接就能坐下
+const seats = ref(props.meta.category === 'party' && max > 2 ? max : Math.min(max, Math.max(2, min)))
 const difficulty = ref<Difficulty>('normal')
 const password = ref('')
 const options = reactive({ ...(engine.value?.engine.defaultOptions ?? {}) })
@@ -43,11 +46,11 @@ function start() {
     <form class="card form" @submit.prevent="start">
       <SegmentedControl v-if="modes.length > 1" v-model="mode" block label="游戏方式" :options="modes" />
       <div v-if="engine && seatChoices.length > 1" class="row"><span>{{ mode === 'online' ? '座位数' : '总人数' }}</span><SegmentedControl v-model="seats" small label="人数" :options="seatChoices.map((n) => ({ value: n, label: `${n}` }))" /></div>
-      <div v-if="engine && mode === 'solo'" class="row"><span>AI 水平</span><SegmentedControl v-model="difficulty" small label="AI 水平" :options="[{ value: 'easy', label: '轻松' }, { value: 'normal', label: '普通' }, { value: 'hard', label: '大师' }]" /></div>
+      <div v-if="engine && !alone && mode === 'solo'" class="row"><span>AI 水平</span><SegmentedControl v-model="difficulty" small label="AI 水平" :options="[{ value: 'easy', label: '轻松' }, { value: 'normal', label: '普通' }, { value: 'hard', label: '大师' }]" /></div>
       <GameOptions v-if="engine?.options?.length" v-model="options" :fields="engine.options" />
       <label v-if="mode === 'online'" class="row"><span>房间密码<small>可不填</small></span><input v-model="password" class="input pw" maxlength="20" autocomplete="off" /></label>
       <UiButton type="submit" size="lg" variant="primary" block :loading="creating"><Link2 v-if="mode === 'online'" :size="18" /><Monitor v-else-if="mode === 'hotseat'" :size="18" /><Play v-else :size="18" />{{ mode === 'online' ? '创建房间' : '开始' }}</UiButton>
-      <p v-if="mode === 'online'" class="tip"><UsersRound :size="14" />创建后会得到邀请链接，朋友不注册也能填个昵称加入。人不够时可以让 AI 补位。</p>
+      <p v-if="mode === 'online'" class="tip"><UsersRound :size="14" />创建后会得到邀请链接，朋友不注册也能填个昵称加入。<template v-if="engine && meta.solo && !alone">人不够时可以让 AI 补位。</template></p>
     </form>
   </div>
 </template>

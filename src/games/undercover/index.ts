@@ -1,0 +1,17 @@
+import type { GameModule } from '../core/registry'
+import { engine } from './engine'
+
+export default {
+  engine,
+  view: () => import('./View.vue'),
+  options: [
+    { key: 'theme', label: '词语主题', hint: '由 AI 出词', type: 'select', choices: ['', '美食', '动物', '日用品', '职业', '节日', '出行'].map((value) => ({ value, label: value || '不限' })) },
+    { key: 'seconds', label: '每人发言时间', type: 'select', choices: [30, 60, 90, 120].map((value) => ({ value, label: `${value} 秒` })) },
+    { key: 'blank', label: '加入白板', hint: '5 人以上生效，白板没有词，要靠听混过去', type: 'switch' },
+  ],
+  rules: [
+    { title: '身份', items: ['大多数人拿到同一个词，卧底拿到一个很像的词。卧底并不知道自己是卧底。', '3–6 人一名卧底，7–8 人两名。'] },
+    { title: '流程', items: ['轮流用一句话描述自己的词，不能直接说出来。', '全部说完后同时投票，得票最多的人出局并公开身份。平票加投一轮，仍平票则无人出局。'] },
+    { title: '胜负', items: ['所有卧底（和白板）出局，平民获胜。', '卧底人数不少于平民时，卧底获胜。'] },
+  ],
+} satisfies GameModule

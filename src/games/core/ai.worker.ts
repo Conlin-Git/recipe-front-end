@@ -1,5 +1,5 @@
 /** AI 计算全部在玩家浏览器的 Worker 里跑，不占主线程，也不占服务器。 */
-import { loadEngine } from './registry'
+import { loadEngine } from './engines'
 import { rngFrom } from './rng'
 import type { Difficulty } from './types'
 

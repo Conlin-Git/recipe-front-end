@@ -1,1 +1,206 @@
-<template><div class="page">建设中</div></template>
+<script setup lang="ts">
+import { Download, Eraser, FlipHorizontal2, ImageUp, PaintBucket, Pencil, Pipette, Trash2, Undo2, UserRound } from 'lucide-vue-next'
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
+import { uploadAvatar } from '../../api/user'
+import BaseDialog from '../../components/common/BaseDialog.vue'
+import { blank, flood, PALETTES, pixelate, render, SIZES, toBlob, type PaletteId } from '../../components/toys/pixel'
+import SegmentedControl from '../../components/ui/SegmentedControl.vue'
+import UiButton from '../../components/ui/UiButton.vue'
+import UiSwitch from '../../components/ui/UiSwitch.vue'
+import { earn } from '../../composables/useAchievements'
+import { toast } from '../../composables/useToast'
+import { play } from '../../design-system/sound'
+import { useAuthStore } from '../../stores/auth'
+
+type Tool = 'pen' | 'erase' | 'fill' | 'pick'
+const KEY = 'afu_pixel'
+const auth = useAuthStore()
+const size = ref<number>(16)
+const palette = ref<PaletteId>('famicom')
+const cells = shallowRef<Int16Array>(blank(16))
+const color = ref(5)
+const tool = ref<Tool>('pen')
+const mirror = ref(false)
+const history: Int16Array[] = []
+const canUndo = ref(false)
+const colors = computed(() => PALETTES[palette.value].colors)
+const isEmpty = computed(() => cells.value.every((c) => c < 0))
+const canvas = ref<HTMLCanvasElement | null>(null)
+
+// ---- 存取 ----
+try {
+  const saved = JSON.parse(localStorage.getItem(KEY) ?? 'null')
+  if (saved && SIZES.includes(saved.size) && saved.palette in PALETTES && saved.cells?.length === saved.size ** 2) { size.value = saved.size; palette.value = saved.palette; cells.value = Int16Array.from(saved.cells) }
+} catch { /* 没有可恢复的画 */ }
+let saver: ReturnType<typeof setTimeout> | undefined
+watch([cells, size, palette], () => { draw(); clearTimeout(saver); saver = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify({ size: size.value, palette: palette.value, cells: [...cells.value] })) } catch { /* 空间不足时只是不自动保存 */ } }, 400) })
+
+// ---- 画布 ----
+let hover = -1
+function draw() {
+  const el = canvas.value
+  if (!el) return
+  const n = size.value, unit = Math.floor(960 / n)
+  el.width = el.height = n * unit
+  const ctx = el.getContext('2d')!
+  cells.value.forEach((c, i) => {
+    const x = (i % n) * unit, y = Math.floor(i / n) * unit
+    if (c < 0) { ctx.fillStyle = (Math.floor(i / n) + (i % n)) % 2 ? '#e2e8f0' : '#f8fafc'; ctx.fillRect(x, y, unit, unit) } else { ctx.fillStyle = colors.value[c]!; ctx.fillRect(x, y, unit, unit) }
+  })
+  ctx.strokeStyle = '#0000001c'
+  ctx.lineWidth = 1
+  ctx.beginPath()
+  for (let i = 1; i < n; i++) { ctx.moveTo(i * unit + 0.5, 0); ctx.lineTo(i * unit + 0.5, n * unit); ctx.moveTo(0, i * unit + 0.5); ctx.lineTo(n * unit, i * unit + 0.5) }
+  ctx.stroke()
+  if (hover >= 0) for (const i of targets(hover)) { ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 4; ctx.strokeRect((i % n) * unit + 2, Math.floor(i / n) * unit + 2, unit - 4, unit - 4) }
+}
+const targets = (i: number) => { const n = size.value, m = Math.floor(i / n) * n + (n - 1 - (i % n)); return mirror.value && m !== i ? [i, m] : [i] }
+function remember() { history.push(cells.value.slice()); if (history.length > 60) history.shift(); canUndo.value = true }
+function undo() { const last = history.pop(); if (last && last.length === size.value ** 2) { cells.value = last; play('slide') } canUndo.value = history.length > 0 }
+function put(i: number) {
+  const value = tool.value === 'erase' ? -1 : color.value
+  const list = targets(i).filter((t) => cells.value[t] !== value)
+  if (!list.length) return
+  const next = cells.value.slice()
+  for (const t of list) next[t] = value
+  cells.value = next
+  play('tick')
+}
+let drawing = false
+let previous = -1
+function at(e: PointerEvent) {
+  const r = canvas.value!.getBoundingClientRect(), n = size.value
+  const x = Math.floor(((e.clientX - r.left) / r.width) * n), y = Math.floor(((e.clientY - r.top) / r.height) * n)
+  return x < 0 || y < 0 || x >= n || y >= n ? -1 : y * n + x
+}
+function down(e: PointerEvent) {
+  const i = at(e)
+  if (i < 0 || e.button > 0) return
+  if (tool.value === 'pick') { if (cells.value[i]! >= 0) { color.value = cells.value[i]!; tool.value = 'pen'; play('pop') } return }
+  remember()
+  if (tool.value === 'fill') { let next = cells.value; for (const t of targets(i)) next = flood(next, size.value, t, color.value); cells.value = next; play('wood'); return }
+  canvas.value!.setPointerCapture(e.pointerId)
+  drawing = true
+  previous = i
+  put(i)
+}
+function move(e: PointerEvent) {
+  const i = at(e)
+  if (e.pointerType === 'mouse' && i !== hover) { hover = i; draw() }
+  if (!drawing || i < 0 || i === previous) return
+  // 快速划过时补上中间漏掉的格子
+  const n = size.value, x0 = previous % n, y0 = Math.floor(previous / n), x1 = i % n, y1 = Math.floor(i / n), steps = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0))
+  for (let s = 1; s <= steps; s++) put(Math.round(y0 + ((y1 - y0) * s) / steps) * n + Math.round(x0 + ((x1 - x0) * s) / steps))
+  previous = i
+}
+const up = () => { drawing = false }
+const leave = () => { if (hover >= 0) { hover = -1; draw() } }
+function clear() { remember(); cells.value = blank(size.value); play('card') }
+function resize(next: number) {
+  if (next === size.value) return
+  const old = cells.value, from = size.value, out = blank(next), k = next / from
+  for (let y = 0; y < next; y++) for (let x = 0; x < next; x++) out[y * next + x] = old[Math.floor(y / k) * from + Math.floor(x / k)]!
+  history.length = 0
+  canUndo.value = false
+  size.value = next
+  cells.value = out
+}
+function setPalette(id: PaletteId) { palette.value = id; color.value = Math.min(color.value, PALETTES[id].colors.length - 1); if (cells.value.some((c) => c >= PALETTES[id].colors.length)) { remember(); cells.value = cells.value.map((c) => (c < 0 ? c : c % PALETTES[id].colors.length)) } }
+
+// ---- 照片转像素 ----
+const photo = shallowRef<ImageBitmap | null>(null)
+const photoOpen = ref(false)
+const dither = ref(false)
+const zoom = ref(1)
+const contrast = ref(1.15)
+const photoSize = ref<number>(32)
+const photoPalette = ref<PaletteId>('famicom')
+const preview = ref('')
+async function choose(files: FileList | null | undefined) {
+  const file = files?.[0]
+  if (!file) return
+  try { photo.value?.close(); photo.value = await createImageBitmap(file, { imageOrientation: 'from-image' }); zoom.value = 1; photoOpen.value = true } catch { toast.error('打不开这张图片，换 JPG 或 PNG 试试') }
+}
+const converted = computed(() => (photo.value ? pixelate(photo.value, { size: photoSize.value, colors: PALETTES[photoPalette.value].colors, dither: dither.value, zoom: zoom.value, contrast: contrast.value }) : null))
+watch(converted, (c) => { preview.value = c ? render(c, photoSize.value, PALETTES[photoPalette.value].colors, 384).toDataURL() : '' })
+function usePhoto() { if (!converted.value) return; history.length = 0; canUndo.value = false; size.value = photoSize.value; palette.value = photoPalette.value; cells.value = converted.value; photoOpen.value = false; play('success'); void earn('pixel') }
+
+// ---- 导出 ----
+async function download() {
+  const blob = await toBlob(render(cells.value, size.value, colors.value, 1024))
+  const a = document.createElement('a')
+  a.href = URL.createObjectURL(blob)
+  a.download = `像素画-${size.value}x${size.value}.png`
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000)
+  void earn('pixel')
+}
+const saving = ref(false)
+async function setAvatar() {
+  saving.value = true
+  try {
+    // 头像会存成不透明的 JPG，先铺一层浅底
+    const blob = await toBlob(render(cells.value, size.value, colors.value, 512, '#f8fafc'))
+    auth.setUser(await uploadAvatar(new File([blob], 'pixel.png', { type: 'image/png' })))
+    toast.success('已设为头像')
+    void earn('pixel')
+  } catch (e) { toast.error(e instanceof Error ? e.message : '头像没有设置成功') } finally { saving.value = false }
+}
+function onKey(e: KeyboardEvent) {
+  if ((e.target as HTMLElement).closest('input, [role=dialog]')) return
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); return }
+  if (e.ctrlKey || e.metaKey) return
+  const next = ({ b: 'pen', e: 'erase', g: 'fill', i: 'pick' } as Record<string, Tool>)[e.key.toLowerCase()]
+  if (next) tool.value = next
+}
+onMounted(() => { draw(); addEventListener('keydown', onKey) })
+onBeforeUnmount(() => { clearTimeout(saver); removeEventListener('keydown', onKey); photo.value?.close() })
+const TOOLS = [{ id: 'pen', icon: Pencil, name: '画笔 B' }, { id: 'erase', icon: Eraser, name: '橡皮 E' }, { id: 'fill', icon: PaintBucket, name: '填充 G' }, { id: 'pick', icon: Pipette, name: '取色 I' }] as const
+</script>
+
+<template>
+  <div class="page">
+    <header><div><h1 class="page-title">像素画板</h1><p class="page-lead">一格一格画，或者把照片变成红白机里的样子。</p></div>
+      <label class="photo press"><ImageUp :size="18" />照片转像素<input type="file" accept="image/*" hidden @change="choose(($event.target as HTMLInputElement).files); ($event.target as HTMLInputElement).value = ''" /></label></header>
+    <div class="cols">
+      <canvas ref="canvas" class="paper" :class="tool" aria-label="像素画布" @pointerdown="down" @pointermove="move" @pointerup="up" @pointercancel="up" @pointerleave="leave" />
+      <section class="side">
+        <div class="tools"><button v-for="t in TOOLS" :key="t.id" class="tool press" type="button" :aria-pressed="tool === t.id" :aria-label="t.name" :title="t.name" @click="tool = t.id"><component :is="t.icon" :size="20" /></button>
+          <button class="tool press" type="button" :aria-pressed="mirror" aria-label="左右对称" title="左右对称" @click="mirror = !mirror"><FlipHorizontal2 :size="20" /></button>
+          <button class="tool press" type="button" aria-label="撤销" title="撤销" :disabled="!canUndo" @click="undo"><Undo2 :size="20" /></button>
+          <button class="tool press" type="button" aria-label="清空" title="清空" :disabled="isEmpty" @click="clear"><Trash2 :size="20" /></button></div>
+        <div class="colors" role="radiogroup" aria-label="颜色"><button v-for="(c, i) in colors" :key="c" type="button" role="radio" data-silent :aria-checked="color === i" :aria-label="c" :style="{ background: c }" @click="color = i; if (tool === 'erase' || tool === 'pick') tool = 'pen'; play('tick')" /></div>
+        <div class="set"><SegmentedControl :model-value="palette" small block label="调色板" :options="(Object.keys(PALETTES) as PaletteId[]).map((k) => ({ value: k, label: PALETTES[k].name }))" @update:model-value="setPalette($event)" />
+          <SegmentedControl :model-value="size" small block label="画布大小" :options="SIZES.map((n) => ({ value: n as number, label: `${n} × ${n}` }))" @update:model-value="resize($event)" /></div>
+        <div class="out"><UiButton variant="primary" :disabled="isEmpty" :loading="saving" @click="setAvatar"><UserRound v-if="!saving" :size="17" />设为头像</UiButton><UiButton :disabled="isEmpty" @click="download"><Download :size="17" />导出 PNG</UiButton></div>
+        <p class="tip">空白格子导出后是透明的，画会自动保存在这台设备上。</p>
+      </section>
+    </div>
+    <BaseDialog :open="photoOpen" title="照片转像素" @close="photoOpen = false">
+      <div class="convert"><img v-if="preview" :src="preview" alt="转换预览" />
+        <div class="set"><SegmentedControl v-model="photoSize" small block label="精细度" :options="SIZES.map((n) => ({ value: n as number, label: `${n} × ${n}` }))" /><SegmentedControl v-model="photoPalette" small block label="调色板" :options="(Object.keys(PALETTES) as PaletteId[]).map((k) => ({ value: k, label: PALETTES[k].name }))" /></div>
+        <label><span>放大</span><input v-model.number="zoom" type="range" min="1" max="3" step="0.05" /></label>
+        <label><span>对比度</span><input v-model.number="contrast" type="range" min="0.7" max="1.9" step="0.05" /></label>
+        <UiSwitch v-model="dither" label="网点抖动" description="颜色少的时候过渡更自然" />
+        <p class="tip">照片只在你的浏览器里处理，不会上传。</p></div>
+      <template #footer><UiButton block variant="primary" @click="usePhoto">放到画板上</UiButton></template>
+    </BaseDialog>
+  </div>
+</template>
+
+<style scoped>
+header { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; margin-bottom: 20px; }
+.photo { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 18px; border-radius: var(--radius-ctl); background: var(--hue-toys); color: var(--surface); font-weight: 600; font-size: 15px; cursor: pointer; }
+.cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 330px); gap: 24px; align-items: start; }
+.paper { justify-self: center; width: min(100%, 100dvh - 210px); min-width: min(100%, 300px); aspect-ratio: 1; border-radius: 16px; box-shadow: var(--shadow-2); image-rendering: pixelated; touch-action: none; cursor: crosshair; } .paper.pick { cursor: copy; } .paper.fill { cursor: cell; }
+.side { display: grid; gap: 16px; }
+.tools { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+.tool { display: grid; place-items: center; min-height: 44px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); color: var(--text-h); } .tool[aria-pressed='true'] { background: var(--text-h); border-color: var(--text-h); color: var(--surface); } .tool:disabled { opacity: .4; }
+.colors { display: grid; grid-template-columns: repeat(auto-fill, minmax(36px, 1fr)); gap: 6px; }
+.colors button { aspect-ratio: 1; border: 1px solid #0003; border-radius: 10px; transition: transform .34s var(--ease-spring); } .colors [aria-checked='true'] { transform: scale(.82); outline: 3px solid var(--text-h); outline-offset: 3px; border-radius: 8px; }
+.set { display: grid; gap: 8px; } .out { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .tip { font-size: 13px; }
+.convert { display: grid; gap: 14px; } .convert img { justify-self: center; width: min(280px, 70vw); aspect-ratio: 1; border-radius: 18px; image-rendering: pixelated; background: var(--surface-3); }
+.convert label { display: flex; align-items: center; gap: 14px; font-size: 15px; color: var(--text-h); } .convert label span { flex: 0 0 52px; } .convert input[type='range'] { flex: 1; accent-color: var(--accent); }
+@media (max-width: 820px) { .cols { grid-template-columns: minmax(0, 1fr); gap: 16px; } .paper { width: min(100%, 58dvh); } .colors { grid-template-columns: repeat(13, minmax(0, 1fr)); gap: 5px; } }
+@media (max-width: 480px) { .colors { grid-template-columns: repeat(9, minmax(0, 1fr)); } }
+</style>

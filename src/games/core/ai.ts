@@ -1,4 +1,4 @@
-import { loadEngine } from './registry'
+import { loadEngine } from './engines'
 import { freshSeed, rngFrom } from './rng'
 import type { Difficulty, Seat } from './types'
 

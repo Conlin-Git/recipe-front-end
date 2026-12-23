@@ -22,7 +22,7 @@ const level = ref<'easy' | 'normal' | 'hard'>('normal')
 const filled = computed(() => info.value.seats.filter((s) => s.kind !== 'empty').length)
 const enough = computed(() => filled.value >= props.meta.players[0])
 const seated = computed(() => props.conn.mySeat !== null)
-const allowAi = computed(() => !!engine.value && props.meta.solo)
+const allowAi = computed(() => !!engine.value && props.meta.solo && engine.value.soloSeats?.[0] !== 1)
 const copied = ref(false)
 const options = reactive<Record<string, unknown>>({ ...(engine.value?.engine.defaultOptions ?? {}), ...info.value.options })
 watch(() => info.value.options, (next) => Object.assign(options, next))
@@ -100,7 +100,7 @@ li.empty { border-style: dashed; background: none; }
 .seats > .ui-button { margin-top: auto; }
 .tip { font-size: 13px; } .wait { text-align: center; font-size: 15px; }
 .talk { grid-column: 2; grid-row: 1 / 3; min-height: 0; padding: 16px; }
-.seat-enter-active { transition: transform .5s var(--ease-spring), opacity .2s; }
+.seat-enter-active { transition: transform .34s var(--ease-spring), opacity .2s; }
 .seat-enter-from { opacity: 0; transform: scale(.85); }
 .seat-leave-active { display: none; }
 @media (max-width: 820px) { .lobby { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; padding: 12px; } .talk { grid-column: 1; grid-row: auto; min-height: 320px; } .invite, .seats { padding: 16px; } .acts { flex: 1 1 100%; } .acts .ui-button { flex: 1; } }

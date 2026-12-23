@@ -1,1 +1,94 @@
-<template><div class="page">建设中</div></template>
+<script setup lang="ts">
+import { CloudRain, Coffee, Flame, Keyboard, Pause, Play, RotateCcw, SkipForward, Trees, Waves } from 'lucide-vue-next'
+import { computed, onBeforeUnmount, watch } from 'vue'
+import { ambience, PRESETS, setPlaying, setTrack, TRACKS, usePreset, type TrackId } from '../../components/toys/ambience'
+import { LENGTHS, pause, pomodoro, reset, setMinutes, start, total } from '../../components/toys/pomodoro'
+import SegmentedControl from '../../components/ui/SegmentedControl.vue'
+import UiButton from '../../components/ui/UiButton.vue'
+import { play } from '../../design-system/sound'
+
+const ICONS = { rain: CloudRain, fire: Flame, cafe: Coffee, wave: Waves, keys: Keyboard, wind: Trees }
+const HUES: Record<TrackId, string> = { rain: '#3f7fc4', fire: '#d9601f', cafe: '#8a5a34', wave: '#1f8f9a', keys: '#6b6f7b', wind: '#4c8a45' }
+const active = (mix: Partial<Record<TrackId, number>>) => ambience.playing && TRACKS.every((t) => Math.abs(ambience.mix[t.id] - (mix[t.id] ?? 0)) < 0.01)
+const silent = computed(() => TRACKS.every((t) => ambience.mix[t.id] === 0))
+
+let last = -1
+function drag(id: TrackId, event: PointerEvent) {
+  const el = event.currentTarget as HTMLElement
+  if (event.type === 'pointerdown') el.setPointerCapture(event.pointerId)
+  else if (!el.hasPointerCapture(event.pointerId)) return
+  const r = el.getBoundingClientRect()
+  // 桌面竖推子，手机横推子
+  const wide = r.width > r.height
+  const raw = wide ? (event.clientX - r.left) / r.width : 1 - (event.clientY - r.top) / r.height
+  set(id, raw < 0.04 ? 0 : raw)
+}
+function set(id: TrackId, raw: number) {
+  const value = Math.round(Math.min(1, Math.max(0, raw)) * 100) / 100
+  setTrack(id, value)
+  // 每过一格“咔”一下，像真的推子
+  const notch = Math.round(value * 10)
+  if (notch !== last) { last = notch; play('tick') }
+}
+function onKey(id: TrackId, e: KeyboardEvent) {
+  const step = { ArrowUp: 0.05, ArrowRight: 0.05, ArrowDown: -0.05, ArrowLeft: -0.05, PageUp: 0.2, PageDown: -0.2, Home: -1, End: 1 }[e.key]
+  if (step === undefined) return
+  e.preventDefault()
+  set(id, ambience.mix[id] + step)
+}
+const clock = computed(() => { const s = Math.ceil(pomodoro.left / 1000); return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}` })
+const part = computed(() => 1 - pomodoro.left / total.value)
+const stop = watch(clock, (text) => { document.title = pomodoro.running ? `${text} ${pomodoro.phase === 'focus' ? '专注中' : '休息中'}` : '白噪音调音台 · 阿福' })
+onBeforeUnmount(stop)
+</script>
+
+<template>
+  <div class="page">
+    <header><h1 class="page-title">白噪音调音台</h1><p class="page-lead">推几条喜欢的声音，开一个番茄钟。离开这个页面也会继续响。</p></header>
+    <div class="cols">
+      <section class="card mixer" aria-label="调音台">
+        <div class="presets"><button v-for="p in PRESETS" :key="p.name" type="button" class="chip" :aria-pressed="active(p.mix)" data-silent @click="usePreset(p.mix); play('stamp')">{{ p.name }}</button></div>
+        <div class="tracks">
+          <div v-for="t in TRACKS" :key="t.id" class="track" :style="{ '--v': ambience.mix[t.id], '--c': HUES[t.id] }" :class="{ live: ambience.playing && ambience.mix[t.id] > 0 }">
+            <div class="fader" role="slider" tabindex="0" :aria-label="t.name" aria-valuemin="0" aria-valuemax="100" :aria-valuenow="Math.round(ambience.mix[t.id] * 100)" @pointerdown="drag(t.id, $event)" @pointermove="drag(t.id, $event)" @keydown="onKey(t.id, $event)"><i class="fill" /><component :is="ICONS[t.id]" class="icon" :size="24" :stroke-width="1.8" /></div>
+            <b>{{ t.name }}</b>
+          </div>
+        </div>
+        <UiButton variant="primary" size="lg" block :disabled="silent" @click="setPlaying(!ambience.playing)"><component :is="ambience.playing ? Pause : Play" :size="18" />{{ silent ? '先推上去一条声音' : ambience.playing ? '全部暂停' : '继续播放' }}</UiButton>
+      </section>
+
+      <section class="card timer" aria-label="番茄钟">
+        <SegmentedControl :model-value="pomodoro.minutes" small label="专注时长" :options="LENGTHS.map((n) => ({ value: n, label: `${n} 分钟` }))" @update:model-value="setMinutes($event)" />
+        <div class="dial" :class="pomodoro.phase"><svg viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="88" class="base" /><circle cx="100" cy="100" r="88" class="run" pathLength="1" :stroke-dasharray="`${1 - part} 1`" transform="rotate(-90 100 100)" /></svg><div><strong class="num">{{ clock }}</strong><small>{{ pomodoro.phase === 'focus' ? '专注' : '休息' }}</small></div></div>
+        <div class="ctl"><button class="icon-button" type="button" aria-label="重置" @click="reset(pomodoro.phase)"><RotateCcw :size="19" /></button><UiButton size="lg" variant="primary" @click="pomodoro.running ? pause() : start()"><component :is="pomodoro.running ? Pause : Play" :size="18" />{{ pomodoro.running ? '暂停' : '开始' }}</UiButton><button class="icon-button" type="button" :aria-label="pomodoro.phase === 'focus' ? '直接休息' : '直接开始专注'" @click="reset(pomodoro.phase === 'focus' ? 'rest' : 'focus')"><SkipForward :size="19" /></button></div>
+        <p class="done">{{ pomodoro.done ? `今天完成了 ${pomodoro.done} 个` : '今天还没有完成的番茄' }}</p>
+      </section>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+header { margin-bottom: 20px; }
+.cols { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 16px; }
+.mixer, .timer { padding: 22px; }
+.mixer { display: grid; gap: 22px; }
+.presets { display: flex; flex-wrap: wrap; gap: 8px; }
+.tracks { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 14px; }
+.track { display: grid; justify-items: center; gap: 10px; } .track b { font-size: 14px; font-weight: 550; color: var(--text); } .live b { color: var(--text-h); }
+.fader { position: relative; overflow: hidden; width: 100%; max-width: 84px; height: 250px; border-radius: 26px; background: var(--surface-3); cursor: ns-resize; touch-action: none; }
+.fill { position: absolute; inset: 0; background: var(--c); transform: scaleY(var(--v)); transform-origin: bottom; opacity: .5; transition: transform .12s ease-out, opacity .3s; } .live .fill { opacity: 1; }
+.icon { position: absolute; left: 50%; bottom: 18px; color: var(--text); transform: translateX(-50%); transition: color .2s; } .track[style*='--v: 0;'] .icon, .track[style*='--v:0;'] .icon { color: var(--text-faint); }
+.live .icon { color: #fff; }
+.timer { display: grid; justify-items: center; align-content: space-between; gap: 18px; }
+.dial { position: relative; width: min(250px, 72%); aspect-ratio: 1; } .dial svg { width: 100%; height: 100%; }
+circle { fill: none; stroke-width: 12; } .base { stroke: var(--surface-3); } .run { stroke: var(--accent); stroke-linecap: round; transition: stroke-dasharray .3s linear; } .rest .run { stroke: var(--success); }
+.dial div { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; } .dial strong { font-size: clamp(38px, 5vw, 52px); line-height: 1; letter-spacing: -.03em; color: var(--text-h); } .dial small { margin-top: 6px; font-size: 15px; }
+.ctl { display: flex; align-items: center; gap: 12px; } .done { font-size: 14px; }
+@media (max-width: 860px) { .cols { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 640px) {
+  .mixer, .timer { padding: 16px; } .mixer { gap: 16px; }
+  .presets { flex-wrap: nowrap; margin-inline: -16px; padding-inline: 16px; overflow-x: auto; scrollbar-width: none; } .presets .chip { flex: none; }
+  .tracks { grid-template-columns: minmax(0, 1fr); gap: 10px; } .track { grid-template-columns: 58px minmax(0, 1fr); align-items: center; } .track b { order: -1; justify-self: start; }
+  .fader { max-width: none; height: 52px; border-radius: 17px; cursor: ew-resize; touch-action: pan-y; } .fill { transform: scaleX(var(--v)); transform-origin: left; } .icon { left: 16px; bottom: 50%; transform: translateY(50%); }
+}
+</style>

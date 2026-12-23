@@ -1,0 +1,85 @@
+<script setup lang="ts">
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import TypingBoard, { type TypingProgress } from '../../components/games/TypingBoard.vue'
+import { useNow } from '../../composables/useCountdown'
+import { play } from '../../design-system/sound'
+import type { RoomConnection } from '../core/connection'
+import type { GameSession } from '../core/types'
+import { accuracy, type TypingAction, type TypingState } from './engine'
+import { buildText, speedOf, unitOf } from './texts'
+
+const props = defineProps<{ session: GameSession<TypingState, TypingAction>; conn: RoomConnection | null }>()
+const s = computed(() => props.session.state)
+const text = computed(() => buildText(s.value.options.mode, s.value.seed))
+const now = useNow(() => props.conn?.clockOffset ?? 0, 100)
+const board = ref<InstanceType<typeof TypingBoard> | null>(null)
+const mine = reactive<TypingProgress>({ index: 0, correct: 0, keys: 0, wrong: 0 })
+const rivals = reactive<Record<string, TypingProgress>>({})
+const phase = computed(() => (now.value < s.value.startAt ? 'ready' : now.value < s.value.endAt ? 'run' : 'end'))
+const count = computed(() => Math.ceil((s.value.startAt - now.value) / 1000))
+const seconds = computed(() => Math.max(0, Math.ceil((s.value.endAt - now.value) / 1000)))
+const elapsed = computed(() => Math.max(1000, Math.min(now.value, s.value.endAt) - s.value.startAt))
+const playing = computed(() => props.session.mySeat !== null && props.session.mode !== 'replay')
+
+const rows = computed(() => props.session.players.map((p) => {
+  const done = s.value.done[p.seat]
+  const live = p.seat === props.session.mySeat ? mine : rivals[p.id] ?? { index: 0, correct: 0, keys: 0, wrong: 0 }
+  const value = done ?? live
+  return { seat: p.seat, name: p.name, me: p.seat === props.session.mySeat, speed: done?.speed ?? speedOf(s.value.options.mode, live.correct, elapsed.value), accuracy: accuracy(value), part: Math.min(1, value.correct / Math.max(1, (s.value.options.mode === 'poem' ? 90 : 350) * (s.value.options.seconds / 60))), index: live.index }
+}))
+const rival = computed(() => rows.value.find((r) => !r.me)?.index)
+
+let timer: ReturnType<typeof setInterval> | undefined
+let last = ''
+onMounted(() => {
+  if (!props.conn) return
+  const off = props.conn.onRelay('typing', (data, from) => {
+    const d = data as TypingProgress
+    if ([d?.index, d?.correct, d?.keys, d?.wrong].every((n) => Number.isInteger(n) && n >= 0 && n < 5000)) rivals[from] = { index: d.index, correct: d.correct, keys: d.keys, wrong: d.wrong }
+  })
+  timer = setInterval(() => { const key = JSON.stringify(mine); if (playing.value && phase.value !== 'ready' && key !== last) { last = key; props.conn!.relay('typing', { ...mine }) } }, 250)
+  onBeforeUnmount(off)
+})
+onBeforeUnmount(() => clearInterval(timer))
+watch(count, (n) => { if (n > 0 && n <= 3) play('tick'); if (n === 0) { play('notify'); board.value?.focus() } })
+let submitted = false
+async function submit() {
+  if (submitted || !playing.value || s.value.done[props.session.mySeat!]) return
+  submitted = true
+  // 两人几乎同时交卷，等手头的动作确认后再发
+  for (let i = 0; i < 20 && props.session.busy; i++) await new Promise((r) => setTimeout(r, 60))
+  props.session.dispatch({ type: 'finish', correct: mine.correct, keys: mine.keys, wrong: mine.wrong })
+}
+watch(phase, (p) => { if (p === 'end') void submit() })
+</script>
+
+<template>
+  <div class="duel">
+    <ul class="lanes"><li v-for="r in rows" :key="r.seat" :class="{ me: r.me }"><b>{{ r.name }}</b><span class="track"><i :style="{ transform: `scaleX(${r.part})` }" /></span><em class="num">{{ r.speed }}<small>{{ unitOf(s.options.mode) }}</small></em><small class="num acc">{{ r.accuracy }}%</small></li></ul>
+    <div class="arena">
+      <TypingBoard ref="board" :text="text" :mode="s.options.mode" :disabled="phase !== 'run' || !playing" :rival="rival" @progress="Object.assign(mine, $event)" />
+      <Transition name="count" mode="out-in"><div v-if="phase === 'ready'" :key="count" class="count num">{{ count > 3 ? '准备' : count }}</div></Transition>
+      <p v-if="phase === 'end' && !session.result" class="count small">时间到，正在比对成绩</p>
+    </div>
+    <p class="clock num" :class="{ hurry: phase === 'run' && seconds <= 10 }">{{ phase === 'ready' ? s.options.seconds : seconds }}</p>
+  </div>
+</template>
+
+<style scoped>
+.duel { display: flex; flex-direction: column; gap: 12px; height: 100%; min-height: 0; max-width: 960px; margin: 0 auto; padding: 10px 16px 16px; }
+.lanes { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.lanes li { display: flex; align-items: center; gap: 12px; }
+.lanes b { flex: 0 0 clamp(64px, 16vw, 120px); overflow: hidden; color: var(--text-h); font-size: 14px; text-overflow: ellipsis; white-space: nowrap; }
+.track { flex: 1; height: 12px; overflow: hidden; border-radius: 99px; background: var(--surface-3); }
+.track i { display: block; height: 100%; border-radius: 99px; background: var(--hue-toys); transform-origin: left; transition: transform .3s var(--ease-out); }
+.me .track i { background: var(--accent); }
+.lanes em { flex: 0 0 84px; font-size: 19px; font-style: normal; font-weight: 700; text-align: right; color: var(--text-h); }
+.lanes small { margin-left: 3px; font-size: 12px; font-weight: 400; color: var(--text-faint); }
+.acc { flex: 0 0 38px; text-align: right; }
+.arena { position: relative; flex: 1; min-height: 0; }
+.count { position: absolute; inset: 0; display: grid; place-items: center; border-radius: 22px; background: color-mix(in srgb, var(--surface) 80%, transparent); color: var(--accent); font-size: clamp(70px, 16vw, 150px); font-weight: 800; }
+.count.small { font-size: 18px; color: var(--text-h); }
+.count-enter-active { transition: transform .34s var(--ease-spring), opacity .2s; } .count-enter-from { opacity: 0; transform: scale(1.4); } .count-leave-active { transition: opacity .1s; } .count-leave-to { opacity: 0; }
+.clock { font-size: 30px; font-weight: 700; text-align: center; color: var(--text-h); line-height: 1.1; } .hurry { color: var(--danger); }
+@media (max-width: 640px) { .duel { padding-inline: 12px; gap: 8px; } .acc { display: none; } .clock { font-size: 22px; } }
+</style>
