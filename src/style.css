@@ -181,6 +181,9 @@
 @layer base {
   html, body, #app { height: 100%; height: 100dvh; overflow-x: hidden; }
   html { overscroll-behavior: none; }
+  /* 手机上双击不再放大页面，双指缩放照常可用。要写给所有元素：iOS 遇到内部滚动容器会重新按默认手势处理，只写在根节点上不生效。
+     画板、棋盘等自己声明了 touch-action 的不受影响 */
+  * { touch-action: manipulation; }
   body { margin: 0; overflow: hidden; position: fixed; inset: 0; width: 100%; background: var(--canvas); }
   h1, h2, h3, h4 { color: var(--text-h); font-weight: 650; line-height: 1.45; margin: 0; text-wrap: balance; }
   p { margin: 0; }

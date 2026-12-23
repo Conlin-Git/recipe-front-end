@@ -189,5 +189,11 @@ async function submit() {
 .region .chip { min-height: 36px; padding: 0 15px; } @media (pointer: coarse) { .region .chip { min-height: 40px; } }
 .submit { grid-column: 1; }
 .failed { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; padding: 14px 18px; color: var(--danger); }
-@media (max-width: 860px) { .layout { grid-template-columns: minmax(0, 1fr); } .main, .side { padding: 22px 20px; } .submit { position: sticky; bottom: calc(var(--tabbar-h) + var(--safe-b) + 10px); z-index: 5; padding: 10px; border: 1px solid var(--border); border-radius: 20px; background: var(--glass); backdrop-filter: blur(16px); box-shadow: var(--shadow-2); } }
+@media (max-width: 860px) { .layout { grid-template-columns: minmax(0, 1fr); } .main, .side { padding: 22px 20px; } }
+/* 窄屏提交栏贴底通栏。滚动容器已经让出了底栏的高度，这里再加一遍就会悬在半空；负边距抵消页面内边距，滚到页尾也不留缝 */
+@media (max-width: 860px) {
+  .submit { --x: 16px; --end: 56px; position: sticky; z-index: 5; bottom: calc(-1 * var(--safe-b)); margin: 0 calc(-1 * max(var(--x), env(safe-area-inset-right))) calc(-1 * (var(--end) + var(--safe-b))) calc(-1 * max(var(--x), env(safe-area-inset-left))); padding: 10px max(var(--x), env(safe-area-inset-right)) calc(10px + var(--safe-b)) max(var(--x), env(safe-area-inset-left)); border-top: 1px solid var(--border); background: var(--glass); backdrop-filter: saturate(1.6) blur(20px); }
+}
+/* 有底部标签栏时，安全区由标签栏让开，提交栏紧贴在它上面 */
+@media (max-width: 767px) { .submit { --x: 14px; --end: 32px; bottom: 0; margin-bottom: calc(-1 * var(--end)); padding-bottom: 10px; } }
 </style>
