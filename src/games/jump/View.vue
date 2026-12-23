@@ -1,0 +1,126 @@
+<script setup lang="ts">
+import { ChevronLeft, RotateCcw, Trophy } from 'lucide-vue-next'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { getLeaderboard, submitScore } from '../../api/rooms'
+import UserAvatar from '../../components/common/UserAvatar.vue'
+import UiButton from '../../components/ui/UiButton.vue'
+import { announceUnlocked } from '../../composables/useAchievements'
+import { celebrate } from '../../design-system/motion'
+import { play } from '../../design-system/sound'
+import { theme } from '../../design-system/theme'
+import { useAuthStore } from '../../stores/auth'
+import { useUiStore } from '../../stores/ui'
+import { JumpWorld } from './world'
+
+const emit = defineEmits<{ exit: [] }>()
+const auth = useAuthStore()
+const ui = useUiStore()
+const canvas = ref<HTMLCanvasElement | null>(null)
+const box = ref<HTMLElement | null>(null)
+const score = ref(0)
+const combo = ref(0)
+const over = ref(false)
+const best = ref(0)
+const record = ref(false)
+const board = ref<Awaited<ReturnType<typeof getLeaderboard>>>([])
+const failed = ref('')
+const hint = ref(true)
+const myRank = computed(() => board.value.findIndex((r) => r.user_id === auth.user?.id) + 1)
+let world: JumpWorld | null = null
+let observer: ResizeObserver | null = null
+
+async function loadBoard() { try { board.value = await getLeaderboard('jump') } catch { /* 榜单取不到不影响游玩 */ } }
+async function finish(final: number, jumps: number) {
+  over.value = true
+  failed.value = ''
+  record.value = false
+  if (!final) return void loadBoard()
+  try {
+    const result = await submitScore('jump', final, { jumps })
+    best.value = result.best
+    record.value = result.record
+    if (result.record) { play('win'); void celebrate() }
+    announceUnlocked(result.unlocked)
+  } catch (e) { failed.value = e instanceof Error ? e.message : '成绩没有保存成功' }
+  void loadBoard()
+}
+function restart() { over.value = false; world?.reset() }
+function down(e: Event) { if (over.value) return; e.preventDefault(); hint.value = false; world?.press() }
+function up() { world?.release() }
+function onKey(e: KeyboardEvent) {
+  if (e.code !== 'Space' || (e.target as HTMLElement).closest?.('button, input, a')) return
+  e.preventDefault()
+  if (e.type === 'keydown' && !e.repeat) { if (over.value) restart(); else down(e) }
+  if (e.type === 'keyup') up()
+}
+onMounted(() => {
+  ui.immersive = true
+  world = new JumpWorld(canvas.value!, { score: (s, c) => { score.value = s; combo.value = c }, over: finish })
+  world.setDark(theme.value === 'dark')
+  observer = new ResizeObserver(([e]) => world?.resize(e!.contentRect.width, e!.contentRect.height))
+  observer.observe(box.value!)
+  addEventListener('keydown', onKey); addEventListener('keyup', onKey); addEventListener('pointerup', up); addEventListener('pointercancel', up); addEventListener('blur', up)
+  void loadBoard()
+})
+watch(theme, (t) => world?.setDark(t === 'dark'))
+onBeforeUnmount(() => {
+  ui.immersive = false
+  world?.destroy(); observer?.disconnect()
+  removeEventListener('keydown', onKey); removeEventListener('keyup', onKey); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); removeEventListener('blur', up)
+})
+</script>
+
+<template>
+  <div class="jump">
+    <div ref="box" class="stage" @pointerdown="down" @contextmenu.prevent>
+      <canvas ref="canvas" aria-label="跳一跳" />
+      <button class="icon-button back" type="button" aria-label="返回" @pointerdown.stop @click="emit('exit')"><ChevronLeft :size="22" /></button>
+      <div class="hud"><strong :key="score" class="num">{{ score }}</strong><span v-if="combo > 1">连击 ×{{ combo }}</span></div>
+      <p v-if="hint" class="hint">按住蓄力，松开起跳。落在正中心有连击加分。</p>
+      <Transition name="over">
+        <div v-if="over" class="over" @pointerdown.stop>
+          <div class="card">
+            <small>{{ record ? '新纪录' : '这一局' }}</small><strong class="num">{{ score }}</strong>
+            <p v-if="failed" role="alert">{{ failed }}</p><p v-else-if="best">个人最好 {{ best }}<template v-if="myRank">，全站第 {{ myRank }}</template></p><p v-else>跳上第一块平台就能上榜</p>
+            <UiButton variant="primary" size="lg" block @click="restart"><RotateCcw :size="17" />再来一次</UiButton>
+          </div>
+        </div>
+      </Transition>
+    </div>
+    <aside class="card board" aria-label="排行榜">
+      <h2><Trophy :size="17" />排行榜</h2>
+      <ol v-if="board.length"><li v-for="(r, i) in board" :key="r.user_id" :class="{ me: r.user_id === auth.user?.id }"><span class="num">{{ i + 1 }}</span><UserAvatar role="user" :avatar-url="r.avatar" :size="28" /><b>{{ r.name }}</b><em class="num">{{ r.score }}</em></li></ol>
+      <p v-else>还没有人上榜，第一名等你</p>
+    </aside>
+  </div>
+</template>
+
+<style scoped>
+.jump { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 14px; height: 100%; padding: 12px 16px 16px; }
+.stage { position: relative; min-height: 0; overflow: hidden; border-radius: 24px; background: linear-gradient(180deg, var(--surface-3), var(--surface-2)); touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: pointer; }
+canvas { width: 100%; height: 100%; max-width: none; }
+.back { position: absolute; top: 10px; left: 10px; background: color-mix(in srgb, var(--surface) 70%, transparent); }
+.hud { position: absolute; top: 16px; left: 0; right: 0; display: grid; justify-items: center; pointer-events: none; }
+.hud strong { font-size: 54px; line-height: 1; font-weight: 750; color: var(--text-h); letter-spacing: -.03em; animation: bump .4s var(--ease-spring); }
+.hud span { margin-top: 4px; font-weight: 700; color: #c98a00; }
+@keyframes bump { from { transform: scale(1.35); } }
+.hint { position: absolute; left: 16px; right: 16px; bottom: 26px; text-align: center; font-size: 15px; pointer-events: none; }
+.over { position: absolute; inset: 0; display: grid; place-items: center; padding: 20px; background: color-mix(in srgb, var(--canvas) 55%, transparent); backdrop-filter: blur(4px); cursor: default; }
+.over .card { display: grid; justify-items: center; gap: 4px; width: min(300px, 100%); padding: 26px; box-shadow: var(--shadow-3); }
+.over small { font-size: 15px; font-weight: 600; color: var(--accent); }
+.over strong { font-size: 68px; line-height: 1.05; color: var(--text-h); letter-spacing: -.04em; }
+.over p { margin-bottom: 14px; font-size: 14px; }
+.over-enter-active { transition: opacity .2s; } .over-enter-active .card { transition: transform .5s var(--ease-spring); } .over-enter-from { opacity: 0; } .over-enter-from .card { transform: scale(.85); }
+.board { display: flex; flex-direction: column; min-height: 0; padding: 18px; }
+h2 { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; font-size: 16px; }
+h2 svg { color: var(--warning); }
+ol { flex: 1; min-height: 0; overflow: auto; margin: 0; padding: 0; list-style: none; }
+li { display: flex; align-items: center; gap: 10px; padding: 7px 8px; border-radius: 12px; }
+li.me { background: var(--accent-bg); }
+li span:first-child { width: 20px; font-size: 13px; color: var(--text-faint); }
+li b { flex: 1; min-width: 0; overflow: hidden; font-size: 14px; font-weight: 550; color: var(--text-h); text-overflow: ellipsis; white-space: nowrap; }
+li em { font-size: 16px; font-style: normal; font-weight: 700; color: var(--text-h); }
+.board p { font-size: 14px; }
+@media (max-width: 900px) { .jump { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; padding: 0; gap: 0; } .stage { border-radius: 0; } .board { max-height: 132px; margin: 8px 10px max(10px, env(safe-area-inset-bottom)); padding: 10px 14px; border-radius: 16px; } h2 { margin-bottom: 4px; font-size: 14px; } }
+@media (max-height: 480px) { .board { display: none; } }
+</style>

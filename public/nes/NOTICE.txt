@@ -1,0 +1,9 @@
+本目录只包含可自由再分发的开源软件，不包含任何商业游戏。用户本地打开的卡带只保存在其浏览器中，不会上传。
+
+fceumm_libretro.js / fceumm_libretro.wasm
+  RetroArch + FCEUmm（GPL），预编译自 https://github.com/arianrhodsandlot/retroarch-emscripten-build v1.22.2
+  源码：https://github.com/libretro/RetroArch 、https://github.com/libretro/libretro-fceumm
+
+roms/thwaite.nes   Thwaite v0.04，作者 Damian Yerrick，GPL-3.0，源码 https://github.com/pinobatch/thwaite-nes
+roms/croom.nes     Concentration Room v0.02a，作者 Damian Yerrick，GPL-3.0，源码 https://github.com/pinobatch/croom-nes
+roms/rfk.nes       robotfindskitten v0.10，作者 Damian Yerrick，zlib 许可，源码 https://github.com/pinobatch/rfk-nes
