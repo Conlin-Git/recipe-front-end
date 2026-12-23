@@ -24,9 +24,9 @@ const inactive = computed(() => props.disabled || props.loading)
 </template>
 
 <style scoped>
-.ui-button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 42px; padding: 0 17px; border: 1px solid transparent; border-radius: 12px; font-size: 14px; font-weight: 550; white-space: nowrap; user-select: none; transition: transform .28s var(--ease-spring), background-color .2s ease, border-color .2s ease, color .2s ease, box-shadow .25s ease, opacity .2s; }
-.sm { min-height: 34px; padding: 0 12px; font-size: 13px; border-radius: 10px; }
-.lg { min-height: 48px; padding: 0 22px; font-size: 15px; }
+.ui-button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 20px; border: 1px solid transparent; border-radius: 12px; font-size: 14px; font-weight: 550; white-space: nowrap; user-select: none; transition: transform .28s var(--ease-spring), background-color .2s ease, border-color .2s ease, color .2s ease, box-shadow .25s ease, opacity .2s; }
+.sm { min-height: 36px; padding: 0 14px; font-size: 13px; border-radius: 10px; }
+.lg { min-height: 50px; padding: 0 26px; font-size: 15px; }
 .block { width: 100%; }
 @media (hover: hover) { .ui-button:hover:enabled { transform: translateY(-1px); } }
 .ui-button:active:enabled { transform: scale(.955); }
@@ -42,5 +42,5 @@ const inactive = computed(() => props.disabled || props.loading)
 .ui-button:disabled:not(.done) { opacity: .5; box-shadow: none; }
 .spin { animation: spin .8s linear infinite; }
 @keyframes spin { to { transform: rotate(1turn); } }
-@media (pointer: coarse) { .ui-button { min-height: 44px; } .sm { min-height: 36px; } }
+@media (pointer: coarse) { .ui-button { min-height: 46px; } .sm { min-height: 40px; } }
 </style>

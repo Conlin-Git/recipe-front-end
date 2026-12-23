@@ -41,12 +41,12 @@ onMounted(bottom)
 </template>
 
 <style scoped>
-.chat { display: flex; flex-direction: column; min-height: 0; height: 100%; gap: 8px; }
-.log { flex: 1; min-height: 120px; overflow: auto; display: grid; align-content: start; gap: 10px; }
+.chat { display: flex; flex-direction: column; min-height: 0; height: 100%; gap: 12px; }
+.log { flex: 1; min-height: 120px; overflow: auto; display: grid; align-content: start; gap: 15px; }
 .none { padding: 18px 0; text-align: center; font-size: 13px; color: var(--text-faint); }
-.msg { display: flex; gap: 8px; }
+.msg { display: flex; gap: 11px; }
 .msg small { display: block; font-size: 11.5px; color: var(--text-faint); line-height: 1.4; }
-.msg span { display: inline-block; padding: 6px 11px; border-radius: 4px 14px 14px 14px; background: var(--surface-3); color: var(--text-h); font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
+.msg span { display: inline-block; padding: 8px 14px; border-radius: 4px 14px 14px 14px; background: var(--surface-3); color: var(--text-h); font-size: 14px; line-height: 1.6; overflow-wrap: anywhere; }
 .mine { flex-direction: row-reverse; text-align: right; }
 .mine span { border-radius: 14px 4px 14px 14px; background: var(--accent-bg); text-align: left; }
 .emote span { padding: 0; background: none; font-size: 30px; line-height: 1.2; }

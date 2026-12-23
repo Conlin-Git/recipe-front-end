@@ -39,7 +39,7 @@ const view = computed(() => {
 </template>
 
 <style scoped>
-.ruler { margin: 0; padding-top: 34px; }
+.ruler { margin: 0; padding-top: 48px; }
 .track { position: relative; height: 40px; border-radius: 14px; background: repeating-linear-gradient(90deg, var(--border) 0 1px, transparent 1px 5%) , var(--surface-3); }
 .zone { position: absolute; inset-block: 0; display: grid; place-items: center; background: var(--tier-soft); color: var(--tier); font-size: 15px; transition: left .34s var(--ease-spring), width .34s var(--ease-spring); }
 .zone:first-child { border-radius: 14px 0 0 14px; }
@@ -47,7 +47,7 @@ const view = computed(() => {
 .mark { position: absolute; bottom: 5px; width: 2px; height: 9px; border-radius: 2px; background: var(--text-h); opacity: .35; }
 .me { position: absolute; top: -8px; bottom: -8px; width: 2px; border-radius: 2px; background: var(--text-h); transition: left .34s var(--ease-spring); }
 .me em { position: absolute; bottom: calc(100% + 2px); left: 0; padding: 2px 9px; border-radius: 8px; background: var(--text-h); color: var(--surface); font-size: 12px; font-style: normal; font-weight: 600; white-space: nowrap; transform: translateX(-50%); font-variant-numeric: tabular-nums; }
-figcaption { display: flex; flex-wrap: wrap; gap: 6px 20px; margin-top: 14px; font-size: 13px; }
-figcaption b { margin-right: 6px; color: var(--tier); }
-.blank .track { opacity: .7; }
+figcaption { display: flex; flex-wrap: wrap; gap: 8px 24px; margin-top: 18px; font-size: 13px; }
+figcaption b { margin-right: 8px; color: var(--tier); }
+.blank { padding-top: 4px; } .blank .track { opacity: .7; }
 </style>

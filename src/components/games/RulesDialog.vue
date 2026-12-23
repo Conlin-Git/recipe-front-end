@@ -10,9 +10,9 @@ const emit = defineEmits<{ close: [] }>()
   </BaseDialog>
 </template>
 <style scoped>
-section + section { margin-top: 18px; }
-h3 { margin-bottom: 6px; font-size: 16px; }
+section + section { margin-top: 26px; }
+h3 { margin-bottom: 9px; font-size: 16px; }
 ul { margin: 0; padding-left: 1.2em; list-style: disc; }
-li { margin: 4px 0; font-size: 15px; line-height: 1.65; }
+li { margin: 8px 0; font-size: 15px; line-height: 1.75; }
 li::marker { color: var(--text-faint); }
 </style>

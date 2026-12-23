@@ -42,11 +42,11 @@ function onKeydown(e: KeyboardEvent) {
 </template>
 
 <style scoped>
-.composer { display: flex; align-items: flex-end; gap: 8px; padding: 8px; border: 1px solid var(--border-strong); border-radius: 16px; background: var(--surface-2); transition: border-color .2s, box-shadow .25s; }
+.composer { display: flex; align-items: flex-end; gap: 10px; padding: 10px; border: 1px solid var(--border-strong); border-radius: 16px; background: var(--surface-2); transition: border-color .2s, box-shadow .25s; }
 .composer:focus-within { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-bg); }
-textarea { flex: 1; min-width: 0; max-height: 180px; padding: 7px 6px 7px 12px; border: 0; outline: 0; resize: none; background: transparent; color: var(--text-h); font-size: 16px; line-height: 1.5; }
+textarea { flex: 1; min-width: 0; max-height: 180px; padding: 8px 6px 8px 14px; border: 0; outline: 0; resize: none; background: transparent; color: var(--text-h); font-size: 16px; line-height: 1.6; }
 textarea::placeholder { color: var(--text-faint); font-size: 14.5px; }
-.send { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 38px; padding: 0 16px; border: 0; border-radius: 12px; background: var(--accent-solid); color: #fff; font-size: 13px; font-weight: 600; transition: transform .28s var(--ease-spring), opacity .2s; }
+.send { flex: none; display: inline-flex; align-items: center; gap: 8px; height: 42px; padding: 0 20px; border: 0; border-radius: 12px; background: var(--accent-solid); color: #fff; font-size: 13px; font-weight: 600; transition: transform .28s var(--ease-spring), opacity .2s; }
 .send:hover:enabled { transform: translateY(-1px); } .send:active:enabled { transform: scale(.955); }
 .send:disabled { opacity: .45; }
 .stop { background: var(--surface-3); color: var(--text-h); }

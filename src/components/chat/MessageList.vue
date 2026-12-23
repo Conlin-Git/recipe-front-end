@@ -115,7 +115,7 @@ defineExpose({ resumeFollow })
 <style scoped>
 .wrap { position: relative; flex: 1; min-height: 0; display: flex; }
 .scroll { flex: 1; min-width: 0; overflow: hidden auto; overscroll-behavior: contain; overflow-anchor: none; }
-.column { display: flex; flex-direction: column; gap: 22px; width: 100%; max-width: 800px; min-height: 100%; margin: 0 auto; padding: 24px 20px 32px; }
+.column { display: flex; flex-direction: column; gap: 28px; width: 100%; max-width: 820px; min-height: 100%; margin: 0 auto; padding: 28px 22px 36px; }
 .note { text-align: center; font-size: 13px; color: var(--text-faint); }
 .skeletons { display: grid; gap: 22px; }
 .skeletons .skeleton { height: 44px; border-radius: 16px; }
@@ -126,5 +126,5 @@ defineExpose({ resumeFollow })
 .rise-leave-active { transition: opacity .12s; }
 .rise-enter-from { opacity: 0; transform: translate(-50%, 14px); }
 .rise-leave-to { opacity: 0; }
-@media (max-width: 767px) { .column { padding: 16px 14px 24px; gap: 18px; } }
+@media (max-width: 767px) { .column { padding: 20px 14px 28px; gap: 24px; } }
 </style>

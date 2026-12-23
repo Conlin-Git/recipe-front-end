@@ -180,6 +180,7 @@ const waiting = computed(() => conn.value?.room.info?.status === 'waiting')
 
 <style scoped>
 .game { height: 100%; min-height: 0; }
+@media (max-height: 500px) and (orientation: landscape) { .game { padding-inline: max(12px, env(safe-area-inset-left)) max(12px, env(safe-area-inset-right)); } }
 .center { display: grid; place-items: center; height: 100%; padding: 20px; }
 .load { width: min(420px, 80vw); height: 260px; border-radius: 24px; }
 .setup-scroll { height: 100%; overflow: auto; }

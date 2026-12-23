@@ -57,15 +57,15 @@ function start() {
 
 <style scoped>
 .setup { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 420px); align-items: center; gap: 24px 56px; max-width: 920px; min-height: 100%; margin: 0 auto; padding: 32px 24px; }
-.hero { display: grid; justify-items: start; gap: 4px; }
+.hero { display: grid; justify-items: start; gap: 8px; }
 .big { width: 176px; height: 132px; margin-bottom: 18px; }
 h1 { font-size: clamp(30px, 5vw, 44px); letter-spacing: -.03em; }
 .hero p { font-size: 17px; margin-bottom: 8px; }
-.form { display: grid; gap: 18px; padding: 24px; }
+.form { display: grid; gap: 24px; padding: 30px; }
 .row { display: flex; align-items: center; justify-content: space-between; gap: 14px; font-size: 15px; color: var(--text-h); }
 .row small { margin-left: 6px; color: var(--text-faint); }
 .pw { width: 170px; }
-.tip { display: flex; gap: 8px; font-size: 13px; line-height: 1.6; }
+.tip { display: flex; gap: 11px; font-size: 13px; line-height: 1.7; }
 .tip svg { margin-top: 3px; }
-@media (max-width: 760px) { .setup { grid-template-columns: minmax(0, 1fr); align-content: center; padding: 20px 18px; } .hero { justify-items: center; text-align: center; } .big { width: 124px; height: 93px; margin-bottom: 8px; } .hero p { font-size: 15px; } .form { padding: 18px; } }
+@media (max-width: 760px) { .setup { grid-template-columns: minmax(0, 1fr); align-content: center; padding: 20px 18px; } .hero { justify-items: center; text-align: center; } .big { width: 124px; height: 93px; margin-bottom: 8px; } .hero p { font-size: 15px; } .form { padding: 22px 20px; } }
 </style>

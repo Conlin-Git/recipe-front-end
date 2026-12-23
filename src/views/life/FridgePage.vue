@@ -96,26 +96,26 @@ const groups = computed(() => (result.value ? [
 </template>
 
 <style scoped>
-.head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 14px 24px; margin-bottom: 20px; }
+.head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 18px 28px; margin-bottom: 26px; }
 .slot-area { padding-top: 8px; }
-.fridge { padding: 18px 20px; }
-.door { display: flex; align-items: center; gap: 10px; min-height: 64px; padding: 10px 14px; border-radius: 16px; background: linear-gradient(180deg, color-mix(in srgb, #7fb6d6 24%, var(--surface)), color-mix(in srgb, #7fb6d6 12%, var(--surface))); border-bottom: 4px solid color-mix(in srgb, #7fb6d6 45%, var(--surface)); }
-.shelf { flex: 1; display: flex; flex-wrap: wrap; gap: 8px; }
-.food { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 12px 0 15px; border: 0; border-radius: 12px; background: var(--surface); color: var(--text-h); font-weight: 600; box-shadow: var(--shadow-1); }
+.fridge { padding: 26px 28px; }
+.door { display: flex; align-items: center; gap: 14px; min-height: 76px; padding: 15px 18px; border-radius: 16px; background: linear-gradient(180deg, color-mix(in srgb, #7fb6d6 24%, var(--surface)), color-mix(in srgb, #7fb6d6 12%, var(--surface))); border-bottom: 4px solid color-mix(in srgb, #7fb6d6 45%, var(--surface)); }
+.shelf { flex: 1; display: flex; flex-wrap: wrap; gap: 11px; }
+.food { display: inline-flex; align-items: center; gap: 9px; min-height: 42px; padding: 0 14px 0 18px; border: 0; border-radius: 12px; background: var(--surface); color: var(--text-h); font-weight: 600; box-shadow: var(--shadow-1); }
 .food svg { color: var(--text-faint); }
 .none { align-self: center; font-size: 14px; }
 .food-enter-active { transition: transform .34s var(--ease-spring), opacity .2s; } .food-enter-from { opacity: 0; transform: translateY(-22px) scale(.8); } .food-leave-active { display: none; }
-.find { display: flex; align-items: center; gap: 10px; margin: 14px 0 12px; padding: 0 14px; border: 1px solid var(--border); border-radius: var(--radius-ctl); background: var(--surface-2); } .find:focus-within { border-color: var(--accent); }
+.find { display: flex; align-items: center; gap: 13px; margin: 20px 0 17px; padding: 0 18px; border: 1px solid var(--border); border-radius: var(--radius-ctl); background: var(--surface-2); } .find:focus-within { border-color: var(--accent); }
 .find input { flex: 1; min-width: 0; height: 44px; border: 0; outline: 0; background: none; color: var(--text-h); font-size: 16px; }
-.choices { display: flex; flex-wrap: wrap; gap: 8px; max-height: 132px; overflow: auto; }
+.choices { display: flex; flex-wrap: wrap; gap: 11px; max-height: 144px; padding: 2px 0; overflow: auto; }
 .chip svg { color: var(--text-faint); }
 .unknown { margin-top: 12px; font-size: 14px; }
-.group { margin-top: 24px; transition: opacity .2s; } .stale { opacity: .5; }
+.group { margin-top: 34px; transition: opacity .2s; } .stale { opacity: .5; }
 h2 { display: flex; align-items: baseline; gap: 8px; font-size: 19px; } h2 small { font-size: 14px; font-weight: 400; color: var(--text-faint); }
-.group ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; margin: 10px 0 0; padding: 0; list-style: none; }
+.group ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 18px; margin: 16px 0 0; padding: 0; list-style: none; }
 .dish { display: block; width: 100%; height: 100%; overflow: hidden; text-align: left; } .dish:hover { box-shadow: var(--shadow-2); }
 .pic { display: block; aspect-ratio: 16 / 10; background: var(--surface-3); } .pic img { width: 100%; height: 100%; object-fit: cover; }
-.copy { display: block; padding: 11px 14px 14px; } .copy b { display: block; overflow: hidden; color: var(--text-h); font-size: 16px; text-overflow: ellipsis; white-space: nowrap; } .copy small { font-size: 13px; } .copy em { display: block; margin-top: 4px; font-style: normal; font-size: 13.5px; font-weight: 600; color: var(--warning); }
+.copy { display: block; padding: 16px 18px 19px; } .copy b { display: block; overflow: hidden; color: var(--text-h); font-size: 16px; text-overflow: ellipsis; white-space: nowrap; } .copy small { display: block; margin-top: 5px; font-size: 13px; } .copy em { display: block; margin-top: 7px; font-style: normal; font-size: 13.5px; font-weight: 600; color: var(--warning); }
 .ghost-card { height: 210px; border-radius: 20px; }
-@media (max-width: 640px) { .fridge { padding: 14px; } .choices { flex-wrap: nowrap; margin-inline: -14px; padding-inline: 14px; overflow-x: auto; scrollbar-width: none; } .choices .chip { flex: none; } .group ul { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } .copy { padding: 9px 11px 11px; } .copy b { font-size: 15px; } }
+@media (max-width: 640px) { .fridge { padding: 18px; } .choices { flex-wrap: nowrap; margin-inline: -18px; padding-inline: 18px; overflow-x: auto; scrollbar-width: none; } .choices .chip { flex: none; } .group ul { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 13px; } .copy { padding: 12px 14px 15px; } .copy b { font-size: 15px; } }
 </style>

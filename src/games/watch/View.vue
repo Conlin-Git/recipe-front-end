@@ -283,7 +283,7 @@ onBeforeUnmount(() => {
           <span v-else class="grow">{{ title }}<template v-if="sharing">，{{ viewerCount }} 人连上了</template></span>
           <button class="icon-button" type="button" :aria-label="muted ? '打开声音' : '静音'" @click="muted = !muted"><VolumeX v-if="muted" :size="19" /><Volume2 v-else :size="19" /></button>
           <input v-model.number="volume" class="vol" type="range" min="0" max="1" step="0.05" aria-label="音量" :style="{ '--p': `${volume * 100}%` }" />
-          <button v-if="conn" class="icon-button" type="button" :aria-pressed="danmaku" :aria-label="danmaku ? '关闭弹幕' : '打开弹幕'" @click="danmaku = !danmaku"><MessageCircle v-if="danmaku" :size="19" /><MessageSquareOff v-else :size="19" /></button>
+          <button v-if="conn" class="icon-button dm" type="button" :aria-pressed="danmaku" :aria-label="danmaku ? '关闭弹幕' : '打开弹幕'" @click="danmaku = !danmaku"><MessageCircle v-if="danmaku" :size="19" /><MessageSquareOff v-else :size="19" /></button>
           <button class="icon-button" type="button" aria-label="全屏" @click="fullscreen"><Maximize :size="19" /></button>
           <button v-if="canControl" class="icon-button" type="button" aria-label="换片" @click="close"><Square :size="17" /></button>
         </div>
@@ -324,7 +324,7 @@ video { width: 100%; height: 100%; object-fit: contain; } .hide { visibility: hi
 .tap { width: 100%; border: 0; background: #0009; color: #fff; font-size: 17px; }
 .vinyl { width: min(46vh, 56%); aspect-ratio: 1; display: grid; place-items: center; border-radius: 50%; background: repeating-radial-gradient(circle, #1b1d24 0 3px, #111218 3px 6px); animation: spin 6s linear infinite paused; } .vinyl i { width: 34%; aspect-ratio: 1; border-radius: 50%; background: conic-gradient(var(--accent), #e3b23c, var(--accent)); } .vinyl.on { animation-play-state: running; }
 @keyframes spin { to { transform: rotate(1turn); } }
-.controls { flex: none; display: flex; align-items: center; gap: 8px; padding: 4px 8px; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); font-size: 13px; }
+.controls { flex: none; display: flex; align-items: center; gap: 11px; padding: 7px 12px; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); font-size: 13px; }
 .grow { flex: 1; padding-left: 8px; font-size: 14px; color: var(--text-h); }
 input[type='range'] { appearance: none; height: 24px; margin: 0; background: linear-gradient(var(--accent), var(--accent)) 0 50% / var(--p, 0%) 5px no-repeat, linear-gradient(var(--surface-3), var(--surface-3)) 0 50% / 100% 5px no-repeat; border-radius: 9px; cursor: pointer; }
 input[type='range']::-webkit-slider-thumb { appearance: none; width: 16px; height: 16px; border-radius: 50%; background: var(--accent); }
@@ -336,5 +336,13 @@ select { height: 34px; padding: 0 6px; border: 0; border-radius: 9px; background
 .sheet { height: min(60dvh, 460px); }
 .members { display: grid; gap: 4px; margin: 0 0 14px; padding: 0; list-style: none; } .members li { display: flex; align-items: center; gap: 8px; min-height: 40px; color: var(--text-h); } .members small { font-size: 12.5px; color: var(--accent); } .members .ui-button { margin-left: auto; }
 @media (min-width: 1080px) { .side { flex: none; display: block; width: 300px; padding: 14px; border: 1px solid var(--border); border-radius: 18px; background: var(--surface); } .chat-btn { display: none; } }
-@media (max-width: 640px) { .body { padding: 0 0 max(10px, env(safe-area-inset-bottom)); } .stage { flex: 0 0 auto; aspect-ratio: 16 / 9; border-radius: 0; } .stage:has(.pick form) { flex: 1; aspect-ratio: auto; border-radius: 0; } .controls { margin: 0 10px; padding: 2px 4px; gap: 4px; } .vol { display: none; } .say { margin: 0 10px; } .left::after { content: ''; } }
+/* 手机：画面在上、聊天在下常驻，弹幕直接用聊天框发；进度条独占一行 */
+@media (max-width: 640px) {
+  .body { flex-direction: column; gap: 12px; padding: 0 0 max(10px, env(safe-area-inset-bottom)); }
+  .left { flex: none; gap: 12px; } .left:has(.pick form) { flex: 1; }
+  .stage { flex: none; aspect-ratio: 16 / 9; border-radius: 0; } .stage:has(.pick form) { flex: 1; aspect-ratio: auto; }
+  .controls { flex-wrap: wrap; margin: 0 12px; padding: 10px 10px 6px; gap: 6px 4px; justify-content: space-between; } .dm { display: none; } .seek { order: -1; flex: 1 0 100%; } .vol { display: none; }
+  .say, .chat-btn { display: none; }
+  .side { flex: 1; display: block; min-height: 0; margin: 0 12px; } .body:has(.pick form) .side { display: none; }
+}
 </style>

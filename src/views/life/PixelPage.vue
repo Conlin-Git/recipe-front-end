@@ -189,17 +189,17 @@ const TOOLS = [{ id: 'pen', icon: Pencil, name: '画笔 B' }, { id: 'erase', ico
 </template>
 
 <style scoped>
-header { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; margin-bottom: 20px; }
-.photo { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 18px; border-radius: var(--radius-ctl); background: var(--hue-toys); color: var(--surface); font-weight: 600; font-size: 15px; cursor: pointer; }
-.cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 330px); gap: 24px; align-items: start; }
+header { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 26px; }
+.photo { display: inline-flex; align-items: center; gap: 10px; min-height: 46px; padding: 0 22px; border-radius: var(--radius-ctl); background: var(--accent-solid); color: #fff; font-weight: 600; font-size: 15px; cursor: pointer; }
+.cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 330px); gap: 32px; align-items: start; }
 .paper { justify-self: center; width: min(100%, 100dvh - 210px); min-width: min(100%, 300px); aspect-ratio: 1; border-radius: 16px; box-shadow: var(--shadow-2); image-rendering: pixelated; touch-action: none; cursor: crosshair; } .paper.pick { cursor: copy; } .paper.fill { cursor: cell; }
-.side { display: grid; gap: 16px; }
-.tools { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+.side { display: grid; gap: 22px; }
+.tools { display: grid; grid-template-columns: repeat(7, 1fr); gap: 9px; }
 .tool { display: grid; place-items: center; min-height: 44px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); color: var(--text-h); } .tool[aria-pressed='true'] { background: var(--text-h); border-color: var(--text-h); color: var(--surface); } .tool:disabled { opacity: .4; }
-.colors { display: grid; grid-template-columns: repeat(auto-fill, minmax(36px, 1fr)); gap: 6px; }
+.colors { display: grid; grid-template-columns: repeat(auto-fill, minmax(36px, 1fr)); gap: 9px; }
 .colors button { aspect-ratio: 1; border: 1px solid #0003; border-radius: 10px; transition: transform .34s var(--ease-spring); } .colors [aria-checked='true'] { transform: scale(.82); outline: 3px solid var(--text-h); outline-offset: 3px; border-radius: 8px; }
-.set { display: grid; gap: 8px; } .out { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .tip { font-size: 13px; }
-.convert { display: grid; gap: 14px; } .convert img { justify-self: center; width: min(280px, 70vw); aspect-ratio: 1; border-radius: 18px; image-rendering: pixelated; background: var(--surface-3); }
+.set { display: grid; gap: 12px; } .out { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; } .tip { font-size: 13px; }
+.convert { display: grid; gap: 19px; } .convert img { justify-self: center; width: min(280px, 70vw); aspect-ratio: 1; border-radius: 18px; image-rendering: pixelated; background: var(--surface-3); }
 .convert label { display: flex; align-items: center; gap: 14px; font-size: 15px; color: var(--text-h); } .convert label span { flex: 0 0 52px; } .convert input[type='range'] { flex: 1; accent-color: var(--accent); }
 @media (max-width: 820px) { .cols { grid-template-columns: minmax(0, 1fr); gap: 16px; } .paper { width: min(100%, 58dvh); } .colors { grid-template-columns: repeat(13, minmax(0, 1fr)); gap: 5px; } }
 @media (max-width: 480px) { .colors { grid-template-columns: repeat(9, minmax(0, 1fr)); } }

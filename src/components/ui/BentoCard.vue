@@ -28,7 +28,7 @@ const interactive = computed(() => !!props.to || props.as === 'button')
 
 <style scoped>
 .bento {
-  position: relative; display: block; overflow: hidden; min-width: 0; padding: 20px; border: 1px solid var(--border); border-radius: var(--radius-card);
+  position: relative; display: block; overflow: hidden; min-width: 0; padding: 24px; border: 1px solid var(--border); border-radius: var(--radius-card);
   background: var(--surface); box-shadow: var(--shadow-card); color: inherit; text-align: left; text-decoration: none; transform-style: preserve-3d;
   transition: transform .32s var(--ease-out), border-color .25s ease, box-shadow .32s ease;
 }
@@ -48,5 +48,5 @@ const interactive = computed(() => !!props.to || props.as === 'button')
 }
 .interactive:active { transform: scale(.97); transition: transform .28s var(--ease-spring); }
 .interactive:has([data-on-card]:active) { transform: none; }
-@media (max-width: 767px) { .bento { padding: 16px; } }
+@media (max-width: 767px) { .bento { padding: 20px 18px; } }
 </style>

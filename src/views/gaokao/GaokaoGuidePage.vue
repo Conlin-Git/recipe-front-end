@@ -157,16 +157,16 @@ async function submit() {
 </template>
 
 <style scoped>
-.layout { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 14px; align-items: start; }
-.main { display: grid; gap: 20px; padding: 24px; }
-.side { padding: 24px; }
-.two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.layout { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+.main { display: grid; gap: 26px; padding: 30px; }
+.side { padding: 30px; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
 .wide { grid-column: 1 / -1; }
 .metric { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
 .metric .field-label { margin: 0; }
 .big { min-height: 60px; font-size: 26px; font-weight: 650; letter-spacing: -.01em; }
 .big::placeholder { font-weight: 400; font-size: 20px; }
-.tip { margin-top: 8px; font-size: 13px; }
+.tip { margin-top: 11px; font-size: 13px; }
 .more { display: flex; align-items: center; gap: 8px; min-height: 44px; border: 0; background: none; color: var(--text-h); font-size: 15px; }
 .more svg:last-child { margin-left: auto; transition: transform .3s var(--ease-out); }
 .flip { transform: rotate(180deg); }
@@ -174,12 +174,12 @@ async function submit() {
 .side-head { display: flex; align-items: center; justify-content: space-between; }
 .side-head h2 { font-size: 18px; }
 .side-head button { min-height: 36px; border: 0; background: none; color: var(--accent); font-size: 14px; }
-.side > p { margin-bottom: 14px; font-size: 14px; }
-.region { display: grid; grid-template-columns: 52px 1fr; align-items: start; gap: 4px; padding: 7px 0; }
-.region > div { display: flex; flex-wrap: wrap; gap: 6px; }
-.group { min-height: 34px; padding: 0; border: 0; background: none; color: var(--text); font-size: 13px; text-align: left; }
-.region .chip { min-height: 34px; padding: 0 12px; }
+.side > p { margin: 3px 0 18px; font-size: 14px; }
+.region { display: grid; grid-template-columns: 52px 1fr; align-items: start; gap: 8px; padding: 10px 0; }
+.region > div { display: flex; flex-wrap: wrap; gap: 9px; }
+.group { min-height: 36px; padding: 0; border: 0; background: none; color: var(--text); font-size: 13px; text-align: left; }
+.region .chip { min-height: 36px; padding: 0 15px; } @media (pointer: coarse) { .region .chip { min-height: 40px; } }
 .submit { grid-column: 1; }
 .failed { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; padding: 14px 18px; color: var(--danger); }
-@media (max-width: 860px) { .layout { grid-template-columns: minmax(0, 1fr); } .main, .side { padding: 18px; } .submit { position: sticky; bottom: 10px; z-index: 5; } }
+@media (max-width: 860px) { .layout { grid-template-columns: minmax(0, 1fr); } .main, .side { padding: 22px 20px; } .submit { position: sticky; bottom: calc(var(--tabbar-h) + var(--safe-b) + 10px); z-index: 5; padding: 10px; border: 1px solid var(--border); border-radius: 20px; background: var(--glass); backdrop-filter: blur(16px); box-shadow: var(--shadow-2); } }
 </style>

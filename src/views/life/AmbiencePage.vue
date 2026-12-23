@@ -68,27 +68,27 @@ onBeforeUnmount(stop)
 </template>
 
 <style scoped>
-header { margin-bottom: 20px; }
-.cols { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 16px; }
-.mixer, .timer { padding: 22px; }
-.mixer { display: grid; gap: 22px; }
-.presets { display: flex; flex-wrap: wrap; gap: 8px; }
+header { margin-bottom: 26px; }
+.cols { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 20px; }
+.mixer, .timer { padding: 28px; }
+.mixer { display: grid; gap: 28px; }
+.presets { display: flex; flex-wrap: wrap; gap: 11px; }
 .tracks { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 14px; }
-.track { display: grid; justify-items: center; gap: 10px; } .track b { font-size: 14px; font-weight: 550; color: var(--text); } .live b { color: var(--text-h); }
+.track { display: grid; justify-items: center; gap: 14px; } .track b { font-size: 14px; font-weight: 550; color: var(--text); } .live b { color: var(--text-h); }
 .fader { position: relative; overflow: hidden; width: 100%; max-width: 84px; height: 250px; border-radius: 26px; background: var(--surface-3); cursor: ns-resize; touch-action: none; }
 .fill { position: absolute; inset: 0; background: var(--c); transform: scaleY(var(--v)); transform-origin: bottom; opacity: .5; transition: transform .12s ease-out, opacity .3s; } .live .fill { opacity: 1; }
 .icon { position: absolute; left: 50%; bottom: 18px; color: var(--text); transform: translateX(-50%); transition: color .2s; } .track[style*='--v: 0;'] .icon, .track[style*='--v:0;'] .icon { color: var(--text-faint); }
 .live .icon { color: #fff; }
-.timer { display: grid; justify-items: center; align-content: space-between; gap: 18px; }
+.timer { display: grid; justify-items: center; align-content: space-between; gap: 24px; }
 .dial { position: relative; width: min(250px, 72%); aspect-ratio: 1; } .dial svg { width: 100%; height: 100%; }
 circle { fill: none; stroke-width: 12; } .base { stroke: var(--surface-3); } .run { stroke: var(--accent); stroke-linecap: round; transition: stroke-dasharray .3s linear; } .rest .run { stroke: var(--success); }
 .dial div { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; } .dial strong { font-size: clamp(38px, 5vw, 52px); line-height: 1; letter-spacing: -.03em; color: var(--text-h); } .dial small { margin-top: 6px; font-size: 15px; }
-.ctl { display: flex; align-items: center; gap: 12px; } .done { font-size: 14px; }
+.ctl { display: flex; align-items: center; gap: 17px; } .done { font-size: 14px; }
 @media (max-width: 860px) { .cols { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 640px) {
-  .mixer, .timer { padding: 16px; } .mixer { gap: 16px; }
-  .presets { flex-wrap: nowrap; margin-inline: -16px; padding-inline: 16px; overflow-x: auto; scrollbar-width: none; } .presets .chip { flex: none; }
-  .tracks { grid-template-columns: minmax(0, 1fr); gap: 10px; } .track { grid-template-columns: 58px minmax(0, 1fr); align-items: center; } .track b { order: -1; justify-self: start; }
+  .mixer, .timer { padding: 20px 18px; } .mixer { gap: 21px; }
+  .presets { flex-wrap: nowrap; margin-inline: -18px; padding-inline: 18px; overflow-x: auto; scrollbar-width: none; } .presets .chip { flex: none; }
+  .tracks { grid-template-columns: minmax(0, 1fr); gap: 13px; } .track { grid-template-columns: 62px minmax(0, 1fr); align-items: center; } .track b { order: -1; justify-self: start; }
   .fader { max-width: none; height: 52px; border-radius: 17px; cursor: ew-resize; touch-action: pan-y; } .fill { transform: scaleX(var(--v)); transform-origin: left; } .icon { left: 16px; bottom: 50%; transform: translateY(50%); }
 }
 </style>

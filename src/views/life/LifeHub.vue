@@ -36,15 +36,15 @@ const SHADES = ['none', '#e3b23c', '#2a2118', '#e11d48']
 </template>
 
 <style scoped>
-h2 { margin: 26px 0 10px; font-size: 17px; color: var(--text); font-weight: 600; }
-h3 { font-size: 18px; } .bento p { margin-top: 3px; font-size: 14px; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
-.grid { display: grid; grid-template-columns: 1.35fr 1fr 1fr; gap: 12px; } .one { grid-template-columns: 1fr; } .four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.bento { display: flex; flex-direction: column; justify-content: space-between; gap: 14px; min-height: 196px; }
+h2 { margin: 36px 0 14px; font-size: 17px; color: var(--text); font-weight: 600; }
+h3 { font-size: 18px; } .bento p { margin-top: 7px; font-size: 13.5px; line-height: 1.65; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.grid { display: grid; grid-template-columns: 1.35fr 1fr 1fr; gap: 20px; } .one { grid-template-columns: 1fr; } .four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.bento { display: flex; flex-direction: column; justify-content: space-between; gap: 22px; min-height: 222px; }
 .bento > svg { align-self: flex-end; height: 96px; width: auto; }
 .wide { flex-direction: row; } .wide > svg { height: 140px; margin: auto 0 -6px; } .wide > div { flex: 1; }
 .lever { transform-origin: 128px 58px; transition: transform .34s var(--ease-spring); }
 .tiles { display: flex; gap: 7px; } .tiles i { width: 40px; height: 40px; border-radius: 11px; background: var(--surface-3); transition: transform .34s var(--ease-spring); } .tiles .t2 { background: #2f8f5b; } .tiles .t1 { background: #c58a12; }
-.wall { flex-direction: row; align-items: center; min-height: 118px; } .wall > div:first-child { flex: 1; min-width: 0; }
+.wall { flex-direction: row; align-items: center; min-height: 136px; } .wall > div:first-child { flex: 1; min-width: 0; }
 .notes { display: flex; } .notes i { width: 62px; height: 62px; margin-left: -10px; border-radius: 3px 3px 15px 3px; background: #ffe27a; box-shadow: var(--shadow-1); transform: rotate(-6deg); transition: transform .34s var(--ease-spring); } .notes i:nth-child(2) { background: #ffb8d2; transform: rotate(5deg) translateY(-8px); } .notes i:nth-child(3) { background: #aee0f5; transform: rotate(-3deg) translateY(6px); } .notes i:nth-child(4) { background: #c3ecb0; transform: rotate(7deg); }
 .faders { display: flex; gap: 8px; height: 76px; } .faders i { position: relative; overflow: hidden; width: 24px; border-radius: 9px; background: var(--surface-3); } .faders i::after { content: ''; position: absolute; inset: auto 0 0; height: var(--v); background: var(--hue-toys); transition: height .34s var(--ease-spring); }
 .beats { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; max-width: 176px; } .beats i { aspect-ratio: 1; border-radius: 4px; background: var(--surface-3); } .beats .on { background: var(--hue-toys); }
@@ -52,5 +52,5 @@ h3 { font-size: 18px; } .bento p { margin-top: 3px; font-size: 14px; overflow: h
 .pixels { height: 84px !important; }
 @media (hover: hover) { .bento:hover .lever { transform: scaleY(-.6); } .bento:hover .tiles i:nth-child(even) { transform: translateY(-6px); } .bento:hover .notes i:nth-child(odd) { transform: rotate(-12deg) translateY(-4px); } .bento:hover .faders i:nth-child(odd)::after { height: calc(100% - var(--v)); } .bento:hover .keys i:nth-child(3n + 1) { transform: translateY(3px); } }
 @media (max-width: 1000px) { .grid:not(.one) { grid-template-columns: repeat(2, minmax(0, 1fr)); } .wide { grid-column: span 2; min-height: 150px; } }
-@media (max-width: 640px) { .grid { gap: 10px; } .bento { min-height: 172px; } .bento > svg { height: 74px; } .wide { min-height: 132px; } .wide > svg { height: 112px; } h3 { font-size: 16.5px; } .bento p { font-size: 13px; line-height: 1.45; } .tiles i { width: 30px; height: 30px; border-radius: 8px; } .wall { min-height: 100px; } .notes i { width: 46px; height: 46px; } .keys i { width: 22px; height: 26px; font-size: 11px; } .faders { height: 58px; } .faders i { width: 20px; } .pixels { height: 64px !important; } }
+@media (max-width: 640px) { .grid { gap: 14px; } .bento { min-height: 196px; } .bento > svg { height: 74px; } .wide { min-height: 132px; } .wide > svg { height: 112px; } h3 { font-size: 16.5px; } .bento p { font-size: 13px; line-height: 1.45; } .tiles i { width: 30px; height: 30px; border-radius: 8px; } .wall { min-height: 100px; } .notes i { width: 46px; height: 46px; } .keys i { width: 22px; height: 26px; font-size: 11px; } .faders { height: 58px; } .faders i { width: 20px; } .pixels { height: 64px !important; } }
 </style>

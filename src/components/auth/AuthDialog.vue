@@ -59,6 +59,6 @@ watch(() => props.open, (open) => { if (!open) reset() })
 </template>
 
 <style scoped>
-.auth { display: grid; gap: 14px; }
+.auth { display: grid; gap: 20px; }
 .error { color: var(--danger); font-size: 14px; }
 </style>

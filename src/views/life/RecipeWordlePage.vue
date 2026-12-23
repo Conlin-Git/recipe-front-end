@@ -84,10 +84,10 @@ async function share() {
 
 <style scoped>
 .wordle { max-width: 940px; }
-header { margin-bottom: 22px; }
+header { margin-bottom: 28px; }
 .load { height: 420px; border-radius: 20px; }
-.cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 340px); gap: 28px; align-items: start; }
-.play { display: grid; justify-items: center; gap: 20px; }
+.cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 340px); gap: 36px; align-items: start; }
+.play { display: grid; justify-items: center; gap: 26px; }
 .board { display: grid; gap: 7px; width: 100%; justify-items: center; }
 .row { display: flex; gap: 7px; }
 .cell { display: grid; place-items: center; width: min(58px, calc((100vw - 52px) / var(--n) - 7px)); aspect-ratio: 1; border: 2px solid var(--border); border-radius: 14px; background: var(--surface); color: var(--text-h); font-size: clamp(18px, 4.6vw, 26px); font-weight: 700; }
@@ -97,11 +97,11 @@ header { margin-bottom: 22px; }
 @keyframes flip { 0% { transform: rotateX(0); background: var(--surface); color: var(--text-h); } 49% { background: var(--surface); color: var(--text-h); } 50% { transform: rotateX(90deg); } 100% { transform: rotateX(0); } }
 form { display: flex; gap: 8px; width: min(400px, 100%); } form .input { font-size: 18px; text-align: center; letter-spacing: .12em; }
 .end { text-align: center; } .end h2 { font-size: 24px; } .end p { margin: 6px 0 16px; } .end b { margin: 0 3px; color: var(--accent); } .end div { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
-.legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 16px; font-size: 13px; } .legend span { display: inline-flex; align-items: center; gap: 6px; } .legend i { width: 13px; height: 13px; border-radius: 4px; }
-.clues { padding: 20px 22px; } .clues h2 { font-size: 16px; } .clues h2 + * { margin-top: 10px; }
-.foods { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 22px; padding: 0; list-style: none; } .foods li { padding: 7px 14px; border-radius: 11px; background: color-mix(in srgb, var(--hue-life) 14%, var(--surface)); color: var(--text-h); font-weight: 600; } .foods .more { background: none; padding-inline: 4px; font-weight: 400; font-size: 14px; color: var(--text-faint); }
-dl { margin: 0; } dl div { display: flex; justify-content: space-between; gap: 16px; padding: 8px 0; border-bottom: 1px solid var(--border); font-size: 15px; } dt { flex: none; } dd { margin: 0; color: var(--text-h); text-align: right; }
+.legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 22px; font-size: 13px; } .legend span { display: inline-flex; align-items: center; gap: 9px; } .legend i { width: 13px; height: 13px; border-radius: 4px; }
+.clues { padding: 26px 28px; } .clues h2 { font-size: 16px; } .clues h2 + * { margin-top: 14px; }
+.foods { display: flex; flex-wrap: wrap; gap: 11px; margin: 0 0 28px; padding: 0; list-style: none; } .foods li { padding: 8px 17px; border-radius: 11px; background: color-mix(in srgb, var(--hue-life) 14%, var(--surface)); color: var(--text-h); font-weight: 600; } .foods .more { background: none; padding-inline: 4px; font-weight: 400; font-size: 14px; color: var(--text-faint); }
+dl { margin: 0; } dl div { display: flex; justify-content: space-between; gap: 18px; padding: 13px 0; border-bottom: 1px solid var(--border); font-size: 15px; } dt { flex: none; } dd { margin: 0; color: var(--text-h); text-align: right; }
 .next { margin-top: 10px; font-size: 13px; color: var(--text-faint); }
 .clue-enter-active { transition: transform .34s var(--ease-spring), opacity .3s; transition-delay: .5s; } .clue-enter-from { opacity: 0; transform: translateY(10px) scale(.94); }
-@media (max-width: 760px) { .cols { grid-template-columns: minmax(0, 1fr); gap: 20px; } .clues { order: -1; padding: 14px 16px; } .foods { margin-bottom: 14px; } dl div { padding: 6px 0; } .row:not(:has(.hit, .near, .miss)) ~ .row:not(:has(.hit, .near, .miss)) { display: none; } }
+@media (max-width: 760px) { .cols { grid-template-columns: minmax(0, 1fr); gap: 20px; } .clues { order: -1; padding: 19px 20px; } .foods { margin-bottom: 20px; } dl div { padding: 10px 0; } .row:not(:has(.hit, .near, .miss)) ~ .row:not(:has(.hit, .near, .miss)) { display: none; } }
 </style>

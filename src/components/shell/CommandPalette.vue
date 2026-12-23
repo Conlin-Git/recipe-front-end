@@ -91,11 +91,11 @@ onMounted(() => input.value?.focus())
 <style scoped>
 .scrim { position: fixed; inset: 0; z-index: 120; display: grid; place-items: start center; padding: min(16dvh, 140px) 16px 16px; background: var(--scrim); backdrop-filter: blur(3px); animation: fade .15s; }
 .palette { width: 100%; max-width: 520px; max-height: min(480px, 72dvh); display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--border-strong); border-radius: 16px; background: var(--surface); box-shadow: var(--shadow-3); animation: drop .34s var(--ease-spring); }
-header { display: flex; align-items: center; justify-content: space-between; padding: 10px 12px 8px 18px; color: var(--text); font-size: 12px; font-weight: 550; } header button { padding: 2px 7px; border: 0; border-radius: 5px; background: var(--surface-2); color: var(--text); font: 11px/1.6 var(--mono); }
-.search { display: flex; align-items: center; gap: 12px; padding: 0 18px; border-bottom: 1px solid var(--border); color: var(--text); }
-input { flex: 1; min-width: 0; height: 48px; border: 0; outline: 0; background: transparent; color: var(--text-h); font-size: 16px; }
-ul { margin: 0; padding: 8px; list-style: none; overflow: auto; }
-li { display: flex; align-items: center; gap: 12px; min-height: 42px; padding: 0 12px; border-radius: 12px; color: var(--text-h); font-size: 14px; cursor: pointer; }
+header { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px 10px 22px; color: var(--text); font-size: 12px; font-weight: 550; } header button { padding: 2px 7px; border: 0; border-radius: 5px; background: var(--surface-2); color: var(--text); font: 11px/1.6 var(--mono); }
+.search { display: flex; align-items: center; gap: 14px; padding: 0 22px; border-bottom: 1px solid var(--border); color: var(--text); }
+input { flex: 1; min-width: 0; height: 54px; border: 0; outline: 0; background: transparent; color: var(--text-h); font-size: 16px; }
+ul { margin: 0; padding: 10px; list-style: none; overflow: auto; }
+li { display: flex; align-items: center; gap: 14px; min-height: 46px; padding: 0 14px; border-radius: 12px; color: var(--text-h); font-size: 14px; cursor: pointer; }
 li span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 li small { color: var(--text-faint); font-size: 12px; }
 li svg { color: var(--text); }

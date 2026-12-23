@@ -69,16 +69,16 @@ async function destroy() {
 </template>
 
 <style scoped>
-.layout { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 16px; align-items: start; }
-.main { padding: 22px; min-width: 0; }
-.tools { position: sticky; top: 16px; display: grid; gap: 10px; padding: 18px; }
+.layout { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 22px; align-items: start; }
+.main { padding: 28px; min-width: 0; }
+.tools { position: sticky; top: calc(var(--nav-h) + var(--safe-t) + 16px); display: grid; gap: 13px; padding: 23px; }
 .tools p { font-size: 13px; }
-.lists { display: flex; gap: 8px; margin-bottom: 16px; overflow-x: auto; scrollbar-width: none; }
+.lists { display: flex; gap: 10px; margin-bottom: 22px; overflow-x: auto; scrollbar-width: none; }
 .lists .chip { flex: none; max-width: 180px; }
 .name { width: 100%; padding: 4px 0; border: 0; border-bottom: 2px solid transparent; outline: 0; background: none; color: var(--text-h); font-size: 21px; font-weight: 700; letter-spacing: -.02em; }
 .name:hover { border-color: var(--border); }
 .name:focus { border-color: var(--accent); }
-.meta { margin: 2px 0 18px; font-size: 14px; }
+.meta { margin: 5px 0 24px; font-size: 14px; }
 .confirm { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; }
-@media (max-width: 860px) { .layout { grid-template-columns: minmax(0, 1fr); } .main { padding: 16px; } .tools { position: static; } }
+@media (max-width: 860px) { .layout { grid-template-columns: minmax(0, 1fr); } .main { padding: 20px 18px; } .tools { position: static; } }
 </style>

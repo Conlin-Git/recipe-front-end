@@ -59,14 +59,14 @@ function ask(question: string) {
 .top > div { flex: 1; min-width: 0; }
 .meta { display: flex; flex-wrap: wrap; gap: 6px; } .meta span { padding: 2px 10px; border-radius: 99px; background: var(--surface-3); font-size: 13px; color: var(--text-h); }
 .desc { margin-top: 8px; font-size: 14px; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
-h3 { margin: 20px 0 8px; font-size: 16px; }
+h3 { margin: 28px 0 12px; font-size: 16px; }
 .items { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 0 24px; margin: 0; padding: 0; list-style: none; }
-.items li { display: flex; justify-content: space-between; gap: 10px; padding: 7px 0; border-bottom: 1px solid var(--border); font-size: 14.5px; }
+.items li { display: flex; justify-content: space-between; gap: 12px; padding: 11px 0; border-bottom: 1px solid var(--border); font-size: 14.5px; }
 .items span { color: var(--text-h); } .items em { font-style: normal; } .staple span { color: var(--text); }
-ol { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; counter-reset: step; }
-ol li { position: relative; padding-left: 36px; color: var(--text-h); font-size: 15px; line-height: 1.7; counter-increment: step; }
+ol { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; counter-reset: step; }
+ol li { position: relative; padding-left: 40px; color: var(--text-h); font-size: 15px; line-height: 1.8; counter-increment: step; }
 ol li::before { content: counter(step); position: absolute; left: 0; top: 1px; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 8px; background: var(--accent-bg); color: var(--accent); font-size: 13px; font-weight: 700; }
-.tip { margin-top: 16px; padding: 12px 16px; border-radius: 14px; background: var(--surface-2); font-size: 14px; white-space: pre-line; }
-.asks { display: flex; flex-wrap: wrap; gap: 8px; }
+.tip { margin-top: 16px; padding: 16px 20px; border-radius: 14px; background: var(--surface-2); font-size: 14px; line-height: 1.8; white-space: pre-line; }
+.asks { display: flex; flex-wrap: wrap; gap: 11px; }
 @media (max-width: 640px) { .top { flex-direction: column; } .top img { width: 100%; } .asks { flex-wrap: nowrap; overflow-x: auto; margin-inline: -24px; padding-inline: 24px; scrollbar-width: none; } }
 </style>

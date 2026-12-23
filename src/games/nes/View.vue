@@ -280,5 +280,7 @@ video { width: 100%; height: 100%; object-fit: contain; image-rendering: pixelat
 .sheet { height: min(60dvh, 460px); }
 @media (max-width: 640px) { header { gap: 4px; padding-inline: 6px; } header strong:has(+ .chip) { display: none; } }
 @media (max-width: 640px), (pointer: coarse) { .deck { justify-content: flex-start; padding-inline: 8px; } .tv { width: min(100cqw, (100cqh - 250px) * 1.0667); padding: 8px; border-radius: 18px; } .screen { border-radius: 12px; } .panel { gap: 6px; padding-top: 8px; } .panel small, .led { display: none; } .sw { padding: 0 9px; } .deck > .pad { width: 100%; margin-top: auto; } }
-@media (pointer: coarse) and (orientation: landscape) { .deck { flex-direction: row; justify-content: center; } .tv { width: auto; height: 100cqh; } .screen { height: calc(100cqh - 62px); } .deck > .pad { position: absolute; left: 0; right: 0; bottom: 0; pointer-events: none; } .deck > .pad > :deep(*) { pointer-events: auto; opacity: .75; } }
+/* 矮屏（手机横屏、分屏窗口）：画面按高度铺满，控制按钮排在右侧 */
+@media (max-height: 500px) and (orientation: landscape) { .deck { flex-direction: row; justify-content: center; padding-block: 2px 6px; } .tv { flex-direction: row; gap: 10px; width: auto; height: 100cqh; padding: 8px; } .screen { height: calc(100cqh - 16px); } .panel { flex-direction: column; flex-wrap: nowrap; justify-content: center; padding: 0; } .keys { display: none; } }
+@media (pointer: coarse) and (orientation: landscape) { .deck > .pad { position: absolute; left: 0; right: 0; bottom: 0; pointer-events: none; } .deck > .pad > :deep(*) { pointer-events: auto; opacity: .75; } }
 </style>

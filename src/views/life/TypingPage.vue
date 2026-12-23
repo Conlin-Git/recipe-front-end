@@ -109,17 +109,17 @@ const chart = computed(() => {
 
 <style scoped>
 .typing { max-width: 960px; }
-header { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; margin-bottom: 18px; }
-.opts { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-bottom: 12px; }
-.live { display: flex; gap: 22px; margin-left: auto; font-size: 14px; } .live b { margin-right: 4px; font-size: 26px; color: var(--text-h); }
+header { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 24px; }
+.opts { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 18px; margin-bottom: 18px; }
+.live { display: flex; gap: 28px; margin-left: auto; font-size: 14px; } .live b { margin-right: 4px; font-size: 26px; color: var(--text-h); }
 .arena { height: clamp(230px, 40dvh, 360px); }
-.result { display: grid; justify-items: center; gap: 14px; padding: 24px; }
+.result { display: grid; justify-items: center; gap: 20px; padding: 32px; }
 .big { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: 8px 36px; } .big strong { font-size: clamp(42px, 8vw, 64px); line-height: 1.1; letter-spacing: -.03em; color: var(--text-h); } .big span { margin-left: 8px; } .big p { color: var(--accent); font-weight: 600; }
 .result > svg { width: min(720px, 100%); } .axis path { stroke: var(--border); } .axis text { fill: var(--text-faint); font-size: 12px; }
 path.spd, path.acc { fill: none; stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; } path.spd { stroke: var(--accent); } path.acc { stroke: var(--hue-gaokao); stroke-width: 2; stroke-dasharray: 2 6; }
 .key { display: flex; gap: 18px; font-size: 13px; } .key span { display: inline-flex; align-items: center; gap: 6px; } .key i { width: 16px; height: 3px; border-radius: 3px; background: var(--accent); } .key i.acc { background: var(--hue-gaokao); }
-.board { margin-top: 18px; padding: 18px 20px; } h2 { display: flex; align-items: center; gap: 8px; font-size: 17px; } h2 svg { color: var(--warning); }
-ol { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 4px 20px; margin: 10px 0 0; padding: 0; list-style: none; } li { display: flex; align-items: center; gap: 10px; min-height: 42px; padding: 0 10px; border-radius: 11px; } li > span { width: 16px; color: var(--text-faint); font-size: 13px; } li b { flex: 1; min-width: 0; overflow: hidden; color: var(--text-h); font-weight: 500; text-overflow: ellipsis; white-space: nowrap; } li em { font-style: normal; font-weight: 700; color: var(--text-h); } .me { background: var(--accent-bg); }
+.board { margin-top: 24px; padding: 24px 26px; } h2 { display: flex; align-items: center; gap: 8px; font-size: 17px; } h2 svg { color: var(--warning); }
+ol { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 6px 24px; margin: 16px 0 0; padding: 0; list-style: none; } li { display: flex; align-items: center; gap: 14px; min-height: 48px; padding: 0 14px; border-radius: 11px; } li > span { width: 16px; color: var(--text-faint); font-size: 13px; } li b { flex: 1; min-width: 0; overflow: hidden; color: var(--text-h); font-weight: 500; text-overflow: ellipsis; white-space: nowrap; } li em { font-style: normal; font-weight: 700; color: var(--text-h); } .me { background: var(--accent-bg); }
 @media (pointer: coarse) { .fine { display: none; } }
 @media (max-width: 640px) { .live { margin-left: 0; width: 100%; justify-content: space-between; } .arena { height: 240px; } .result { padding: 18px 14px; } }
 </style>

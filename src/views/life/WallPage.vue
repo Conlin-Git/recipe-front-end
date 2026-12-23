@@ -149,25 +149,25 @@ const when = (iso: string) => new Date(iso).toLocaleDateString('zh-CN', { month:
 </template>
 
 <style scoped>
-header { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; margin-bottom: 18px; }
+header { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 26px; }
 /* 冰箱门：竖向拉丝 + 一道门缝 */
 .board { position: relative; overflow: hidden; border: 1px solid var(--border-strong); border-radius: 26px; background: repeating-linear-gradient(90deg, #ffffff0a 0 2px, #0000000a 2px 3px), linear-gradient(100deg, #dfe3e6, #f2f4f5 38%, #d6dbdf); box-shadow: inset 0 2px 0 #ffffffb0, var(--shadow-2); }
 [data-theme='dark'] .board { background: repeating-linear-gradient(90deg, #ffffff08 0 2px, #0000001a 2px 3px), linear-gradient(100deg, #2b3038, #3a4049 38%, #262b32); box-shadow: inset 0 1px 0 #ffffff22; }
-.note { position: absolute; display: flex; flex-direction: column; min-height: 118px; padding: 24px 12px 6px; border-radius: 3px 3px 18px 3px; color: #2d2718; box-shadow: 0 1px 2px #0003, 0 10px 18px -8px #0006; transform: rotate(var(--r)); transition: transform .34s var(--ease-spring), box-shadow .2s, left .34s var(--ease-spring), top .34s var(--ease-spring); user-select: none; }
+.note { position: absolute; display: flex; flex-direction: column; min-height: 128px; padding: 29px 16px 9px; border-radius: 3px 3px 18px 3px; color: #2d2718; box-shadow: 0 1px 2px #0003, 0 10px 18px -8px #0006; transform: rotate(var(--r)); transition: transform .34s var(--ease-spring), box-shadow .2s, left .34s var(--ease-spring), top .34s var(--ease-spring); user-select: none; }
 .mine { cursor: grab; touch-action: none; }
 .dragging { transition: transform .2s, box-shadow .2s; transform: rotate(0) scale(1.07); box-shadow: 0 22px 36px -8px #0007; cursor: grabbing; }
 .magnet { position: absolute; left: 50%; top: 6px; width: 15px; height: 15px; margin-left: -7px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #ff8f7a, #c5341d 65%); box-shadow: 0 2px 3px #0005; }
 .sticker { position: absolute; right: 4px; top: 1px; font-size: 24px; transform: rotate(9deg); }
-.note p { flex: 1; font-size: 15px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
+.note p { flex: 1; font-size: 15px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
 .note footer { display: flex; align-items: center; margin: 6px -4px 0 0; } .note small { flex: 1; min-width: 0; overflow: hidden; font-size: 11.5px; color: #2d2718a8; text-overflow: ellipsis; white-space: nowrap; }
 .note button { display: inline-flex; align-items: center; justify-content: center; gap: 3px; min-width: 32px; height: 32px; padding: 0 5px; border: 0; background: none; color: #2d271899; font-size: 13px; }
 .heart.on { color: #d2263c; } .heart.on svg { animation: thump .34s var(--ease-spring); } @keyframes thump { 0% { transform: scale(.4); } 45% { transform: scale(1.45); } }
 .note-enter-active { transition: transform .34s var(--ease-spring), opacity .2s; } .note-enter-from { opacity: 0; transform: rotate(12deg) scale(1.5); } .note-leave-active { transition: transform .35s ease-in, opacity .35s; } .note-leave-to { opacity: 0; transform: rotate(20deg) translateY(120px); }
-.compose { display: grid; gap: 16px; }
+.compose { display: grid; gap: 21px; }
 .paper { position: relative; padding: 14px; border-radius: 4px 4px 22px 4px; transition: background-color .2s; } .paper textarea { width: 100%; border: 0; outline: 0; resize: none; background: none; color: #2d2718; font-size: 17px; line-height: 1.5; } .paper textarea::placeholder { color: #2d271870; } .paper span { font-size: 12.5px; color: #2d2718a0; } .paper b { position: absolute; right: 12px; bottom: 8px; font-size: 32px; }
-.swatches, .emojis { display: flex; flex-wrap: wrap; gap: 8px; }
+.swatches, .emojis { display: flex; flex-wrap: wrap; gap: 11px; }
 .swatches button { width: 40px; height: 40px; border: 0; border-radius: 12px; } .swatches [aria-checked='true'] { outline: 3px solid var(--text-h); outline-offset: 2px; }
 .emojis button { width: 42px; height: 42px; border: 0; border-radius: 12px; background: var(--surface-3); font-size: 20px; } .emojis button:first-child { font-size: 14px; } .emojis [aria-checked='true'] { background: var(--accent-bg); outline: 2px solid var(--accent); }
 .confirm { white-space: pre-wrap; overflow-wrap: anywhere; } .acts { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; }
-@media (max-width: 640px) { .note { min-height: 104px; padding: 22px 9px 4px; } .note p { font-size: 13.5px; } .sticker { font-size: 20px; } .board { border-radius: 20px; } }
+@media (max-width: 640px) { .note { min-height: 112px; padding: 26px 12px 6px; } .note p { font-size: 13.5px; } .sticker { font-size: 20px; } .board { border-radius: 20px; } }
 </style>

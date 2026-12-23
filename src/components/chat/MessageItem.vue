@@ -90,25 +90,25 @@ function onBubbleClick(event: MouseEvent) {
 </template>
 
 <style scoped>
-.message-row { display: flex; align-items: flex-start; gap: 12px; animation: message-in .34s var(--ease-spring); }
+.message-row { display: flex; align-items: flex-start; gap: 14px; animation: message-in .34s var(--ease-spring); }
 @keyframes message-in { from { opacity: 0; transform: translateY(10px) scale(.985); } }
 .message-row.user { justify-content: flex-end; }
 .face { margin-top: 3px; }
 .stack { min-width: 0; max-width: 100%; }
 .assistant .stack { flex: 1; }
 .user .stack { max-width: min(86%, 560px); }
-.message-bubble { min-width: 0; font-size: 15px; line-height: 1.8; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text-h); }
-.message-bubble.user { padding: 10px 16px; border-radius: 16px 4px 16px 16px; background: var(--accent-solid); color: #fff; line-height: 1.65; box-shadow: 0 8px 20px -12px var(--accent-solid); }
-.message-bubble.assistant { padding: 14px 18px; border: 1px solid var(--border); border-radius: 4px 16px 16px; background: var(--surface-2); }
-.actions { display: flex; gap: 8px; margin-top: 12px; white-space: normal; }
-.actions button { display: inline-flex; align-items: center; gap: 5px; min-height: 30px; padding: 0 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); font-size: 12.5px; line-height: 1; transition: transform .28s var(--ease-spring), border-color .2s, color .2s; }
+.message-bubble { min-width: 0; font-size: 15px; line-height: 1.85; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text-h); }
+.message-bubble.user { padding: 12px 19px; border-radius: 16px 4px 16px 16px; background: var(--accent-solid); color: #fff; line-height: 1.7; box-shadow: 0 8px 20px -12px var(--accent-solid); }
+.message-bubble.assistant { padding: 19px 23px; border: 1px solid var(--border); border-radius: 4px 16px 16px; background: var(--surface-2); }
+.actions { display: flex; gap: 10px; margin-top: 18px; white-space: normal; }
+.actions button { display: inline-flex; align-items: center; gap: 7px; min-height: 34px; padding: 0 14px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); font-size: 12.5px; line-height: 1; transition: transform .28s var(--ease-spring), border-color .2s, color .2s; }
 .actions button:active { transform: scale(.955); }
 .actions button:hover { border-color: var(--border-strong); color: var(--text-h); }
 .actions .done, .actions .done:hover { border-color: transparent; background: var(--emerald-bg); color: var(--emerald); }
 
 /* 富文本内容排版（v-html 内部元素需用 :deep 穿透 scoped） */
 .message-html {
-  line-height: 1.85;
+  line-height: 1.9;
   /* 覆盖气泡的 pre-wrap：HTML 源码里标签间的换行不能再渲染成空行 */
   white-space: normal;
 }
@@ -146,7 +146,7 @@ function onBubbleClick(event: MouseEvent) {
 .message-html :deep(a) { color: var(--accent); text-underline-offset: 3px; text-decoration: underline; }
 
 .message-html :deep(li) {
-  margin: 0.1875rem 0;
+  margin: 0.4rem 0;
 }
 
 /* 步骤配图：固定 4:3 画幅预留位置（防加载时布局抖动），
@@ -261,9 +261,10 @@ function onBubbleClick(event: MouseEvent) {
   to { opacity: 1; transform: translate3d(0, 0, 0); }
 }
 
+@media (pointer: coarse) { .actions button { min-height: 40px; padding: 0 13px; } }
 @media (hover: none) { .message-html :deep(.code-copy-btn) { opacity: 1; } }
 @media (max-width: 680px) {
   .face { display: none; }
-  .message-bubble.user { padding: 10px 14px; } .message-bubble.assistant { padding: 12px 14px; }
+  .message-bubble.user { padding: 12px 17px; } .message-bubble.assistant { padding: 17px 18px; }
 }
 </style>

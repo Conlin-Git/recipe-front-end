@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
     <meta name="theme-color" content="#f8fafc" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="阿福空间" />
@@ -14,7 +14,10 @@
       // 首帧前定好主题，避免深色用户看到白屏闪烁
       try {
         var t = localStorage.getItem('afu_theme')
-        document.documentElement.dataset.theme = t === 'dark' || t === 'light' ? t : matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+        var next = t === 'dark' || t === 'light' ? t : matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+        document.documentElement.dataset.theme = next
+        // 状态栏颜色跟主题走，和页面融为一体
+        if (next === 'dark') document.querySelector('meta[name="theme-color"]').content = '#090d16'
       } catch (e) {
         document.documentElement.dataset.theme = 'light'
       }

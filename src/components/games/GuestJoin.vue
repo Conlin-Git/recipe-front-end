@@ -48,7 +48,7 @@ async function join() {
 
 <style scoped>
 .invite { display: grid; place-items: center; min-height: 100%; padding: 20px; overflow: auto; }
-form { display: grid; gap: 14px; width: 100%; max-width: 420px; padding: 28px 26px; }
+form { display: grid; gap: 19px; width: 100%; max-width: 440px; padding: 36px 34px; }
 h1 { font-size: 25px; letter-spacing: -.02em; }
 .error { color: var(--danger); font-size: 14px; }
 </style>

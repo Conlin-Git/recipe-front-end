@@ -96,22 +96,22 @@ function ask() {
 </template>
 
 <style scoped>
-.info { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 24px; padding: 20px 22px; }
-.facts p { margin-top: 6px; color: var(--text-h); font-size: 15px; }
-.acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.info { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 18px 28px; padding: 26px 28px; }
+.facts p { margin-top: 11px; color: var(--text-h); font-size: 15px; }
+.acts { display: flex; flex-wrap: wrap; gap: 11px; }
 .acts .chip { text-decoration: none; border-radius: 10px; font-weight: 550; }
-.picks { display: flex; flex-wrap: wrap; gap: 10px; margin: 14px 0; }
+.picks { display: flex; flex-wrap: wrap; gap: 13px; margin: 20px 0; }
 .picks .input { width: auto; min-width: 120px; }
-.block { margin-bottom: 14px; padding: 22px; }
-.block > p { margin: 2px 0 10px; font-size: 14px; }
+.block { margin-bottom: 20px; padding: 28px; }
+.block > p { margin: 5px 0 16px; font-size: 14px; }
 h2 { font-size: 18px; }
 .bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
 .groups { margin: 0; padding: 0; list-style: none; }
 .stale { opacity: .5; }
-.groups li { display: grid; grid-template-columns: minmax(0, 1fr) 80px 100px 60px; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid var(--border); }
+.groups li { display: grid; grid-template-columns: minmax(0, 1fr) 80px 100px 60px; align-items: center; gap: 17px; padding: 17px 0; border-top: 1px solid var(--border); }
 .groups b { display: block; color: var(--text-h); font-size: 15px; font-weight: 600; }
 .groups span { text-align: right; }
 small { font-size: 12.5px; color: var(--text); }
 .note { margin-top: 8px; font-size: 12.5px; color: var(--text-faint); }
-@media (max-width: 640px) { .block { padding: 16px; } .groups li { grid-template-columns: repeat(3, 1fr); } .groups li > div { grid-column: 1 / -1; } .groups span { text-align: left; } }
+@media (max-width: 640px) { .block { padding: 20px 18px; } .groups li { grid-template-columns: repeat(3, 1fr); } .groups li > div { grid-column: 1 / -1; } .groups span { text-align: left; } }
 </style>

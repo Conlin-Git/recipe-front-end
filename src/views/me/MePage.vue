@@ -112,19 +112,19 @@ const when = (iso: string) => new Date(iso).toLocaleDateString('zh-CN', { year: 
 
 <style scoped>
 .profile-page { max-width: 980px; }
-.profile { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 16px 22px; padding: 24px; }
+.profile { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 22px 28px; padding: 32px; }
 .avatar { position: relative; cursor: pointer; } .avatar > span { position: absolute; right: -2px; bottom: -2px; display: grid; place-items: center; width: 32px; height: 32px; border: 3px solid var(--surface); border-radius: 50%; background: var(--text-h); color: var(--surface); } .busy { opacity: .5; }
-h1 { display: flex; align-items: center; gap: 4px; font-size: clamp(22px, 3.4vw, 30px); overflow-wrap: anywhere; } .who p { font-size: 14px; }
+h1 { display: flex; align-items: center; gap: 4px; font-size: clamp(22px, 3.4vw, 30px); overflow-wrap: anywhere; } .who p { margin-top: 3px; font-size: 14px; }
 .who form { display: flex; flex-wrap: wrap; gap: 8px; } .who .input { flex: 1 1 160px; min-height: 36px; }
-dl { display: flex; gap: 28px; margin: 0; text-align: center; } dt { font-size: 13px; } dd { margin: 0; font-size: 28px; font-weight: 700; line-height: 1.2; color: var(--text-h); } dd small { font-size: 15px; font-weight: 400; color: var(--text-faint); }
-.acts { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; padding-top: 16px; border-top: 1px solid var(--border); }
-h2 { margin: 28px 0 12px; font-size: 19px; }
-.badges { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
-.badges li { display: grid; justify-items: center; align-content: start; gap: 2px; min-height: 164px; padding: 18px 12px 14px; text-align: center; } .wait { border-radius: 20px; }
-.medal { display: grid; place-items: center; width: 60px; height: 60px; margin-bottom: 8px; border-radius: 50%; background: var(--surface-3); color: var(--text-faint); }
+dl { display: flex; gap: 38px; margin: 0; text-align: center; } dt { font-size: 13px; } dd { margin: 0; font-size: 28px; font-weight: 700; line-height: 1.2; color: var(--text-h); } dd small { font-size: 15px; font-weight: 400; color: var(--text-faint); }
+.acts { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 11px; padding-top: 22px; border-top: 1px solid var(--border); }
+h2 { margin: 38px 0 17px; font-size: 19px; }
+.badges { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 16px; margin: 0; padding: 0; list-style: none; }
+.badges li { display: grid; justify-items: center; align-content: start; gap: 5px; min-height: 192px; padding: 25px 16px 20px; text-align: center; } .wait { border-radius: 20px; }
+.medal { display: grid; place-items: center; width: 60px; height: 60px; margin-bottom: 11px; border-radius: 50%; background: var(--surface-3); color: var(--text-faint); }
 .got .medal { background: conic-gradient(from 210deg, #f6d477, #d8981e, #fbe7a4, #c9820f, #f6d477); color: #5b3a05; box-shadow: inset 0 0 0 4px #ffffff55, 0 5px 14px #b8780f40; transition: transform .34s var(--ease-spring); } .got:hover .medal { transform: rotateY(180deg); }
-.badges b { font-size: 15px; color: var(--text-h); } .badges li:not(.got) b { color: var(--text); font-weight: 500; } .badges small { font-size: 12.5px; line-height: 1.45; } .badges em { margin-top: 4px; font-size: 12px; font-style: normal; color: var(--text-faint); }
-.stats { margin: 0; padding: 6px 20px; list-style: none; } .stats li { display: flex; align-items: center; gap: 16px; min-height: 48px; } .stats li + li { border-top: 1px solid var(--border); } .stats b { flex: 0 0 110px; color: var(--text-h); font-weight: 550; } .bar { flex: 1; height: 8px; overflow: hidden; border-radius: 9px; background: var(--surface-3); } .bar i { display: block; height: 100%; border-radius: 9px; background: var(--success); transform-origin: left; } .text { margin-left: auto; font-size: 14px; }
-.pw { display: grid; gap: 14px; } .error { font-size: 14px; color: var(--danger); }
-@media (max-width: 720px) { .profile { grid-template-columns: auto minmax(0, 1fr); padding: 18px; } dl { grid-column: 1 / -1; justify-content: space-around; padding-top: 14px; border-top: 1px solid var(--border); } .badges { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; } .badges li { min-height: 146px; padding: 14px 8px 12px; } .medal { width: 50px; height: 50px; } .badges b { font-size: 14px; } .badges small { font-size: 11.5px; } .stats { padding-inline: 14px; } .stats b { flex-basis: 84px; font-size: 14px; } .text { font-size: 13px; } }
+.badges b { font-size: 15px; color: var(--text-h); } .badges li:not(.got) b { color: var(--text); font-weight: 500; } .badges small { font-size: 12.5px; line-height: 1.6; } .badges em { margin-top: 5px; font-size: 12px; font-style: normal; color: var(--text-faint); }
+.stats { margin: 0; padding: 9px 28px; list-style: none; } .stats li { display: flex; align-items: center; gap: 20px; min-height: 57px; } .stats li + li { border-top: 1px solid var(--border); } .stats b { flex: 0 0 110px; color: var(--text-h); font-weight: 550; } .bar { flex: 1; height: 8px; overflow: hidden; border-radius: 9px; background: var(--surface-3); } .bar i { display: block; height: 100%; border-radius: 9px; background: var(--success); transform-origin: left; } .text { margin-left: auto; font-size: 14px; }
+.pw { display: grid; gap: 19px; } .error { font-size: 14px; color: var(--danger); }
+@media (max-width: 720px) { .profile { grid-template-columns: auto minmax(0, 1fr); padding: 23px 20px; } dl { grid-column: 1 / -1; justify-content: space-around; padding-top: 20px; border-top: 1px solid var(--border); } .badges { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 11px; } .badges li { min-height: 164px; padding: 18px 9px 15px; } .medal { width: 50px; height: 50px; } .badges b { font-size: 14px; } .badges small { font-size: 11.5px; } .stats { padding-inline: 19px; } .stats b { flex-basis: 84px; font-size: 14px; } .text { font-size: 13px; } }
 </style>

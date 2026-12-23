@@ -54,8 +54,8 @@ function shift(index: number, step: number) {
           </div>
         </div>
         <div class="ops">
-          <button type="button" aria-label="上移" :disabled="index === 0" @click="shift(index, -1)"><ChevronUp :size="16" /></button>
-          <button type="button" aria-label="下移" :disabled="index === store.items.length - 1" @click="shift(index, 1)"><ChevronDown :size="16" /></button>
+          <button v-if="detailed" type="button" aria-label="上移" :disabled="index === 0" @click="shift(index, -1)"><ChevronUp :size="16" /></button>
+          <button v-if="detailed" type="button" aria-label="下移" :disabled="index === store.items.length - 1" @click="shift(index, 1)"><ChevronDown :size="16" /></button>
           <button type="button" class="del" :aria-label="`移除 ${item.university_name}`" @click="store.remove(item.id)"><Trash2 :size="15" /></button>
         </div>
       </Reorder.Item>
@@ -65,31 +65,31 @@ function shift(index: number, step: number) {
 </template>
 
 <style scoped>
-.panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
-.health { display: grid; gap: 9px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2); }
+.panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
+.health { display: grid; gap: 13px; padding: 17px 18px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2); }
 .head { display: flex; align-items: center; justify-content: space-between; font-size: 12.5px; } .head b { font-weight: 600; } .head .empty { font-weight: 400; color: var(--text-faint); }
 .bar { display: flex; gap: 2px; height: 8px; overflow: hidden; border-radius: 99px; background: var(--surface-3); }
 .bar i { background: var(--tier-solid); transition: flex .34s var(--ease-out); }
-.foot { display: flex; align-items: center; gap: 14px; font-size: 12.5px; color: var(--text-h); } .foot b { color: var(--tier); font-weight: 600; }
+.foot { display: flex; align-items: center; gap: 18px; font-size: 12.5px; color: var(--text-h); } .foot b { color: var(--tier); font-weight: 600; }
 .save { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; font-size: 12px; color: var(--text); white-space: nowrap; }
 .save.error { color: var(--danger); }
 .spin { animation: spin .9s linear infinite; }
 @keyframes spin { to { transform: rotate(1turn); } }
-.issues { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
-.issues li { padding: 10px 14px; border-radius: 12px; background: var(--surface-2); font-size: 13px; line-height: 1.55; }
-.issues b { display: block; color: var(--text-h); }
+.issues { display: grid; gap: 11px; margin: 0; padding: 0; list-style: none; }
+.issues li { padding: 14px 17px; border-radius: 12px; background: var(--surface-2); font-size: 13px; line-height: 1.7; }
+.issues b { display: block; margin-bottom: 2px; color: var(--text-h); }
 .issues .high { background: color-mix(in srgb, var(--danger) 10%, transparent); }
 .issues .high b { color: var(--danger); }
 .issues .medium { background: color-mix(in srgb, var(--warning) 10%, transparent); }
-.rows { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin: 0; padding: 0; list-style: none; }
-.row { position: relative; display: flex; align-items: center; gap: 8px; padding: 10px 6px 10px 8px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2); transition: border-color .2s; }
+.rows { display: grid; grid-template-columns: minmax(0, 1fr); gap: 11px; margin: 0; padding: 0; list-style: none; }
+.row { position: relative; display: flex; align-items: center; gap: 11px; padding: 14px 8px 14px 11px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2); transition: border-color .2s; }
 .row:hover { border-color: var(--border-strong); }
 .grip { flex: none; color: var(--text-faint); cursor: grab; touch-action: none; }
 .no { flex: none; width: 20px; text-align: center; font-size: 13px; color: var(--text-faint); }
 .info { flex: 1; min-width: 0; cursor: pointer; }
-.info strong { display: flex; align-items: center; gap: 7px; font-size: 14px; font-weight: 600; color: var(--text-h); } .info strong span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.info em { flex: none; padding: 0 6px; border-radius: 6px; background: var(--tier-soft); color: var(--tier); font-size: 12px; font-style: normal; line-height: 19px; }
-.info small { display: block; overflow: hidden; font-size: 12.5px; text-overflow: ellipsis; white-space: nowrap; }
+.info strong { display: flex; align-items: center; gap: 9px; font-size: 14px; font-weight: 600; color: var(--text-h); } .info strong span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.info em { flex: none; padding: 0 8px; border-radius: 6px; background: var(--tier-soft); color: var(--tier); font-size: 12px; font-style: normal; line-height: 20px; }
+.info small { display: block; margin-top: 5px; overflow: hidden; font-size: 12.5px; text-overflow: ellipsis; white-space: nowrap; }
 .edit { display: grid; gap: 8px; margin-top: 10px; cursor: default; }
 .edit label { display: flex; align-items: center; gap: 8px; min-height: 32px; font-size: 14px; color: var(--text-h); }
 .edit input[type='checkbox'] { width: 18px; height: 18px; accent-color: var(--accent); }
@@ -98,5 +98,5 @@ function shift(index: number, step: number) {
 .ops button:hover:enabled { background: var(--surface-3); color: var(--text-h); }
 .ops button:disabled { opacity: .3; }
 .ops .del:hover { color: var(--danger); }
-.blank { padding: 22px 12px; border: 1px dashed var(--border-strong); border-radius: 14px; text-align: center; font-size: 14px; }
+.blank { padding: 30px 18px; border: 1px dashed var(--border-strong); border-radius: 14px; text-align: center; font-size: 14px; }
 </style>

@@ -1,6 +1,6 @@
 <script setup lang="ts">
-/** 会话侧栏：桌面常驻 260px，手机为抽屉。支持搜索、按时间分组与删除二次确认。 */
-import { PanelLeftClose, Plus, Search, Trash2 } from 'lucide-vue-next'
+/** 会话侧栏：桌面可收起，手机为顶栏下方滑出的抽屉。支持搜索、按时间分组与删除二次确认。 */
+import { Plus, Search, Trash2, X } from 'lucide-vue-next'
 import { storeToRefs } from 'pinia'
 import { computed, ref } from 'vue'
 import { useChatStore } from '../../stores/chat'
@@ -8,7 +8,7 @@ import type { Conversation } from '../../types/chat'
 import BaseDialog from '../common/BaseDialog.vue'
 import UiButton from '../ui/UiButton.vue'
 
-const props = defineProps<{ open: boolean; loading?: boolean; remove: (id: number) => Promise<void> }>()
+const props = defineProps<{ open: boolean; collapsed?: boolean; loading?: boolean; remove: (id: number) => Promise<void> }>()
 const emit = defineEmits<{ close: []; more: []; select: [id: number]; create: [] }>()
 const { conversations, currentConversationId, generatingIds, hasMoreConversations } = storeToRefs(useChatStore())
 const keyword = ref('')
@@ -51,10 +51,10 @@ async function confirmRemove() {
 
 <template>
   <Transition name="fade"><div v-if="open" class="backdrop" @click="emit('close')" /></Transition>
-  <aside class="sidebar" :class="{ open }" aria-label="会话列表">
+  <aside class="sidebar" :class="{ open, collapsed }" :inert="collapsed" aria-label="会话列表">
     <div class="head">
       <UiButton block variant="primary" @click="emit('create')"><Plus :size="16" />新建对话</UiButton>
-      <button class="icon-button only-mobile" type="button" aria-label="收起会话列表" @click="emit('close')"><PanelLeftClose :size="19" /></button>
+      <button class="fold" type="button" data-silent aria-label="收起侧栏" @click="emit('close')"><X :size="16" /></button>
     </div>
     <label class="find"><Search :size="15" aria-hidden="true" /><input v-model="keyword" type="search" placeholder="搜索会话" aria-label="搜索会话" /></label>
     <div class="list">
@@ -88,18 +88,21 @@ async function confirmRemove() {
 </template>
 
 <style scoped>
-.sidebar { flex: none; width: 264px; display: flex; flex-direction: column; min-height: 0; padding: 12px 10px 10px; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); box-shadow: var(--shadow-card); }
-.head { display: flex; align-items: center; gap: 6px; padding: 0 4px; }
-.find { display: flex; align-items: center; gap: 8px; margin: 10px 4px 6px; padding: 0 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2); color: var(--text); }
-.find input { flex: 1; min-width: 0; height: 36px; border: 0; outline: 0; background: none; color: var(--text-h); font-size: 14px; }
+.sidebar { flex: none; width: 264px; margin-right: 16px; display: flex; flex-direction: column; min-height: 0; padding: 16px 12px 12px; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); box-shadow: var(--shadow-card); transition: margin .3s var(--ease-out), opacity .2s ease, visibility 0s; }
+/* 收起：整栏向左滑出自身宽度，右侧聊天区随之铺满 */
+.collapsed { margin-left: -264px; margin-right: 0; opacity: 0; visibility: hidden; transition: margin .3s var(--ease-out), opacity .2s ease, visibility 0s .3s; }
+.head { display: flex; align-items: center; gap: 8px; padding: 0 4px; } .head .ui-button { flex: 1; }
+.fold { flex: none; display: grid; place-items: center; width: 42px; height: 42px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2); color: var(--text); transition: transform .28s var(--ease-spring); } .fold:active { transform: scale(.955); }
+.find { display: flex; align-items: center; gap: 10px; margin: 14px 4px 8px; padding: 0 14px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2); color: var(--text); }
+.find input { flex: 1; min-width: 0; height: 40px; border: 0; outline: 0; background: none; color: var(--text-h); font-size: 14px; }
 .find:focus-within { box-shadow: 0 0 0 2px var(--accent-border); }
 .list { flex: 1; min-height: 0; overflow: auto; }
-h3 { padding: 14px 12px 4px; font-size: 12px; font-weight: 500; color: var(--text-faint); }
+h3 { padding: 18px 14px 8px; font-size: 12px; font-weight: 500; color: var(--text-faint); }
 ul { margin: 0; padding: 0; list-style: none; }
-li { position: relative; display: flex; border-radius: 11px; }
+li { position: relative; display: flex; border-radius: 12px; } li + li { margin-top: 4px; }
 li:hover { background: var(--surface-2); }
 li.active { background: var(--accent-bg); }
-.item { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 12px; border: 0; background: none; text-align: left; }
+.item { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 14px; border: 0; background: none; text-align: left; }
 .title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13.5px; color: var(--text); }
 li:hover .title { color: var(--text-h); }
 .active .title { color: var(--accent); font-weight: 550; }
@@ -112,17 +115,18 @@ li:hover .remove, .remove:focus-visible { opacity: 1; }
 .empty { padding: 24px 12px; text-align: center; font-size: 14px; color: var(--text-faint); }
 .more { width: 100%; min-height: 40px; border: 0; background: none; color: var(--text); font-size: 13px; }
 .row-skeleton { height: 34px; margin: 8px 6px; }
-.only-mobile, .backdrop { display: none; }
+.backdrop { display: none; }
 .fail { margin-top: 10px; color: var(--danger); font-size: 14px; }
 .confirm { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; }
 .fade-enter-active, .fade-leave-active { transition: opacity .2s; }
 .fade-enter-from, .fade-leave-to { opacity: 0; }
-@media (max-width: 900px) {
-  .backdrop { display: block; position: fixed; inset: 0; z-index: 60; background: var(--scrim); }
-  .sidebar { border-width: 0 1px 0 0; border-radius: 0; position: fixed; z-index: 61; inset: 0 auto 0 0; width: min(300px, 84vw); padding-top: max(14px, env(safe-area-inset-top)); padding-bottom: max(10px, env(safe-area-inset-bottom)); transform: translateX(-104%); visibility: hidden; transition: transform .34s var(--ease-out), visibility 0s .34s; box-shadow: var(--shadow-3); }
-  .sidebar.open { transform: none; visibility: visible; transition: transform .34s var(--ease-out); }
-  .only-mobile { display: inline-grid; }
-  .item { min-height: 46px; }
+@media (max-width: 767px) {
+  .backdrop { display: block; position: fixed; inset: 0; z-index: 38; background: rgba(0, 0, 0, .5); backdrop-filter: blur(3px); }
+  /* 抽屉在固定顶栏之下、底栏之上展开，两条栏始终可点 */
+  .sidebar { position: fixed; z-index: 39; inset: calc(var(--nav-h) + var(--safe-t)) auto calc(var(--tabbar-h) + var(--safe-b)) 0; width: min(288px, 82vw); margin: 0; padding: 12px 10px 12px max(10px, env(safe-area-inset-left)); border-width: 0 1px 0 0; border-radius: 0 16px 16px 0; transform: translateX(-104%); visibility: hidden; transition: transform .3s var(--ease-out), visibility 0s .3s; box-shadow: var(--shadow-3); }
+  .sidebar.open { transform: none; visibility: visible; transition: transform .3s var(--ease-out); }
+  .fold { width: 42px; height: 42px; }
+  .item { min-height: 50px; }
 }
 @media (hover: none) { .remove { opacity: .7; } }
 </style>

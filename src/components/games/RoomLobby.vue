@@ -76,18 +76,18 @@ const share = () => navigator.share({ title: `来玩${props.meta.name}`, text: `
 </template>
 
 <style scoped>
-.lobby { display: grid; grid-template-columns: minmax(0, 1fr) 320px; grid-template-rows: auto minmax(0, 1fr); gap: 14px; max-width: 980px; height: 100%; margin: 0 auto; padding: 18px 20px; overflow: auto; }
-.invite { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; padding: 18px 22px; }
+.lobby { display: grid; grid-template-columns: minmax(0, 1fr) 320px; grid-template-rows: auto minmax(0, 1fr); gap: 20px; max-width: 1040px; height: 100%; margin: 0 auto; padding: 26px 20px; overflow: auto; }
+.invite { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 13px 24px; padding: 24px 28px; }
 .invite small { font-size: 13px; }
 .invite strong { display: block; font: 700 34px/1.15 var(--mono); letter-spacing: .12em; color: var(--text-h); }
-.acts { display: flex; gap: 8px; }
+.acts { display: flex; gap: 11px; }
 .link { flex-basis: 100%; overflow: hidden; font-size: 13px; color: var(--text-faint); text-overflow: ellipsis; white-space: nowrap; user-select: all; }
-.seats { display: flex; flex-direction: column; gap: 14px; padding: 20px 22px; }
+.seats { display: flex; flex-direction: column; gap: 20px; padding: 26px 28px; }
 .seats header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
 h2 { font-size: 18px; } h2 span { color: var(--text-faint); font-weight: 500; }
 .ai { display: flex; gap: 8px; }
-ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
-li { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 8px 10px 8px 12px; border: 1px solid var(--border); border-radius: 16px; background: var(--surface-2); }
+ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+li { display: flex; align-items: center; gap: 14px; min-height: 72px; padding: 11px 14px 11px 16px; border: 1px solid var(--border); border-radius: 16px; background: var(--surface-2); }
 li.empty { border-style: dashed; background: none; }
 .vacant { width: 42px; height: 42px; border: 1.5px dashed var(--border-strong); border-radius: 50%; }
 .name { flex: 1; min-width: 0; }
@@ -99,9 +99,9 @@ li.empty { border-style: dashed; background: none; }
 .opts { padding-top: 12px; border-top: 1px solid var(--border); }
 .seats > .ui-button { margin-top: auto; }
 .tip { font-size: 13px; } .wait { text-align: center; font-size: 15px; }
-.talk { grid-column: 2; grid-row: 1 / 3; min-height: 0; padding: 16px; }
+.talk { grid-column: 2; grid-row: 1 / 3; min-height: 0; padding: 20px; }
 .seat-enter-active { transition: transform .34s var(--ease-spring), opacity .2s; }
 .seat-enter-from { opacity: 0; transform: scale(.85); }
 .seat-leave-active { display: none; }
-@media (max-width: 820px) { .lobby { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; padding: 12px; } .talk { grid-column: 1; grid-row: auto; min-height: 320px; } .invite, .seats { padding: 16px; } .acts { flex: 1 1 100%; } .acts .ui-button { flex: 1; } }
+@media (max-width: 820px) { .lobby { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; padding: 16px 14px; gap: 16px; } .talk { grid-column: 1; grid-row: auto; min-height: 320px; } .invite, .seats { padding: 20px 18px; } .acts { flex: 1 1 100%; } .acts .ui-button { flex: 1; } }
 </style>

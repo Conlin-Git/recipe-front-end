@@ -60,34 +60,34 @@ function join() {
 </template>
 
 <style scoped>
-.rooms { margin-top: 20px; }
+.rooms { margin-top: 28px; }
 .rooms-head { display: flex; align-items: center; gap: 4px; }
 h2 { font-size: 15px; }
-.rooms ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 10px; margin: 6px 0 0; padding: 0; list-style: none; }
-.room { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 58px; padding: 9px 16px; text-align: left; }
+.rooms ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 14px; margin: 10px 0 0; padding: 0; list-style: none; }
+.room { display: flex; align-items: center; gap: 16px; width: 100%; min-height: 66px; padding: 12px 20px; text-align: left; }
 .room:hover { border-color: var(--border-strong); }
 .room > span { flex: 1; min-width: 0; }
 .room b { display: block; color: var(--text-h); font-size: 14.5px; }
 .room small { font-size: 12.5px; }
 .room em { font-size: 13px; font-style: normal; color: var(--text); }
 .room .waiting { color: var(--success); font-weight: 600; }
-.bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin: 20px 0 14px; }
-.join { display: flex; align-items: center; gap: 8px; padding: 4px 4px 4px 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); } .join:focus-within { border-color: var(--accent); }
+.bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; margin: 30px 0 20px; }
+.join { display: flex; align-items: center; gap: 10px; padding: 5px 5px 5px 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); } .join:focus-within { border-color: var(--accent); }
 .join input { width: 116px; height: 32px; border: 0; outline: 0; background: none; color: var(--text-h); font: 600 16px var(--mono); letter-spacing: .08em; text-transform: uppercase; }
 .join input::placeholder { font: 400 13.5px var(--sans); letter-spacing: 0; color: var(--text-faint); text-transform: none; }
-.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 16px; } .two { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-bottom: 16px; }
-.game { display: flex; flex-direction: column; padding: 14px 16px 16px; }
-.preview { display: grid; place-items: center; height: 104px; margin-bottom: 14px; border: 1px solid var(--border); border-radius: 12px; background: radial-gradient(70% 90% at 50% 110%, color-mix(in srgb, var(--hue) 20%, transparent), transparent), var(--surface-2); }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 20px; } .two { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-bottom: 20px; }
+.game { display: flex; flex-direction: column; padding: 16px 18px 20px; }
+.preview { display: grid; place-items: center; height: 116px; margin-bottom: 18px; border: 1px solid var(--border); border-radius: 12px; background: radial-gradient(70% 90% at 50% 110%, color-mix(in srgb, var(--hue) 20%, transparent), transparent), var(--surface-2); }
 .title { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 h3 { font-size: 16px; } .title .tag { font-size: 11.5px; }
-.game p { flex: 1; margin-top: 3px; font-size: 13px; line-height: 1.5; }
-.game small { margin-top: 9px; font-size: 12.5px; }
+.game p { flex: 1; margin-top: 7px; font-size: 13.5px; line-height: 1.65; }
+.game small { margin-top: 14px; font-size: 12.5px; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 @media (max-width: 640px) {
-  .two { grid-template-columns: minmax(0, 1fr); } .grid { gap: 12px; } .two { margin-bottom: 12px; }
+  .two { grid-template-columns: minmax(0, 1fr); } .grid { gap: 14px; } .two { margin-bottom: 14px; }
   .grid:not(.two) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .join { width: 100%; } .join input { flex: 1; width: auto; height: 36px; } .cats { width: 100%; }
-  .game { padding: 11px 12px 13px; } .preview { height: 84px; margin-bottom: 10px; } .preview .art { width: 76px; height: 57px; }
-  .title { display: block; } .title .tag { margin-top: 3px; } .game p { font-size: 12.5px; }
+  .join { width: 100%; } .join input { flex: 1; width: auto; height: 40px; } .cats { width: 100%; }
+  .game { padding: 13px 14px 17px; } .preview { height: 92px; margin-bottom: 14px; } .preview .art { width: 76px; height: 57px; }
+  .title { display: block; } .title .tag { margin-top: 6px; } .game p { font-size: 13px; }
 }
 </style>

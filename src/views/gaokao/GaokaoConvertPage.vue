@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Calculator } from 'lucide-vue-next'
+import { ArrowLeftRight, Calculator } from 'lucide-vue-next'
 import { computed, onMounted, ref, watch } from 'vue'
 import { getBands, getOptions, type BandTable, type Options } from '../../api/gaokao'
 import GaokaoNav from '../../components/gaokao/GaokaoNav.vue'
@@ -83,7 +83,7 @@ function onRank(event: Event) {
         </div>
         <div class="pair">
           <label><span class="field-label">分数</span><input v-model.number="score" class="input big num" type="number" inputmode="numeric" :min="range.min" :max="range.max" /></label>
-          <span class="eq" aria-hidden="true">⇄</span>
+          <ArrowLeftRight class="eq" :size="20" aria-hidden="true" />
           <label><span class="field-label">位次（全省第几名）</span><input class="input big num" type="number" inputmode="numeric" min="1" :value="place?.end" @change="onRank" /></label>
         </div>
         <div class="dist">
@@ -110,13 +110,13 @@ function onRank(event: Event) {
 </template>
 
 <style scoped>
-.layout { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 14px; align-items: start; }
-.card { padding: 22px; }
-.main { grid-row: span 2; display: grid; gap: 22px; }
-.picks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
-.pair { display: grid; grid-template-columns: 1fr auto 1fr; align-items: end; gap: 14px; }
+.layout { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+.card { padding: 28px; }
+.main { grid-row: span 2; display: grid; gap: 28px; }
+.picks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 13px; }
+.pair { display: grid; grid-template-columns: 1fr auto 1fr; align-items: end; gap: 18px; }
 .big { min-height: 64px; font-size: 30px; font-weight: 700; letter-spacing: -.02em; }
-.eq { padding-bottom: 18px; font-size: 22px; color: var(--text-faint); }
+.eq { margin-bottom: 22px; color: var(--text-faint); }
 .dist { position: relative; }
 .dist svg { width: 100%; height: 120px; overflow: visible; }
 .area { fill: color-mix(in srgb, var(--hue-gaokao) 16%, transparent); }
@@ -126,9 +126,9 @@ input[type='range'] { width: 100%; height: 34px; margin: 4px 0 0; accent-color: 
 .ends { display: flex; justify-content: space-between; font-size: 12px; color: var(--text-faint); }
 .say { font-size: 17px; line-height: 1.6; }
 .say b { color: var(--text-h); font-size: 20px; }
-h2 { margin-bottom: 8px; font-size: 17px; }
+h2 { margin-bottom: 11px; font-size: 17px; }
 .cuts { margin: 0; padding: 0; list-style: none; }
-.cuts li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 11px 0; border-bottom: 1px solid var(--border); font-size: 15px; color: var(--text-h); }
+.cuts li { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 15px 0; border-bottom: 1px solid var(--border); font-size: 15px; color: var(--text-h); }
 .cuts li:last-child { border: 0; }
 .cuts small { margin-left: 8px; font-size: 13px; font-weight: 400; color: var(--text); }
 .cuts b { font-size: 18px; }
@@ -137,5 +137,5 @@ h2 { margin-bottom: 8px; font-size: 17px; }
 .now span { font-weight: 650; }
 .none, .lack { font-size: 13px; }
 .lack { grid-column: 1 / -1; color: var(--text-faint); }
-@media (max-width: 860px) { .layout { grid-template-columns: minmax(0, 1fr); } .card { padding: 18px; } .big { font-size: 24px; min-height: 56px; } .pair { gap: 8px; } }
+@media (max-width: 860px) { .layout { grid-template-columns: minmax(0, 1fr); } .card { padding: 22px 20px; } .big { font-size: 24px; min-height: 56px; } .pair { gap: 8px; } }
 </style>

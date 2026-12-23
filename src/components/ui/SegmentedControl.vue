@@ -39,18 +39,18 @@ function move(event: KeyboardEvent, step: number) {
 </template>
 
 <style scoped>
-.segmented { isolation: isolate; display: inline-flex; gap: 2px; max-width: 100%; padding: 4px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); overflow-x: auto; scrollbar-width: none; }
+.segmented { isolation: isolate; display: inline-flex; gap: 4px; max-width: 100%; padding: 5px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); overflow-x: auto; scrollbar-width: none; }
 .segmented::-webkit-scrollbar { display: none; }
 .block { display: flex; }
 .block button { flex: 1; }
-button { position: relative; flex: none; min-height: 34px; padding: 0 14px; border: 0; border-radius: 8px; background: transparent; color: var(--text); font-size: 13.5px; font-weight: 550; white-space: nowrap; transition: color .2s, transform .28s var(--ease-spring); }
-.small button { min-height: 30px; padding: 0 11px; font-size: 13px; }
+button { position: relative; flex: none; min-height: 36px; padding: 0 17px; border: 0; border-radius: 8px; background: transparent; color: var(--text); font-size: 13.5px; font-weight: 550; white-space: nowrap; transition: color .2s, transform .28s var(--ease-spring); }
+.small button { min-height: 32px; padding: 0 14px; font-size: 13px; }
 button:hover:enabled { color: var(--text-h); }
 button:active:enabled { transform: scale(.955); }
 button[aria-checked='true'], button[aria-checked='true']:hover { color: var(--accent); }
 button:disabled { opacity: .4; }
 .thumb { position: absolute; z-index: -1; inset: 0; border-radius: 8px; background: var(--accent-bg); }
-.text { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.text { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
 small { font-size: 12px; opacity: .75; }
-@media (pointer: coarse) { button { min-height: 38px; } .small button { min-height: 34px; } }
+@media (pointer: coarse) { button, .small button { min-height: 40px; } }
 </style>

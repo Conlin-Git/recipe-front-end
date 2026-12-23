@@ -20,7 +20,7 @@ function parse(field: OptionField, raw: string) { return field.choices?.find((c)
 </template>
 
 <style scoped>
-.options { display: grid; gap: 10px; }
+.options { display: grid; gap: 16px; }
 .row { display: flex; align-items: center; justify-content: space-between; gap: 14px; font-size: 15px; color: var(--text-h); }
 .row small { display: block; font-size: 13px; color: var(--text); }
 .row .input { width: auto; min-width: 128px; max-width: 60%; }
