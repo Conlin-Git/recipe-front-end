@@ -1,170 +1,162 @@
 <script setup lang="ts">
-import { ref } from 'vue'
-import ConversationList from '../../components/chat/ConversationList.vue'
-import MisakaPortrait from '../../components/misaka/MisakaPortrait.vue'
+import { ArrowUp, ArrowUpRight } from 'lucide-vue-next'
+import { motion } from 'motion-v'
+import { computed, onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
+import { getToday, type TodayInfo } from '../../api/life'
 import FilingLinks from '../../components/common/FilingLinks.vue'
+import BentoCard from '../../components/ui/BentoCard.vue'
+import { spring } from '../../design-system/motion'
+import { useAuthStore } from '../../stores/auth'
+import { useUiStore } from '../../stores/ui'
 
-const draft = defineModel<string>('draft', { default: '' })
-const emit = defineEmits<{
-  navigate: [page: 'assistant' | 'gaokao-guide' | 'naming' | 'fortune']
-  ask: [question: string]
-  settings: []
-}>()
-const navigation = ref<InstanceType<typeof ConversationList> | null>(null)
-const features = [
-  { page: 'gaokao-guide', title: '高考指南', description: '按位次查院校，比较冲稳保志愿。' },
-  { page: 'naming', title: '命理命名分析', description: '生成人名、笔名、网名，或分析姓名。' },
-  { page: 'fortune', title: '紫微斗数', description: '排命盘，看大限与流年。仅供娱乐。' },
-] as const
+const router = useRouter()
+const auth = useAuthStore()
+const ui = useUiStore()
+const today = ref<TodayInfo | null>(null)
 
+const hello = computed(() => {
+  const hour = new Date().getHours()
+  const part = hour < 5 ? '夜深了' : hour < 11 ? '早上好' : hour < 14 ? '中午好' : hour < 18 ? '下午好' : '晚上好'
+  const name = auth.user?.nickname || auth.user?.username
+  return name ? `${part}，${name}` : part
+})
 function submit() {
-  const question = draft.value.trim()
-  if (question) emit('ask', question)
+  if (!ui.draft.trim()) return
+  if (auth.isLoggedIn) void router.push('/chat')
+  else ui.requireLogin('/chat') // 草稿保留在 store，登录后自动发出
 }
+onMounted(async () => {
+  if (!auth.isLoggedIn) return
+  try { today.value = await getToday() } catch { /* 首页摘要取不到时显示静态文案 */ }
+})
 </script>
 
 <template>
-  <div class="home-layout">
-    <ConversationList ref="navigation" navigation-only @assistant="emit('navigate', 'assistant')" @settings="emit('settings')" />
-    <header class="home-header">
-      <div class="home-bar">
-        <button class="brand-menu" aria-label="展开侧栏" @click="navigation?.open()"><AppIcon name="menu" /><strong>阿福</strong></button>
-        <button class="conversation-link" @click="emit('navigate', 'assistant')"><AppIcon name="chat" :size="17" />进入对话</button>
-      </div>
-    </header>
-    <main class="home-page">
-      <div class="home-content">
-        <section class="question-panel" aria-labelledby="question-title">
-          <MisakaPortrait class="hero-portrait" />
-          <h1 id="question-title">想问什么，<br />来问阿福<span>。</span></h1>
-          <p>聊聊高考、菜谱、编程，或是今天的小事。</p>
-          <form class="question-form" @submit.prevent="submit">
-            <input v-model="draft" aria-label="问阿福" placeholder="输入你的问题…" enterkeyhint="send" @keydown.enter="($event.isComposing || $event.keyCode === 229) && $event.preventDefault()" />
-            <button type="submit" aria-label="发送问题" :disabled="!draft.trim()"><AppIcon name="top" :size="21" /></button>
-          </form>
-        </section>
+  <div class="page home">
+    <section class="ask" aria-labelledby="ask-title">
+      <h1 id="ask-title"><template v-if="auth.isLoggedIn">{{ hello }}</template><template v-else>我是阿福，<br class="only-mobile" />想问什么就说</template></h1>
+      <p>{{ auth.isLoggedIn ? '今天想聊点什么？' : '会做菜、懂点编程、能陪你看志愿，也能凑一桌牌的个人小站。' }}</p>
+      <form @submit.prevent="submit">
+        <input v-model="ui.draft" aria-label="问阿福" placeholder="输入你的问题" maxlength="4000" enterkeyhint="send" />
+        <motion.button type="submit" aria-label="发送" :disabled="!ui.draft.trim()" :while-press="{ scale: 0.86 }" :transition="spring"><ArrowUp :size="20" :stroke-width="2.4" /></motion.button>
+      </form>
+    </section>
 
-        <h2 id="tool-title">专属工具</h2>
-        <nav class="tool-shelf" aria-labelledby="tool-title">
-          <button v-for="feature in features" :key="feature.page" :data-feature="feature.page" class="tool" @click="emit('navigate', feature.page)">
-            <span class="tool-art" aria-hidden="true">
-              <span v-if="feature.page === 'gaokao-guide'" class="rank-art"></span>
-              <span v-else-if="feature.page === 'naming'" class="name-art">名</span>
-              <span v-else class="chart-art"><i></i></span>
-            </span>
-            <span class="tool-copy"><strong>{{ feature.title }}</strong><small>{{ feature.description }}</small></span>
-            <span class="tool-arrow" aria-hidden="true">↗</span>
-          </button>
-        </nav>
-        <footer class="home-footer"><span>AI 回答仅供参考，请核实重要信息。</span><FilingLinks /></footer>
-      </div>
-    </main>
+    <div class="grid" :class="{ locked: !auth.isLoggedIn }">
+      <BentoCard to="/games" hue="var(--hue-games)" class="games">
+        <div class="copy"><h2>游戏大厅</h2><p>开个房间，把链接发给朋友就能玩。</p></div>
+        <span v-if="today?.rooms" class="live num"><i />{{ today.rooms }} 个房间在玩</span>
+        <!-- 棋子、骰子、六边形：大厅里真实的三种棋盘语言 -->
+        <svg class="art" viewBox="0 0 320 170" aria-hidden="true">
+          <g class="hexes">
+            <path v-for="h in [[60,58,'#c98a3c'],[112,58,'#5f9e4a'],[86,103,'#8a8f98'],[138,103,'#d8b13c'],[34,103,'#b5543a']]" :key="`${h[0]}-${h[1]}`" :transform="`translate(${h[0]} ${h[1]})`" d="M0-29 25-14.5V14.5L0 29-25 14.5V-14.5Z" :fill="(h[2] as string)" />
+          </g>
+          <g class="stones"><path d="M178 40h120M178 74h120M178 108h120M198 22v104M232 22v104M266 22v104" stroke="var(--border-strong)" stroke-width="1.5" /><circle cx="198" cy="108" r="13" fill="#24262c" stroke="#5a5e69" /><circle cx="232" cy="74" r="13" fill="#24262c" stroke="#5a5e69" /><circle cx="266" cy="40" r="13" fill="#24262c" stroke="#5a5e69" /><circle cx="232" cy="108" r="13" fill="#f7f6f1" stroke="#b9b8b0" /><circle cx="266" cy="74" r="13" fill="#f7f6f1" stroke="#b9b8b0" /></g>
+          <g class="die" transform="translate(150 132) rotate(-12)"><rect x="-21" y="-21" width="42" height="42" rx="10" fill="var(--hue-games)" /><g fill="var(--surface)"><circle cx="-9" cy="-9" r="4" /><circle cx="9" cy="-9" r="4" /><circle r="4" /><circle cx="-9" cy="9" r="4" /><circle cx="9" cy="9" r="4" /></g></g>
+        </svg>
+      </BentoCard>
+
+      <BentoCard to="/gaokao" hue="var(--hue-gaokao)" class="gaokao">
+        <div class="copy"><h2>高考志愿工作台</h2><p>用位次看冲稳保，拖一张自己的志愿表。</p></div>
+        <svg class="art" viewBox="0 0 300 120" aria-hidden="true">
+          <path d="M8 96C60 92 78 40 128 44s60 40 104 26 44-40 60-46" fill="none" stroke="var(--border-strong)" stroke-width="2" stroke-dasharray="3 5" />
+          <g class="bars"><rect x="28" y="52" width="58" height="14" rx="7" fill="var(--hue-chat)" /><rect x="96" y="52" width="92" height="14" rx="7" fill="var(--hue-gaokao)" /><rect x="198" y="52" width="74" height="14" rx="7" fill="var(--hue-games)" /></g>
+          <g class="pin"><path d="M142 22v66" stroke="var(--text-h)" stroke-width="2" /><circle cx="142" cy="20" r="7" fill="var(--text-h)" /></g>
+        </svg>
+      </BentoCard>
+
+      <BentoCard to="/life/wordle" hue="var(--hue-life)" class="small">
+        <h2>猜猜这道菜</h2>
+        <p>{{ today?.wordle_done ? '今天已经猜过啦' : '每天一道，三样食材起步' }}</p>
+        <div class="cells" aria-hidden="true"><i class="hit" /><i class="near" /><i /><i class="hit" /></div>
+      </BentoCard>
+      <BentoCard to="/life/fridge" hue="var(--hue-life)" class="small">
+        <h2>今天吃什么</h2>
+        <p>点几样冰箱里的菜，或者摇一把</p>
+        <div class="slots" aria-hidden="true"><i>鱼</i><i>香</i><i>肉</i></div>
+      </BentoCard>
+      <BentoCard to="/life/wall" hue="var(--hue-party)" class="small">
+        <h2>冰箱贴</h2>
+        <p class="clip">{{ today?.note || '给家人朋友留张便条' }}</p>
+        <div class="notes" aria-hidden="true"><i /><i /><i /></div>
+      </BentoCard>
+      <BentoCard to="/life" hue="var(--hue-toys)" class="small">
+        <h2>解压小玩具 <ArrowUpRight :size="16" /></h2>
+        <p>白噪音、节拍器、打字、像素画</p>
+        <div class="wave" aria-hidden="true"><i v-for="n in 14" :key="n" :style="{ '--n': n }" /></div>
+      </BentoCard>
+    </div>
+
+    <footer class="foot"><span>AI 回答仅供参考，请核实重要信息</span><FilingLinks /></footer>
   </div>
 </template>
+
 <style scoped>
-.home-layout { width: 100%; height: 100%; display: flex; flex-direction: column; background: var(--canvas); }
-.home-header { border-bottom: 1px solid var(--border); }
-.home-bar, .home-content { box-sizing: border-box; width: 100%; max-width: 1144px; padding-inline: max(32px, env(safe-area-inset-left)) max(32px, env(safe-area-inset-right)); margin-inline: auto; }
-.home-bar { height: 64px; display: flex; align-items: center; justify-content: space-between; }
-.home-layout button { font-family: inherit; cursor: pointer; }
-.brand-menu, .conversation-link { min-height: 44px; display: inline-flex; align-items: center; gap: 10px; border: 0; background: transparent; color: var(--text-h); padding: 0 4px; }
-.brand-menu strong { font-size: 22px; letter-spacing: -.04em; }
-.conversation-link { font-size: .8125rem; }
-.conversation-link:hover, .brand-menu:hover { color: var(--accent); }
-.home-page { min-height: 0; flex: 1; overflow: auto; }
-.home-content { padding-block: clamp(20px, 4vh, 44px) 24px; }
-.question-panel {
-  display: grid;
-  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
-  grid-template-areas: "title art" "description art" "form art";
-  align-content: center;
-  gap: 0 clamp(16px, 3vw, 40px);
-  box-sizing: border-box;
-  padding: clamp(32px, 4.7vw, 64px);
-  border: 1px solid var(--border);
-  border-radius: 15px;
-  background: var(--paper-inset);
-  color: var(--text-h);
-}
-h1 { grid-area: title; font: 700 clamp(44px, 5vw, 72px)/1.14 var(--serif); letter-spacing: -.04em; margin: 0; }
-.question-panel p { grid-area: description; margin: 18px 0 24px; color: var(--text); font-size: 15px; line-height: 1.7; }
-.hero-portrait {
-  grid-area: art;
-  place-self: center;
-  width: min(66.6667%, 136.6667px);
-}
-.question-form {
-  grid-area: form;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 44px;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-  width: 100%;
-  max-width: 450px;
-  box-sizing: border-box;
-  padding: 6px 7px 6px 15px;
-  border: 1px solid #aca18e;
-  border-radius: 9px;
-  background: var(--surface);
-}
-.question-form:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
-.question-form input { box-sizing: border-box; width: 100%; min-width: 0; padding: 8px 0; border: 0; outline: 0; appearance: none; background: transparent; color: var(--text-h); font: inherit; font-size: max(16px, 1rem); }
-.question-form input::placeholder { color: var(--text); }
-.question-form button { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: var(--accent); color: var(--on-accent); transition: transform 150ms var(--ease-out); }
-.question-form button:disabled { background: #e2dacb; color: #716757; cursor: default; }
-.question-form button:active:enabled { transform: scale(.91); }
-h2 { font-family: var(--serif); margin: 30px 0 16px; color: var(--text-h); font-size: 21px; line-height: 1.4; }
-.tool-shelf { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
-.tool { position: relative; overflow: hidden; text-align: left; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); color: var(--text-h); padding: 21px; }
-.tool-art { display: flex; align-items: center; height: 46px; margin-bottom: 16px; color: var(--tool-ink); }
-.tool[data-feature="gaokao-guide"] { --tool-ink: var(--accent); }
-.tool[data-feature="naming"] { --tool-ink: var(--name-ink); }
-.tool[data-feature="fortune"] { --tool-ink: var(--chart-ink); }
-.rank-art { position: relative; width: 68px; height: 29px; box-sizing: border-box; border-bottom: 2px solid; background: repeating-linear-gradient(to right,currentColor 0 1px,transparent 1px 7px) left bottom / 100% 9px no-repeat; }
-.rank-art::before { content: ''; position: absolute; inset: auto 0 0; height: 16px; background: repeating-linear-gradient(to right,currentColor 0 2px,transparent 2px 21px); }
-.rank-art::after { content: ''; position: absolute; top: 0; left: 20px; border: 5px solid transparent; border-top-color: currentColor; transition: transform .35s var(--ease-out); }
-.name-art { display: grid; place-items: center; width: 42px; aspect-ratio: 1; border: 1px solid; background: linear-gradient(to right,transparent 49%,var(--border) 50%,transparent 51%), linear-gradient(to top,transparent 49%,var(--border) 50%,transparent 51%); font: 36px/1 'Songti SC', 'Noto Serif CJK SC', serif; }
-.chart-art { width: 44px; height: 44px; border: 1px solid; border-radius: 50%; display: grid; place-items: center; background: repeating-conic-gradient(currentColor 0 1.5deg,transparent 1.5deg 30deg); }
-.chart-art i { width: 31px; height: 31px; border-radius: 50%; border: 1px solid; background: var(--surface); display: grid; place-items: center; }
-.chart-art i::after { content: '✧'; font-size: 26px; line-height: 1; }
-.chart-art, .name-art, .tool-arrow { transition: transform 300ms var(--ease-out); }
-.tool-copy strong, .tool-copy small { display: block; }
-.tool-copy strong { font-size: 19px; letter-spacing: -.025em; }
-.tool-copy small { color: var(--text); line-height: 1.65; font-size: 13px; margin-top: 7px; }
-.tool-arrow { position: absolute; right: 20px; top: 19px; color: var(--text); font-size: 19px; }
+.home { padding-top: clamp(28px, 7vh, 72px); }
+.ask { max-width: 720px; margin: 0 auto clamp(28px, 5vh, 52px); text-align: center; }
+h1 { font-size: clamp(30px, 5.4vw, 50px); letter-spacing: -.035em; line-height: 1.18; font-weight: 700; }
+.ask p { margin-top: 10px; font-size: clamp(15px, 1.8vw, 17px); text-wrap: balance; }
+form { display: flex; align-items: center; gap: 8px; margin-top: 24px; padding: 8px 8px 8px 22px; border: 1px solid var(--border); border-radius: 99px; background: var(--surface); box-shadow: var(--shadow-2); }
+form:focus-within { border-color: var(--accent-border); box-shadow: var(--shadow-2), 0 0 0 4px var(--accent-bg); }
+form input { flex: 1; min-width: 0; height: 44px; border: 0; outline: 0; background: none; color: var(--text-h); font-size: 17px; }
+form input::placeholder { color: var(--text-faint); }
+form button { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 50%; background: var(--accent); color: var(--on-accent); }
+form button:disabled { background: var(--surface-3); color: var(--text-faint); }
+.grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 14px; }
+.games { grid-column: span 7; min-height: 250px; padding: 24px; }
+.gaokao { grid-column: span 5; min-height: 250px; padding: 24px; }
+.small { grid-column: span 3; min-height: 168px; }
+h2 { display: flex; align-items: center; gap: 4px; font-size: 18px; }
+.games h2, .gaokao h2 { font-size: 22px; letter-spacing: -.02em; }
+.bento p { margin-top: 4px; font-size: 14px; }
+.games .copy, .gaokao .copy { max-width: 260px; }
+.clip { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.live { position: absolute; right: 20px; top: 22px; display: inline-flex; align-items: center; gap: 7px; font-size: 13px; color: var(--hue-games); }
+.live i { width: 8px; height: 8px; border-radius: 50%; background: currentColor; animation: live 1.6s infinite; }
+@keyframes live { 50% { opacity: .35; } }
+.games .art { position: absolute; right: 6px; bottom: 2px; width: min(62%, 360px); }
+.gaokao .art { position: absolute; left: 24px; right: 24px; bottom: 14px; width: calc(100% - 48px); }
+.art g, .cells i, .slots i, .notes i, .die, .pin { transition: transform .6s var(--ease-spring); transform-box: fill-box; transform-origin: center; }
+.cells, .slots { position: absolute; left: 20px; bottom: 20px; display: flex; gap: 6px; }
+.cells i { width: 30px; height: 30px; border-radius: 9px; background: var(--surface-3); }
+.cells .hit { background: var(--success); }
+.cells .near { background: var(--hue-life); }
+.slots i { display: grid; place-items: center; width: 38px; height: 42px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2); color: var(--hue-life); font-style: normal; font-weight: 700; font-size: 19px; }
+.notes i { position: absolute; right: 20px; bottom: 16px; width: 46px; height: 46px; border-radius: 4px 4px 14px 4px; background: #ffd966; box-shadow: var(--shadow-1); }
+.notes i:nth-child(1) { right: 74px; background: #f7a8c9; transform: rotate(-9deg); }
+.notes i:nth-child(2) { right: 46px; bottom: 24px; background: #a8d8ea; transform: rotate(5deg); }
+.notes i:nth-child(3) { transform: rotate(-3deg); }
+.wave { position: absolute; left: 20px; right: 20px; bottom: 20px; display: flex; align-items: center; gap: 5px; height: 44px; }
+.wave i { flex: 1; height: calc(20% + 70% * abs(sin(var(--n) * 0.9rad))); border-radius: 9px; background: var(--hue-toys); opacity: .75; transition: height .5s var(--ease-spring); }
 @media (hover: hover) {
-  .tool:hover { border-color: var(--tool-ink); }
-  .tool:hover .tool-arrow { color: var(--tool-ink); transform: translate(2px, -2px); }
-  .tool:hover .rank-art::after { transform: translateX(21px); }
-  .tool:hover .chart-art { transform: rotate(30deg); }
-  .tool:hover .name-art { transform: rotate(-5deg); }
+  .games:hover .die { transform: translate(150px, 128px) rotate(28deg); }
+  .games:hover .hexes { transform: translateY(-4px); }
+  .gaokao:hover .pin { transform: translateX(26px); }
+  .bento:hover .cells i:nth-child(odd) { transform: translateY(-5px); }
+  .bento:hover .slots i:nth-child(2) { transform: translateY(-6px); }
+  .bento:hover .notes i:nth-child(1) { transform: rotate(-16deg) translateX(-4px); }
+  .bento:hover .wave i { height: calc(20% + 70% * abs(cos(var(--n) * 0.9rad))); }
 }
-.home-footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; margin-top: 28px; padding-top: 16px; border-top: 1px solid var(--border); font-size: 11px; line-height: 1.6; }
-@media (max-width: 700px) {
-  .home-bar, .home-content { padding-inline: max(16px, env(safe-area-inset-left)) max(16px, env(safe-area-inset-right)); }
-  .home-bar { height: 54px; }
-  .home-content { padding-block: 16px 24px; }
-  .question-panel {
-    grid-template-columns: minmax(0, 1fr) minmax(0, .95fr);
-    grid-template-areas: "title art" "description description" "form form";
-    column-gap: 4px;
-    padding: 24px clamp(14px, 4vw, 24px) 18px;
-    border-radius: 12px;
-  }
-  .hero-portrait { width: min(66.6667%, 88px); }
-  h1 { align-self: center; font-size: clamp(28px, 7.8vw, 48px); }
-  .question-panel p { margin: 14px 0 16px; font-size: .875rem; }
-  .question-form { max-width: none; }
-  h2 { font-size: 19px; margin: 24px 0 12px; }
-  .tool-shelf { grid-template-columns: 1fr; gap: 0; border-block: 1px solid var(--border); }
-  .tool { display: grid; grid-template-columns: 61px minmax(0, 1fr) 17px; gap: 12px; align-items: center; padding: 16px 2px; border: 0; border-radius: 0; background: transparent; }
-  .tool + .tool { border-top: 1px solid var(--border); }
-  .tool-art { justify-content: center; margin: 0; }
-  .rank-art { width: 52px; }
-  .tool-copy strong { font-size: 16px; }
-  .tool-copy small { margin-top: 3px; font-size: 12px; }
-  .tool-arrow { position: static; }
-  .home-footer { margin-top: 18px; padding: 0; border: 0; }
+.foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 20px; margin-top: 36px; font-size: 12px; color: var(--text-faint); }
+.only-mobile { display: none; }
+@media (max-width: 900px) { .games, .gaokao { grid-column: span 6; } .games .art { width: 88%; } .small { grid-column: span 6; } }
+@media (max-width: 640px) {
+  .home { padding-top: 28px; }
+  .only-mobile { display: inline; }
+  .grid { gap: 10px; }
+  .games, .gaokao { grid-column: span 12; min-height: 196px; padding: 18px; }
+  .games .art { width: 66%; right: -4px; }
+  .gaokao .art { bottom: 6px; }
+  .games .copy, .gaokao .copy { max-width: none; }
+  .small { min-height: 146px; padding: 14px; }
+  .small h2 { font-size: 16px; }
+  .small p { font-size: 13px; line-height: 1.45; }
+  .cells, .slots, .wave { left: 14px; bottom: 14px; }
+  .wave { right: 14px; height: 34px; }
+  .cells i { width: 24px; height: 24px; border-radius: 7px; }
+  .slots i { width: 32px; height: 34px; font-size: 16px; }
+  .notes i { width: 36px; height: 36px; bottom: 12px; }
+  .foot { justify-content: center; text-align: center; padding-bottom: 8px; }
 }
 </style>

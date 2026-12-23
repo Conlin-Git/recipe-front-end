@@ -14,6 +14,7 @@ export interface LoginParams {
 
 export interface RegisterParams extends LoginParams {
   email?: string
+  invite_code?: string
 }
 
 export interface TokenResult {

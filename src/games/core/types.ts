@@ -1,0 +1,89 @@
+/**
+ * 游戏引擎契约。所有游戏实现同一接口，本地单机、同屏、联机、AI、复盘共用同一份规则代码。
+ *
+ * 硬性约定：
+ * 1. 纯函数：init / reduce 不修改入参、不读时间、不用 Math.random。随机只能来自 ctx.rand（用 rngFrom 展开），时间只能来自 ctx.now。
+ * 2. 状态必须可 JSON 序列化（不含 undefined、Map、Set、类实例），体积尽量 < 30KB。
+ * 3. validate 返回给玩家看的中文原因，合法返回 null。reduce 只会收到通过 validate 的动作。
+ * 4. 有隐藏信息的游戏必须实现 view，并保证返回值里没有别人的秘密；events 里若带秘密，用 viewEvents 处理。
+ * 5. ai 收到的是该座位的 view，不能作弊；必须返回合法动作。
+ */
+export type Seat = number
+export type Difficulty = 'easy' | 'normal' | 'hard'
+
+export interface PlayerInfo {
+  seat: Seat
+  id: string
+  name: string
+  avatar: string | null
+  kind: 'human' | 'ai' | 'empty'
+  difficulty: Difficulty
+  connected: boolean
+  autopilot: boolean
+}
+
+export interface ActionContext {
+  /** 服务端（或本机 crypto）给出的 32 位随机数，每个动作各不相同 */
+  rand: number
+  /** 毫秒时间戳，联机时为服务端时间 */
+  now: number
+}
+
+// 事件只用于触发动效与音效，丢了也不影响状态正确性
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export interface GameEvent { type: string; [key: string]: any }
+
+export interface GameResult {
+  /** 获胜座位，平局可为多个；合作或无胜者为空数组 */
+  winners: Seat[]
+  /** 按座位顺序的最终得分 */
+  scores?: number[]
+  /** 一句话说明怎么赢的 */
+  reason?: string
+}
+
+export interface SeatInfo { seat: Seat; name: string; kind: 'human' | 'ai' }
+
+export interface GameEngine<S, A, O extends object = Record<string, unknown>> {
+  defaultOptions: O
+  init(players: SeatInfo[], seed: number, options: O, now: number): S
+  /** 当前需要行动的座位；同时行动的游戏返回多个，结束返回空数组 */
+  active(state: S): Seat[]
+  validate(state: S, seat: Seat, action: A, ctx: ActionContext): string | null
+  reduce(state: S, seat: Seat, action: A, ctx: ActionContext): { state: S; events: GameEvent[] }
+  result(state: S): GameResult | null
+  ai(view: S, seat: Seat, difficulty: Difficulty, rng: () => number): A
+  /** 座位视角的脱敏状态；seat 为 null 表示观战者 */
+  view?(state: S, seat: Seat | null): S
+  viewEvents?(events: GameEvent[], seat: Seat | null, state: S): GameEvent[]
+  /** 玩家条上显示的分数 */
+  score?(state: S, seat: Seat): number | string
+  /** 限时环节：到点后由房主代为提交该动作 */
+  deadline?(state: S): { at: number; seat: Seat; action: A } | null
+}
+
+export interface OptionField {
+  key: string
+  label: string
+  hint?: string
+  type: 'switch' | 'select'
+  choices?: Array<{ value: string | number; label: string }>
+}
+
+/** 传给游戏界面组件的统一会话对象，本地与联机实现相同。 */
+export interface GameSession<S = unknown, A = unknown> {
+  readonly mode: 'local' | 'online' | 'replay'
+  /** 我的视角下的状态（已脱敏） */
+  readonly state: S
+  readonly players: PlayerInfo[]
+  /** 我的座位；观战为 null。同屏多人时为当前行动的真人座位 */
+  readonly mySeat: Seat | null
+  readonly active: Seat[]
+  readonly isMyTurn: boolean
+  readonly result: GameResult | null
+  /** 动作已发出、等待确认 */
+  readonly busy: boolean
+  dispatch(action: A): void
+  /** 订阅事件（动效、音效）。返回取消订阅函数，组件卸载时自动取消 */
+  onEvents(listener: (events: GameEvent[], state: S, previous: S | null) => void): () => void
+}

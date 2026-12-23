@@ -1,45 +1,119 @@
 <script setup lang="ts">
-import GaokaoCatalog from '../../components/gaokao/GaokaoCatalog.vue'
+import { ChevronLeft, ChevronRight, School } from 'lucide-vue-next'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
+import { getCatalog, getOptions, type CatalogItem, type Options } from '../../api/gaokao'
+import GaokaoNav from '../../components/gaokao/GaokaoNav.vue'
+import SchoolTags from '../../components/gaokao/SchoolTags.vue'
+import EmptyState from '../../components/ui/EmptyState.vue'
+import UiButton from '../../components/ui/UiButton.vue'
+import { fmt, tagsOf } from '../../utils/gaokao'
 
-const emit = defineEmits<{
-  navigate: [page: 'gaokao-guide']
-  login: []
-}>()
+const SIZE = 20
+const router = useRouter()
+const options = ref<Options | null>(null)
+const items = ref<CatalogItem[]>([])
+const total = ref(0)
+const page = ref(1)
+const loading = ref(true)
+const error = ref('')
+const form = reactive({ province: '四川', track: '', year: 0, batch: '', region: '', keywords: '' })
+const tracks = computed(() => options.value?.province_tracks[form.province] ?? [])
+const years = computed(() => Object.keys(options.value?.province_reference_batches[form.province] ?? {}).map(Number).sort((a, b) => b - a))
+const batches = computed(() => [...new Set(Object.values(options.value?.province_reference_batches[form.province] ?? {}).flat())])
+const pages = computed(() => Math.max(1, Math.ceil(total.value / SIZE)))
+
+let controller: AbortController | null = null
+async function load() {
+  controller?.abort()
+  const own = (controller = new AbortController())
+  loading.value = true
+  error.value = ''
+  try {
+    const data = await getCatalog({
+      admission_province: form.province, school_provinces: form.region ? [form.region] : [], year: form.year || undefined, track: form.track || undefined,
+      batch: form.batch || undefined, keywords: form.keywords.trim(), page: page.value, page_size: SIZE,
+    }, own.signal)
+    items.value = data.items
+    total.value = data.total
+  } catch (e) {
+    if (!own.signal.aborted) error.value = e instanceof Error ? e.message : '院校库加载失败'
+  } finally {
+    if (controller === own) loading.value = false
+  }
+}
+function search() { if (page.value === 1) void load(); else page.value = 1 }
+watch(page, load)
+watch(() => form.province, () => {
+  if (!tracks.value.includes(form.track)) form.track = tracks.value.includes('物理类') ? '物理类' : tracks.value[0] ?? ''
+  form.year = 0
+  form.batch = ''
+})
+watch(() => [form.province, form.track, form.year, form.batch, form.region], search)
+let typing: ReturnType<typeof setTimeout> | undefined
+watch(() => form.keywords, () => { clearTimeout(typing); typing = setTimeout(search, 350) })
+async function init() {
+  error.value = ''
+  try {
+    options.value = await getOptions()
+    form.track = tracks.value.includes('物理类') ? '物理类' : tracks.value[0] ?? ''
+    if (!form.track) await load()
+  } catch (e) {
+    loading.value = false
+    error.value = e instanceof Error ? e.message : '院校库加载失败'
+  }
+}
+onMounted(init)
+const open = (s: CatalogItem) => s.school_code && router.push(`/gaokao/school/${s.school_code}?province=${form.province}&track=${form.track}`)
 </script>
 
 <template>
-  <div class="gaokao-subpage">
-    <header class="gaokao-subpage-header">
-      <button class="back-icon" type="button" title="返回志愿指南" aria-label="返回志愿指南" @click="emit('navigate', 'gaokao-guide')">
-        <AppIcon name="back" />
-      </button>
-      <div class="page-title">
-        <span class="page-title-mark" aria-hidden="true"><AppIcon name="school" :size="20" /></span>
-        <div><h1>本科院校总表</h1><p>查询已收录的院校与本地招生数据</p></div>
-      </div>
-      <span class="page-header-spacer" aria-hidden="true"></span>
-    </header>
-    <GaokaoCatalog @guide="emit('navigate', 'gaokao-guide')" @login="emit('login')" />
+  <div class="page">
+    <GaokaoNav title="院校库" lead="已收录的官方投档记录，按学校汇总。" />
+    <div class="filters">
+      <select v-model="form.province" class="input" aria-label="考生省份"><option v-for="p in options?.provinces ?? [form.province]" :key="p">{{ p }}</option></select>
+      <select v-model="form.track" class="input" aria-label="科类"><option v-for="t in tracks" :key="t">{{ t }}</option></select>
+      <select v-model.number="form.year" class="input" aria-label="年份"><option :value="0">全部年份</option><option v-for="y in years" :key="y" :value="y">{{ y }} 年</option></select>
+      <select v-model="form.batch" class="input" aria-label="批次"><option value="">全部批次</option><option v-for="b in batches" :key="b">{{ b }}</option></select>
+      <select v-model="form.region" class="input" aria-label="院校所在地"><option value="">全国院校</option><option v-for="r in options?.school_provinces ?? []" :key="r">{{ r }}</option></select>
+      <input v-model="form.keywords" class="input key" type="search" maxlength="40" placeholder="搜院校或专业组" aria-label="搜院校或专业组" />
+    </div>
+    <EmptyState v-if="error" :icon="School" title="加载失败" :description="error"><UiButton variant="primary" @click="options ? load() : init()">重试</UiButton></EmptyState>
+    <div v-else-if="loading && !items.length" class="list"><div v-for="i in 8" :key="i" class="skeleton" style="height: 66px" /></div>
+    <EmptyState v-else-if="!items.length" :icon="School" title="没有找到学校" description="换个关键词，或放宽省份、年份、批次。" />
+    <ul v-else class="list" :class="{ stale: loading }">
+      <li v-for="s in items" :key="s.school_code ?? s.university_code + s.university_name">
+        <button type="button" class="card row press" :disabled="!s.school_code" @click="open(s)">
+          <span class="who"><span class="title"><strong>{{ s.university_name }}</strong><SchoolTags :tags="tagsOf(s)" /></span><small>{{ [s.city || s.school_province || '所在地未标注', s.category, `${s.years.join('、')} 年`].filter(Boolean).join(' · ') }}</small></span>
+          <span class="stat num"><b>{{ s.min_score ?? '—' }}<template v-if="s.top_score && s.top_score !== s.min_score"> – {{ s.top_score }}</template></b><small>投档分</small></span>
+          <span class="stat num"><b>{{ fmt(s.min_rank) }}</b><small>最低位次</small></span>
+          <span class="stat num"><b>{{ s.record_count }}</b><small>条记录</small></span>
+        </button>
+      </li>
+    </ul>
+    <nav v-if="total > SIZE" class="pager" aria-label="分页">
+      <button class="icon-button" type="button" aria-label="上一页" :disabled="page <= 1" @click="page--"><ChevronLeft :size="20" /></button>
+      <span class="num">{{ page }} / {{ pages }}，共 {{ total }} 所</span>
+      <button class="icon-button" type="button" aria-label="下一页" :disabled="page >= pages" @click="page++"><ChevronRight :size="20" /></button>
+    </nav>
+    <p class="note">只包含已收录的记录，不代表对应省份的全部本科院校。数据仅供参考，请以省教育考试院和招生院校发布为准。</p>
   </div>
 </template>
 
 <style scoped>
-.gaokao-subpage { width: 100%; height: 100%; min-width: 0; display: flex; flex-direction: column; overflow: hidden; background: var(--bg, #fff); }
-.gaokao-subpage-header { flex-shrink: 0; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 1rem; padding: .8rem 1.25rem; border-bottom: 1px solid var(--border, #e5e4e7); }
-.back-icon { justify-self: start; width: 2.25rem; height: 2.25rem; display: inline-flex; align-items: center; justify-content: center; padding: 0; border: 0; border-radius: .5rem; color: var(--text, #6b6375); background: transparent; font-size: 1.35rem; cursor: pointer; }
-.back-icon:hover { color: var(--accent); background: var(--code-bg, #f4f3ec); }
-.page-title { min-width: 0; display: flex; align-items: center; gap: .6rem; }
-.page-title > div { min-width: 0; }
-.page-title-mark { width: 2rem; height: 2rem; display: inline-flex; align-items: center; justify-content: center; border-radius: .55rem; color: #fff; background: var(--accent); }
-.page-title h1 { margin: 0; font-size: 1.05rem; color: var(--text-h, #08060d); }
-.page-title p { margin: .1rem 0 0; color: var(--text, #6b6375); font-size: .7rem; }
-.page-header-spacer { justify-self: end; width: 2.25rem; }
-@media (max-width: 680px) {
-  .gaokao-subpage-header { grid-template-columns: 2.25rem minmax(0, 1fr) 2.25rem; gap: .55rem; padding: .6rem .7rem; }
-  .page-title { justify-self: stretch; }
-  .page-title h1 { overflow: hidden; font-size: .95rem; text-overflow: ellipsis; white-space: nowrap; }
-  .page-title p { overflow: hidden; font-size: .64rem; text-overflow: ellipsis; white-space: nowrap; }
-  .page-title-mark { width: 1.85rem; height: 1.85rem; flex-shrink: 0; }
-  .back-icon, .page-header-spacer { width: 2rem; height: 2rem; }
-}
+.filters { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)) minmax(0, 1.6fr); gap: 10px; margin-bottom: 16px; }
+.list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin: 0; padding: 0; list-style: none; transition: opacity .15s; }
+.stale { opacity: .55; }
+.row { display: grid; grid-template-columns: minmax(0, 1fr) 130px 110px 80px; align-items: center; gap: 12px; width: 100%; padding: 13px 20px; border-radius: 16px; text-align: left; }
+.row:hover:enabled { border-color: var(--border-strong); }
+.title { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+strong { font-size: 16px; color: var(--text-h); }
+small { display: block; font-size: 12.5px; color: var(--text); }
+.stat { text-align: right; }
+.stat b { font-size: 16px; color: var(--text-h); font-weight: 600; }
+.pager { display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 18px; font-size: 14px; }
+.pager button:disabled { opacity: .3; }
+.note { margin-top: 20px; font-size: 12.5px; color: var(--text-faint); }
+@media (max-width: 900px) { .filters { grid-template-columns: repeat(2, minmax(0, 1fr)); } .key { grid-column: 1 / -1; } }
+@media (max-width: 640px) { .row { grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 13px 16px; } .who { grid-column: 1 / -1; } .stat { text-align: left; } }
 </style>

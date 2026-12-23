@@ -8,6 +8,8 @@ export interface Message {
   html?: string
   /** 生成轮次标识，流式 token 按它定位消息，避免切换会话后串写 */
   turn_id?: string
+  /** 仅前端：列表渲染用的稳定标识，插入历史或流式更新时气泡不会错位复用 */
+  key?: string
 }
 
 /** 历史消息分页：首屏最近一页，更早的下拉加载 */

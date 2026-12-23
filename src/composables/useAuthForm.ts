@@ -1,5 +1,5 @@
 import { computed, ref } from 'vue'
-import { login, register } from '../api/auth'
+import { getAuthConfig, login, register } from '../api/auth'
 import { getMe } from '../api/user'
 import { useAuthStore } from '../stores/auth'
 
@@ -10,6 +10,8 @@ export function useAuthForm(onSuccess: () => void) {
   const username = ref('')
   const password = ref('')
   const confirmPassword = ref('')
+  const inviteCode = ref('')
+  const inviteRequired = ref(false)
   const error = ref('')
   const loading = ref(false)
   const profileToken = ref('')
@@ -19,6 +21,21 @@ export function useAuthForm(onSuccess: () => void) {
     if (loading.value || needsProfile.value) return
     mode.value = target
     error.value = ''
+    if (target === 'register') void loadConfig()
+  }
+
+  async function loadConfig() {
+    try {
+      inviteRequired.value = (await getAuthConfig()).invite_required
+    } catch {
+      // 读不到配置时先不展示邀请码；若服务端要求，会在提交时返回明确提示
+    }
+  }
+
+  function reset() {
+    if (loading.value || needsProfile.value) return
+    mode.value = 'login'
+    username.value = password.value = confirmPassword.value = inviteCode.value = error.value = ''
   }
 
   async function handleSubmit() {
@@ -30,13 +47,17 @@ export function useAuthForm(onSuccess: () => void) {
       error.value = '两次输入的密码不一致'
       return
     }
+    if (mode.value === 'register' && !/^(?=.*[A-Za-z])(?=.*\d).{8,64}$/.test(password.value)) {
+      error.value = '密码至少 8 位，且同时包含字母和数字'
+      return
+    }
 
     loading.value = true
     let registered = false
     try {
       if (!needsProfile.value) {
         if (mode.value === 'register') {
-          await register({ username: name, password: password.value })
+          await register({ username: name, password: password.value, invite_code: inviteCode.value.trim() || undefined })
           registered = true
           mode.value = 'login'
           confirmPassword.value = ''
@@ -64,5 +85,5 @@ export function useAuthForm(onSuccess: () => void) {
     }
   }
 
-  return { mode, username, password, confirmPassword, error, loading, needsProfile, switchMode, handleSubmit }
+  return { mode, username, password, confirmPassword, inviteCode, inviteRequired, error, loading, needsProfile, switchMode, reset, handleSubmit }
 }

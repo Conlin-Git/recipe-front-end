@@ -35,6 +35,21 @@ export async function register(params: RegisterParams) {
   }
 }
 
+export function getAuthConfig() {
+  return request<{ invite_required: boolean }>('/auth/config')
+}
+
+/** 改密成功后服务端吊销旧 token 并换发新 token。 */
+export async function changePassword(oldPassword: string, newPassword: string) {
+  try {
+    const [old_password, new_password] = await Promise.all([encryptPassword(oldPassword), encryptPassword(newPassword)])
+    return await request<TokenResult>('/auth/change-password', { method: 'POST', body: JSON.stringify({ old_password, new_password }) })
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 400 && /密文/.test(e.message)) clearCachedPublicKey()
+    throw e
+  }
+}
+
 export function logout() {
   return request<void>('/auth/logout', { method: 'POST' })
 }

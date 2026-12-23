@@ -3,7 +3,14 @@
  * 登录/注册前用服务端公钥加密密码，密文传输，服务端私钥解密。
  * （注意：WebCrypto 仅在安全上下文可用——localhost 或 HTTPS）
  */
-import { request } from '../api/request'
+import { ApiError, request } from '../api/request'
+
+/** WebCrypto 只在 HTTPS 或 localhost 可用；纯 HTTP 访问时给出可操作的提示，而不是抛内部异常。 */
+function requireSecureContext() {
+  if (!globalThis.crypto?.subtle) {
+    throw new ApiError(0, '当前是不安全的 HTTP 访问，无法加密密码。请改用 https:// 地址打开本站后再登录')
+  }
+}
 
 let cachedKey: CryptoKey | null = null
 let pendingKey: Promise<CryptoKey> | null = null
@@ -20,6 +27,7 @@ function pemToDer(pem: string): ArrayBuffer {
 /** 公钥整个页面会话只拉一次：结果缓存 + 并发请求去重（预热和登录撞车时合并） */
 async function getPublicKey(): Promise<CryptoKey> {
   if (cachedKey) return cachedKey
+  requireSecureContext()
   pendingKey ??= (async () => {
     try {
       const { public_key } = await request<{ public_key: string }>('/auth/public-key')

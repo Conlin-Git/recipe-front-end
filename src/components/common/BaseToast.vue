@@ -6,55 +6,21 @@ import { toastState } from '../../composables/useToast'
 </script>
 
 <template>
-  <!--  fixed 定位在视口顶部居中，不拦截下方点击 -->
-  <div class="toast-host">
+  <!-- 固定在视口顶部居中，不拦截下方点击 -->
+  <div class="toasts" role="status" aria-live="polite">
     <TransitionGroup name="toast">
-      <div v-for="t in toastState.list" :key="t.id" class="toast-item" :class="t.type">
-        {{ t.text }}
-      </div>
+      <div v-for="t in toastState.list" :key="t.id" class="toast" :class="t.type"><i aria-hidden="true" />{{ t.text }}</div>
     </TransitionGroup>
   </div>
 </template>
 
 <style scoped>
-.toast-host {
-  position: fixed;
-  top: 1.25rem;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 9999;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.5rem;
-  pointer-events: none;
-}
-
-.toast-item {
-  padding: 0.5rem 1.25rem;
-  border-radius: 0.5rem;
-  font-size: 0.875rem;
-  color: #fff;
-  box-shadow: var(--shadow);
-  white-space: nowrap;
-}
-
-.toast-item.success {
-  background: #2da44e;
-}
-
-.toast-item.error {
-  background: #e5484d;
-}
-
-.toast-enter-active,
-.toast-leave-active {
-  transition: opacity 0.25s, transform 0.25s;
-}
-
-.toast-enter-from,
-.toast-leave-to {
-  opacity: 0;
-  transform: translateY(-0.5rem);
-}
+.toasts { position: fixed; z-index: 999; top: calc(var(--nav-h) + 12px); left: 16px; right: 16px; display: grid; justify-items: center; gap: 8px; pointer-events: none; }
+.toast { display: flex; align-items: center; gap: 10px; max-width: min(100%, 420px); padding: 11px 18px 11px 14px; border-radius: 14px; background: var(--text-h); color: var(--surface); font-size: 14px; line-height: 1.45; box-shadow: var(--shadow-3); }
+.toast i { flex: none; width: 8px; height: 8px; border-radius: 50%; background: #4cc38a; }
+.toast.error i { background: #ff6369; }
+.toast-enter-active { transition: opacity .2s, transform .5s var(--ease-spring); }
+.toast-leave-active { transition: opacity .18s, transform .18s; }
+.toast-enter-from { opacity: 0; transform: translateY(-18px) scale(.9); }
+.toast-leave-to { opacity: 0; transform: scale(.95); }
 </style>

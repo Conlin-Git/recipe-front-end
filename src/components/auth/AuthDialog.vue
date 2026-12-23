@@ -1,116 +1,64 @@
 <script setup lang="ts">
-/**
- * 登录/注册弹窗：一个弹窗内切换两种模式，注册成功自动登录。
- */
-import BaseDialog from '../common/BaseDialog.vue'
+/** 登录 / 注册：同一弹窗内切换，注册成功自动登录；关闭时重置表单。 */
+import { nextTick, ref, watch } from 'vue'
 import { useAuthForm } from '../../composables/useAuthForm'
+import { play } from '../../design-system/sound'
+import BaseDialog from '../common/BaseDialog.vue'
+import SegmentedControl from '../ui/SegmentedControl.vue'
+import UiButton from '../ui/UiButton.vue'
 
-defineProps<{
-  open: boolean
-}>()
+const props = defineProps<{ open: boolean }>()
+const emit = defineEmits<{ close: []; success: [] }>()
 
-const emit = defineEmits<{
-  close: []
-  /** 登录/注册成功后触发（父组件可借此加载会话列表） */
-  success: []
-}>()
-
-const { mode, username, password, confirmPassword, error, loading, needsProfile, switchMode, handleSubmit } = useAuthForm(() => {
+const { mode, username, password, confirmPassword, inviteCode, inviteRequired, error, loading, needsProfile, switchMode, reset, handleSubmit } = useAuthForm(() => {
+  play('success')
   emit('success')
   emit('close')
 })
+const form = ref<HTMLFormElement | null>(null)
+
+// 出错时整表轻抖一下，配低音提示
+watch(error, async (message) => {
+  if (!message) return
+  play('error')
+  form.value?.classList.remove('shake')
+  await nextTick()
+  void form.value?.offsetWidth
+  form.value?.classList.add('shake')
+})
+watch(() => props.open, (open) => { if (!open) reset() })
 </script>
 
 <template>
-  <BaseDialog :open="open" :title="mode === 'login' ? '登录' : '注册'" @close="emit('close')">
-    <form class="auth-form" @submit.prevent="handleSubmit">
-      <input v-model="username" class="auth-input" placeholder="用户名" autocomplete="username" :disabled="loading || needsProfile" />
-      <input
-        v-model="password"
-        :disabled="loading || needsProfile"
-        class="auth-input"
-        type="password"
-        :placeholder="mode === 'login' ? '密码' : '密码（至少6位）'"
-        :autocomplete="mode === 'login' ? 'current-password' : 'new-password'"
+  <BaseDialog :open="open" :title="mode === 'login' ? '欢迎回来' : '创建账号'" @close="emit('close')">
+    <form ref="form" class="auth" @submit.prevent="handleSubmit">
+      <SegmentedControl
+        v-if="!needsProfile" :model-value="mode" block label="登录或注册"
+        :options="[{ value: 'login', label: '登录' }, { value: 'register', label: '注册' }]" @update:model-value="switchMode"
       />
-      <input
-        v-if="mode === 'register'"
-        v-model="confirmPassword"
-        :disabled="loading"
-        class="auth-input"
-        type="password"
-        placeholder="确认密码"
-        autocomplete="new-password"
-      />
-      <p v-if="error" class="auth-error">{{ error }}</p>
-      <button class="auth-btn" type="submit" :disabled="loading">
-        {{ loading ? '请稍候…' : needsProfile ? '重试加载个人信息' : mode === 'login' ? '登录' : '注册并登录' }}
-      </button>
-      <p v-if="!needsProfile" class="auth-switch">
-        <template v-if="mode === 'login'">
-          没有账号？<a href="javascript:;" @click="switchMode('register')">去注册</a>
-        </template>
-        <template v-else>
-          已有账号？<a href="javascript:;" @click="switchMode('login')">去登录</a>
-        </template>
-      </p>
+      <label><span class="field-label">用户名</span>
+        <input v-model="username" class="input" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="32" required :disabled="loading || needsProfile" />
+      </label>
+      <label><span class="field-label">密码</span>
+        <input v-model="password" class="input" type="password" :placeholder="mode === 'register' ? '至少 8 位，含字母和数字' : ''" :autocomplete="mode === 'login' ? 'current-password' : 'new-password'" :required="!needsProfile" :disabled="loading || needsProfile" />
+      </label>
+      <template v-if="mode === 'register'">
+        <label><span class="field-label">确认密码</span>
+          <input v-model="confirmPassword" class="input" type="password" autocomplete="new-password" required :disabled="loading" />
+        </label>
+        <label v-if="inviteRequired"><span class="field-label">邀请码</span>
+          <input v-model="inviteCode" class="input" autocomplete="off" placeholder="向站长索取" required :disabled="loading" />
+        </label>
+      </template>
+      <p v-if="error" class="error" role="alert">{{ error }}</p>
+      <UiButton type="submit" variant="primary" size="lg" block :loading="loading">
+        {{ needsProfile ? '重试加载个人信息' : mode === 'login' ? '登录' : '注册并登录' }}
+      </UiButton>
     </form>
   </BaseDialog>
 </template>
 
 <style scoped>
-.auth-form {
-  display: flex;
-  flex-direction: column;
-  gap: 0.875rem;
-}
-
-.auth-input {
-  padding: 0.625rem 0.875rem;
-  border: 1px solid var(--border, #e5e4e7);
-  border-radius: 0.5rem;
-  font-size: 0.9375rem;
-  font-family: inherit;
-  color: var(--text-h, #08060d);
-  background: var(--code-bg, #f4f3ec);
-  outline: none;
-}
-
-.auth-input:focus {
-  border-color: var(--accent, #aa3bff);
-}
-
-.auth-error {
-  margin: 0;
-  font-size: 0.8125rem;
-  color: #e5484d;
-}
-
-.auth-btn {
-  padding: 0.625rem;
-  border: none;
-  border-radius: 0.5rem;
-  font-size: 0.9375rem;
-  font-weight: 500;
-  color: var(--on-accent);
-  background: var(--accent, #aa3bff);
-  cursor: pointer;
-}
-
-.auth-btn:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
-}
-
-.auth-switch {
-  margin: 0;
-  font-size: 0.8125rem;
-  text-align: center;
-  color: var(--text, #6b6375);
-}
-
-.auth-switch a {
-  color: var(--accent, #aa3bff);
-  text-decoration: none;
-}
+.auth { display: grid; gap: 14px; }
+.error { color: var(--danger); font-size: 14px; }
 </style>

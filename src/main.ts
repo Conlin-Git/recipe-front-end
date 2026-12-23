@@ -1,8 +1,12 @@
-import { createApp } from 'vue'
 import { createPinia } from 'pinia'
-import 'element-plus/es/components/base/style/css'
-import './style.css'
+import { createApp } from 'vue'
 import App from './App.vue'
-import AppIcon from './components/common/AppIcon.vue'
+import { installSoundUnlock } from './design-system/sound'
+import './design-system/theme'
+import { router } from './router'
+import './style.css'
 
-createApp(App).use(createPinia()).component('AppIcon', AppIcon).mount('#app')
+installSoundUnlock()
+const app = createApp(App).use(createPinia()).use(router)
+// 等首个路由（含登录守卫）就绪再挂载：导航滑块直接出现在正确位置，也不会闪一下首页
+void router.isReady().catch(() => {}).then(() => app.mount('#app'))

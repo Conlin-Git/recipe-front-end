@@ -1,8 +1,12 @@
 <script setup lang="ts">
-import { nextTick, ref, watch } from 'vue'
-import UserAvatar from '../common/UserAvatar.vue'
+import { Check, Copy, RotateCcw } from 'lucide-vue-next'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { toast } from '../../composables/useToast'
+import { play } from '../../design-system/sound'
 import type { Message } from '../../types/chat'
 import { createAnswerPresentation, presentAnswer } from '../../utils/answerPresentation'
+import { sanitizeHtml } from '../../utils/sanitize'
+import UserAvatar from '../common/UserAvatar.vue'
 
 const props = defineProps<{
   message: Message
@@ -11,150 +15,95 @@ const props = defineProps<{
   streaming?: boolean
   canRetry?: boolean
 }>()
+const emit = defineEmits<{ retry: [] }>()
 
-const emit = defineEmits<{
-  retry: []
-}>()
-
-const bubbleRef = ref<HTMLElement>()
+const bubble = ref<HTMLElement>()
+const copied = ref(false)
 const presentation = createAnswerPresentation()
+const html = computed(() => (props.message.html ? sanitizeHtml(props.message.html) : ''))
 
-/** 给代码块注入复制按钮。v-html 每次更新都重建 DOM，注入的按钮会被清掉，需要重新注入 */
-async function enhanceCodeBlocks() {
+/** 正文高亮与代码块复制按钮；同一帧内的多次流式更新只处理一次。 */
+let frame = 0
+function schedule() {
   if (props.streaming && !props.message.html) return
-  await nextTick()
-  const content = bubbleRef.value?.querySelector<HTMLElement>('.message-html, .message-text')
-  if (content && props.message.role === 'assistant') presentAnswer(content, !!props.streaming, presentation)
-  bubbleRef.value?.querySelectorAll('pre').forEach((pre) => {
-    if (pre.querySelector('.code-copy-btn')) return
-    const btn = document.createElement('button')
-    btn.type = 'button'
-    btn.className = 'code-copy-btn'
-    btn.textContent = '复制'
-    pre.appendChild(btn)
+  cancelAnimationFrame(frame)
+  frame = requestAnimationFrame(async () => {
+    await nextTick()
+    const content = bubble.value?.querySelector<HTMLElement>('.message-html, .message-text')
+    if (content && props.message.role === 'assistant') presentAnswer(content, !!props.streaming, presentation)
+    bubble.value?.querySelectorAll('pre').forEach((pre) => {
+      if (pre.querySelector('.code-copy-btn')) return
+      const btn = document.createElement('button')
+      btn.type = 'button'
+      btn.className = 'code-copy-btn'
+      btn.textContent = '复制'
+      pre.appendChild(btn)
+    })
   })
 }
+watch(() => [html.value, props.message.content, props.streaming], schedule, { immediate: true, flush: 'post' })
+const timers = new Set<ReturnType<typeof setTimeout>>()
+onBeforeUnmount(() => { cancelAnimationFrame(frame); timers.forEach(clearTimeout) })
 
-watch(() => [props.message.html, props.message.content, props.streaming], enhanceCodeBlocks, { immediate: true })
+async function copy(text: string, onDone: (ok: boolean) => void) {
+  try {
+    await navigator.clipboard.writeText(text)
+    play('pop')
+    onDone(true)
+    const timer = setTimeout(() => { timers.delete(timer); onDone(false) }, 1500)
+    timers.add(timer)
+  } catch {
+    toast.error('浏览器不允许复制，请手动选择文字')
+  }
+}
+function copyAnswer() { void copy(props.message.content, (ok) => { copied.value = ok }) }
 
-/** 事件委托：按钮随 v-html 重建，点击监听挂在气泡容器上 */
+/** 按钮随 v-html 重建，点击监听挂在气泡容器上 */
 function onBubbleClick(event: MouseEvent) {
-  const btn = (event.target as HTMLElement).closest('.code-copy-btn')
+  const btn = (event.target as HTMLElement).closest<HTMLElement>('.code-copy-btn')
   const pre = btn?.closest('pre')
   if (!btn || !pre) return
-  // pre.innerText 会带上按钮文字，只取 code 内容
-  const text = pre.querySelector('code')?.innerText ?? pre.innerText
-  navigator.clipboard.writeText(text).then(() => {
-    btn.textContent = '已复制'
-    setTimeout(() => {
-      btn.textContent = '复制'
-    }, 1500)
+  void copy(pre.querySelector('code')?.innerText ?? '', (ok) => {
+    btn.textContent = ok ? '已复制' : '复制'
+    btn.classList.toggle('done', ok)
   })
 }
 </script>
 
 <template>
   <div class="message-row" :class="message.role">
-    <UserAvatar :role="message.role" :avatar-url="avatarUrl" />
-    <div ref="bubbleRef" class="message-bubble" :class="message.role" @click="onBubbleClick">
-      <!-- assistant 消息：后端渲染好的 HTML 直接展示；
-           流式中容器转 inline，让光标跟在末尾文字后而不是换行 -->
-      <div
-        v-if="message.html"
-        class="message-html"
-        :class="{ streaming }"
-        v-html="message.html"
-      ></div>
-      <span v-else-if="message.content" class="message-text">{{ message.content }}</span>
-      <span v-else class="typing"><i></i><i></i><i></i></span>
-      <span v-if="streaming && (message.html || message.content)" class="cursor"></span>
-      <button
-        v-if="message.role === 'assistant' && canRetry && message.content"
-        class="retry-btn"
-        type="button"
-        @click="emit('retry')"
-      >
-        重新回答
-      </button>
+    <UserAvatar v-if="message.role === 'assistant'" role="assistant" :size="30" class="face" />
+    <div class="stack">
+      <div ref="bubble" class="message-bubble" :class="message.role" @click="onBubbleClick">
+        <!-- 服务端已消毒，这里用 DOMPurify 再清洗一次 -->
+        <div v-if="html" class="message-html" v-html="html" />
+        <span v-else-if="message.content" class="message-text">{{ message.content }}</span>
+        <span v-else class="typing" aria-label="正在思考"><i /><i /><i /></span>
+        <span v-if="streaming && (html || message.content)" class="cursor" />
+      </div>
+      <div v-if="message.role === 'assistant' && message.content && !streaming" class="actions">
+        <button type="button" :class="{ done: copied }" @click="copyAnswer"><Check v-if="copied" :size="14" /><Copy v-else :size="14" />{{ copied ? '已复制' : '复制' }}</button>
+        <button v-if="canRetry" type="button" @click="emit('retry')"><RotateCcw :size="14" />重新回答</button>
+      </div>
     </div>
   </div>
 </template>
 
 <style scoped>
-.message-row {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.625rem;
-  max-width: 92%;
-  /* 新消息入场：上浮淡入，GPU 友好 */
-  animation: message-in 0.25s ease-out;
-}
-
-@keyframes message-in {
-  from {
-    opacity: 0;
-    transform: translate3d(0, 6px, 0);
-  }
-  to {
-    opacity: 1;
-    transform: translate3d(0, 0, 0);
-  }
-}
-
-.message-row.user {
-  align-self: flex-end;
-  flex-direction: row-reverse;
-}
-
-.message-row.assistant {
-  align-self: flex-start;
-}
-
-.message-bubble {
-  padding: 1rem 1.15rem;
-  border-radius: var(--radius-card);
-  line-height: 1.85;
-  font-size: 0.9375rem;
-  white-space: pre-wrap;
-  /* 关键：气泡是 flex 子项，默认 min-width:auto 会被长代码行撑出屏幕，
-     置 0 后气泡才能被行宽约束，内部 pre 的横向滚动才生效 */
-  min-width: 0;
-  /* 长 URL/连续英文数字串防溢出 */
-  overflow-wrap: anywhere;
-  word-break: break-word;
-  text-align: left;
-}
-
-.message-bubble.user {
-  background: var(--accent);
-  color: #fff;
-  border-top-right-radius: 0.25rem;
-}
-
-.message-bubble.assistant {
-  background: var(--surface);
-  color: var(--text-h, #08060d);
-  border: 1px solid var(--border);
-  box-shadow: var(--surface-shadow);
-  border-top-left-radius: 6px;
-}
-
-.retry-btn {
-  display: block;
-  margin-top: 0.625rem;
-  padding: 0.2rem 0.55rem;
-  border: 1px solid var(--border, #e5e4e7);
-  border-radius: 0.35rem;
-  color: var(--text, #6b6375);
-  background: transparent;
-  cursor: pointer;
-  font-size: 0.75rem;
-}
-
-.retry-btn:hover {
-  color: var(--accent, #aa3bff);
-  border-color: var(--accent, #aa3bff);
-}
+.message-row { display: flex; align-items: flex-start; gap: 12px; animation: message-in .42s var(--ease-spring); }
+@keyframes message-in { from { opacity: 0; transform: translateY(10px) scale(.985); } }
+.message-row.user { justify-content: flex-end; }
+.face { margin-top: 3px; }
+.stack { min-width: 0; max-width: 100%; }
+.assistant .stack { flex: 1; }
+.user .stack { max-width: min(86%, 560px); }
+.message-bubble { min-width: 0; font-size: 15.5px; line-height: 1.8; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text-h); }
+.message-bubble.user { padding: 11px 16px; border-radius: 20px 20px 6px 20px; background: var(--accent); color: var(--on-accent); line-height: 1.65; }
+.message-bubble.assistant { padding-top: 3px; }
+.actions { display: flex; gap: 4px; margin: 8px 0 0 -8px; }
+.actions button { display: inline-flex; align-items: center; gap: 5px; min-height: 32px; padding: 0 9px; border: 0; border-radius: 9px; background: none; color: var(--text-faint); font-size: 13px; transition: background-color .15s, color .15s; }
+.actions button:hover { background: var(--surface-3); color: var(--text-h); }
+.actions .done { color: var(--success); }
 
 /* 富文本内容排版（v-html 内部元素需用 :deep 穿透 scoped） */
 .message-html {
@@ -190,6 +139,11 @@ function onBubbleClick(event: MouseEvent) {
   padding-left: 1.375rem;
 }
 
+.message-html :deep(ul) { list-style: disc; }
+.message-html :deep(ol) { list-style: decimal; }
+.message-html :deep(li::marker) { color: var(--text-faint); }
+.message-html :deep(a) { color: var(--accent); text-underline-offset: 3px; text-decoration: underline; }
+
 .message-html :deep(li) {
   margin: 0.1875rem 0;
 }
@@ -198,37 +152,17 @@ function onBubbleClick(event: MouseEvent) {
    未加载完成时显示骨架微光动画，object-fit 裁切适配 */
 .message-html :deep(img) {
   display: block;
-  width: 100%;
+  width: min(100%, 420px);
   aspect-ratio: 4 / 3;
   object-fit: cover;
-  margin: 0.375rem 0;
-  border-radius: 0.5rem;
-  background: linear-gradient(
-    100deg,
-    rgba(0, 0, 0, 0.04) 40%,
-    rgba(0, 0, 0, 0.09) 50%,
-    rgba(0, 0, 0, 0.04) 60%
-  );
+  margin: 10px 0;
+  border-radius: 14px;
+  background: var(--surface-3);
 }
 
-.message-html :deep(code) {
-  padding: 0.125rem 0.375rem;
-  border-radius: 0.25rem;
-  font-size: 0.8125rem;
-  font-family: var(--mono, monospace);
-  background: rgba(0, 0, 0, 0.06);
-}
+.message-html :deep(code) { padding: .12rem .38rem; border-radius: 6px; font-size: .84em; font-family: var(--mono); background: var(--surface-3); }
 
-.message-html :deep(pre) {
-  position: relative;
-  margin: 0.5rem 0;
-  padding: 0.75rem;
-  border-radius: 0.5rem;
-  /* 长行代码不撑破气泡，块内横向滚动 */
-  overflow-x: auto;
-  white-space: pre;
-  background: rgba(0, 0, 0, 0.06);
-}
+.message-html :deep(pre) { position: relative; margin: .8rem 0; padding: 14px 16px; border: 1px solid var(--border); border-radius: 14px; overflow-x: auto; white-space: pre; background: var(--surface-2); }
 
 .message-html :deep(pre code) {
   padding: 0;
@@ -240,21 +174,8 @@ function onBubbleClick(event: MouseEvent) {
 }
 
 /* 代码块复制按钮（JS 注入，事件委托在气泡容器上） */
-.message-html :deep(.code-copy-btn) {
-  position: absolute;
-  top: 0.375rem;
-  right: 0.375rem;
-  padding: 0.125rem 0.5rem;
-  border: none;
-  border-radius: 0.25rem;
-  font-size: 0.75rem;
-  line-height: 1.5;
-  cursor: pointer;
-  background: rgba(0, 0, 0, 0.1);
-  color: var(--text, #6b6375);
-  opacity: 0;
-  transition: opacity 0.15s;
-}
+.message-html :deep(.code-copy-btn) { position: absolute; top: 8px; right: 8px; min-height: 30px; padding: 0 12px; border: 1px solid var(--border); border-radius: 9px; background: var(--surface); color: var(--text); font: 500 12px var(--sans); opacity: 0; transition: opacity .15s, background-color .15s; }
+.message-html :deep(.code-copy-btn.done) { background: var(--success); border-color: transparent; color: var(--surface); }
 
 .message-html :deep(pre:hover .code-copy-btn),
 .message-html :deep(.code-copy-btn:focus-visible) {
@@ -268,8 +189,8 @@ function onBubbleClick(event: MouseEvent) {
 .message-html :deep(blockquote) {
   margin: 0.5rem 0;
   padding: 0.25rem 0.75rem;
-  border-left: 0.1875rem solid var(--accent, #aa3bff);
-  color: var(--text, #6b6375);
+  border-left: 2px solid var(--border-strong);
+  color: var(--text);
 }
 
 .message-html :deep(p:last-child),
@@ -278,15 +199,10 @@ function onBubbleClick(event: MouseEvent) {
   margin-bottom: 0;
 }
 
-/* 流式中 HTML 容器转 inline：光标才能接在末尾文字同一行（流式结束自动还原块级布局） */
-.message-html.streaming {
-  display: block;
-}
-
 /* SSE 流式光标：细竖线闪烁，跟在最后内容尾部 */
 .cursor {
   display: inline-block;
-  width: 1px;
+  width: 2px;
   height: 1em;
   margin-left: 0.125rem;
   vertical-align: -0.125em;
@@ -310,7 +226,7 @@ function onBubbleClick(event: MouseEvent) {
   width: 0.375rem;
   height: 0.375rem;
   border-radius: 50%;
-  background: var(--text, #6b6375);
+  background: var(--text);
   animation: blink 1.2s infinite;
 }
 
@@ -335,9 +251,9 @@ function onBubbleClick(event: MouseEvent) {
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;
 }
-.message-bubble :deep(.entity-school) { --entity-tint: #e8dfce; color: #554a39; }
-.message-bubble :deep(.entity-major) { --entity-tint: #ede3d5; color: #644f41; }
-.message-bubble :deep(.entity-rank) { --entity-tint: #e9e4da; color: #514a40; font-variant-numeric: tabular-nums; }
+.message-bubble :deep(.entity-school) { --entity-tint: color-mix(in srgb, var(--hue-gaokao) 16%, transparent); }
+.message-bubble :deep(.entity-major) { --entity-tint: color-mix(in srgb, var(--hue-toys) 15%, transparent); }
+.message-bubble :deep(.entity-rank) { --entity-tint: color-mix(in srgb, var(--hue-games) 16%, transparent); font-variant-numeric: tabular-nums; }
 .message-bubble :deep(.stream-char) { display: inline-block; animation: answer-char-in 240ms var(--ease-out) both; }
 @keyframes answer-char-in {
   from { opacity: .25; transform: translate3d(0, 2px, 0); }
@@ -346,7 +262,7 @@ function onBubbleClick(event: MouseEvent) {
 
 @media (hover: none) { .message-html :deep(.code-copy-btn) { opacity: 1; } }
 @media (max-width: 680px) {
-  .message-row { max-width: 100%; gap: 8px; }
-  .message-bubble { padding: 12px 14px; font-size: 14px; }
+  .face { display: none; }
+  .message-bubble.user { padding: 10px 14px; }
 }
 </style>

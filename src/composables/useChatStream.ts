@@ -138,17 +138,10 @@ export function useChatStream() {
   function stopWatching() {
     viewVersion++
     chatStore.setPending(false)
+    chatStore.setLoadingHistory(false)
     abortController?.abort()
     abortController = null
     chatStore.setStreaming(false)
-  }
-
-  /** 加载会话列表并自动进入最近一个会话（列表按更新时间倒序，第一个即最近） */
-  async function loadLatestConversation() {
-    const active = currentView()
-    await loadConversations()
-    const latest = chatStore.conversations[0]
-    if (active() && latest) await selectConversation(latest.id)
   }
 
   async function selectConversation(id: number) {
@@ -162,7 +155,7 @@ export function useChatStream() {
     chatStore.setDetachedGenerating(false)
     chatStore.setLastStreamEventId('0')
     // 首屏只取最近一页（够上下文即可），更早的下拉加载
-    chatStore.setPending(true)
+    chatStore.setLoadingHistory(true)
     try {
       const page = await getHistory(id)
       if (!active()) return
@@ -171,7 +164,7 @@ export function useChatStream() {
       if (active()) chatStore.resetConversation()
       throw error
     } finally {
-      if (active()) chatStore.setPending(false)
+      if (active()) chatStore.setLoadingHistory(false)
     }
     // getHistory 服务端查看即已读，本地同步清红点
     chatStore.markConversationRead(id)
@@ -338,7 +331,7 @@ export function useChatStream() {
 
   async function send(text: string) {
     const content = text.trim()
-    if (!content || chatStore.pending || chatStore.streaming || chatStore.detachedGenerating)
+    if (!content || chatStore.pending || chatStore.loadingHistory || chatStore.streaming || chatStore.detachedGenerating)
       return
 
     const active = currentView()
@@ -429,7 +422,6 @@ export function useChatStream() {
     stop,
     resume,
     loadConversations,
-    loadLatestConversation,
     selectConversation,
     startNewConversation,
     removeConversation,

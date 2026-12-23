@@ -1,6 +1,22 @@
 import { BASE_URL, request } from './request'
 import { useAuthStore } from '../stores/auth'
 import type { Conversation, MessagePage, StreamCallbacks } from '../types/chat'
+import { SseParser } from '../utils/sse'
+
+interface StreamEvent {
+  type: 'meta' | 'delta' | 'error' | 'done' | 'stopped'
+  id?: string
+  conversation_id: number
+  turn_id?: string
+  rag?: boolean
+  question?: string
+  domain?: string
+  confidence?: number
+  user_message_id?: number
+  delta?: string
+  html?: string
+  message?: string
+}
 
 export const conversationPageSize = 40
 
@@ -103,45 +119,43 @@ export async function subscribeStream(
 
   const reader = resp.body.getReader()
   const decoder = new TextDecoder('utf-8')
-  let buffer = ''
+  let finished = false
+
+  const parser = new SseParser((data) => {
+    if (finished) return
+    if (data === '[DONE]') { finished = true; return }
+    let event: StreamEvent
+    try {
+      event = JSON.parse(data)
+    } catch {
+      // 单帧损坏只丢这一帧；断点 id 没有推进，后续重连会补发
+      console.warn('[chat] 跳过无法解析的流事件')
+      return
+    }
+    if (event.id) callbacks.onId?.(event.id)
+    if (event.type === 'meta') {
+      callbacks.onMeta?.(event.conversation_id, !!event.rag, event.question, event.turn_id, event.domain, event.confidence, event.user_message_id)
+    } else if (event.type === 'delta') {
+      callbacks.onToken(event.delta ?? '', event.html, event.turn_id)
+    } else if (event.type === 'error') {
+      callbacks.onError(event.message ?? '回复中断，请重试', event.turn_id)
+      finished = true
+    } else if (event.type === 'done' || event.type === 'stopped') {
+      callbacks.onDone?.(event.turn_id, event.html, event.type === 'stopped')
+      finished = true
+    }
+  })
 
   try {
-    while (true) {
+    while (!finished) {
       const { done, value } = await reader.read()
-      if (done) throw new Error('回复流提前关闭')
-      buffer += decoder.decode(value, { stream: true })
-
-      // SSE 事件以空行分隔；心跳行（": ping"）不匹配 data: 前缀，自然忽略
-      const events = buffer.split(/\r?\n\r?\n/)
-      buffer = events.pop() ?? ''
-
-      for (const event of events) {
-        const line = event.trim()
-        if (!line.startsWith('data:')) continue
-        const data = line.slice(5).trim()
-        if (data === '[DONE]') return
-        const parsed = JSON.parse(data)
-        if (parsed.id) callbacks.onId?.(parsed.id)
-        if (parsed.type === 'meta') {
-          callbacks.onMeta?.(
-            parsed.conversation_id,
-            !!parsed.rag,
-            parsed.question,
-            parsed.turn_id,
-            parsed.domain,
-            parsed.confidence,
-            parsed.user_message_id,
-          )
-        } else if (parsed.type === 'delta') {
-          callbacks.onToken(parsed.delta, parsed.html, parsed.turn_id)
-        } else if (parsed.type === 'error') {
-          callbacks.onError(parsed.message, parsed.turn_id)
-          return
-        } else if (parsed.type === 'done' || parsed.type === 'stopped') {
-          callbacks.onDone?.(parsed.turn_id, parsed.html, parsed.type === 'stopped')
-          return
-        }
+      if (done) {
+        parser.feed(decoder.decode())
+        parser.flush()
+        if (!finished) throw new Error('回复流提前关闭')
+        return
       }
+      parser.feed(decoder.decode(value, { stream: true }))
     }
   } finally {
     await reader.cancel().catch(() => {})

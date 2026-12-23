@@ -1,12 +1,21 @@
 import { defineStore } from 'pinia'
 import type { Conversation, Message } from '../types/chat'
 
+let localKey = 0
+/** 服务端消息用 id，本地占位用自增号；同一条消息的 key 在其生命周期内不变。 */
+function withKey(msg: Message): Message {
+  msg.key ??= msg.id ? `m${msg.id}` : `l${++localKey}`
+  return msg
+}
+
 interface ChatState {
   conversations: Conversation[]
   currentConversationId: number | null
   messages: Message[]
   /** 当前会话：已发送、点火请求进行中（首个 token 未回，机器人 typing 中） */
   pending: boolean
+  /** 正在加载会话历史（与「等待回复」分开，前者显示骨架屏） */
+  loadingHistory: boolean
   /** 当前会话：正在观看流式输出 */
   streaming: boolean
   /** 当前会话：后端还在生成，但观看连接中断（断网重连失败，可点「继续输出」重连） */
@@ -29,6 +38,7 @@ export const useChatStore = defineStore('chat', {
     currentConversationId: null,
     messages: [],
     pending: false,
+    loadingHistory: false,
     streaming: false,
     detachedGenerating: false,
     generatingIds: [],
@@ -49,12 +59,12 @@ export const useChatStore = defineStore('chat', {
       this.currentConversationId = id
     },
     setMessages(list: Message[], hasMore = false) {
-      this.messages = list
+      this.messages = list.map(withKey)
       this.hasMoreHistory = hasMore
     },
     /** 下拉加载到的更早历史：前插（保持滚动位置由 MessageList 负责） */
     prependMessages(list: Message[]) {
-      this.messages.unshift(...list)
+      this.messages.unshift(...list.map(withKey))
     },
     setHasMoreHistory(value: boolean) {
       this.hasMoreHistory = value
@@ -65,11 +75,11 @@ export const useChatStore = defineStore('chat', {
       this.routeConfidence = confidence
     },
     addMessage(msg: Message) {
-      this.messages.push(msg)
+      this.messages.push(withKey(msg))
     },
     /** 在最后一条消息前插入（刷新恢复时把用户气泡插回助手占位前） */
     insertMessageBeforeLast(msg: Message) {
-      this.messages.splice(Math.max(this.messages.length - 1, 0), 0, msg)
+      this.messages.splice(Math.max(this.messages.length - 1, 0), 0, withKey(msg))
     },
     appendToLastMessage(token: string, html?: string) {
       const last = this.messages[this.messages.length - 1]
@@ -86,6 +96,9 @@ export const useChatStore = defineStore('chat', {
       if (!message || message.role !== 'assistant') return
       message.content += token
       if (html !== undefined) message.html = html
+    },
+    setLoadingHistory(value: boolean) {
+      this.loadingHistory = value
     },
     setPending(value: boolean) {
       this.pending = value

@@ -1,6 +1,228 @@
 <script setup lang="ts">
-import ResultPageLayout from '../../components/common/ResultPageLayout.vue'
-import GaokaoResults from '../../components/gaokao/GaokaoResults.vue'
-const emit = defineEmits<{ navigate: [page: 'home' | 'gaokao-guide' | 'gaokao-catalog'] }>()
+import { Check, ChevronDown, ListOrdered, Pencil, Plus, Sparkles } from 'lucide-vue-next'
+import { computed, reactive, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
+import { MAIN_TIERS, type GroupLine, type MainTier, type SchoolRow, type VolunteerProfile } from '../../api/gaokao'
+import BaseDialog from '../../components/common/BaseDialog.vue'
+import GaokaoNav from '../../components/gaokao/GaokaoNav.vue'
+import RankRuler from '../../components/gaokao/RankRuler.vue'
+import SchoolTags from '../../components/gaokao/SchoolTags.vue'
+import VolunteerPanel from '../../components/gaokao/VolunteerPanel.vue'
+import EmptyState from '../../components/ui/EmptyState.vue'
+import SegmentedControl from '../../components/ui/SegmentedControl.vue'
+import UiButton from '../../components/ui/UiButton.vue'
+import { play } from '../../design-system/sound'
+import { useFeatureResults } from '../../stores/featureResults'
+import { useUiStore } from '../../stores/ui'
+import { useVolunteerStore } from '../../stores/volunteer'
+import { fmt, tagsOf, toVolunteer } from '../../utils/gaokao'
+
+const PAGE = 20
+const router = useRouter()
+const reports = useFeatureResults()
+const volunteer = useVolunteerStore()
+const ui = useUiStore()
+const result = computed(() => reports.gaokao)
+const tier = ref<MainTier>('稳')
+const shown = ref(PAGE)
+const opened = ref(new Set<string>())
+const drawer = ref(false)
+const filters = reactive({ level: 'all', category: '', city: '', publicOnly: false, sort: 'fit' })
+const hints: Record<MainTier, string> = { 冲: '门槛略高于你的位次，值得放几个在最前面', 稳: '与你的位次接近，是志愿表的主体', 保: '门槛明显低于你的位次，用来兜底' }
+
+const rank = computed(() => result.value?.profile.rank ?? result.value?.profile.resolved_rank ?? null)
+const counts = computed(() => result.value?.summary.tier_counts)
+const scoreOnly = computed(() => !!result.value && !MAIN_TIERS.some((t) => counts.value?.[t]))
+const key = (s: SchoolRow) => s.school_code ?? `${s.university_name}-${s.school_province}`
+
+watch(result, () => {
+  tier.value = (['稳', '保', '冲'] as const).find((t) => counts.value?.[t]) ?? '稳'
+  opened.value = new Set()
+  Object.assign(filters, { level: 'all', category: '', city: '', publicOnly: false, sort: 'fit' })
+  void volunteer.load().catch(() => {})
+}, { immediate: true })
+watch([tier, filters], () => { shown.value = PAGE })
+
+const inTier = computed(() => (result.value?.school_recommendations ?? []).filter((s) => s.tier === tier.value))
+const unique = (pick: (s: SchoolRow) => string | undefined) => [...new Set(inTier.value.map(pick).filter((v): v is string => !!v))].sort((a, b) => a.localeCompare(b, 'zh'))
+const categories = computed(() => unique((s) => s.category))
+const regions = computed(() => unique((s) => s.school_province))
+const filtered = computed(() => {
+  const list = inTier.value.filter((s) =>
+    (filters.level === 'all' || (filters.level === '985' && s.is_985) || (filters.level === '211' && s.is_211) || (filters.level === 'double' && s.is_double_first))
+    && (!filters.category || s.category === filters.category) && (!filters.city || s.school_province === filters.city)
+    && (!filters.publicOnly || s.ownership === '公办'))
+  if (filters.sort === 'gap') return [...list].sort((a, b) => Math.abs(a.rank_gap ?? 1e9) - Math.abs(b.rank_gap ?? 1e9))
+  if (filters.sort === 'rank') return [...list].sort((a, b) => (a.comparison_rank ?? 1e9) - (b.comparison_rank ?? 1e9))
+  if (filters.sort === 'plan') return [...list].sort((a, b) => (b.plan_total ?? 0) - (a.plan_total ?? 0))
+  return list
+})
+const visible = computed(() => filtered.value.slice(0, shown.value))
+const marks = computed(() => filtered.value.filter((s) => s.comparison_rank).map((s) => ({ rank: s.comparison_rank!, label: s.university_name })))
+const condition = computed(() => {
+  const p = result.value?.profile
+  if (!p) return ''
+  return [p.candidate_province, p.track, p.batch, p.rank ? `位次 ${fmt(p.rank)}` : p.score ? `${p.score} 分${rank.value ? ` ≈ 第 ${fmt(rank.value)} 名` : ''}` : ''].filter(Boolean).join(' · ')
+})
+
+function toggle(s: SchoolRow) {
+  const next = new Set(opened.value)
+  if (!next.delete(key(s))) next.add(key(s))
+  opened.value = next
+}
+const gapText = (gap?: number) => (gap === undefined ? '' : gap > 0 ? `领先 ${fmt(gap)} 位` : gap < 0 ? `差 ${fmt(-gap)} 位` : '正好持平')
+const groupTitle = (g?: GroupLine) => (g ? g.major_name || g.group_name || (g.group_code ? `专业组 ${g.group_code}` : '院校投档线') : '')
+const has = (s: SchoolRow, g?: GroupLine) => volunteer.ids.has(toVolunteer(s, g).id)
+function add(s: SchoolRow, g?: GroupLine) {
+  const p = result.value!.profile
+  const profile: VolunteerProfile = { candidate_province: p.candidate_province, track: p.track, batch: p.batch, reference_year: p.reference_year, candidate_year: p.candidate_year }
+  if (rank.value) profile.rank = rank.value
+  if (p.score) profile.score = p.score
+  play(has(s, g) ? 'slide' : 'pop')
+  void volunteer.add(toVolunteer(s, g), profile)
+}
+function askSchool(s: SchoolRow) {
+  const p = result.value!.profile
+  ui.draft = `我是${p.candidate_province}${p.reference_year}年${p.track}考生，位次 ${rank.value ?? '未知'}，想报考${s.university_name}，帮我分析各专业组的机会和风险。`
+  void router.push('/chat')
+}
 </script>
-<template><ResultPageLayout title="志愿参考结果" edit-label="修改条件" @edit="emit('navigate', 'gaokao-guide')" @home="emit('navigate', 'home')"><GaokaoResults @edit="emit('navigate', 'gaokao-guide')" @catalog="emit('navigate', 'gaokao-catalog')" /></ResultPageLayout></template>
+
+<template>
+  <div class="page">
+    <GaokaoNav title="志愿参考结果" />
+    <EmptyState v-if="!result" :icon="ListOrdered" title="先填一下报考信息" description="结果只保存在当前页面，刷新后需要重新查询。"><UiButton variant="primary" @click="router.push('/gaokao')">去填写</UiButton></EmptyState>
+    <div v-else class="layout">
+      <section class="results" aria-label="推荐院校">
+        <div class="card top">
+          <div class="cond"><strong>{{ condition }}</strong><UiButton size="sm" variant="ghost" @click="router.push('/gaokao')"><Pencil :size="14" />修改</UiButton></div>
+          <RankRuler v-if="!scoreOnly" :rank="rank" :marks="marks" />
+        </div>
+        <p v-for="w in result.warnings" :key="w" class="warn" role="note">{{ w }}</p>
+
+        <template v-if="!scoreOnly">
+          <SegmentedControl v-model="tier" block label="冲稳保档位" :options="MAIN_TIERS.map((t) => ({ value: t, label: t, count: counts?.[t] ?? 0 }))" />
+          <p class="hint">{{ hints[tier] }}<template v-if="(counts?.[tier] ?? 0) > inTier.length">，先列出最值得看的 {{ inTier.length }} 所</template></p>
+          <div class="filters">
+            <select v-model="filters.level" class="chip" aria-label="院校层次"><option value="all">全部层次</option><option value="985">985</option><option value="211">211</option><option value="double">双一流</option></select>
+            <select v-model="filters.category" class="chip" aria-label="院校类型"><option value="">全部类型</option><option v-for="c in categories" :key="c">{{ c }}</option></select>
+            <select v-model="filters.city" class="chip" aria-label="所在地"><option value="">全部地区</option><option v-for="c in regions" :key="c">{{ c }}</option></select>
+            <button type="button" class="chip" :aria-pressed="filters.publicOnly" @click="filters.publicOnly = !filters.publicOnly">只看公办</button>
+            <select v-model="filters.sort" class="chip" aria-label="排序"><option value="fit">推荐顺序</option><option value="gap">最贴近我的位次</option><option value="rank">门槛从高到低</option><option value="plan">招生计划多的</option></select>
+          </div>
+          <EmptyState v-if="!filtered.length" title="这一档没有符合条件的学校" description="放宽筛选，或者换个档位看看。" />
+          <TransitionGroup v-else name="list" tag="ul" class="schools">
+            <li v-for="s in visible" :key="key(s)" class="card school" :class="[`tier-${s.tier}`, { open: opened.has(key(s)) }]">
+              <div class="line">
+                <button type="button" class="name" :aria-expanded="opened.has(key(s))" @click="toggle(s)">
+                  <span class="title"><strong>{{ s.university_name }}</strong><SchoolTags :tags="tagsOf(s)" /></span>
+                  <small>{{ [s.city || s.school_province, s.category].filter(Boolean).join(' · ') }}<template v-if="s.data_quality === '换算位次'"> · 位次由分数换算</template></small>
+                </button>
+                <div class="match">
+                  <b class="num">{{ fmt(s.comparison_rank) }}</b>
+                  <small>{{ groupTitle(s.match_group) }}</small>
+                </div>
+                <span class="gap num">{{ s.match_group?.open_ended ? '580 分及以上' : gapText(s.rank_gap) }}</span>
+                <button type="button" class="add" :class="{ on: has(s) }" :aria-label="has(s) ? `从志愿表移除 ${s.university_name}` : `把 ${s.university_name} 加入志愿表`" @click="add(s)"><Check v-if="has(s)" :size="18" /><Plus v-else :size="18" /></button>
+              </div>
+              <div v-if="opened.has(key(s))" class="detail">
+                <div v-for="(g, i) in s.majors" :key="i" class="group" :class="`tier-${g.tier}`">
+                  <em>{{ g.tier }}</em>
+                  <div class="gname"><span>{{ groupTitle(g) }}</span><small>{{ [g.subject_requirements, g.plan_count ? `计划 ${g.plan_count} 人` : '', g.flags?.join('、'), g.tie_breaker].filter(Boolean).join(' · ') }}</small></div>
+                  <span class="gline num">{{ g.min_score ?? '—' }} 分<small>位次 {{ fmt(g.min_rank) }}</small></span>
+                  <button type="button" class="add small" :class="{ on: has(s, g) }" :aria-label="has(s, g) ? '移出志愿表' : '加入志愿表'" @click="add(s, g)"><Check v-if="has(s, g)" :size="15" /><Plus v-else :size="15" /></button>
+                </div>
+                <div class="foot">
+                  <span v-if="s.major_count > s.majors.length">共 {{ s.major_count }} 个专业组，先列最贴近你位次的 {{ s.majors.length }} 个</span>
+                  <UiButton v-if="s.school_code" size="sm" @click="router.push(`/gaokao/school/${s.school_code}?province=${result.profile.candidate_province}&track=${result.profile.track}`)">院校详情</UiButton>
+                  <UiButton size="sm" @click="askSchool(s)"><Sparkles :size="14" />问阿福</UiButton>
+                </div>
+              </div>
+            </li>
+          </TransitionGroup>
+          <UiButton v-if="filtered.length > shown" block @click="shown += PAGE"><ChevronDown :size="16" />再看 {{ Math.min(PAGE, filtered.length - shown) }} 所（还剩 {{ filtered.length - shown }} 所）</UiButton>
+        </template>
+        <EmptyState v-else title="没有可以按位次比较的学校" description="该省公布的投档表只有最低分。可以到院校库按分数浏览，或者换个批次、地区再试。"><UiButton @click="router.push('/gaokao/catalog')">去院校库</UiButton></EmptyState>
+
+        <details class="notes"><summary>数据说明与免责声明</summary>
+          <p>{{ result.rule_note }}</p>
+          <p v-if="result.profile.tolerance">你的位次适用：冲不超过 {{ Math.round(result.profile.tolerance.rush * 100) }}%，稳在 {{ Math.round(result.profile.tolerance.steady * 100) }}% 以内，保不超过 {{ Math.round(result.profile.tolerance.safe * 100) }}%。另有 {{ counts?.['不可达'] ?? 0 }} 所明显够不着、{{ counts?.['偏低'] ?? 0 }} 所会浪费分数，未列出。</p>
+          <p>学校档位取自最贴近你位次的专业组，展开可以看到各专业组各自的档位。</p>
+          <p>{{ result.disclaimer }}</p>
+          <p v-if="result.sources.length">数据来源：<template v-for="(src, i) in result.sources" :key="src.id"><a v-if="src.url" :href="src.url" target="_blank" rel="noopener noreferrer">{{ src.publisher }}（{{ src.year }}）</a><template v-if="i < result.sources.length - 1">、</template></template></p>
+        </details>
+      </section>
+
+      <aside class="card dock" aria-label="志愿草稿表">
+        <header><h2>{{ volunteer.current?.title ?? '志愿草稿表' }}</h2><RouterLink to="/gaokao/volunteer">完整编辑</RouterLink></header>
+        <VolunteerPanel />
+      </aside>
+    </div>
+    <button v-if="result && volunteer.items.length" class="fab press" type="button" @click="drawer = true"><ListOrdered :size="18" />志愿表<b class="num">{{ volunteer.items.length }}</b></button>
+    <BaseDialog :open="drawer" :title="volunteer.current?.title ?? '志愿草稿表'" @close="drawer = false"><VolunteerPanel /><div class="go"><UiButton block @click="drawer = false; router.push('/gaokao/volunteer')">完整编辑与导出</UiButton></div></BaseDialog>
+  </div>
+</template>
+
+<style scoped>
+.layout { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 16px; align-items: start; }
+.results { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; min-width: 0; }
+.top { padding: 18px 20px; }
+.cond { display: flex; align-items: center; justify-content: space-between; gap: 10px; color: var(--text-h); font-size: 15px; }
+.warn { padding: 11px 16px; border-radius: 14px; background: color-mix(in srgb, var(--warning) 12%, transparent); color: var(--text-h); font-size: 14px; }
+.hint { font-size: 14px; }
+.filters { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; }
+.filters .chip { flex: none; font-size: 14px; }
+select.chip { appearance: none; padding-right: 30px; background: var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='%23888' stroke-width='2'%3E%3Cpath d='m3 4.5 3 3 3-3'/%3E%3C/svg%3E") no-repeat right 12px center; }
+.schools { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin: 0; padding: 0; list-style: none; }
+.school { overflow: hidden; border-radius: 16px; transition: border-color .2s; }
+.school:hover { border-color: var(--border-strong); }
+.line { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(90px, 1fr) 118px 44px; align-items: center; gap: 10px; padding: 12px 12px 12px 18px; }
+.name { min-width: 0; padding: 0; border: 0; background: none; text-align: left; }
+.title { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.title strong { font-size: 16px; color: var(--text-h); }
+small { font-size: 12.5px; color: var(--text); }
+.match b { display: block; font-size: 16px; color: var(--text-h); line-height: 1.35; }
+.match small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gap { color: var(--tier); font-size: 14px; font-weight: 600; text-align: right; }
+.add { display: grid; place-items: center; width: 40px; height: 40px; border: 1px solid var(--border); border-radius: 13px; background: var(--surface); color: var(--text-h); transition: transform .45s var(--ease-spring), background-color .15s; }
+.add:active { transform: scale(.82); }
+.add.on { background: var(--success); border-color: transparent; color: var(--surface); }
+.add.small { width: 34px; height: 34px; border-radius: 11px; }
+.detail { padding: 4px 12px 12px 18px; border-top: 1px solid var(--border); background: var(--surface-2); }
+.group { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto 36px; align-items: center; gap: 10px; padding: 9px 0; }
+.group + .group { border-top: 1px solid var(--border); }
+.group em { padding: 0 6px; border-radius: 6px; background: var(--tier-soft); color: var(--tier); font-size: 12px; font-style: normal; line-height: 20px; text-align: center; white-space: nowrap; width: max-content; }
+.gname span { display: block; color: var(--text-h); font-size: 14px; }
+.gline { text-align: right; color: var(--text-h); font-size: 14px; }
+.gline small { display: block; }
+.foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; padding-top: 10px; font-size: 13px; }
+.foot span { margin-right: auto; }
+.notes { font-size: 13px; line-height: 1.7; }
+.notes summary { min-height: 40px; line-height: 40px; cursor: pointer; color: var(--text); }
+.notes p { margin-bottom: 8px; }
+.notes a { color: var(--accent); }
+.dock { position: sticky; top: 16px; max-height: calc(100dvh - var(--nav-h) - 32px); overflow: auto; padding: 18px; }
+.dock header { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 14px; }
+.dock h2 { font-size: 17px; }
+.dock a { flex: none; font-size: 13px; color: var(--accent); text-decoration: none; }
+.fab { display: none; }
+.go { margin-top: 16px; }
+.list-enter-active { transition: opacity .25s, transform .45s var(--ease-spring); }
+.list-enter-from { opacity: 0; transform: translateY(12px); }
+.list-leave-active { display: none; }
+@media (max-width: 1080px) {
+  .layout { grid-template-columns: minmax(0, 1fr); }
+  .dock { display: none; }
+  .fab { position: fixed; z-index: 30; right: max(16px, env(safe-area-inset-right)); bottom: calc(var(--tabbar-h) + 16px); display: inline-flex; align-items: center; gap: 8px; height: 48px; padding: 0 18px; border: 0; border-radius: 99px; background: var(--text-h); color: var(--surface); font-weight: 600; box-shadow: var(--shadow-3); }
+  .fab b { min-width: 20px; padding: 0 6px; border-radius: 10px; background: var(--accent); color: var(--on-accent); font-size: 12px; line-height: 20px; }
+}
+@media (max-width: 640px) {
+  .filters { margin-inline: -20px; padding-inline: 20px; }
+  .line { grid-template-columns: minmax(0, 1fr) auto; gap: 6px 10px; padding: 14px; }
+  .name { grid-column: 1; }
+  .line .add { grid-row: 1; grid-column: 2; }
+  .match { grid-column: 1; display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+  .gap { grid-column: 2; white-space: nowrap; }
+  .detail { padding-inline: 14px; }
+}
+</style>

@@ -1,0 +1,141 @@
+<script setup lang="ts">
+import { Calculator } from 'lucide-vue-next'
+import { computed, onMounted, ref, watch } from 'vue'
+import { getBands, getOptions, type BandTable, type Options } from '../../api/gaokao'
+import GaokaoNav from '../../components/gaokao/GaokaoNav.vue'
+import EmptyState from '../../components/ui/EmptyState.vue'
+import UiButton from '../../components/ui/UiButton.vue'
+import { play } from '../../design-system/sound'
+import { fmt, rankAt, scoreAt } from '../../utils/gaokao'
+
+const options = ref<Options | null>(null)
+const table = ref<BandTable | null>(null)
+const error = ref('')
+const province = ref('四川')
+const track = ref('')
+const year = ref(0)
+const score = ref(560)
+const provinces = computed(() => (options.value?.provinces ?? []).filter((p) => options.value?.province_score_band_years[p]?.length))
+const missing = computed(() => (options.value?.provinces ?? []).filter((p) => !provinces.value.includes(p)))
+const tracks = computed(() => options.value?.province_tracks[province.value] ?? [])
+const years = computed(() => table.value?.years.filter((y) => y.bands.length) ?? [])
+const base = computed(() => years.value.find((y) => y.year === year.value) ?? years.value[0])
+const range = computed(() => ({ max: base.value?.bands[0]?.[0] ?? 750, min: base.value?.bands.at(-1)?.[0] ?? 100 }))
+const place = computed(() => (base.value ? rankAt(base.value.bands, score.value) : null))
+const same = computed(() => base.value?.bands.find((b) => b[0] === score.value)?.[1])
+const lines = computed(() => (base.value?.cutoffs ?? []).map((c) => ({ ...c, gap: score.value - c.score })))
+const equal = computed(() => years.value.map((y) => {
+  const s = place.value ? scoreAt(y.bands, place.value.end) : null
+  const special = y.cutoffs.find((c) => c.type === 'special')
+  return { year: y.year, track: y.track, score: s, gap: s !== null && special ? s - special.score : null }
+}))
+/** 分布曲线：每分人数，标出当前分数的位置。 */
+const curve = computed(() => {
+  const bands = base.value?.bands
+  if (!bands?.length) return null
+  const body = bands.slice(1), { max, min } = range.value
+  const peak = Math.max(...body.map((b) => b[1]), 1)
+  const x = (s: number) => ((s - min) / (max - min || 1)) * 100
+  const pts = [...body].reverse().map((b) => `${x(b[0]).toFixed(2)},${(58 - (b[1] / peak) * 54).toFixed(2)}`)
+  return { line: `M${pts.join('L')}`, area: `M${x(body.at(-1)![0])},60L${pts.join('L')}L${x(body[0]![0])},60Z`, x: x(Math.min(max, Math.max(min, score.value))) }
+})
+
+async function load() {
+  error.value = ''
+  try {
+    const next = await getBands(province.value, track.value)
+    table.value = next
+    year.value = years.value[0]?.year ?? 0
+    const special = base.value?.cutoffs.find((c) => c.type === 'special')?.score
+    score.value = Math.min(range.value.max, Math.max(range.value.min, special ? special + 40 : score.value))
+  } catch (e) { error.value = e instanceof Error ? e.message : '换算表加载失败' }
+}
+async function init() {
+  error.value = ''
+  try {
+    options.value = await getOptions()
+    if (!provinces.value.includes(province.value)) province.value = provinces.value[0] ?? province.value
+    track.value = tracks.value.includes('物理类') ? '物理类' : tracks.value[0] ?? ''
+  } catch (e) { error.value = e instanceof Error ? e.message : '换算表加载失败' }
+}
+watch([province, track], ([p, t], [oldP]) => {
+  if (p !== oldP && !tracks.value.includes(t)) { track.value = tracks.value.includes('物理类') ? '物理类' : tracks.value[0] ?? ''; return }
+  if (t) void load()
+})
+onMounted(init)
+function onRank(event: Event) {
+  const value = Number((event.target as HTMLInputElement).value)
+  const s = base.value && value > 0 ? scoreAt(base.value.bands, value) : null
+  if (s !== null) score.value = s
+}
+</script>
+
+<template>
+  <div class="page">
+    <GaokaoNav title="分数位次换算" lead="拖动滑块，看这个分数排第几、超线多少、放在别的年份等于多少分。" />
+    <EmptyState v-if="error" :icon="Calculator" title="加载失败" :description="error"><UiButton variant="primary" @click="options ? load() : init()">重试</UiButton></EmptyState>
+    <div v-else class="layout">
+      <section class="card main">
+        <div class="picks">
+          <select v-model="province" class="input" aria-label="省份"><option v-for="p in provinces" :key="p">{{ p }}</option></select>
+          <select v-model="track" class="input" aria-label="科类"><option v-for="t in tracks" :key="t">{{ t }}</option></select>
+          <select v-model.number="year" class="input" aria-label="年份"><option v-for="y in years" :key="y.year" :value="y.year">{{ y.year }} 年</option></select>
+        </div>
+        <div class="pair">
+          <label><span class="field-label">分数</span><input v-model.number="score" class="input big num" type="number" inputmode="numeric" :min="range.min" :max="range.max" /></label>
+          <span class="eq" aria-hidden="true">⇄</span>
+          <label><span class="field-label">位次（全省第几名）</span><input class="input big num" type="number" inputmode="numeric" min="1" :value="place?.end" @change="onRank" /></label>
+        </div>
+        <div class="dist">
+          <svg v-if="curve" viewBox="0 0 100 60" preserveAspectRatio="none" aria-hidden="true"><path :d="curve.area" class="area" /><path :d="curve.line" class="line" /></svg>
+          <i v-if="curve" :style="{ left: `${curve.x}%` }" />
+          <input v-model.number="score" type="range" :min="range.min" :max="range.max" :aria-label="`分数 ${score}`" @input="play('tick')" />
+          <div class="ends num"><span>{{ range.min }}</span><span>每分人数分布</span><span>{{ range.max }}</span></div>
+        </div>
+        <p v-if="place" class="say">{{ base?.year }} 年{{ province }}{{ base?.track }} <b class="num">{{ score }}</b> 分，排在第 <b class="num">{{ fmt(place.start) }}<template v-if="place.start !== place.end"> – {{ fmt(place.end) }}</template></b> 名<template v-if="same">，同分 {{ fmt(same) }} 人</template>。</p>
+      </section>
+      <section class="card">
+        <h2>距各条控制线</h2>
+        <ul v-if="lines.length" class="cuts"><li v-for="c in lines" :key="c.label"><span>{{ c.label }}<small class="num">{{ c.score }} 分</small></span><b class="num" :class="c.gap >= 0 ? 'up' : 'down'">{{ c.gap >= 0 ? `超 ${c.gap}` : `差 ${-c.gap}` }}</b></li></ul>
+        <p v-else class="none">暂未收录 {{ base?.year }} 年控制线</p>
+      </section>
+      <section class="card">
+        <h2>换到其他年份</h2>
+        <ul class="cuts"><li v-for="e in equal" :key="e.year" :class="{ now: e.year === base?.year }"><span>{{ e.year }} 年<small>{{ e.track }}</small></span><b class="num">{{ e.score ?? '—' }}<small v-if="e.gap !== null">超特控线 {{ e.gap }}</small></b></li></ul>
+        <p class="none">按同一位次换算。目前收录 {{ years.length }} 年数据，年份越多参考价值越高。</p>
+      </section>
+      <p v-if="missing.length" class="lack">{{ missing.join('、') }}暂未收录官方一分一段表，补齐后会自动出现在这里。</p>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.layout { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+.card { padding: 22px; }
+.main { grid-row: span 2; display: grid; gap: 22px; }
+.picks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.pair { display: grid; grid-template-columns: 1fr auto 1fr; align-items: end; gap: 14px; }
+.big { min-height: 64px; font-size: 30px; font-weight: 700; letter-spacing: -.02em; }
+.eq { padding-bottom: 18px; font-size: 22px; color: var(--text-faint); }
+.dist { position: relative; }
+.dist svg { width: 100%; height: 120px; overflow: visible; }
+.area { fill: color-mix(in srgb, var(--hue-gaokao) 16%, transparent); }
+.line { fill: none; stroke: var(--hue-gaokao); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.dist > i { position: absolute; top: 0; width: 2px; height: 120px; border-radius: 2px; background: var(--text-h); }
+input[type='range'] { width: 100%; height: 34px; margin: 4px 0 0; accent-color: var(--hue-gaokao); touch-action: pan-y; }
+.ends { display: flex; justify-content: space-between; font-size: 12px; color: var(--text-faint); }
+.say { font-size: 17px; line-height: 1.6; }
+.say b { color: var(--text-h); font-size: 20px; }
+h2 { margin-bottom: 8px; font-size: 17px; }
+.cuts { margin: 0; padding: 0; list-style: none; }
+.cuts li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 11px 0; border-bottom: 1px solid var(--border); font-size: 15px; color: var(--text-h); }
+.cuts li:last-child { border: 0; }
+.cuts small { margin-left: 8px; font-size: 13px; font-weight: 400; color: var(--text); }
+.cuts b { font-size: 18px; }
+.up { color: var(--success); }
+.down { color: var(--danger); }
+.now span { font-weight: 650; }
+.none, .lack { font-size: 13px; }
+.lack { grid-column: 1 / -1; color: var(--text-faint); }
+@media (max-width: 860px) { .layout { grid-template-columns: minmax(0, 1fr); } .card { padding: 18px; } .big { font-size: 24px; min-height: 56px; } .pair { gap: 8px; } }
+</style>

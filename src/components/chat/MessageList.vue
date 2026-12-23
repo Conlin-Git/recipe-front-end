@@ -1,311 +1,130 @@
 <script setup lang="ts">
-/**
- * 消息滚动区：渲染消息列表，新消息自动滚动到底部。
- */
-import { computed, nextTick, ref, watch } from 'vue'
+/** 消息滚动区：智能滚底（上翻超过 80px 暂停跟随）、顶部加载更早历史、骨架屏。 */
+import { ArrowDown } from 'lucide-vue-next'
 import { storeToRefs } from 'pinia'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useChatStore } from '../../stores/chat'
-import { useAuthStore } from '../../stores/auth'
+import UiButton from '../ui/UiButton.vue'
 import MessageItem from './MessageItem.vue'
 
-const props = defineProps<{
-  avatarUrl?: string | null
-  /** 下拉加载更早历史（滚动到顶部触发），由父组件向服务端取数 */
-  loadMore?: () => Promise<void>
-}>()
+const props = defineProps<{ avatarUrl?: string | null; loadMore?: () => Promise<void> }>()
+const emit = defineEmits<{ resume: []; retry: [text: string] }>()
+const { messages, pending, streaming, detachedGenerating, loadingHistory, currentConversationId, hasMoreHistory } = storeToRefs(useChatStore())
 
-const emit = defineEmits<{
-  login: []
-  stop: []
-  resume: []
-  retry: [text: string]
-}>()
-
-const chatStore = useChatStore()
-const authStore = useAuthStore()
-const { messages, pending, streaming, detachedGenerating, generatingIds, currentConversationId, hasMoreHistory } =
-  storeToRefs(chatStore)
-
-// 点火请求尚未返回会话 ID 时也保持控制区，避免按钮随请求状态闪退。
-const generationActive = computed(() =>
-  pending.value || streaming.value || (
-    currentConversationId.value !== null && generatingIds.value.includes(currentConversationId.value)
-  ),
-)
-
-const listRef = ref<HTMLElement | null>(null)
-
-// 「回到底部」悬浮按钮：距底部超过阈值才显示
-const BOTTOM_THRESHOLD = 200
-const showBackToBottom = ref(false)
-
-// 下拉加载更早历史：滚动到顶部附近触发；加载期间冻结自动滚动
+const FOLLOW_THRESHOLD = 80
 const TOP_THRESHOLD = 60
+const list = ref<HTMLElement | null>(null)
+const following = ref(true)
 const loadingOlder = ref(false)
+const busy = computed(() => pending.value || streaming.value || detachedGenerating.value)
 
-async function handleLoadMore() {
-  const el = listRef.value
-  if (!el || !props.loadMore || loadingOlder.value || !hasMoreHistory.value) return
+let frame = 0
+let observer: ResizeObserver | null = null
+function toBottom(smooth = false) {
+  cancelAnimationFrame(frame)
+  frame = requestAnimationFrame(() => {
+    const el = list.value
+    if (el) el.scrollTo({ top: el.scrollHeight, behavior: smooth ? 'smooth' : 'auto' })
+  })
+}
+function resumeFollow() { following.value = true; toBottom(true) }
+
+let lastTop = 0
+function onScroll() {
+  const el = list.value
+  if (!el) return
+  const gap = el.scrollHeight - el.scrollTop - el.clientHeight
+  // 只有用户主动上翻才暂停跟随；内容变高造成的距离变化不算
+  if (el.scrollTop < lastTop - 2 && gap > FOLLOW_THRESHOLD) following.value = false
+  else if (gap < FOLLOW_THRESHOLD / 2) following.value = true
+  lastTop = el.scrollTop
+  if (el.scrollTop < TOP_THRESHOLD) void loadOlder()
+}
+async function loadOlder() {
+  const el = list.value
+  if (!el || !props.loadMore || loadingOlder.value || !hasMoreHistory.value || loadingHistory.value) return
   loadingOlder.value = true
-  // 记住加载前滚动高度，前插后补偿，让视口停在原来的消息上
-  const prevHeight = el.scrollHeight
-  const prevTop = el.scrollTop
+  const height = el.scrollHeight
+  const top = el.scrollTop
   try {
     await props.loadMore()
     await nextTick()
-    el.scrollTop = el.scrollHeight - prevHeight + prevTop
-  } finally {
+    // 前插后补偿高度，让视口停在原来的消息上
+    el.scrollTop = el.scrollHeight - height + top
+  } catch { /* 网络失败时停在原处，再次上滑会重试 */ } finally {
     loadingOlder.value = false
   }
 }
 
-function handleScroll() {
-  const el = listRef.value
-  if (!el) return
-  showBackToBottom.value =
-    el.scrollHeight - el.scrollTop - el.clientHeight > BOTTOM_THRESHOLD
-  if (el.scrollTop < TOP_THRESHOLD) handleLoadMore()
-}
+// 自己刚发出消息：无论停在哪里都回到底部
+watch(() => messages.value.at(-1)?.key, () => {
+  if (loadingOlder.value) return
+  if (messages.value.at(-1)?.role === 'assistant' && busy.value) following.value = true
+  if (following.value) toBottom()
+})
+watch(currentConversationId, () => { following.value = true; toBottom() })
+onMounted(() => {
+  const content = list.value?.firstElementChild
+  if (!content) return
+  // 图片加载、流式增高统一由内容尺寸变化驱动，不逐 token 监听
+  observer = new ResizeObserver(() => { if (following.value && !loadingOlder.value) toBottom() })
+  observer.observe(content)
+})
+onBeforeUnmount(() => { cancelAnimationFrame(frame); observer?.disconnect() })
 
-// rAF 节流：流式输出时每个 token 都触发 watch，
-// 合并到每帧最多滚动一次，避免频繁 layout
-let rafId = 0
-let pendingSmooth = false
-
-async function scrollToBottom(smooth = false) {
-  pendingSmooth = pendingSmooth || smooth
-  if (rafId) return
-  await nextTick()
-  rafId = requestAnimationFrame(() => {
-    rafId = 0
-    const el = listRef.value
-    if (el) {
-      el.scrollTo({
-        top: el.scrollHeight,
-        behavior: pendingSmooth ? 'smooth' : 'auto',
-      })
-    }
-    pendingSmooth = false
-  })
-}
-
-// 新消息来临（平滑滚动）或流式内容更新（即时滚动）时滚到底部；
-// 下拉加载前插历史时不要滚（视口位置由 handleLoadMore 补偿）
-watch(
-  () => messages.value.length,
-  () => {
-    if (!loadingOlder.value) scrollToBottom(true)
-  },
-)
-watch(
-  () => messages.value[messages.value.length - 1]?.content,
-  () => scrollToBottom(),
-)
-// 停止生成/继续生成按钮出现或消失时滚到底部，保证按钮可见
-watch([pending, streaming, detachedGenerating, generationActive], () => scrollToBottom())
-
-// 步骤图原图 404 时回退到 200_ 缩略图，缩略图也挂了就隐藏占位
-//（img 的 error 不冒泡，需在容器上捕获阶段监听）
-// 注意：永不重新赋值相同 URL——空 src（解析成页面 URL）或以 / 结尾的 src
-// 会让 replace 匹配不到、赋回原值，触发 error → 重赋值 → error 的死循环
-function handleImgError(e: Event) {
+/**
+ * 步骤图原图 404 时回退到 200_ 缩略图，缩略图也失败就隐藏占位。
+ * 永不重新赋值相同 URL，否则会触发 error → 赋值 → error 的死循环。
+ */
+function onImgError(e: Event) {
   const img = e.target
   if (!(img instanceof HTMLImageElement)) return
   const next = img.src.replace(/\/([^/]+)$/, '/200_$1')
-  if (img.src.includes('/200_') || next === img.src) {
-    img.style.visibility = 'hidden'
-  } else {
-    img.src = next
-  }
+  if (img.src.includes('/200_') || next === img.src) img.style.display = 'none'
+  else img.src = next
 }
-
-defineExpose({ scrollToBottom })
+defineExpose({ resumeFollow })
 </script>
 
 <template>
-  <div class="chat-messages-wrap">
-    <main
-      ref="listRef"
-      class="chat-messages"
-      @scroll.passive="handleScroll"
-      @error.capture="handleImgError"
-    >
-      <!-- 顶部：下拉加载状态（到顶自动加载更早历史） -->
-      <div v-if="loadingOlder" class="history-loading">加载更早的消息…</div>
-      <div
-        v-else-if="messages.length > 0 && !hasMoreHistory"
-        class="history-loading"
-      >
-        没有更早的消息了
+  <div class="wrap">
+    <div ref="list" class="scroll" @scroll.passive="onScroll" @error.capture="onImgError">
+      <div class="column">
+        <div v-if="loadingHistory" class="skeletons" aria-label="正在加载历史消息">
+          <div class="skeleton" style="width: 46%; margin-left: auto" /><div class="skeleton tall" /><div class="skeleton" style="width: 34%; margin-left: auto" /><div class="skeleton tall" style="width: 78%" />
+        </div>
+        <template v-else>
+          <p v-if="loadingOlder" class="note">加载更早的消息…</p>
+          <slot v-if="!messages.length" name="empty" />
+          <MessageItem
+            v-for="(msg, index) in messages" :key="msg.key" :message="msg" :avatar-url="avatarUrl"
+            :streaming="streaming && index === messages.length - 1 && msg.role === 'assistant'"
+            :can-retry="!busy && index === messages.length - 1 && msg.role === 'assistant'"
+            @retry="index > 0 && emit('retry', messages[index - 1]?.content ?? '')"
+          />
+          <div v-if="detachedGenerating" class="resume"><span>连接中断，回答仍在后台生成</span><UiButton size="sm" @click="emit('resume')">继续查看</UiButton></div>
+        </template>
       </div>
-
-      <div v-if="messages.length === 0" class="chat-empty">
-        <span class="welcome-mark" aria-hidden="true">“</span>
-        <h2>你好，我是阿福</h2>
-        <p>可以问我菜谱、编程，或聊聊日常问题。</p>
-        <button v-if="!authStore.isLoggedIn" class="welcome-login-btn" @click="emit('login')">
-          登录 / 注册
-        </button>
-      </div>
-
-      <MessageItem
-        v-for="(msg, index) in messages"
-        :key="index"
-        :message="msg"
-        :avatar-url="avatarUrl"
-        :streaming="streaming && index === messages.length - 1 && msg.role === 'assistant'"
-        :can-retry="!pending && !streaming && !detachedGenerating && msg.role === 'assistant'"
-        @retry="index > 0 && emit('retry', messages[index - 1]?.content ?? '')"
-      />
-
-      <!-- 生成控制：流式渲染中显示「停止生成」，停止后（后端仍在生成）显示「继续生成」 -->
-      <div v-if="generationActive || detachedGenerating" class="gen-control">
-        <button v-if="pending || streaming" class="gen-btn gen-stop-btn" @click="emit('stop')">
-          停止生成
-        </button>
-        <button v-else class="gen-btn" @click="emit('resume')">继续生成</button>
-      </div>
-    </main>
-
-    <Transition name="fade">
-      <button
-        v-show="showBackToBottom"
-        class="back-to-bottom"
-        title="回到底部"
-        @click="scrollToBottom(true)"
-      >
-        <AppIcon name="bottom" />
-      </button>
+    </div>
+    <Transition name="rise">
+      <button v-if="!following && messages.length" class="to-bottom" type="button" @click="resumeFollow"><ArrowDown :size="16" />回到底部</button>
     </Transition>
   </div>
 </template>
 
 <style scoped>
-/* 包裹层提供定位上下文，让悬浮按钮相对滚动区定位（不随内容滚动） */
-.chat-messages-wrap {
-  flex: 1;
-  min-height: 0;
-  position: relative;
-  display: flex;
-  flex-direction: column;
-}
-
-.chat-messages {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  overflow-x: hidden;
-  padding: 1.25rem;
-  display: flex;
-  flex-direction: column;
-  gap: 1.5rem;
-}
-
-/* 停止/继续生成按钮：跟在流式消息下面，居中展示 */
-.gen-control {
-  display: flex;
-  justify-content: center;
-}
-
-.gen-btn {
-  padding: 0.375rem 1.25rem;
-  border: 1px solid var(--border, #e5e4e7);
-  border-radius: 1rem;
-  font-size: 0.8125rem;
-  font-family: inherit;
-  color: var(--text, #6b6375);
-  background: var(--bg, #fff);
-  cursor: pointer;
-  transition: transform 180ms var(--ease-spring), opacity 180ms ease;
-}
-
-.gen-btn:hover {
-  color: var(--accent, #aa3bff);
-  border-color: var(--accent, #aa3bff);
-}
-
-/* 停止生成：红色描边，与继续生成的主操作样式区分 */
-.gen-stop-btn {
-  color: #e5484d;
-  border-color: #e5484d;
-}
-
-.gen-stop-btn:hover {
-  color: #e5484d;
-  border-color: #e5484d;
-  background: #fdf0f0;
-}
-
-.back-to-bottom {
-  position: absolute;
-  right: 1.5rem;
-  bottom: 1.5rem;
-  width: 2.25rem;
-  height: 2.25rem;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border: 1px solid var(--border, #e5e4e7);
-  border-radius: 50%;
-  color: var(--text, #6b6375);
-  background: var(--bg, #fff);
-  box-shadow: 0 2px 8px rgb(0 0 0 / 12%);
-  cursor: pointer;
-  transition: transform 180ms var(--ease-spring), opacity 180ms ease;
-}
-
-.back-to-bottom:hover {
-  color: var(--accent, #aa3bff);
-  border-color: var(--accent, #aa3bff);
-}
-
-.fade-enter-active,
-.fade-leave-active {
-  transition: opacity 0.2s, transform 0.2s;
-}
-
-.fade-enter-from,
-.fade-leave-to {
-  opacity: 0;
-  transform: translate3d(0, 6px, 0);
-}
-
-.chat-empty {
-  margin: auto;
-  width: min(100%, 38rem); box-sizing: border-box; text-align: left;
-  color: var(--text);
-  padding: clamp(22px, 5vw, 48px); border-block: 1px solid var(--border);
-  line-height: 1.7;
-}
-
-.welcome-mark { display: block; height: .65em; font: 80px/1 var(--serif); color: var(--accent); }
-.chat-empty h2 { margin: 10px 0 12px; color: var(--text-h); font: 650 clamp(30px, 4vw, 46px)/1.3 var(--serif); }
-.chat-empty p { margin: 0; font-size: .875rem; }
-
-/* 顶部下拉加载提示：小字弱化，不抢视觉 */
-.history-loading {
-  text-align: center;
-  font-size: 0.75rem;
-  color: var(--text, #6b6375);
-  opacity: 0.5;
-  padding-bottom: 0.25rem;
-}
-
-.welcome-login-btn {
-  margin-top: 0.75rem;
-  padding: 0.5rem 2rem;
-  border: none;
-  border-radius: 0.5rem;
-  font-size: 0.9375rem;
-  font-family: inherit;
-  font-weight: 500;
-  color: #fff;
-  background: var(--accent, #aa3bff);
-  cursor: pointer;
-  transition: opacity 0.2s;
-}
-
-.welcome-login-btn:hover {
-  opacity: 0.85;
-}
+.wrap { position: relative; flex: 1; min-height: 0; display: flex; }
+.scroll { flex: 1; min-width: 0; overflow: hidden auto; overscroll-behavior: contain; overflow-anchor: none; }
+.column { display: flex; flex-direction: column; gap: 22px; width: 100%; max-width: 800px; min-height: 100%; margin: 0 auto; padding: 24px 20px 32px; }
+.note { text-align: center; font-size: 13px; color: var(--text-faint); }
+.skeletons { display: grid; gap: 22px; }
+.skeletons .skeleton { height: 44px; border-radius: 16px; }
+.skeletons .tall { height: 132px; }
+.resume { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px; font-size: 14px; }
+.to-bottom { position: absolute; left: 50%; bottom: 14px; display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 14px; border: 1px solid var(--border); border-radius: 99px; background: var(--surface); color: var(--text-h); font-size: 13px; box-shadow: var(--shadow-2); transform: translateX(-50%); }
+.rise-enter-active { transition: opacity .15s, transform .45s var(--ease-spring); }
+.rise-leave-active { transition: opacity .12s; }
+.rise-enter-from { opacity: 0; transform: translate(-50%, 14px); }
+.rise-leave-to { opacity: 0; }
+@media (max-width: 767px) { .column { padding: 16px 14px 24px; gap: 18px; } }
 </style>

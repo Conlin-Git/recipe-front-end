@@ -66,6 +66,9 @@ function entityRanges(text: string) {
   })
 }
 
+// 构造开销在毫秒级，流式渲染每帧都会用到，全模块共用一个实例
+const segmenter = new Intl.Segmenter('zh-CN', { granularity: 'grapheme' })
+
 /** Decorate only the existing DOM. At most 64 newly received characters animate at once.
  * Birth times survive full HTML snapshots: old letters never restart their animation.
  * No timers, layout reads, per-character reactive state or streaming/network changes.
@@ -93,7 +96,6 @@ export function presentAnswer(root: HTMLElement, streaming: boolean, state: Answ
     for (let i = start; i < text.length; i++) state.births.set(i, now + Math.min((i - start) * 7, 70))
   }
   state.text = text
-  const segmenter = new Intl.Segmenter('zh-CN', { granularity: 'grapheme' })
   let offset = 0
   for (const node of nodes) {
     const value = node.data

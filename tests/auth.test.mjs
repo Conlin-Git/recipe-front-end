@@ -100,8 +100,8 @@ function form(mode = 'login', done = () => {}) {
   const state = useAuthForm(done)
   state.mode.value = mode
   state.username.value = 'fixture'
-  state.password.value = 'fixture-password'
-  state.confirmPassword.value = 'fixture-password'
+  state.password.value = 'fixture-password1'
+  state.confirmPassword.value = 'fixture-password1'
   return state
 }
 
