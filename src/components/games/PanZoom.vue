@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * 大棋盘画布：手机上双指缩放、单指平移，双击复位；桌面 Ctrl + 滚轮缩放。
+ * 大棋盘画布：手机上双指缩放、单指平移，双击空白处复位；桌面 Ctrl + 滚轮缩放。
  * 内容按 width × height 的设计尺寸绘制，默认缩放到完整可见。
  */
 import { Maximize } from 'lucide-vue-next'
@@ -32,7 +32,14 @@ function zoomAt(px: number, py: number, factor: number) {
   view.value = { k, x: view.value.x + cx * (1 - real), y: view.value.y + cy * (1 - real) }
   clamp()
 }
-function reset() { view.value = { x: 0, y: 0, k: 1 } }
+const easing = ref(false)
+let easeTimer: ReturnType<typeof setTimeout> | undefined
+function reset() {
+  easing.value = true
+  clearTimeout(easeTimer)
+  easeTimer = setTimeout(() => { easing.value = false }, 320)
+  view.value = { x: 0, y: 0, k: 1 }
+}
 
 const pointers = new Map<number, { x: number; y: number }>()
 let moved = false
@@ -40,6 +47,7 @@ let start = { x: 0, y: 0 }
 function local(e: PointerEvent | WheelEvent) { const r = box.value!.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top } }
 function onDown(e: PointerEvent) {
   if (e.button > 0) return
+  easing.value = false
   pointers.set(e.pointerId, local(e))
   if (pointers.size === 1) { moved = false; start = local(e) }
 }
@@ -66,8 +74,19 @@ function onMove(e: PointerEvent) {
   pointers.set(e.pointerId, now)
 }
 function onUp(e: PointerEvent) { pointers.delete(e.pointerId) }
-/** 拖动或缩放结束时浏览器仍会派发 click，拦掉以免误触棋盘。 */
-function onClick(e: MouseEvent) { if (moved && view.value.k > 1.01) { e.stopPropagation(); e.preventDefault() } moved = false }
+/** 可点的格子不参与双击复位：连点两下是在确认落子，视野不能突然跳走 */
+const TAPPABLE = 'button, a, input, [role="button"], [data-tap]'
+let last = { time: 0, x: 0, y: 0, blank: false }
+function onClick(e: MouseEvent) {
+  // 拖动或缩放结束时浏览器仍会派发 click，拦掉以免误触棋盘
+  if (moved && view.value.k > 1.01) { moved = false; last.time = 0; e.stopPropagation(); e.preventDefault(); return }
+  moved = false
+  // 触屏浏览器不一定派发 dblclick，按两次点击的间隔和距离自己判断
+  const twice = e.timeStamp - last.time < 320 && Math.hypot(e.clientX - last.x, e.clientY - last.y) < 24
+  const blank = !(e.target as Element).closest(TAPPABLE)
+  if (twice && blank && last.blank && zoomed.value) reset()
+  last = { time: twice ? 0 : e.timeStamp, x: e.clientX, y: e.clientY, blank }
+}
 function onWheel(e: WheelEvent) {
   if (!e.ctrlKey && !e.metaKey) return
   e.preventDefault()
@@ -80,13 +99,13 @@ onMounted(() => {
   observer.observe(box.value!)
   box.value!.addEventListener('wheel', onWheel, { passive: false })
 })
-onBeforeUnmount(() => observer?.disconnect())
+onBeforeUnmount(() => { observer?.disconnect(); clearTimeout(easeTimer) })
 defineExpose({ reset, zoomAt })
 </script>
 
 <template>
   <div ref="box" class="pz" @pointerdown="onDown" @pointermove="onMove" @pointerup="onUp" @pointercancel="onUp" @pointerleave="onUp" @click.capture="onClick">
-    <div class="stage" :style="style"><slot :scale="scale" /></div>
+    <div class="stage" :class="{ easing }" :style="style"><slot :scale="scale" /></div>
     <button v-if="zoomed" class="reset press" type="button" aria-label="复位缩放" @click="reset"><Maximize :size="17" /></button>
   </div>
 </template>
@@ -94,5 +113,6 @@ defineExpose({ reset, zoomAt })
 <style scoped>
 .pz { position: relative; width: 100%; height: 100%; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
 .stage { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.easing { transition: transform .3s var(--ease-out); }
 .reset { position: absolute; right: 10px; bottom: 10px; display: grid; place-items: center; width: 42px; height: 42px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); color: var(--text-h); box-shadow: var(--shadow-2); }
 </style>

@@ -17,6 +17,7 @@ import { useFeatureResults } from '../../stores/featureResults'
 import { useUiStore } from '../../stores/ui'
 import { useVolunteerStore } from '../../stores/volunteer'
 import { fmt, tagsOf, tierRange, toVolunteer } from '../../utils/gaokao'
+import { safeUrl } from '../../utils/sanitize'
 
 const PAGE = 20
 const router = useRouter()
@@ -125,7 +126,7 @@ function askSchool(s: SchoolRow) {
                 </button>
                 <button type="button" class="join" :class="{ on: has(s) }" :aria-label="has(s) ? `从志愿表移除 ${s.university_name}` : `把 ${s.university_name} 加入志愿表`" @click="add(s)"><Check v-if="has(s)" :size="15" /><Plus v-else :size="15" /><span>{{ has(s) ? '已加入' : '加入志愿表' }}</span></button>
               </div>
-              <div class="stats num"><span v-if="s.match_group?.min_score">最低分 <b>{{ s.match_group.min_score }}</b></span><span>最低位次 <b>{{ fmt(s.comparison_rank) }}</b></span><em>{{ s.match_group?.open_ended ? '580 分及以上' : gapText(s.rank_gap) }}</em><i class="meter" role="img" :aria-label="`门槛高低 ${height(s)}%`" title="门槛在你可报范围里的高低，越满越难考"><u :style="{ transform: `scaleX(${height(s) / 100})` }" /></i></div>
+              <div class="stats num"><span v-if="s.match_group?.min_score">最低分 <b>{{ s.match_group.min_score }}</b></span><span>最低位次 <b>{{ fmt(s.comparison_rank) }}</b></span><em>{{ s.match_group?.open_ended && s.match_group.min_score ? `${s.match_group.min_score} 分及以上` : gapText(s.rank_gap) }}</em><i class="meter" role="img" :aria-label="`门槛高低 ${height(s)}%`" title="门槛在你可报范围里的高低，越满越难考"><u :style="{ transform: `scaleX(${height(s) / 100})` }" /></i></div>
               <div v-if="opened.has(key(s))" class="detail">
                 <div v-for="(g, i) in s.majors" :key="i" class="group" :class="`tier-${g.tier}`">
                   <em>{{ g.tier }}</em>
@@ -150,7 +151,7 @@ function askSchool(s: SchoolRow) {
           <p v-if="result.profile.tolerance">你的位次适用：冲不超过 {{ Math.round(result.profile.tolerance.rush * 100) }}%，稳在 {{ Math.round(result.profile.tolerance.steady * 100) }}% 以内，保不超过 {{ Math.round(result.profile.tolerance.safe * 100) }}%。另有 {{ counts?.['不可达'] ?? 0 }} 所明显够不着、{{ counts?.['偏低'] ?? 0 }} 所会浪费分数，未列出。</p>
           <p>学校档位取自最贴近你位次的专业组，展开可以看到各专业组各自的档位。</p>
           <p>{{ result.disclaimer }}</p>
-          <p v-if="result.sources.length">数据来源：<template v-for="(src, i) in result.sources" :key="src.id"><a v-if="src.url" :href="src.url" target="_blank" rel="noopener noreferrer">{{ src.publisher }}（{{ src.year }}）</a><template v-if="i < result.sources.length - 1">、</template></template></p>
+          <p v-if="result.sources.length">数据来源：<template v-for="(src, i) in result.sources" :key="src.id"><a v-if="safeUrl(src.url)" :href="safeUrl(src.url)" target="_blank" rel="noopener noreferrer">{{ src.publisher }}（{{ src.year }}）</a><span v-else>{{ src.publisher }}（{{ src.year }}）</span><template v-if="i < result.sources.length - 1">、</template></template></p>
         </details>
       </section>
 

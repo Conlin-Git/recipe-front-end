@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Gamepad2, GraduationCap, House, MessageCircle, Moon, Search, Sprout, Sun, Volume2, VolumeX } from 'lucide-vue-next'
+import { Gamepad2, GraduationCap, House, MessageCircle, Moon, Search, Settings, Sprout, Sun, Volume2, VolumeX } from 'lucide-vue-next'
 import { motion } from 'motion-v'
 import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, watch } from 'vue'
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
@@ -99,6 +99,7 @@ onBeforeUnmount(() => { removeEventListener('keydown', onKeydown); removeEventLi
         <button class="square" type="button" data-silent :aria-label="theme === 'dark' ? '切换到浅色' : '切换到深色'" @click="flipTheme">
           <Transition name="spin-swap" mode="out-in"><Sun v-if="theme === 'dark'" :size="16" /><Moon v-else :size="16" /></Transition>
         </button>
+        <button class="square settings" type="button" aria-label="设置与关于" @click="ui.settingsOpen = true"><Settings :size="16" /></button>
         <RouterLink v-if="auth.isLoggedIn" to="/me" class="me press" aria-label="个人中心">
           <UserAvatar role="user" :avatar-url="auth.user?.avatar_url" :size="32" />
         </RouterLink>
@@ -145,7 +146,7 @@ onBeforeUnmount(() => { removeEventListener('keydown', onKeydown); removeEventLi
 .command { display: inline-flex; align-items: center; gap: 10px; height: 34px; padding: 0 7px 0 13px; font-size: 13px; white-space: nowrap; }
 kbd { padding: 3px 7px; border-radius: 5px; background: var(--surface-2); color: var(--text-h); font: 500 11px/1.5 var(--mono); }
 .square { flex: none; display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border-radius: 10px; }
-.search { display: none; }
+.search, .settings { display: none; }
 @media (hover: hover) { .command:hover, .square:hover { border-color: var(--border-strong); color: var(--text-h); transform: translateY(-1px); } }
 .command:active, .square:active { transform: scale(.955); }
 .me { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; }
@@ -161,7 +162,7 @@ kbd { padding: 3px 7px; border-radius: 5px; background: var(--surface-2); color:
 @media (max-width: 960px) { .command { display: none; } .search { display: grid; } .tabs a { padding: 0 14px; } }
 @media (max-width: 767px) {
   .topbar { --gutter: 12px; grid-template-columns: 1fr auto; }
-  .tabs, .search { display: none; } .tools { gap: 10px; } .brand { gap: 10px; }
+  .tabs, .search { display: none; } .settings { display: grid; } .tools { gap: 10px; } .brand { gap: 10px; }
   /* 图标看起来仍是 32px，触控范围扩到 44px */
   .square { position: relative; } .square::after { content: ''; position: absolute; inset: -6px -4px; }
   .tabbar { position: fixed; z-index: 40; inset: auto 0 0; isolation: isolate; display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; height: calc(var(--tabbar-h) + var(--safe-b)); padding: 5px max(8px, env(safe-area-inset-right)) calc(5px + var(--safe-b)) max(8px, env(safe-area-inset-left)); background: var(--glass); backdrop-filter: saturate(1.6) blur(20px); border-top: 1px solid var(--border); view-transition-name: tabbar; }

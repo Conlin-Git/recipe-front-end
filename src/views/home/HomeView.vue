@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /** 首页 Bento 门户：卡片内嵌真实数据的微缩预览；取不到数据时退回说明文案，不展示编造的数字。 */
 import { ChefHat, ChevronRight, Dices, MessageCircle, Play, Send, StickyNote, ToyBrick } from 'lucide-vue-next'
-import { computed, defineAsyncComponent, onMounted, ref } from 'vue'
+import { computed, defineAsyncComponent, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { listConversations } from '../../api/chat'
 import { getToday, type TodayInfo } from '../../api/life'
@@ -58,13 +58,17 @@ function ask(question: string) { ui.draft = question; submit() }
 
 const terminal = ref(false)
 useKonami(() => { terminal.value = true; play('win'); void celebrate('rain'); void earn('konami') })
-onMounted(() => {
-  if (!auth.isLoggedIn) return
+// 留在首页登录、换账号或退出时都要跟着更新；迟到的旧账号响应直接丢弃
+watch(() => auth.token, (token) => {
+  today.value = null
+  recent.value = null
+  if (!token) return
+  const fresh = () => auth.token === token
   // 三块摘要互不依赖，任何一块失败都只影响自己
-  getToday().then((v) => { today.value = v }, () => {})
-  listConversations().then((v) => { recent.value = v.slice(0, 3) }, () => { recent.value = [] })
+  getToday().then((v) => { if (fresh()) today.value = v }, () => {})
+  listConversations().then((v) => { if (fresh()) recent.value = v.slice(0, 3) }, () => { if (fresh()) recent.value = [] })
   volunteer.load().catch(() => {})
-})
+}, { immediate: true })
 </script>
 
 <template>

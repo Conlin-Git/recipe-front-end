@@ -32,7 +32,7 @@ const equal = computed(() => years.value.map((y) => {
 /** 分布曲线：每分人数，标出当前分数的位置。 */
 const curve = computed(() => {
   const bands = base.value?.bands
-  if (!bands?.length) return null
+  if (!bands || bands.length < 2) return null // 只有一档时画不出曲线
   const body = bands.slice(1), { max, min } = range.value
   const peak = Math.max(...body.map((b) => b[1]), 1)
   const x = (s: number) => ((s - min) / (max - min || 1)) * 100
@@ -40,15 +40,19 @@ const curve = computed(() => {
   return { line: `M${pts.join('L')}`, area: `M${x(body.at(-1)![0])},60L${pts.join('L')}L${x(body[0]![0])},60Z`, x: x(Math.min(max, Math.max(min, score.value))) }
 })
 
+/** 快速切换省份、科类时只认最后一次请求 */
+let request = 0
 async function load() {
+  const own = ++request
   error.value = ''
   try {
     const next = await getBands(province.value, track.value)
+    if (own !== request) return
     table.value = next
     year.value = years.value[0]?.year ?? 0
     const special = base.value?.cutoffs.find((c) => c.type === 'special')?.score
     score.value = Math.min(range.value.max, Math.max(range.value.min, special ? special + 40 : score.value))
-  } catch (e) { error.value = e instanceof Error ? e.message : '换算表加载失败' }
+  } catch (e) { if (own === request) error.value = e instanceof Error ? e.message : '换算表加载失败' }
 }
 async function init() {
   error.value = ''
@@ -101,7 +105,7 @@ function onRank(event: Event) {
       </section>
       <section class="card">
         <h2>换到其他年份</h2>
-        <ul class="cuts"><li v-for="e in equal" :key="e.year" :class="{ now: e.year === base?.year }"><span>{{ e.year }} 年<small>{{ e.track }}</small></span><b class="num">{{ e.score ?? '—' }}<small v-if="e.gap !== null">超特控线 {{ e.gap }}</small></b></li></ul>
+        <ul class="cuts"><li v-for="e in equal" :key="e.year" :class="{ now: e.year === base?.year }"><span>{{ e.year }} 年<small>{{ e.track }}</small></span><b class="num">{{ e.score ?? '—' }}<small v-if="e.gap !== null">{{ e.gap >= 0 ? `超特控线 +${e.gap}` : `差特控线 ${-e.gap}` }}</small></b></li></ul>
         <p class="none">按同一位次换算。目前收录 {{ years.length }} 年数据，年份越多参考价值越高。</p>
       </section>
       <p v-if="missing.length" class="lack">{{ missing.join('、') }}暂未收录官方一分一段表，补齐后会自动出现在这里。</p>
