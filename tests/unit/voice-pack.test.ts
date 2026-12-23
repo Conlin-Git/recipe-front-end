@@ -130,6 +130,14 @@ describe('收听方式', () => {
 })
 
 describe('出问题时', () => {
+  it('停止时浏览器报错，音效的音量也会恢复', async () => {
+    const { playPhrase, stopPhrases } = await setup()
+    await playPhrase(say('hurry'))
+    sources[0]!.stop.mockImplementation(() => { throw new DOMException('not started', 'InvalidStateError') })
+    expect(() => stopPhrases()).not.toThrow()
+    expect(ducks).toEqual([true, false])
+  })
+
   it('解不了 webm 就改用 mp3，之后的方言直接下 mp3', async () => {
     badWebm = true
     const { playPhrase, preloadPack } = await setup()
@@ -137,6 +145,36 @@ describe('出问题时', () => {
     expect(sources[0]!.buffer).toEqual({ url: packs.sichuan.mp3 })
     await expect(preloadPack('english')).resolves.toBe(true)
     expect(fetched).toEqual([packs.sichuan.webm, packs.sichuan.mp3, packs.english.mp3])
+  })
+
+  it('解码后的音频最多留三套，最久没用的先丢；离开房间只留自己的方言', async () => {
+    const { preloadPack, releasePacks, voicePref } = await setup()
+    const load = async (...list: PackId[]) => { fetched = []; for (const p of list) await preloadPack(p); return fetched }
+    voicePref.pack = 'sichuan'
+    expect(await load('sichuan', 'english', 'dongbei')).toHaveLength(3)
+    expect(await load('sichuan', 'cantonese')).toEqual([packs.cantonese.webm]) // 四川话刚用过，被挤掉的是英语
+    expect(await load('sichuan', 'dongbei', 'cantonese')).toEqual([])
+    expect(await load('english')).toEqual([packs.english.webm])
+    releasePacks()
+    expect(await load('sichuan')).toEqual([packs.sichuan.webm]) // 上一步已被英语挤掉
+    releasePacks()
+    expect(await load('sichuan')).toEqual([])
+    expect(await load('english')).toEqual([packs.english.webm])
+  })
+  it('下载途中被挤掉又重新下载：旧的那次失败不会删掉新的', async () => {
+    const { preloadPack, releasePacks, voicePref } = await setup()
+    voicePref.pack = 'mandarin'
+    const real = fetch
+    let first = true
+    // 第一次下载全部失败，第二次的 webm 正常
+    vi.stubGlobal('fetch', async (url: string) => { if (first || url.endsWith('.mp3')) { first = false; throw new TypeError('offline') } return real(url) })
+    const old = preloadPack('sichuan')
+    releasePacks()
+    const fresh = preloadPack('sichuan')
+    await expect(Promise.all([old, fresh])).resolves.toEqual([false, true])
+    fetched = []
+    await preloadPack('sichuan')
+    expect(fetched).toEqual([])
   })
 
   it('下载失败返回 false 不抛错，不占用冷却，网络恢复后能再试', async () => {

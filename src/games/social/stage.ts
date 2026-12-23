@@ -23,11 +23,29 @@ export class Stage {
   private actors: Actor[] = []
   private frame = 0
   private last = 0
-  constructor(canvas: HTMLCanvasElement) { this.canvas = canvas; this.c = canvas.getContext('2d') }
+  private width = 0
+  private height = 0
+  /** 窗口变过，或有动效中途出错：下一帧重设画布 */
+  private stale = true
+  /** 滚动或窗口变化的次数：飞行中的道具据此重新量落点，不用每帧都量 */
+  private moves = 0
+  constructor(canvas: HTMLCanvasElement) {
+    this.canvas = canvas
+    this.c = canvas.getContext('2d')
+    window.addEventListener('resize', this.onResize)
+    // 滚动事件不冒泡，用捕获才收得到内部滚动容器的
+    window.addEventListener('scroll', this.onScroll, { capture: true, passive: true })
+  }
+  private readonly onResize = () => { this.stale = true; this.moves++ }
+  private readonly onScroll = () => { this.moves++ }
 
   private resize() {
-    const k = Math.min(2, devicePixelRatio || 1), w = Math.round(innerWidth * k), h = Math.round(innerHeight * k)
-    if (this.canvas.width !== w || this.canvas.height !== h) { this.canvas.width = w; this.canvas.height = h }
+    if (!this.stale) return
+    this.stale = false
+    this.width = innerWidth; this.height = innerHeight
+    const k = Math.min(2, devicePixelRatio || 1)
+    // 尺寸没变也重新赋值：画布会恢复初始状态，出错的动效漏还的 save 一并清掉
+    this.canvas.width = Math.round(this.width * k); this.canvas.height = Math.round(this.height * k)
     this.c!.setTransform(k, 0, 0, k, 0, 0)
   }
   private add(...actors: Actor[]) {
@@ -39,19 +57,28 @@ export class Stage {
     const c = this.c!, dt = Math.min(0.05, Math.max(0, (now - this.last) / 1000))
     this.last = now
     this.resize()
-    c.clearRect(0, 0, innerWidth, innerHeight)
+    c.clearRect(0, 0, this.width, this.height)
     // 道具落地会当场加入汁液、粒子：先腾空再合并，免得新加的被这一帧的结果覆盖
     const acting = this.actors
     this.actors = []
-    const alive = acting.filter((actor) => { c.save(); const on = actor(c, now, dt); c.restore(); return on })
+    const alive = acting.filter((actor) => {
+      c.save()
+      // 一个画坏了只丢掉它自己，不能连累整块画布停住
+      try { return actor(c, now, dt) } catch (error) {
+        console.warn('[stage] 有一个动效画不出来，已跳过', error)
+        this.stale = true
+        return false
+      } finally { c.restore() }
+    })
     this.actors = [...alive, ...this.actors]
     if (this.actors.length) this.frame = requestAnimationFrame(this.tick)
-    else { this.frame = 0; c.clearRect(0, 0, innerWidth, innerHeight) }
+    else { this.frame = 0; c.clearRect(0, 0, this.width, this.height) }
   }
 
-  /** 蓄力 → 抛物线飞行；落点每帧重新取，头像滚动或窗口变化也追得上。落地时调用 onHit */
+  /** 蓄力 → 抛物线飞行；落点在起飞、滚动、窗口变化和落地时各量一次，头像挪了位置也追得上。落地时调用 onHit */
   fly(def: PropDef, image: HTMLImageElement, from: Point, to: () => Point, size: number, onHit: (at: Point) => void) {
-    const born = performance.now(), span = flightTime(from, to()), turn = def.spin * Math.PI * 2 * (to().x < from.x ? -1 : 1)
+    let target = to(), seen = this.moves
+    const born = performance.now(), span = flightTime(from, target), turn = def.spin * Math.PI * 2 * (target.x < from.x ? -1 : 1)
     this.add((c, now) => {
       const age = now - born
       if (age < WINDUP) {
@@ -60,8 +87,9 @@ export class Stage {
         c.drawImage(image, -size / 2, -size / 2, size, size)
         return true
       }
-      const target = to(), t = (age - WINDUP) / span
-      if (t >= 1) { onHit(target); return false }
+      const t = (age - WINDUP) / span
+      if (t >= 1) { onHit(to()); return false }
+      if (seen !== this.moves) { seen = this.moves; target = to() }
       const draw = (k: number, alpha: number) => {
         const p = arcPoint(from, target, k), next = arcPoint(from, target, Math.min(1, k + 0.02))
         c.save(); c.globalAlpha = alpha; c.translate(p.x, p.y)
@@ -103,24 +131,32 @@ export class Stage {
     const born = performance.now(), R = size * 0.62, count = 13
     const edge = Array.from({ length: count }, (_, i) => ({ a: (i / count) * Math.PI * 2, r: R * (i % 2 ? rand(0.95, 1.35) : rand(0.55, 0.75)) }))
     const drips = Array.from({ length: 4 }, () => ({ x: rand(-0.6, 0.6) * R, w: rand(0.07, 0.14) * size, len: rand(0.5, 1.1) * size, late: rand(0, 0.35) }))
+    /** 汁液和淌下来的几道画成一条路径，半透明时不会叠出暗块；都按顺时针画，重叠处才不会镂空 */
+    const trace = (c: CanvasRenderingContext2D, t: number, dy: number) => {
+      c.beginPath()
+      for (let i = 0; i <= count; i++) {
+        const p = edge[i % count]!, q = edge[(i + 1) % count]!, x = Math.cos(p.a) * p.r, y = Math.sin(p.a) * p.r + dy, x2 = Math.cos(q.a) * q.r, y2 = Math.sin(q.a) * q.r + dy
+        if (!i) c.moveTo((x + x2) / 2, (y + y2) / 2); else c.quadraticCurveTo(x, y, (x + x2) / 2, (y + y2) / 2)
+      }
+      for (const d of drips) {
+        // 两头都是圆的；不用 roundRect，旧版 iPhone 没有
+        const r = d.w / 2, end = R * 0.6 + d.len * Math.min(1, Math.max(0, (t - 0.2 - d.late) / 1.1)) - r + dy
+        c.moveTo(d.x - r, dy + r); c.arc(d.x, dy + r, r, Math.PI, 0); c.lineTo(d.x + r, end); c.arc(d.x, end, r, 0, Math.PI); c.closePath()
+      }
+    }
+    let shade: CanvasGradient | null = null
     this.add((c, now) => {
       const t = (now - born) / 1000
       if (t > 1.9) return false
       const grow = 1 - (1 - Math.min(1, t / 0.13)) ** 3
       c.globalAlpha = 0.9 * Math.min(1, (1.9 - t) / 0.7); c.translate(at.x, at.y + Math.max(0, t - 0.5) * size * 0.16); c.scale(grow, grow)
-      const shade = c.createRadialGradient(-R * 0.3, -R * 0.35, R * 0.1, 0, 0, R * 1.5)
-      shade.addColorStop(0, colors[2]!); shade.addColorStop(0.45, colors[0]!); shade.addColorStop(1, colors[0]!)
-      c.fillStyle = shade; c.shadowColor = '#3a120640'; c.shadowBlur = 8; c.shadowOffsetY = 3
-      // 汁液和淌下来的几道画成一条路径，半透明时不会叠出暗块
-      c.beginPath()
-      edge.forEach((p, i) => {
-        const q = edge[(i + 1) % count]!, x = Math.cos(p.a) * p.r, y = Math.sin(p.a) * p.r, x2 = Math.cos(q.a) * q.r, y2 = Math.sin(q.a) * q.r
-        if (!i) c.moveTo((x + x2) / 2, (y + y2) / 2); else c.quadraticCurveTo(x, y, (x + x2) / 2, (y + y2) / 2)
-      })
-      const p = edge[0]!, q = edge[1]!
-      c.quadraticCurveTo(Math.cos(p.a) * p.r, Math.sin(p.a) * p.r, (Math.cos(p.a) * p.r + Math.cos(q.a) * q.r) / 2, (Math.sin(p.a) * p.r + Math.sin(q.a) * q.r) / 2)
-      for (const d of drips) { const k = Math.min(1, Math.max(0, (t - 0.2 - d.late) / 1.1)); c.roundRect(d.x - d.w / 2, 0, d.w, R * 0.6 + d.len * k, d.w / 2) }
-      c.fill(); c.shadowColor = 'transparent'
+      if (!shade) {
+        shade = c.createRadialGradient(-R * 0.3, -R * 0.35, R * 0.1, 0, 0, R * 1.5)
+        shade.addColorStop(0, colors[2]!); shade.addColorStop(0.45, colors[0]!); shade.addColorStop(1, colors[0]!)
+      }
+      // 厚度用往下错开的一层深色表现：模糊阴影每帧都要重算，手机上连击时会掉帧
+      c.fillStyle = '#3a120626'; trace(c, t, 2); c.fill()
+      c.fillStyle = shade; trace(c, t, 0); c.fill()
       c.fillStyle = colors[1]!; c.beginPath(); c.ellipse(-R * 0.08, R * 0.05, R * 0.4, R * 0.34, 0.3, 0, 7); c.fill()
       c.globalAlpha *= 0.55; c.fillStyle = '#fff'; c.beginPath(); c.ellipse(-R * 0.3, -R * 0.3, R * 0.16, R * 0.09, -0.6, 0, 7); c.fill()
       return true
@@ -194,4 +230,6 @@ export class Stage {
     })
   }
   clear() { this.actors = []; cancelAnimationFrame(this.frame); this.frame = 0; this.c?.clearRect(0, 0, this.canvas.width, this.canvas.height) }
+  /** 不再使用：清空并取消监听 */
+  dispose() { this.clear(); window.removeEventListener('resize', this.onResize); window.removeEventListener('scroll', this.onScroll, { capture: true }) }
 }

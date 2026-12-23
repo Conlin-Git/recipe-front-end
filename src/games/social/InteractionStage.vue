@@ -3,7 +3,7 @@
 import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { reducedMotion } from '../../design-system/motion'
 import { play, playAt, vibrate } from '../../design-system/sound'
-import { playPhrase, stopPhrases, voicePref } from '../../design-system/voicePack'
+import { playPhrase, releasePacks, stopPhrases, voicePref } from '../../design-system/voicePack'
 import { anchorOf } from './anchor'
 import { emoteByGlyph, emoteById } from './emotes'
 import LottieEmote from './LottieEmote.vue'
@@ -108,7 +108,7 @@ const off = props.social.onEvent((e) => {
   if (emote) { bubble(e, 'emote', emote.id, '', 2300); if (e.from !== props.social.me) play('pop') }
 })
 onMounted(async () => { await nextTick(); if (canvas.value) stage = new Stage(canvas.value) })
-onBeforeUnmount(() => { off(); stopPhrases(); timers.forEach(clearTimeout); stage?.clear(); stage = null })
+onBeforeUnmount(() => { off(); stopPhrases(); releasePacks(); timers.forEach(clearTimeout); stage?.dispose(); stage = null })
 defineExpose({ bubble })
 </script>
 

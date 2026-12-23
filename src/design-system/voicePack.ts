@@ -38,6 +38,8 @@ watch(voicePref, (pref) => {
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(pref)) } catch { /* 不可写时只在本次生效 */ }
 })
 
+/** 解码后一套约 8MB：只留最近用过的几套，排在前面的最久没用 */
+const MAX_PACKS = 3
 const buffers = new Map<PackId, Promise<AudioBuffer | null>>()
 /** 这台设备解不了 webm，后面的方言直接用 mp3，不再白下载一次 */
 let mp3Only = false
@@ -67,11 +69,19 @@ function load(pack: PackId): Promise<AudioBuffer | null> {
   if (!entry) return Promise.resolve(null)
   let task = buffers.get(pack)
   if (!task) {
-    // 失败不留缓存，下次还能重试
-    task = fetchPack(entry).then((buffer) => { if (!buffer) buffers.delete(pack); return buffer })
-    buffers.set(pack, task)
+    // 失败不留缓存，下次还能重试；下载途中可能已经被挤掉又重新下过，只删自己那一份
+    const mine: Promise<AudioBuffer | null> = fetchPack(entry).then((buffer) => { if (!buffer && buffers.get(pack) === mine) buffers.delete(pack); return buffer })
+    task = mine
   }
+  buffers.delete(pack)
+  buffers.set(pack, task)
+  if (buffers.size > MAX_PACKS) buffers.delete(buffers.keys().next().value!)
   return task
+}
+
+/** 离开房间时用：只留自己那套方言，其余的内存还给系统 */
+export function releasePacks() {
+  for (const pack of [...buffers.keys()]) if (pack !== voicePref.pack) buffers.delete(pack)
 }
 
 /** 提前下载并解码一套方言，请在用户点开面板之类的手势里调用 */
@@ -165,8 +175,11 @@ function start(ac: AudioContext, buffer: AudioBuffer, job: Job): boolean {
     duck('phrase', true)
     voice = {
       stop() {
-        gain.gain.setTargetAtTime(0, ac.currentTime, 0.015)
-        source.stop(ac.currentTime + 0.08)
+        // 停不下来也要收尾，否则音效会一直被压低
+        try {
+          gain.gain.setTargetAtTime(0, ac.currentTime, 0.015)
+          source.stop(ac.currentTime + 0.08)
+        } catch { /* 已经停了 */ }
         finish()
       },
     }

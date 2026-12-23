@@ -168,6 +168,83 @@ describe('舞台', () => {
     expect(vi.getTimerCount()).toBe(0)
     vi.useRealTimers()
   })
+
+  /** 假画布：记下调用，可以让某个方法报错 */
+  function fake() {
+    vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'performance'] })
+    const calls: string[] = [], sets: string[] = [], broken = new Set<string>()
+    const context = new Proxy({}, {
+      get: (_, key) => () => { calls.push(String(key)); if (broken.has(String(key))) throw new TypeError(`${String(key)} is not a function`); return { addColorStop: () => {} } },
+      set: (_, key) => { sets.push(String(key)); return true },
+    })
+    const canvas = { width: 0, height: 0, getContext: () => context } as unknown as HTMLCanvasElement
+    return { calls, sets, broken, canvas, stage: new Stage(canvas), count: (name: string) => calls.filter((c) => c === name).length }
+  }
+  const at = { x: 100, y: 100 }, image = {} as HTMLImageElement
+  afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks() })
+
+  it('一个动效画不出来：只跳过它，别的照常画，之后还能再演', () => {
+    const { calls, broken, stage, count } = fake(), warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    broken.add('ellipse')
+    stage.hit('splat', at, PROPS[0]!.colors, 60)
+    vi.advanceTimersByTime(100)
+    expect(warn).toHaveBeenCalledTimes(1)
+    expect(count('save')).toBe(count('restore'))
+    expect(count('arc')).toBeGreaterThan(0) // 飞溅的汁点还在
+    vi.advanceTimersByTime(3000)
+    broken.clear(); calls.length = 0
+    stage.hit('blast', at, PROPS[0]!.colors, 60)
+    vi.advanceTimersByTime(100)
+    expect(count('setTransform')).toBe(0) // 坐标在出错后的下一帧就恢复过了
+    expect(count('stroke')).toBeGreaterThan(0)
+  })
+  it('旧版 iPhone 没有 roundRect 也画得出汁液；不用模糊阴影，渐变只建一次', () => {
+    const { calls, sets, broken, stage, count } = fake(), warn = vi.spyOn(console, 'warn')
+    broken.add('roundRect')
+    stage.hit('splat', at, PROPS[0]!.colors, 60)
+    vi.advanceTimersByTime(1000)
+    expect(warn).not.toHaveBeenCalled()
+    expect(calls).toContain('fill')
+    expect(count('createRadialGradient')).toBe(1)
+    expect(sets).not.toContain('shadowBlur')
+  })
+  it('飞行中不每帧量落点：起飞和落地各一次，滚动或窗口变化后再量；画布只在窗口变化时重设', () => {
+    const { canvas, stage, count } = fake(), to = vi.fn(() => ({ x: 200, y: 100 })), hit = vi.fn()
+    stage.fly(PROPS[0]!, image, { x: 0, y: 300 }, to, 60, hit)
+    vi.advanceTimersByTime(200)
+    expect(to).toHaveBeenCalledTimes(1)
+    expect(count('setTransform')).toBe(1)
+    const box = document.body.appendChild(document.createElement('div'))
+    box.dispatchEvent(new Event('scroll')); vi.advanceTimersByTime(40) // 内部容器滚动
+    expect(to).toHaveBeenCalledTimes(2)
+    canvas.width = 0
+    window.dispatchEvent(new Event('resize')); vi.advanceTimersByTime(40)
+    expect(to).toHaveBeenCalledTimes(3)
+    expect(canvas.width).toBeGreaterThan(0)
+    expect(count('setTransform')).toBe(2)
+    to.mockReturnValue({ x: 250, y: 90 })
+    vi.advanceTimersByTime(700)
+    expect(hit).toHaveBeenCalledWith({ x: 250, y: 90 }) // 没有滚动也以落地时的位置为准
+    expect(to).toHaveBeenCalledTimes(4)
+  })
+  it('离开房间后不再监听窗口', () => {
+    const on = vi.spyOn(window, 'addEventListener'), off = vi.spyOn(window, 'removeEventListener'), { stage } = fake()
+    stage.dispose()
+    // 函数和 capture 都要对得上，否则浏览器不会真的取消
+    const pairs = (calls: unknown[][]) => calls.map(([name, fn, o]) => [name, fn, !!(o as AddEventListenerOptions | undefined)?.capture])
+    expect(pairs(on.mock.calls)).toHaveLength(2)
+    expect(pairs(off.mock.calls)).toEqual(pairs(on.mock.calls))
+  })
+  it('离开房间时舞台收尾：取消监听，只留自己的方言', async () => {
+    const releasePacks = vi.spyOn(await import('../../src/design-system/voicePack'), 'releasePacks'), dispose = vi.spyOn(Stage.prototype, 'dispose')
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
+    const { default: InteractionStage } = await import('../../src/games/social/InteractionStage.vue')
+    const app = createApp(InteractionStage, { social: fakeConn().room })
+    app.mount(document.createElement('div')); await nextTick(); await nextTick()
+    app.unmount()
+    expect(dispose).toHaveBeenCalledTimes(1)
+    expect(releasePacks).toHaveBeenCalledTimes(1)
+  })
 })
 
 describe('素材与配置', () => {
