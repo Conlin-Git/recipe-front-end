@@ -28,7 +28,7 @@ const hex = 'M0-20 17.3-10V10L0 20-17.3 10V-10Z'
 
 <style scoped>
 .art { --g: var(--hue); --g2: color-mix(in srgb, var(--hue) 55%, #e3b23c); width: 96px; height: 72px; overflow: visible; }
-.hop, .turn { transform-box: fill-box; transform-origin: center; transition: transform .6s var(--ease-spring); }
+.hop, .turn { transform-box: fill-box; transform-origin: center; transition: transform .34s var(--ease-spring); }
 .turn { transition-duration: 1s; }
 @media (hover: hover) { :global(.bento:hover .art .hop) { transform: translateY(-6px); } :global(.bento:hover .art .turn) { transform: rotate(140deg); } }
 </style>

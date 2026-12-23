@@ -123,6 +123,6 @@ text { text-anchor: middle; fill: #23262b; font-weight: 600; pointer-events: non
 .token.now circle { stroke: #ffe08a; }
 .hop { animation: hop .13s ease-out; }
 @keyframes hop { 50% { transform: translateY(-13px) scale(1.12); } }
-.house { animation: drop .55s var(--ease-spring) both; }
+.house { animation: drop .34s var(--ease-spring) both; }
 @keyframes drop { from { transform: translateY(-46px) scale(1.5); opacity: 0; } }
 </style>

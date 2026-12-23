@@ -13,17 +13,18 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       manifest: {
-        name: '阿福',
-        short_name: '阿福',
+        name: '阿福空间',
+        short_name: '阿福空间',
         description: '智能问答、高考志愿参考与亲友联机小站',
         lang: 'zh-CN',
         start_url: '/',
         display: 'standalone',
-        background_color: '#f2f2ee',
-        theme_color: '#f2f2ee',
+        background_color: '#090d16',
+        theme_color: '#090d16',
         icons: [
           { src: '/icon-192.png', sizes: '192x192', type: 'image/png' },
-          { src: '/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' },
+          { src: '/icon-512.png', sizes: '512x512', type: 'image/png' },
+          { src: '/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
       },
       workbox: {

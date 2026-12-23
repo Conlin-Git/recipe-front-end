@@ -48,7 +48,7 @@ onBeforeUnmount(() => { cancelAnimationFrame(frame); timers.forEach(clearTimeout
 async function copy(text: string, onDone: (ok: boolean) => void) {
   try {
     await navigator.clipboard.writeText(text)
-    play('pop')
+    play('notify')
     onDone(true)
     const timer = setTimeout(() => { timers.delete(timer); onDone(false) }, 1500)
     timers.add(timer)
@@ -64,7 +64,7 @@ function onBubbleClick(event: MouseEvent) {
   const pre = btn?.closest('pre')
   if (!btn || !pre) return
   void copy(pre.querySelector('code')?.innerText ?? '', (ok) => {
-    btn.textContent = ok ? '已复制' : '复制'
+    btn.textContent = ok ? '✓ 已复制' : '复制'
     btn.classList.toggle('done', ok)
   })
 }
@@ -80,30 +80,31 @@ function onBubbleClick(event: MouseEvent) {
         <span v-else-if="message.content" class="message-text">{{ message.content }}</span>
         <span v-else class="typing" aria-label="正在思考"><i /><i /><i /></span>
         <span v-if="streaming && (html || message.content)" class="cursor" />
-      </div>
-      <div v-if="message.role === 'assistant' && message.content && !streaming" class="actions">
-        <button type="button" :class="{ done: copied }" @click="copyAnswer"><Check v-if="copied" :size="14" /><Copy v-else :size="14" />{{ copied ? '已复制' : '复制' }}</button>
-        <button v-if="canRetry" type="button" @click="emit('retry')"><RotateCcw :size="14" />重新回答</button>
+        <div v-if="message.role === 'assistant' && message.content && !streaming" class="actions">
+          <button type="button" data-silent :class="{ done: copied }" @click="copyAnswer"><Check v-if="copied" :size="14" /><Copy v-else :size="14" />{{ copied ? '已复制' : '复制' }}</button>
+          <button v-if="canRetry" type="button" @click="emit('retry')"><RotateCcw :size="14" />重新回答</button>
+        </div>
       </div>
     </div>
   </div>
 </template>
 
 <style scoped>
-.message-row { display: flex; align-items: flex-start; gap: 12px; animation: message-in .42s var(--ease-spring); }
+.message-row { display: flex; align-items: flex-start; gap: 12px; animation: message-in .34s var(--ease-spring); }
 @keyframes message-in { from { opacity: 0; transform: translateY(10px) scale(.985); } }
 .message-row.user { justify-content: flex-end; }
 .face { margin-top: 3px; }
 .stack { min-width: 0; max-width: 100%; }
 .assistant .stack { flex: 1; }
 .user .stack { max-width: min(86%, 560px); }
-.message-bubble { min-width: 0; font-size: 15.5px; line-height: 1.8; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text-h); }
-.message-bubble.user { padding: 11px 16px; border-radius: 20px 20px 6px 20px; background: var(--accent); color: var(--on-accent); line-height: 1.65; }
-.message-bubble.assistant { padding-top: 3px; }
-.actions { display: flex; gap: 4px; margin: 8px 0 0 -8px; }
-.actions button { display: inline-flex; align-items: center; gap: 5px; min-height: 32px; padding: 0 9px; border: 0; border-radius: 9px; background: none; color: var(--text-faint); font-size: 13px; transition: background-color .15s, color .15s; }
-.actions button:hover { background: var(--surface-3); color: var(--text-h); }
-.actions .done { color: var(--success); }
+.message-bubble { min-width: 0; font-size: 15px; line-height: 1.8; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text-h); }
+.message-bubble.user { padding: 10px 16px; border-radius: 16px 4px 16px 16px; background: var(--accent-solid); color: #fff; line-height: 1.65; box-shadow: 0 8px 20px -12px var(--accent-solid); }
+.message-bubble.assistant { padding: 14px 18px; border: 1px solid var(--border); border-radius: 4px 16px 16px; background: var(--surface-2); }
+.actions { display: flex; gap: 8px; margin-top: 12px; white-space: normal; }
+.actions button { display: inline-flex; align-items: center; gap: 5px; min-height: 30px; padding: 0 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); font-size: 12.5px; line-height: 1; transition: transform .28s var(--ease-spring), border-color .2s, color .2s; }
+.actions button:active { transform: scale(.955); }
+.actions button:hover { border-color: var(--border-strong); color: var(--text-h); }
+.actions .done, .actions .done:hover { border-color: transparent; background: var(--emerald-bg); color: var(--emerald); }
 
 /* 富文本内容排版（v-html 内部元素需用 :deep 穿透 scoped） */
 .message-html {
@@ -162,7 +163,7 @@ function onBubbleClick(event: MouseEvent) {
 
 .message-html :deep(code) { padding: .12rem .38rem; border-radius: 6px; font-size: .84em; font-family: var(--mono); background: var(--surface-3); }
 
-.message-html :deep(pre) { position: relative; margin: .8rem 0; padding: 14px 16px; border: 1px solid var(--border); border-radius: 14px; overflow-x: auto; white-space: pre; background: var(--surface-2); }
+.message-html :deep(pre) { position: relative; margin: .8rem 0; padding: 14px 16px; border: 1px solid var(--border); border-radius: 14px; overflow-x: auto; white-space: pre; background: var(--surface); }
 
 .message-html :deep(pre code) {
   padding: 0;
@@ -175,7 +176,7 @@ function onBubbleClick(event: MouseEvent) {
 
 /* 代码块复制按钮（JS 注入，事件委托在气泡容器上） */
 .message-html :deep(.code-copy-btn) { position: absolute; top: 8px; right: 8px; min-height: 30px; padding: 0 12px; border: 1px solid var(--border); border-radius: 9px; background: var(--surface); color: var(--text); font: 500 12px var(--sans); opacity: 0; transition: opacity .15s, background-color .15s; }
-.message-html :deep(.code-copy-btn.done) { background: var(--success); border-color: transparent; color: var(--surface); }
+.message-html :deep(.code-copy-btn.done) { background: var(--emerald-bg); border-color: transparent; color: var(--emerald); }
 
 .message-html :deep(pre:hover .code-copy-btn),
 .message-html :deep(.code-copy-btn:focus-visible) {
@@ -263,6 +264,6 @@ function onBubbleClick(event: MouseEvent) {
 @media (hover: none) { .message-html :deep(.code-copy-btn) { opacity: 1; } }
 @media (max-width: 680px) {
   .face { display: none; }
-  .message-bubble.user { padding: 10px 14px; }
+  .message-bubble.user { padding: 10px 14px; } .message-bubble.assistant { padding: 12px 14px; }
 }
 </style>

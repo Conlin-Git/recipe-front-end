@@ -106,11 +106,11 @@ text { font-size: 19px; font-weight: 800; text-anchor: middle; fill: #3b352c; po
 .l3 { fill: none; stroke: #a8770f; stroke-width: 5; stroke-dasharray: 5 3; }
 .l4 { fill: #636f80; stroke: #475160; stroke-width: 2; }
 .dim .token { opacity: .45; }
-.pulse .token { animation: token .5s var(--ease-spring) 2 alternate; transform-box: fill-box; transform-origin: center; }
+.pulse .token { animation: token .34s var(--ease-spring) 2 alternate; transform-box: fill-box; transform-origin: center; }
 @keyframes token { to { transform: scale(1.3); } }
 .shine { fill: #fff6c2; stroke: #ffc933; stroke-width: 6; stroke-linejoin: round; pointer-events: none; animation: shine 1.5s ease-out both; }
 @keyframes shine { 0% { fill-opacity: .75; stroke-opacity: 1; } 40% { fill-opacity: .15; } 60% { fill-opacity: .5; } 100% { fill-opacity: 0; stroke-opacity: 0; } }
-.road, .house { animation: drop .45s var(--ease-spring) both; }
+.road, .house { animation: drop .34s var(--ease-spring) both; }
 @keyframes drop { from { transform: translateY(-26px) scale(1.4); opacity: 0; } }
 line { stroke-linecap: round; }
 .spot-road { stroke: #fff; stroke-width: 11; stroke-opacity: .82; stroke-dasharray: 1 13; animation: hint 1s ease-in-out infinite alternate; }
@@ -120,7 +120,7 @@ line { stroke-linecap: round; }
 .spot-v.armed { fill: var(--c); fill-opacity: 1; stroke: #fff; animation: none; }
 .spot-h.armed { fill: #26272c; fill-opacity: .4; stroke-dasharray: none; }
 @keyframes hint { from { opacity: .55; } to { opacity: 1; } }
-.robber { transition: transform .7s var(--ease-spring); pointer-events: none; }
+.robber { transition: transform .34s var(--ease-spring); pointer-events: none; }
 .sparks { position: absolute; inset: 0; opacity: 0; pointer-events: none; }
 .sparks span { position: absolute; width: 44px; height: 44px; }
 </style>

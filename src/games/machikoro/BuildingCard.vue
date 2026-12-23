@@ -19,7 +19,7 @@ defineProps<{ card: CardId; count?: number; left?: number; note?: string; dim?: 
 </template>
 
 <style scoped>
-.bc { --tone: #3a78bd; --coin: 14px; position: relative; display: flex; flex-direction: column; align-items: center; width: 100%; height: 100%; min-width: 0; overflow: hidden; border: 1.5px solid var(--tone); border-radius: 10px; background: linear-gradient(#fffdf7, #f7eedb); color: #3a2f22; line-height: 1.2; box-shadow: 0 1px 3px #0002; transition: transform .4s var(--ease-spring), filter .2s, box-shadow .2s; }
+.bc { --tone: #3a78bd; --coin: 14px; position: relative; display: flex; flex-direction: column; align-items: center; width: 100%; height: 100%; min-width: 0; overflow: hidden; border: 1.5px solid var(--tone); border-radius: 10px; background: linear-gradient(#fffdf7, #f7eedb); color: #3a2f22; line-height: 1.2; box-shadow: 0 1px 3px #0002; transition: transform .34s var(--ease-spring), filter .2s, box-shadow .2s; }
 .red { --tone: #c0432f; }
 .green { --tone: #43874a; }
 .purple { --tone: #7a50a8; }

@@ -350,7 +350,7 @@ const tip = computed(() => {
 .track { flex: 1; display: grid; gap: 5px; justify-items: end; min-width: 0; margin-left: auto; text-align: right; }
 .track small { font-size: 12px; line-height: 1.35; color: var(--text); }
 .lights { display: flex; gap: 4px; }
-.lights i { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: color-mix(in srgb, var(--tone) 24%, var(--surface)); color: var(--text-h); font-size: 11.5px; font-style: normal; transition: transform .4s var(--ease-spring), background-color .2s; }
+.lights i { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: color-mix(in srgb, var(--tone) 24%, var(--surface)); color: var(--text-h); font-size: 11.5px; font-style: normal; transition: transform .34s var(--ease-spring), background-color .2s; }
 .lights .on { background: var(--tone); color: #fff; transform: scale(1.28); }
 
 .shop { grid-area: shop; display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
@@ -358,7 +358,7 @@ const tip = computed(() => {
 .market.few { --rows: 2; }
 .pile, .line button { min-width: 0; padding: 0; border: 0; background: none; }
 .pile { animation: none; }
-.pile-enter-active { transition: transform .45s var(--ease-spring), opacity .3s; }
+.pile-enter-active { transition: transform .34s var(--ease-spring), opacity .3s; }
 .pile-enter-from { opacity: 0; transform: rotateY(80deg) scale(.8); }
 .pile-move { transition: transform .4s var(--ease-out); }
 .pile-leave-active { display: none; }
@@ -377,11 +377,11 @@ const tip = computed(() => {
 .mine header > b { max-width: 76px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .back { padding: 2px 8px; border: 1px solid var(--border-strong); border-radius: 99px; background: var(--surface); font-size: 12.5px; color: var(--text-h); }
 .marks { display: flex; align-items: center; gap: 5px; }
-.mark { flex: 1 1 0; display: grid; justify-items: center; min-width: 0; padding: 2px 1px 3px; border: 1.5px dashed var(--border-strong); border-radius: 10px; background: var(--surface-2); color: var(--text-h); --coin: 12px; transition: transform .4s var(--ease-spring), border-color .2s; }
+.mark { flex: 1 1 0; display: grid; justify-items: center; min-width: 0; padding: 2px 1px 3px; border: 1.5px dashed var(--border-strong); border-radius: 10px; background: var(--surface-2); color: var(--text-h); --coin: 12px; transition: transform .34s var(--ease-spring), border-color .2s; }
 .mark > svg { width: min(100%, 36px); opacity: .6; filter: grayscale(.9); transition: filter .4s, opacity .4s; }
 .mark b { max-width: 100%; overflow: hidden; font-size: 11.5px; font-weight: 600; line-height: 1.3; white-space: nowrap; }
 .mark small { display: flex; align-items: center; gap: 2px; min-height: 16px; font-size: 12px; font-weight: 700; line-height: 1.3; }
-.mark.up { border-style: solid; border-color: #d9a233; background: linear-gradient(#fdf0cb, #f5d88c); color: #4a3510; animation: raise .6s var(--ease-spring); }
+.mark.up { border-style: solid; border-color: #d9a233; background: linear-gradient(#fdf0cb, #f5d88c); color: #4a3510; animation: raise .34s var(--ease-spring); }
 .mark.up > svg { opacity: 1; filter: none; }
 @keyframes raise { from { transform: translateY(12px) scale(.8); } }
 .mark.can { border-style: solid; border-color: var(--success); }
@@ -430,7 +430,7 @@ const tip = computed(() => {
   .track small { font-size: 13.5px; }
   .market { grid-template-columns: repeat(8, minmax(0, 1fr)); grid-auto-rows: minmax(104px, 1fr); gap: 10px; max-height: 324px; }
   .market.few { grid-template-columns: repeat(5, minmax(0, 118px)); justify-content: center; }
-  .pile { transition: transform .35s var(--ease-spring); }
+  .pile { transition: transform .34s var(--ease-spring); }
   .pile:hover { transform: translateY(-3px); }
   .pile :deep(b) { font-size: 13.5px; }
   .panel { flex-direction: row; align-items: center; }

@@ -101,7 +101,7 @@ onBeforeUnmount(() => {
 canvas { width: 100%; height: 100%; max-width: none; }
 .back { position: absolute; top: 10px; left: 10px; background: color-mix(in srgb, var(--surface) 70%, transparent); }
 .hud { position: absolute; top: 16px; left: 0; right: 0; display: grid; justify-items: center; pointer-events: none; }
-.hud strong { font-size: 54px; line-height: 1; font-weight: 750; color: var(--text-h); letter-spacing: -.03em; animation: bump .4s var(--ease-spring); }
+.hud strong { font-size: 54px; line-height: 1; font-weight: 750; color: var(--text-h); letter-spacing: -.03em; animation: bump .34s var(--ease-spring); }
 .hud span { margin-top: 4px; font-weight: 700; color: #c98a00; }
 @keyframes bump { from { transform: scale(1.35); } }
 .hint { position: absolute; left: 16px; right: 16px; bottom: 26px; text-align: center; font-size: 15px; pointer-events: none; }
@@ -110,7 +110,7 @@ canvas { width: 100%; height: 100%; max-width: none; }
 .over small { font-size: 15px; font-weight: 600; color: var(--accent); }
 .over strong { font-size: 68px; line-height: 1.05; color: var(--text-h); letter-spacing: -.04em; }
 .over p { margin-bottom: 14px; font-size: 14px; }
-.over-enter-active { transition: opacity .2s; } .over-enter-active .card { transition: transform .5s var(--ease-spring); } .over-enter-from { opacity: 0; } .over-enter-from .card { transform: scale(.85); }
+.over-enter-active { transition: opacity .2s; } .over-enter-active .card { transition: transform .34s var(--ease-spring); } .over-enter-from { opacity: 0; } .over-enter-from .card { transform: scale(.85); }
 .board { display: flex; flex-direction: column; min-height: 0; padding: 18px; }
 h2 { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; font-size: 16px; }
 h2 svg { color: var(--warning); }

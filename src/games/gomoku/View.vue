@@ -59,7 +59,7 @@ function onUp(e: PointerEvent) {
         <circle :cx="m.x" :cy="m.y" r="17.5" :fill="m.color === 1 ? 'url(#gm-black)' : 'url(#gm-white)'" />
         <circle v-if="m.at === last && !s.line.length" :cx="m.x" :cy="m.y" r="4.5" fill="#e5484d" />
       </g>
-      <g v-if="ghost !== null" class="ghost"><circle :cx="xy(ghost).x" :cy="xy(ghost).y" r="17" :fill="myColor === 1 ? '#1c1d21' : '#fff'" /><circle v-if="armed !== null" :cx="xy(ghost).x" :cy="xy(ghost).y" r="23" fill="none" stroke="#cf4a20" stroke-width="3" /></g>
+      <g v-if="ghost !== null" class="ghost"><circle :cx="xy(ghost).x" :cy="xy(ghost).y" r="17" :fill="myColor === 1 ? '#1c1d21' : '#fff'" /><circle v-if="armed !== null" :cx="xy(ghost).x" :cy="xy(ghost).y" r="23" fill="none" stroke="#e11d48" stroke-width="3" /></g>
       <line v-if="lineEnds" class="five" :x1="lineEnds.a.x" :y1="lineEnds.a.y" :x2="lineEnds.b.x" :y2="lineEnds.b.y" pathLength="1" />
     </svg>
     <footer>

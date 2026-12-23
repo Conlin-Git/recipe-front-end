@@ -14,7 +14,8 @@ const store = useVolunteerStore()
 const editing = ref<string | null>(null)
 const values = computed({ get: () => store.items, set: (next: VolunteerItem[]) => store.reorder(next) })
 const report = computed(() => checkup(store.current?.profile ?? {}, store.items))
-const tone = computed(() => (report.value.score >= 80 ? 'var(--success)' : report.value.score >= 55 ? 'var(--warning)' : 'var(--danger)'))
+const TIERS = ['冲', '稳', '保'] as const
+const verdict = computed(() => (report.value.score >= 80 ? { text: '结构均衡', color: 'var(--emerald)' } : report.value.score >= 55 ? { text: '可以再调', color: 'var(--amber)' } : { text: '风险偏高', color: 'var(--rose)' }))
 const state = computed(() => ({ idle: '已保存', dirty: '待保存', saving: '保存中', error: '未保存' })[store.status])
 
 function shift(index: number, step: number) {
@@ -30,16 +31,9 @@ function shift(index: number, step: number) {
 <template>
   <div class="panel">
     <div class="health">
-      <svg viewBox="0 0 44 44" width="54" height="54" role="img" :aria-label="`健康度 ${report.score} 分`">
-        <circle cx="22" cy="22" r="18" fill="none" stroke="var(--surface-3)" stroke-width="5" />
-        <circle class="arc" cx="22" cy="22" r="18" fill="none" :stroke="tone" stroke-width="5" stroke-linecap="round" pathLength="100" :stroke-dasharray="`${report.score} 100`" transform="rotate(-90 22 22)" />
-        <text x="22" y="27" text-anchor="middle" font-size="14" font-weight="700" fill="var(--text-h)">{{ store.items.length ? report.score : '–' }}</text>
-      </svg>
-      <div class="mix">
-        <div class="bar"><i v-for="t in (['冲', '稳', '保'] as const)" :key="t" :class="`tier-${t}`" :style="{ flex: report.counts[t] || 0.001 }" /></div>
-        <p class="num"><span v-for="t in (['冲', '稳', '保'] as const)" :key="t" :class="`tier-${t}`"><b>{{ t }}</b> {{ report.counts[t] }}</span></p>
-      </div>
-      <span class="save" :class="store.status" role="status"><LoaderCircle v-if="store.status === 'saving'" :size="14" class="spin" /><CloudAlert v-else-if="store.status === 'error'" :size="14" /><CloudCheck v-else :size="14" />{{ state }}</span>
+      <div class="head"><span>梯度健康度</span><b v-if="store.items.length" class="num" :style="{ color: verdict.color }">{{ verdict.text }} · {{ report.score }} 分</b><b v-else class="empty">还没有志愿</b></div>
+      <div class="bar" role="img" :aria-label="`冲 ${report.counts['冲']}，稳 ${report.counts['稳']}，保 ${report.counts['保']}`"><i v-for="t in TIERS" :key="t" :class="`tier-${t}`" :style="{ flex: report.counts[t] || 0.001 }" /></div>
+      <div class="foot num"><span v-for="t in TIERS" :key="t" :class="`tier-${t}`"><b>{{ t }}</b> {{ report.counts[t] }}</span><span class="save" :class="store.status" role="status"><LoaderCircle v-if="store.status === 'saving'" :size="13" class="spin" /><CloudAlert v-else-if="store.status === 'error'" :size="13" /><CloudCheck v-else :size="13" />{{ state }}</span></div>
     </div>
 
     <ul v-if="report.issues.length" class="issues">
@@ -51,7 +45,7 @@ function shift(index: number, step: number) {
         <GripVertical class="grip" :size="17" aria-hidden="true" />
         <span class="no num">{{ index + 1 }}</span>
         <div class="info" @click="editing = editing === item.id ? null : item.id">
-          <strong>{{ item.university_name }}<em>{{ item.tier }}</em></strong>
+          <strong><em>{{ item.tier }}</em><span>{{ item.university_name }}</span></strong>
           <small>{{ item.major_name || item.group_name || '未标注专业组' }}<template v-if="item.min_rank"> · 位次 {{ fmt(item.min_rank) }}</template><template v-else-if="item.min_score"> · {{ item.min_score }} 分</template></small>
           <SchoolTags v-if="detailed && (item.tags.length || item.flags.length)" :tags="[...item.tags, ...item.flags]" />
           <div v-if="editing === item.id" class="edit" @click.stop>
@@ -72,14 +66,12 @@ function shift(index: number, step: number) {
 
 <style scoped>
 .panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
-.health { display: flex; align-items: center; gap: 14px; }
-.arc { transition: stroke-dasharray .7s var(--ease-out), stroke .3s; }
-.mix { flex: 1; min-width: 0; }
-.bar { display: flex; gap: 3px; height: 8px; }
-.bar i { border-radius: 6px; background: var(--tier); transition: flex .5s var(--ease-spring); }
-.mix p { display: flex; gap: 14px; margin-top: 6px; font-size: 13px; color: var(--text-h); }
-.mix b { color: var(--tier); }
-.save { display: inline-flex; align-items: center; gap: 4px; align-self: flex-start; font-size: 12px; color: var(--text-faint); white-space: nowrap; }
+.health { display: grid; gap: 9px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2); }
+.head { display: flex; align-items: center; justify-content: space-between; font-size: 12.5px; } .head b { font-weight: 600; } .head .empty { font-weight: 400; color: var(--text-faint); }
+.bar { display: flex; gap: 2px; height: 8px; overflow: hidden; border-radius: 99px; background: var(--surface-3); }
+.bar i { background: var(--tier-solid); transition: flex .34s var(--ease-out); }
+.foot { display: flex; align-items: center; gap: 14px; font-size: 12.5px; color: var(--text-h); } .foot b { color: var(--tier); font-weight: 600; }
+.save { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; font-size: 12px; color: var(--text); white-space: nowrap; }
 .save.error { color: var(--danger); }
 .spin { animation: spin .9s linear infinite; }
 @keyframes spin { to { transform: rotate(1turn); } }
@@ -90,12 +82,13 @@ function shift(index: number, step: number) {
 .issues .high b { color: var(--danger); }
 .issues .medium { background: color-mix(in srgb, var(--warning) 10%, transparent); }
 .rows { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin: 0; padding: 0; list-style: none; }
-.row { position: relative; display: flex; align-items: center; gap: 8px; padding: 10px 6px 10px 8px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); }
+.row { position: relative; display: flex; align-items: center; gap: 8px; padding: 10px 6px 10px 8px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2); transition: border-color .2s; }
+.row:hover { border-color: var(--border-strong); }
 .grip { flex: none; color: var(--text-faint); cursor: grab; touch-action: none; }
 .no { flex: none; width: 20px; text-align: center; font-size: 13px; color: var(--text-faint); }
 .info { flex: 1; min-width: 0; cursor: pointer; }
-.info strong { display: flex; align-items: center; gap: 7px; font-size: 14.5px; color: var(--text-h); }
-.info em { padding: 0 6px; border-radius: 6px; background: var(--tier-soft); color: var(--tier); font-size: 12px; font-style: normal; line-height: 19px; }
+.info strong { display: flex; align-items: center; gap: 7px; font-size: 14px; font-weight: 600; color: var(--text-h); } .info strong span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.info em { flex: none; padding: 0 6px; border-radius: 6px; background: var(--tier-soft); color: var(--tier); font-size: 12px; font-style: normal; line-height: 19px; }
 .info small { display: block; overflow: hidden; font-size: 12.5px; text-overflow: ellipsis; white-space: nowrap; }
 .edit { display: grid; gap: 8px; margin-top: 10px; cursor: default; }
 .edit label { display: flex; align-items: center; gap: 8px; min-height: 32px; font-size: 14px; color: var(--text-h); }

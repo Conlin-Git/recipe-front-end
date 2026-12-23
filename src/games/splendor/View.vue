@@ -264,7 +264,7 @@ i { font-style: normal; }
 
 .market { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--gap); }
 .row { display: flex; gap: var(--gap); height: var(--ch); }
-.slot { position: relative; width: var(--cw); height: 100%; padding: 0; border: 0; border-radius: 9px; background: none; cursor: pointer; transition: transform .22s var(--ease-spring); animation: deal .42s var(--ease-spring) backwards; }
+.slot { position: relative; width: var(--cw); height: 100%; padding: 0; border: 0; border-radius: 9px; background: none; cursor: pointer; transition: transform .22s var(--ease-spring); animation: deal .34s var(--ease-spring) backwards; }
 @keyframes deal { from { transform: translateX(-60px) rotateY(80deg); opacity: 0; } }
 .slot.up { z-index: 2; transform: translateY(-4px) scale(1.05); }
 .empty { border: 1.5px dashed var(--border); cursor: default; }

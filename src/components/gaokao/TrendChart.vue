@@ -13,7 +13,7 @@ let gone = false
 function css(name: string) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim() }
 function render() {
   if (!chart) return
-  const colors = [css('--hue-gaokao'), css('--hue-chat'), css('--hue-games')]
+  const colors = ['#6366f1', '#06b6d4', '#f59e0b']
   const years = [...new Set(props.series.flatMap((s) => s.trend.map((t) => t.year)))].sort()
   const text = css('--text'), line = css('--border')
   const pick = (s: (typeof props.series)[number], field: 'min_rank' | 'plan') => years.map((y) => s.trend.find((t) => t.year === y)?.[field] ?? null)

@@ -22,7 +22,7 @@ const router = useRouter()
 const auth = useAuthStore()
 const ui = useUiStore()
 const chat = useChatStore()
-const { pending, streaming, detachedGenerating, loadingHistory, currentConversationId, conversations, messages } = storeToRefs(chat)
+const { routeDomain, routeRag, pending, streaming, detachedGenerating, loadingHistory, currentConversationId, conversations, messages } = storeToRefs(chat)
 const flow = useChatStream()
 
 const drawer = ref(false)
@@ -30,6 +30,9 @@ const loadingList = ref(false)
 const text = ref('')
 const messageList = ref<InstanceType<typeof MessageList> | null>(null)
 const title = computed(() => conversations.value.find((c) => c.id === currentConversationId.value)?.title ?? '新对话')
+/** 顶栏右侧：这次回答用到了哪类资料，来自服务端的路由结果 */
+const SOURCES: Record<string, string> = { recipe: '菜谱图谱 RAG 已命中', dev: '技术书库 RAG 已命中', gaokao: '招生数据已查询' }
+const source = computed(() => (routeRag.value ? SOURCES[routeDomain.value] ?? '' : ''))
 const busy = computed(() => pending.value || streaming.value || detachedGenerating.value || loadingHistory.value)
 
 const starters = [
@@ -107,7 +110,7 @@ onBeforeUnmount(() => { flow.stopPolling(); flow.stopWatching() })
     <section class="panel" aria-label="对话">
       <header class="head">
         <button class="icon-button" type="button" aria-label="打开会话列表" @click="drawer = true"><PanelLeftOpen :size="19" /></button>
-        <h1>{{ title }}</h1>
+        <i class="pulse" /><h1>{{ title }}</h1><span v-if="source" class="source">{{ source }}</span>
       </header>
       <MessageList ref="messageList" :avatar-url="auth.user?.avatar_url" :load-more="flow.loadOlderMessages" @resume="flow.resume" @retry="ask">
         <template #empty>
@@ -130,24 +133,29 @@ onBeforeUnmount(() => { flow.stopPolling(); flow.stopWatching() })
 </template>
 
 <style scoped>
-.chat { display: flex; min-height: 0; height: 100%; }
-.panel { flex: 1; min-width: 0; display: flex; flex-direction: column; min-height: 0; }
-.head { display: none; }
-.foot { flex: none; width: 100%; max-width: 800px; margin: 0 auto; padding: 0 20px 10px; }
-.foot p { padding-top: 7px; text-align: center; font-size: 12px; color: var(--text-faint); }
+.chat { display: flex; gap: 16px; width: 100%; max-width: 1152px; min-height: 0; height: 100%; margin: 0 auto; padding: 16px; }
+.panel { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); box-shadow: var(--shadow-card); }
+.head { flex: none; display: flex; align-items: center; gap: 9px; min-height: 52px; padding: 0 20px; border-bottom: 1px solid var(--border); }
+.head .icon-button { display: none; }
+.head h1 { flex: 1; min-width: 0; overflow: hidden; font-size: 14.5px; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
+.pulse { width: 8px; height: 8px; }
+.source { flex: none; padding: 2px 9px; border-radius: 6px; background: var(--surface-2); font-size: 12px; }
+.foot { flex: none; width: 100%; max-width: 820px; margin: 0 auto; padding: 0 20px 12px; }
+.foot p { padding-top: 7px; text-align: center; font-size: 12px; color: var(--text); }
 .welcome { margin: auto 0; padding: 24px 0; }
-.welcome h2 { margin-top: 18px; font-size: clamp(26px, 4vw, 34px); letter-spacing: -.02em; }
-.welcome p { margin-top: 6px; font-size: 16px; }
-.welcome ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 28px 0 0; padding: 0; list-style: none; }
-.welcome li button { display: flex; align-items: flex-start; gap: 12px; width: 100%; height: 100%; min-height: 60px; padding: 14px 16px; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); color: var(--text-h); font-size: 14.5px; line-height: 1.5; text-align: left; }
-.welcome li button:hover { border-color: var(--border-strong); }
-.welcome li svg { flex: none; margin-top: 2px; color: var(--accent); }
+.welcome h2 { margin-top: 16px; font-size: clamp(22px, 3.4vw, 28px); letter-spacing: -.02em; }
+.welcome p { margin-top: 5px; font-size: 14.5px; }
+.welcome ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 24px 0 0; padding: 0; list-style: none; }
+.welcome li button { display: flex; align-items: flex-start; gap: 11px; width: 100%; height: 100%; min-height: 56px; padding: 13px 15px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2); color: var(--text-h); font-size: 13.5px; line-height: 1.5; text-align: left; }
+@media (hover: hover) { .welcome li button:hover { border-color: var(--accent-border); transform: translateY(-1px); } }
+.welcome li svg { flex: none; margin-top: 1px; color: var(--accent); }
 @media (max-width: 900px) {
-  .head { display: flex; align-items: center; gap: 4px; height: 46px; padding: 0 8px; border-bottom: 1px solid var(--border); }
-  .head h1 { flex: 1; min-width: 0; padding-right: 44px; text-align: center; font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .chat { padding: 0; }
+  .panel { border: 0; border-radius: 0; background: none; box-shadow: none; }
+  .head { min-height: 46px; padding: 0 14px 0 6px; } .head .icon-button { display: inline-grid; }
 }
 @media (max-width: 640px) {
   .foot { padding: 0 12px 6px; }
-  .welcome ul { grid-template-columns: 1fr; margin-top: 22px; }
+  .welcome ul { grid-template-columns: 1fr; margin-top: 20px; }
 }
 </style>

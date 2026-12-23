@@ -6,7 +6,6 @@ export const useUiStore = defineStore('ui', {
     authOpen: false,
     commandOpen: false,
     settingsOpen: false,
-    profileOpen: false,
     aboutOpen: false,
     /** 登录成功后跳转的地址 */
     redirect: '' as string,

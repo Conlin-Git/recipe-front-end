@@ -331,7 +331,7 @@ const showTray = computed(() => me.value !== null && hand.value !== null && prop
 .words b { display: block; color: var(--text-h); font-size: 15px; }
 .words small { display: block; color: var(--warning); }
 .picks { display: flex; gap: 5px; }
-.sheet-enter-active, .sheet-leave-active { transition: transform .35s var(--ease-spring), opacity .18s; }
+.sheet-enter-active, .sheet-leave-active { transition: transform .34s var(--ease-spring), opacity .18s; }
 .sheet-enter-from, .sheet-leave-to { opacity: 0; transform: translate(-50%, 20px); }
 
 .log { display: none; }
@@ -340,7 +340,7 @@ const showTray = computed(() => me.value !== null && hand.value !== null && prop
 .prompt.hot { color: var(--text-h); font-weight: 600; }
 .line { display: flex; align-items: center; gap: 5px; }
 .lab { flex: none; width: 28px; color: var(--text); font-size: 13px; line-height: 1.2; text-align: center; }
-.res { position: relative; flex: 1 1 0; display: flex; align-items: center; justify-content: center; gap: 3px; min-width: 40px; height: 44px; padding: 0 3px; border: 1.5px solid var(--border); border-radius: 12px; background: var(--surface-2); color: var(--text-h); transition: border-color .15s, transform .35s var(--ease-spring); }
+.res { position: relative; flex: 1 1 0; display: flex; align-items: center; justify-content: center; gap: 3px; min-width: 40px; height: 44px; padding: 0 3px; border: 1.5px solid var(--border); border-radius: 12px; background: var(--surface-2); color: var(--text-h); transition: border-color .15s, transform .34s var(--ease-spring); }
 .res:active { transform: scale(.92); }
 .res :deep(svg) { width: 24px; height: 24px; }
 .res b { font-size: 16px; }
@@ -407,7 +407,7 @@ const showTray = computed(() => me.value !== null && hand.value !== null && prop
   .log { position: absolute; right: 0; top: 122px; bottom: 296px; width: min(352px, 45cqw); display: flex; flex-direction: column; justify-content: flex-end; gap: 4px; margin: 0; padding: 0 18px; overflow: hidden; list-style: none; font-size: 13.5px; }
   .log li { overflow: hidden; color: var(--text); text-overflow: ellipsis; white-space: nowrap; }
   .log li:last-child { color: var(--text-h); font-weight: 600; }
-  .log-enter-active, .log-move { transition: transform .4s var(--ease-spring), opacity .25s; }
+  .log-enter-active, .log-move { transition: transform .34s var(--ease-spring), opacity .25s; }
   .log-enter-from { opacity: 0; transform: translateY(14px); }
   .log-leave-active { display: none; }
   .res { height: 50px; }

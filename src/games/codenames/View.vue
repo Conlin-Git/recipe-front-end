@@ -190,7 +190,7 @@ const history = computed(() => s.value.history.map((h, i) => ({ ...h, i })).reve
 .clue { display: grid; align-content: center; justify-items: center; min-width: 0; min-height: 64px; padding: 6px 10px; border-radius: 16px; background: var(--surface-3); text-align: center; }
 .clue.c0 { background: var(--red); --on: #fff; }
 .clue.c1 { background: var(--blue); --on: #fff; }
-.word { display: flex; align-items: center; gap: 10px; max-width: 100%; color: var(--on, var(--text-h)); font-size: clamp(19px, 3.4cqw, 28px); font-weight: 750; line-height: 1.25; overflow-wrap: anywhere; animation: pop .5s var(--ease-spring); }
+.word { display: flex; align-items: center; gap: 10px; max-width: 100%; color: var(--on, var(--text-h)); font-size: clamp(19px, 3.4cqw, 28px); font-weight: 750; line-height: 1.25; overflow-wrap: anywhere; animation: pop .34s var(--ease-spring); }
 .word i { flex: none; display: grid; place-items: center; min-width: 1.4em; height: 1.4em; border-radius: 9px; background: #fff; color: #1b1c20; font-size: .82em; font-style: normal; }
 .clue small { font-size: 12.5px; color: var(--on, var(--text)); }
 @keyframes pop { from { transform: scale(.6); opacity: 0; } }
@@ -203,7 +203,7 @@ const history = computed(() => s.value.history.map((h, i) => ({ ...h, i })).reve
 .board { flex: 1; min-height: 0; display: grid; grid-template: repeat(5, minmax(0, 1fr)) / repeat(5, minmax(0, 1fr)); gap: clamp(5px, 1cqw, 10px); width: 100%; max-width: 940px; max-height: 640px; }
 .cell { position: relative; padding: 0; border: 0; background: none; perspective: 700px; cursor: default; }
 .cell.can { cursor: pointer; }
-.inner { position: absolute; inset: 0; transform-style: preserve-3d; transition: transform .62s var(--ease-spring); }
+.inner { position: absolute; inset: 0; transform-style: preserve-3d; transition: transform .34s var(--ease-spring); }
 .open .inner { transform: rotateY(180deg); }
 .face { position: absolute; inset: 0; display: grid; place-items: center; border-radius: 11px; overflow: hidden; backface-visibility: hidden; -webkit-backface-visibility: hidden; box-shadow: 0 1px 2px #0003, 0 3px 8px #0002; }
 .front { background: linear-gradient(168deg, #fbf7ec, #ece3cf); color: #26231d; border: 1px solid #cfc3a8; }
@@ -227,8 +227,8 @@ const history = computed(() => s.value.history.map((h, i) => ({ ...h, i })).reve
 .armed .inner { transform: translateY(-3px) scale(1.05); }
 .armed .front { outline: 3px solid var(--accent); outline-offset: 0; }
 .marks { position: absolute; z-index: 3; top: -5px; left: -3px; display: flex; pointer-events: none; }
-.marks i { display: grid; place-items: center; width: 21px; height: 21px; margin-right: -5px; border: 2px solid #fff; border-radius: 50%; background: #5b6472; color: #fff; font-size: 11px; font-style: normal; font-weight: 700; animation: pop .4s var(--ease-spring); }
-.marks .mine { background: #cf4a20; }
+.marks i { display: grid; place-items: center; width: 21px; height: 21px; margin-right: -5px; border: 2px solid #fff; border-radius: 50%; background: #5b6472; color: #fff; font-size: 11px; font-style: normal; font-weight: 700; animation: pop .34s var(--ease-spring); }
+.marks .mine { background: #6366f1; }
 
 .foot { flex: none; display: grid; justify-items: center; gap: 8px; width: 100%; max-width: 940px; min-height: 84px; align-content: start; }
 .tip { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 10px; font-size: 15px; line-height: 1.45; color: var(--text-h); text-align: center; }

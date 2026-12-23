@@ -62,21 +62,21 @@ onBeforeUnmount(() => opener?.focus?.({ preventScroll: true }))
 
 <style scoped>
 .overlay { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 20px; background: var(--scrim); backdrop-filter: blur(3px); }
-.dialog { width: 100%; max-width: 420px; max-height: min(86dvh, 820px); display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: 24px; background: var(--surface); box-shadow: var(--shadow-3); outline: none; }
+.dialog { width: 100%; max-width: 420px; max-height: min(86dvh, 820px); display: flex; flex-direction: column; border: 1px solid var(--border-strong); border-radius: 16px; background: var(--surface); box-shadow: var(--shadow-3); outline: none; }
 .wide { max-width: 720px; }
 header { display: flex; align-items: center; gap: 12px; padding: 18px 14px 6px 24px; }
-h2 { flex: 1; min-width: 0; font-size: 19px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+h2 { flex: 1; min-width: 0; font-size: 17px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .body { flex: 1; min-height: 0; overflow: auto; padding: 10px 24px 24px; overscroll-behavior: contain; }
 footer { padding: 12px 24px 20px; border-top: 1px solid var(--border); }
 .dialog-enter-active, .dialog-leave-active { transition: opacity .18s ease; }
-.dialog-enter-active .dialog { transition: transform .48s var(--ease-spring); }
+.dialog-enter-active .dialog { transition: transform .34s var(--ease-spring); }
 .dialog-leave-active .dialog { transition: transform .16s ease; }
 .dialog-enter-from, .dialog-leave-to { opacity: 0; }
 .dialog-enter-from .dialog { transform: scale(.92) translateY(12px); }
 .dialog-leave-to .dialog { transform: scale(.98); }
 @media (max-width: 640px) {
   .overlay { place-items: end stretch; padding: 0; }
-  .dialog { max-width: none; max-height: 90dvh; border-width: 1px 0 0; border-radius: 24px 24px 0 0; padding-bottom: env(safe-area-inset-bottom); }
+  .dialog { max-width: none; max-height: 90dvh; border-width: 1px 0 0; border-radius: 20px 20px 0 0; padding-bottom: env(safe-area-inset-bottom); }
   .dialog-enter-from .dialog, .dialog-leave-to .dialog { transform: translateY(100%); }
   header { padding-left: 20px; }
   .body { padding-inline: 20px; }

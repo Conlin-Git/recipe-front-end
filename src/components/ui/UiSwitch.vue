@@ -20,7 +20,7 @@ function flip() { model.value = !model.value; play('toggle', model.value) }
 b { display: block; font-size: 15px; font-weight: 500; color: var(--text-h); }
 small { display: block; font-size: 13px; color: var(--text); line-height: 1.5; }
 .track { flex: none; width: 46px; height: 28px; padding: 3px; border-radius: 99px; background: var(--border-strong); transition: background-color .2s; }
-i { display: block; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px #0004; transition: transform .45s var(--ease-spring), width .15s; }
+i { display: block; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px #0004; transition: transform .34s var(--ease-spring), width .15s; }
 [aria-checked='true'] .track { background: var(--success); }
 [aria-checked='true'] i { transform: translateX(18px); }
 .switch:active i { width: 25px; }

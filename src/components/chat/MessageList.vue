@@ -122,7 +122,7 @@ defineExpose({ resumeFollow })
 .skeletons .tall { height: 132px; }
 .resume { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px; font-size: 14px; }
 .to-bottom { position: absolute; left: 50%; bottom: 14px; display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 14px; border: 1px solid var(--border); border-radius: 99px; background: var(--surface); color: var(--text-h); font-size: 13px; box-shadow: var(--shadow-2); transform: translateX(-50%); }
-.rise-enter-active { transition: opacity .15s, transform .45s var(--ease-spring); }
+.rise-enter-active { transition: opacity .15s, transform .34s var(--ease-spring); }
 .rise-leave-active { transition: opacity .12s; }
 .rise-enter-from { opacity: 0; transform: translate(-50%, 14px); }
 .rise-leave-to { opacity: 0; }

@@ -400,7 +400,7 @@ const marketCount = computed(() => takeable.value.size + loadable.value.size)
 .goods { display: flex; flex-wrap: wrap; gap: 2px; }
 .load { display: inline-flex; align-items: center; gap: 3px; margin-left: auto; padding: 0 6px; border-radius: 8px; background: var(--accent); color: var(--on-accent); font-size: 12px; font-weight: 700; }
 .tiles { display: flex; flex-wrap: wrap; justify-content: center; gap: 3px; }
-.hex { position: relative; flex: none; width: clamp(40px, 12.4cqw, 52px); aspect-ratio: 56 / 64; padding: 0; border: 0; background: none; transition: transform .35s var(--ease-spring), filter .2s, opacity .2s; }
+.hex { position: relative; flex: none; width: clamp(40px, 12.4cqw, 52px); aspect-ratio: 56 / 64; padding: 0; border: 0; background: none; transition: transform .34s var(--ease-spring), filter .2s, opacity .2s; }
 .hex svg { width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 1.5px 2px #0005); }
 .hex:active { transform: scale(.92); }
 .hex.on svg { animation: lit 1.3s ease-in-out infinite alternate; }
@@ -430,7 +430,7 @@ const marketCount = computed(() => takeable.value.size + loadable.value.size)
 .ring { fill: none; stroke: #ffb300; stroke-width: 4; stroke-linejoin: round; animation: ring 1s ease-in-out infinite alternate; }
 @keyframes ring { from { stroke-opacity: .55; } to { stroke-opacity: 1; stroke-width: 5.500; } }
 .dash { stroke-width: 2.500; stroke-dasharray: 5 5; animation: none; }
-.put { animation: put .42s var(--ease-spring) both; }
+.put { animation: put .34s var(--ease-spring) both; }
 @keyframes put { from { transform: scale(1.5); opacity: 0; } }
 .glow { animation: shine .5s ease-in-out 3 alternate; }
 @keyframes shine { to { filter: brightness(1.5) saturate(1.3); } }
@@ -446,7 +446,7 @@ const marketCount = computed(() => takeable.value.size + loadable.value.size)
 .floats .t-vp { background: #a4650a; }
 .floats .t-extra { background: #a52f48; }
 .floats .t-silver { background: #56636f; }
-.float-enter-active { transition: transform .45s var(--ease-spring), opacity .2s; }
+.float-enter-active { transition: transform .34s var(--ease-spring), opacity .2s; }
 .float-leave-active { transition: transform .3s, opacity .3s; }
 .float-enter-from { opacity: 0; transform: translateY(16px) scale(.7); }
 .float-leave-to { opacity: 0; transform: translateY(-14px); }
@@ -458,7 +458,7 @@ const marketCount = computed(() => takeable.value.size + loadable.value.size)
 .words small { display: block; color: var(--warning); font-size: 12.5px; }
 .close { position: absolute; right: 4px; top: 4px; }
 .detail { position: relative; }
-.sheet-enter-active, .sheet-leave-active { transition: transform .35s var(--ease-spring), opacity .18s; }
+.sheet-enter-active, .sheet-leave-active { transition: transform .34s var(--ease-spring), opacity .18s; }
 .sheet-enter-from, .sheet-leave-to { opacity: 0; transform: translateY(20px); }
 
 .dock { grid-area: dock; padding: 6px 10px max(8px, env(safe-area-inset-bottom)); border-top: 1px solid var(--border); background: var(--surface); }
@@ -466,7 +466,7 @@ const marketCount = computed(() => takeable.value.size + loadable.value.size)
 .prompt.hot { color: var(--text-h); font-weight: 600; }
 .tray { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 14px; margin-top: 4px; }
 .group { display: flex; align-items: center; gap: 6px; }
-.dieb { width: 44px; height: 44px; padding: 2px; border: 2px solid transparent; border-radius: 14px; background: none; transition: transform .35s var(--ease-spring), border-color .2s; }
+.dieb { width: 44px; height: 44px; padding: 2px; border: 2px solid transparent; border-radius: 14px; background: none; transition: transform .34s var(--ease-spring), border-color .2s; }
 .dieb.sel { border-color: #ffb300; transform: translateY(-2px); }
 .dieb.spent { opacity: .28; }
 .step { display: flex; align-items: center; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2); }

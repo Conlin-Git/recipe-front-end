@@ -2,18 +2,8 @@
 withDefaults(defineProps<{ size?: number }>(), { size: 28 })
 </script>
 
-<template>
-  <!-- 一只围着围裙的小圆脸：阿福 -->
-  <svg class="brand" :width="size" :height="size" viewBox="0 0 32 32" aria-hidden="true">
-    <rect width="32" height="32" rx="10" fill="var(--accent)" />
-    <circle class="eye" cx="11.5" cy="14" r="2.1" fill="var(--on-accent)" />
-    <circle class="eye" cx="20.5" cy="14" r="2.1" fill="var(--on-accent)" />
-    <path d="M10.5 20.2c3 3.4 8 3.4 11 0" fill="none" stroke="var(--on-accent)" stroke-width="2.4" stroke-linecap="round" />
-  </svg>
-</template>
+<template><span class="mark" :style="{ width: `${size}px`, height: `${size}px`, fontSize: `${size * 0.46}px` }" aria-hidden="true">福</span></template>
 
 <style scoped>
-.brand { flex: none; }
-.eye { transform-origin: center 14px; animation: blink 5s infinite; }
-@keyframes blink { 0%, 96%, 100% { transform: scaleY(1); } 98% { transform: scaleY(.1); } }
+.mark { flex: none; display: grid; place-items: center; border-radius: 28%; background: var(--brand-grad); color: #fff; font-weight: 700; line-height: 1; box-shadow: 0 4px 10px -3px rgba(79, 70, 229, .55), inset 0 1px 0 #ffffff40; user-select: none; }
 </style>

@@ -267,11 +267,11 @@ i, em { font-style: normal; }
 .rival p i { flex: none; padding: 0 4px; border-radius: 5px; background: var(--surface-3); color: var(--text); font-size: 10.5px; }
 .catch { position: absolute; z-index: 6; inset: 0; display: flex; align-items: center; justify-content: center; gap: 4px; min-height: 44px; border: 0; border-radius: 13px; background: #d8342cf0; color: #fff; font-size: 17px; font-weight: 700; cursor: pointer; animation: throb .5s ease-in-out infinite alternate; }
 .proxy { position: absolute; top: 0; left: 50%; width: 52px; margin-left: -26px; opacity: 0; pointer-events: none; }
-.bubble { position: absolute; z-index: 8; left: 50%; bottom: -16px; padding: 3px 12px; border-radius: 13px; background: #ffd84a; color: #1b1c21; font-size: 16px; font-weight: 800; font-style: italic; white-space: nowrap; box-shadow: 0 4px 12px #0005; translate: -50% 0; animation: shoutOut 1.3s var(--ease-spring) both; pointer-events: none; }
+.bubble { position: absolute; z-index: 8; left: 50%; bottom: -16px; padding: 3px 12px; border-radius: 13px; background: #ffd84a; color: #1b1c21; font-size: 16px; font-weight: 800; font-style: italic; white-space: nowrap; box-shadow: 0 4px 12px #0005; translate: -50% 0; animation: shoutOut .34s var(--ease-spring) both; pointer-events: none; }
 @keyframes shoutOut { 0% { transform: scale(.3) rotate(-8deg); } 22%, 80% { transform: scale(1) rotate(-3deg); opacity: 1; } 100% { transform: scale(.9); opacity: 0; } }
 
 .center { grid-area: center; position: relative; display: flex; align-items: center; justify-content: center; gap: 34px; min-height: 0; --size: min(100px, 14.5cqh, 25cqw); }
-.orbit { position: absolute; top: 50%; left: 50%; width: min(calc(var(--size) * 4.3), 97cqw); height: calc(var(--size) * 2.3); translate: -50% -50%; overflow: visible; transition: transform .5s var(--ease-spring); }
+.orbit { position: absolute; top: 50%; left: 50%; width: min(calc(var(--size) * 4.3), 97cqw); height: calc(var(--size) * 2.3); translate: -50% -50%; overflow: visible; transition: transform .34s var(--ease-spring); }
 .orbit.back { transform: scaleX(-1); }
 .orbit path { fill: none; stroke: var(--live); stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; opacity: .55; transition: stroke .3s; }
 .deck, .pile { position: relative; flex: none; width: var(--size); height: calc(var(--size) * 1.5); }
@@ -285,14 +285,14 @@ i, em { font-style: normal; }
 .tossed { position: absolute; inset: 0; transform: translate(var(--dx), var(--dy)) rotate(var(--turn)); }
 .tossed:last-of-type { animation: land .52s var(--ease-out); }
 @keyframes land { 0%, 70% { opacity: 0; transform: translate(var(--dx), var(--dy)) rotate(calc(var(--turn) - 14deg)) scale(1.18); } 74% { opacity: 1; } }
-.penalty { position: absolute; z-index: 4; top: -15px; right: -23px; min-width: 50px; padding: 0 10px; border-radius: 19px; background: #d8342c; color: #fff; font-size: 23px; font-weight: 800; line-height: 38px; text-align: center; box-shadow: 0 4px 14px #0007; animation: pop .4s var(--ease-spring); }
+.penalty { position: absolute; z-index: 4; top: -15px; right: -23px; min-width: 50px; padding: 0 10px; border-radius: 19px; background: #d8342c; color: #fff; font-size: 23px; font-weight: 800; line-height: 38px; text-align: center; box-shadow: 0 4px 14px #0007; animation: pop .34s var(--ease-spring); }
 @keyframes pop { from { transform: scale(2); opacity: 0; } }
 .live { position: absolute; left: 50%; bottom: max(0px, calc(50% - var(--size) * 1.33)); translate: -50% 0; display: inline-flex; align-items: center; gap: 5px; padding: 2px 11px 2px 8px; border: 1.5px solid var(--live); border-radius: 13px; background: var(--surface); color: var(--text-h); font-size: 13px; font-weight: 600; }
 .live svg { width: 13px; height: 13px; fill: var(--live); }
 
 .bar { grid-area: bar; position: relative; z-index: 5; display: flex; align-items: center; justify-content: center; gap: 6px 14px; flex-wrap: wrap; align-content: center; min-height: min(98px, 15cqh); padding: 2px 12px; }
 .bar p { padding: 5px 14px; border-radius: 99px; font-size: 15px; color: var(--text); transition: background-color .2s, color .2s; }
-.bar.turn p { background: var(--accent); color: var(--on-accent); font-weight: 600; animation: enter .4s var(--ease-spring); }
+.bar.turn p { background: var(--accent); color: var(--on-accent); font-weight: 600; animation: enter .34s var(--ease-spring); }
 @keyframes enter { from { transform: scale(.8); } }
 .acts { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 .acts:empty { display: none; }
@@ -305,7 +305,7 @@ i, em { font-style: normal; }
 .fan { position: relative; margin: 0 auto; }
 .scroll .fan { margin: 0; }
 .held { position: absolute; top: 0; height: 100%; padding: 0; border: 0; background: none; cursor: default; }
-.face { position: absolute; top: 0; left: 0; width: var(--card); transform: translateY(var(--sag)) rotate(var(--tilt)); transform-origin: 50% 150%; transition: transform .24s var(--ease-spring), filter .2s; pointer-events: none; animation: draw .4s var(--ease-spring) backwards; }
+.face { position: absolute; top: 0; left: 0; width: var(--card); transform: translateY(var(--sag)) rotate(var(--tilt)); transform-origin: 50% 150%; transition: transform .24s var(--ease-spring), filter .2s; pointer-events: none; animation: draw .34s var(--ease-spring) backwards; }
 @keyframes draw { from { transform: translateY(46px) rotate(var(--tilt)); opacity: 0; } }
 .held.can { cursor: pointer; }
 .can .face { transform: translateY(calc(var(--sag) - 13px)) rotate(var(--tilt)); }

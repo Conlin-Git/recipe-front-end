@@ -202,15 +202,15 @@ const card = computed(() => (drawn.value ? { name: DECK_NAME[drawn.value.deck], 
 .log { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; color: #2b3d32; font-size: 12px; line-height: 1.45; text-align: center; text-wrap: balance; }
 .log i { display: inline-block; width: 8px; height: 8px; margin-right: 4px; border-radius: 50%; }
 .log li:not(:first-child) { opacity: .65; }
-.deal { max-width: 262px; animation: rise .45s var(--ease-spring); }
-.card { max-width: 230px; padding: 8px 12px 10px; border-radius: 12px; background: #ffe1c4; color: #4b2a0d; font-size: 13.5px; font-weight: 600; line-height: 1.45; text-align: center; box-shadow: 0 5px 16px #0003; animation: rise .45s var(--ease-spring); }
+.deal { max-width: 262px; animation: rise .34s var(--ease-spring); }
+.card { max-width: 230px; padding: 8px 12px 10px; border-radius: 12px; background: #ffe1c4; color: #4b2a0d; font-size: 13.5px; font-weight: 600; line-height: 1.45; text-align: center; box-shadow: 0 5px 16px #0003; animation: rise .34s var(--ease-spring); }
 .card small { display: block; font-size: 12px; opacity: .75; }
 .card.d1 { background: #d5e6fb; color: #143456; }
 @keyframes rise { from { transform: translateY(20px) scale(.86); opacity: 0; } }
 .peek { position: absolute; z-index: 4; left: 50%; top: 50%; width: min(250px, 72%); transform: translate(-50%, -50%); }
 .close { position: absolute; right: -14px; top: -14px; border: 1px solid var(--border); border-radius: 50%; background: var(--surface); color: var(--text-h); box-shadow: var(--shadow-2); }
 .close:hover { background: var(--surface-2); }
-.pop-enter-active { transition: transform .4s var(--ease-spring), opacity .15s; }
+.pop-enter-active { transition: transform .34s var(--ease-spring), opacity .15s; }
 .pop-leave-active { transition: opacity .12s; }
 .pop-enter-from { transform: translate(-50%, -44%) scale(.86); opacity: 0; }
 .pop-leave-to { opacity: 0; }

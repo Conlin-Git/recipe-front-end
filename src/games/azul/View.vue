@@ -260,7 +260,7 @@ onBeforeUnmount(() => { alive = false; observer?.disconnect() })
 .pool { grid-area: pool; position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 0; min-height: 0; }
 .meta { height: 20px; font-size: 12.5px; line-height: 20px; color: var(--text); }
 .plates { display: flex; flex-wrap: wrap; justify-content: center; max-width: 100%; margin: 3px 0 9px; }
-.plate { position: relative; flex: none; border-radius: 50%; background: radial-gradient(circle at 38% 30%, #fff 0, #efe8da 46%, #d9cdb5 74%, #bfae8e 100%); box-shadow: inset 0 0 0 2px #fff9, inset 0 0 0 5px #b7a27833, 0 3px 8px #0003; animation: serve .4s var(--ease-spring) both; transition: opacity .3s; }
+.plate { position: relative; flex: none; border-radius: 50%; background: radial-gradient(circle at 38% 30%, #fff 0, #efe8da 46%, #d9cdb5 74%, #bfae8e 100%); box-shadow: inset 0 0 0 2px #fff9, inset 0 0 0 5px #b7a27833, 0 3px 8px #0003; animation: serve .34s var(--ease-spring) both; transition: opacity .3s; }
 [data-theme='dark'] .plate { background: radial-gradient(circle at 38% 30%, #5b554b 0, #48433a 50%, #37332c 78%, #2a2721 100%); box-shadow: inset 0 0 0 2px #fff1, inset 0 0 0 5px #0003, 0 3px 8px #0006; }
 .plate.empty { opacity: .3; }
 @keyframes serve { from { transform: scale(.7); opacity: 0; } }
@@ -270,7 +270,7 @@ onBeforeUnmount(() => { alive = false; observer?.disconnect() })
 .q1 { right: calc(-1 * var(--gx)); top: calc(-1 * var(--gy)); place-items: end start; padding: 0 0 5px 5px; }
 .q2 { left: calc(-1 * var(--gx)); bottom: calc(-1 * var(--gy)); place-items: start end; padding: 5px 5px 0 0; }
 .q3 { right: calc(-1 * var(--gx)); bottom: calc(-1 * var(--gy)); place-items: start; padding: 5px 0 0 5px; }
-.tile { width: var(--tile); height: var(--tile); border-radius: 15%; filter: drop-shadow(0 2px 2px #0005); transition: transform .35s var(--ease-spring), opacity .15s; }
+.tile { width: var(--tile); height: var(--tile); border-radius: 15%; filter: drop-shadow(0 2px 2px #0005); transition: transform .34s var(--ease-spring), opacity .15s; }
 .ready .spot:not(:disabled), .ready .slot:not(:disabled) { cursor: pointer; }
 .near .tile, .ready .slot:not(:disabled, .chosen):hover .tile { transform: scale(1.08); }
 .chosen .tile { transform: scale(1.18); outline: 3px solid var(--accent); outline-offset: 1px; }

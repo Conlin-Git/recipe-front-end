@@ -51,7 +51,7 @@ onMounted(bottom)
 .mine span { border-radius: 14px 4px 14px 14px; background: var(--accent-bg); text-align: left; }
 .emote span { padding: 0; background: none; font-size: 30px; line-height: 1.2; }
 .emotes { display: flex; justify-content: space-between; }
-.emotes button { width: 34px; height: 36px; padding: 0; border: 0; border-radius: 10px; background: none; font-size: 20px; transition: transform .4s var(--ease-spring); }
+.emotes button { width: 34px; height: 36px; padding: 0; border: 0; border-radius: 10px; background: none; font-size: 20px; transition: transform .34s var(--ease-spring); }
 .emotes button:active { transform: scale(1.35); }
 .quick { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
 .quick .chip { flex: none; min-height: 32px; padding: 0 11px; font-size: 13px; }

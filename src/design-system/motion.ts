@@ -1,5 +1,7 @@
 /** 全站统一的弹簧参数与少量无依赖动效工具。 */
 export const spring = { type: 'spring', stiffness: 420, damping: 28 } as const
+/** 导航滑块：与原型一致的回弹曲线 */
+export const slideSpring = { duration: 0.38, ease: [0.34, 1.4, 0.64, 1] as [number, number, number, number] }
 export const softSpring = { type: 'spring', stiffness: 260, damping: 26 } as const
 
 export const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -8,7 +10,7 @@ export const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)'
 export async function celebrate(kind: 'burst' | 'rain' = 'burst') {
   if (reducedMotion()) return
   const { default: confetti } = await import('canvas-confetti')
-  const colors = ['#cf4a20', '#f1b340', '#4cc38a', '#8da9ff', '#f285c1']
+  const colors = ['#6366f1', '#06b6d4', '#34d399', '#fbbf24', '#fb7185']
   if (kind === 'burst') {
     void confetti({ particleCount: 90, spread: 75, origin: { y: 0.7 }, colors, disableForReducedMotion: true })
     return
@@ -52,7 +54,7 @@ export function flyTo(source: Element | null, target: Element | null, options: {
 }
 
 /** 卡片光晕与 3D 微倾：写 CSS 变量，不触发 Vue 更新。只在有精确指针的设备上启用。 */
-export function trackPointer(event: PointerEvent, maxTilt = 3) {
+export function trackPointer(event: PointerEvent, maxTilt = 4.5) {
   if (event.pointerType !== 'mouse') return
   const el = event.currentTarget as HTMLElement
   const r = el.getBoundingClientRect()

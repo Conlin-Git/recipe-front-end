@@ -2,75 +2,88 @@
 @custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
 
 /* ========== 设计令牌 ========== */
+/* 基准：Linear × Apple × Arc 的通透冷色。靛蓝 + 极光青是唯一主视觉，其余颜色只出现在语义胶囊里 */
 :root {
-  /* 底色带一点暖灰，卡片纯白，靠层次而不是阴影区分 */
-  --canvas: #f2f2ee;
+  --canvas: #f8fafc;
   --surface: #ffffff;
-  --surface-2: #f8f8f5;
-  --surface-3: #ececE7;
-  --border: #dfdfd8;
-  --border-strong: #c6c6bd;
-  --text-h: #17181b;
-  --text: #595b63;
-  --text-faint: #85878f;
-  --accent: #cf4a20;
-  --accent-strong: #b43d17;
+  --surface-2: #f1f5f9;
+  --surface-3: #e2e8f0;
+  --glass: rgba(255, 255, 255, 0.78);
+  --border: rgba(15, 23, 42, 0.08);
+  --border-strong: rgba(15, 23, 42, 0.14);
+  --text-h: #0f172a;
+  --text: #64748b;
+  --text-faint: #94a3b8;
+
+  --accent: #4f46e5;
+  --accent-solid: #4f46e5;
+  --accent-strong: #4338ca;
   --on-accent: #ffffff;
-  --accent-bg: #cf4a2014;
-  --accent-border: #cf4a2055;
-  --danger: #cd2b31;
-  --success: #18794e;
-  --warning: #ad5700;
+  --accent-bg: rgba(79, 70, 229, 0.1);
+  --accent-border: rgba(79, 70, 229, 0.35);
+  --cyan: #0891b2;
+  --glow: rgba(79, 70, 229, 0.1);
+  --spot: rgba(79, 70, 229, 0.12);
 
-  /* 模块色：各自只出现在自己的图形和强调里 */
-  --hue-chat: #cf4a20;
-  --hue-gaokao: #3451b2;
-  --hue-games: #18794e;
-  --hue-life: #a35a00;
-  --hue-party: #ad2f7d;
-  --hue-toys: #6e46b8;
+  /* 语义色：浅色模式用深一档的字色保证对比度 */
+  --amber: #b45309;
+  --amber-bg: rgba(245, 158, 11, 0.15);
+  --emerald: #047857;
+  --emerald-bg: rgba(16, 185, 129, 0.15);
+  --sky: #0369a1;
+  --sky-bg: rgba(14, 165, 233, 0.15);
+  --rose: #be123c;
+  --rose-bg: rgba(244, 63, 94, 0.13);
+  --danger: #dc2626;
+  --success: #059669;
+  --warning: #b45309;
 
-  --shadow-1: 0 1px 2px #1a1a120a, 0 2px 8px #1a1a1208;
-  --shadow-2: 0 2px 4px #1a1a120a, 0 12px 32px #1a1a1214;
-  --shadow-3: 0 8px 16px #1a1a1214, 0 24px 64px #1a1a1224;
-  --glass: #f2f2eecc;
-  --raised: #ffffff;
-  --scrim: #17181b66;
+  --shadow-card: 0 10px 28px -12px rgba(15, 23, 42, 0.12);
+  --shadow-1: 0 1px 2px rgba(15, 23, 42, 0.06), 0 2px 8px -2px rgba(15, 23, 42, 0.06);
+  --shadow-2: 0 14px 34px -14px rgba(15, 23, 42, 0.2);
+  --shadow-3: 0 28px 64px -20px rgba(15, 23, 42, 0.3);
+  --scrim: rgba(15, 23, 42, 0.4);
   color-scheme: light;
 }
 
 [data-theme='dark'] {
-  --canvas: #0b0c10;
-  --surface: #15171d;
-  --surface-2: #1b1e25;
-  --surface-3: #262a33;
-  --border: #292d37;
-  --border-strong: #3d424f;
-  --text-h: #f0f1f4;
-  --text: #a6abb8;
-  --text-faint: #7b8190;
-  --accent: #ff8257;
-  --accent-strong: #ff9d7a;
-  --on-accent: #21100a;
-  --accent-bg: #ff82571c;
-  --accent-border: #ff825760;
-  --danger: #ff8b8f;
-  --success: #4cc38a;
-  --warning: #f1a10d;
+  --canvas: #090d16;
+  --surface: #111827;
+  --surface-2: #182134;
+  --surface-3: #1e293b;
+  --glass: rgba(15, 23, 42, 0.72);
+  --border: rgba(255, 255, 255, 0.085);
+  --border-strong: rgba(255, 255, 255, 0.16);
+  --text-h: #f8fafc;
+  --text: #94a3b8;
+  --text-faint: #64748b;
 
-  --hue-chat: #ff8257;
-  --hue-gaokao: #8da9ff;
-  --hue-games: #4cc38a;
-  --hue-life: #f1b340;
-  --hue-party: #f285c1;
-  --hue-toys: #b99bf5;
+  --accent: #818cf8;
+  --accent-solid: #6366f1;
+  --accent-strong: #4f46e5;
+  --accent-bg: rgba(99, 102, 241, 0.16);
+  --accent-border: rgba(129, 140, 248, 0.45);
+  --cyan: #22d3ee;
+  --glow: rgba(129, 140, 248, 0.18);
+  --spot: rgba(129, 140, 248, 0.22);
 
-  --shadow-1: 0 1px 2px #0006;
-  --shadow-2: 0 2px 4px #0005, 0 12px 32px #0007;
-  --shadow-3: 0 8px 16px #0006, 0 24px 64px #000a;
-  --glass: #0b0c10cc;
-  --raised: #3a3f4c;
-  --scrim: #000000a6;
+  --amber: #fbbf24;
+  --amber-bg: rgba(251, 191, 36, 0.15);
+  --emerald: #34d399;
+  --emerald-bg: rgba(52, 211, 153, 0.15);
+  --sky: #38bdf8;
+  --sky-bg: rgba(56, 189, 248, 0.15);
+  --rose: #fb7185;
+  --rose-bg: rgba(251, 113, 133, 0.15);
+  --danger: #f87171;
+  --success: #34d399;
+  --warning: #fbbf24;
+
+  --shadow-card: 0 12px 32px -12px rgba(0, 0, 0, 0.65);
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.4), 0 4px 12px -4px rgba(0, 0, 0, 0.5);
+  --shadow-2: 0 18px 40px -14px rgba(0, 0, 0, 0.75);
+  --shadow-3: 0 32px 72px -20px rgba(0, 0, 0, 0.85);
+  --scrim: rgba(0, 0, 0, 0.55);
   color-scheme: dark;
 }
 
@@ -78,22 +91,33 @@
   --bg: var(--surface);
   --code-bg: var(--surface-3);
   --paper-inset: var(--surface-2);
-  --surface-shadow: var(--shadow-1);
+  --brand-grad: linear-gradient(135deg, #6366f1, #06b6d4);
+  --progress-grad: linear-gradient(90deg, #6366f1, #06b6d4);
+  /* 模块色收敛到两个主色，名字保留给既有引用 */
+  --hue-chat: var(--accent);
+  --hue-gaokao: var(--accent);
+  --hue-toys: var(--accent);
+  --hue-games: var(--cyan);
+  --hue-life: var(--cyan);
+  --hue-party: var(--cyan);
+  --raised: var(--surface);
+  --surface-shadow: var(--shadow-card);
   --shadow: var(--shadow-2);
   --rank-reference: var(--border-strong);
 
-  --radius-card: 20px;
+  --radius-card: 16px;
   --radius-ctl: 12px;
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
-  /* stiffness 420 / damping 28 弹簧的采样曲线，供不走 motion-v 的 CSS 过渡使用 */
-  --ease-spring: linear(0, 0.036, 0.128, 0.254, 0.396, 0.536, 0.665, 0.775, 0.864, 0.932, 0.98, 1.012, 1.031, 1.04, 1.042, 1.039, 1.033, 1.026, 1.019, 1.013, 1.008, 1.004, 1.001, 1);
+  /* 按压与弹入：回弹约 5%；滑块用更收敛的一档 */
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ease-slide: cubic-bezier(0.34, 1.4, 0.64, 1);
   --sans: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'HarmonyOS Sans SC', 'Segoe UI', 'Microsoft YaHei', sans-serif;
   --serif: var(--sans);
   --mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
   --nav-h: 56px;
   --tabbar-h: 0px;
 
-  --el-color-primary: var(--accent);
+  --el-color-primary: var(--accent-solid);
   --el-color-primary-dark-2: var(--accent-strong);
   --el-color-primary-light-3: color-mix(in srgb, var(--accent) 75%, var(--surface));
   --el-color-primary-light-5: color-mix(in srgb, var(--accent) 50%, var(--surface));
@@ -119,6 +143,7 @@
   --el-mask-color: var(--scrim);
 
   font: 16px/1.6 var(--sans);
+  font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
   color: var(--text);
   background: var(--canvas);
   font-synthesis: none;
@@ -143,7 +168,7 @@
   --color-success: var(--success);
   --font-sans: var(--sans);
   --font-mono: var(--mono);
-  --radius-card: 20px;
+  --radius-card: 16px;
 }
 
 /* ========== 基础 ========== */
@@ -170,10 +195,19 @@
 
 /* ========== 可复用的小件 ========== */
 @layer components {
-  .page { width: 100%; max-width: 1160px; margin-inline: auto; padding: 24px max(20px, env(safe-area-inset-right)) 40px max(20px, env(safe-area-inset-left)); }
-  .page-title { font-size: clamp(24px, 3.4vw, 32px); letter-spacing: -0.02em; }
-  .page-lead { margin-top: 6px; color: var(--text); font-size: 15px; }
-  .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-card); }
+  .page { width: 100%; max-width: 1152px; margin-inline: auto; padding: 24px max(16px, env(safe-area-inset-right)) 40px max(16px, env(safe-area-inset-left)); }
+  .page-title { font-size: clamp(22px, 2.8vw, 28px); font-weight: 700; letter-spacing: -0.02em; }
+  .page-lead { margin-top: 6px; color: var(--text); font-size: 14px; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-card); box-shadow: var(--shadow-card); }
+  /* 语义胶囊：标签一律低饱和半透明底 */
+  .tag { display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; border-radius: 6px; background: var(--accent-bg); color: var(--accent); font-size: 12px; font-weight: 550; line-height: 1.6; white-space: nowrap; }
+  .tag.pill { border-radius: 99px; }
+  .tag.amber { background: var(--amber-bg); color: var(--amber); }
+  .tag.emerald { background: var(--emerald-bg); color: var(--emerald); }
+  .tag.sky { background: var(--sky-bg); color: var(--sky); }
+  .tag.rose { background: var(--rose-bg); color: var(--rose); }
+  /* 呼吸绿点 */
+  .pulse { flex: none; width: 6px; height: 6px; border-radius: 50%; background: #34d399; animation: breathe 2s ease-in-out infinite; }
   .field-label { display: block; margin-bottom: 6px; font-size: 13px; color: var(--text); }
   .input {
     width: 100%; min-height: 44px; padding: 9px 14px; border: 1px solid var(--border); border-radius: var(--radius-ctl);
@@ -187,35 +221,33 @@
   textarea.input { min-height: 88px; resize: vertical; line-height: 1.6; }
   .chip {
     display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 14px; border: 1px solid var(--border);
-    border-radius: 999px; background: var(--surface); color: var(--text-h); font-size: 14px; white-space: nowrap;
-    transition: transform 0.4s var(--ease-spring), background-color 0.15s, border-color 0.15s;
+    border-radius: 999px; background: var(--surface); color: var(--text); font-size: 13px; white-space: nowrap;
+    transition: transform .28s var(--ease-spring), background-color 0.2s, border-color 0.2s, color 0.2s;
   }
-  .chip:hover { border-color: var(--border-strong); }
-  .chip:active { transform: scale(0.94); }
-  .chip[aria-pressed='true'], .chip.on { background: var(--text-h); border-color: var(--text-h); color: var(--surface); }
+  .chip:hover { border-color: var(--border-strong); color: var(--text-h); transform: translateY(-1px); }
+  .chip:active { transform: scale(0.955); }
+  .chip[aria-pressed='true'], .chip.on { background: var(--accent-bg); border-color: var(--accent); color: var(--accent); }
   .icon-button {
     display: inline-grid; place-items: center; flex: none; width: 40px; height: 40px; border: 0; border-radius: 12px; background: transparent;
-    color: var(--text); transition: transform 0.4s var(--ease-spring), background-color 0.15s, color 0.15s;
+    color: var(--text); transition: transform .34s var(--ease-spring), background-color 0.15s, color 0.15s;
   }
   .icon-button:hover { background: var(--surface-3); color: var(--text-h); }
   .icon-button:active { transform: scale(0.88); }
-  .press { transition: transform 0.45s var(--ease-spring); }
-  .press:active { transform: scale(0.96); }
+  .press { transition: transform .28s var(--ease-spring), border-color 0.2s, box-shadow 0.25s; }
+  .press:active { transform: scale(0.955); }
   .num { font-variant-numeric: tabular-nums; }
   .skeleton { border-radius: 10px; background: linear-gradient(100deg, var(--surface-3) 40%, var(--surface-2) 50%, var(--surface-3) 60%) 100% 0 / 220% 100%; animation: shimmer 1.3s linear infinite; }
   .shake { animation: shake 0.42s var(--ease-out); }
 }
+@keyframes breathe { 50% { opacity: 0.45; box-shadow: 0 0 0 4px rgba(52, 211, 153, 0.18); } }
 @keyframes shimmer { to { background-position: -20% 0; } }
 @keyframes shake { 20% { transform: translateX(-7px); } 40% { transform: translateX(6px); } 60% { transform: translateX(-4px); } 80% { transform: translateX(2px); } }
 
-/* 高考档位色：明暗主题各一组 */
-.tier-冲 { --tier: #b4441c; --tier-soft: #fbe9e1; }
-.tier-稳 { --tier: #3451b2; --tier-soft: #e6ecfe; }
-.tier-保 { --tier: #18794e; --tier-soft: #ddf3e4; }
-.tier-数据不足 { --tier: var(--text); --tier-soft: var(--surface-3); }
-[data-theme='dark'] .tier-冲 { --tier: #ff9d7a; --tier-soft: #3a1d13; }
-[data-theme='dark'] .tier-稳 { --tier: #9db5ff; --tier-soft: #1c2748; }
-[data-theme='dark'] .tier-保 { --tier: #63d29b; --tier-soft: #12301f; }
+/* 高考档位：冲琥珀、稳翡翠绿、保天蓝，明暗主题由语义变量切换 */
+.tier-冲 { --tier: var(--amber); --tier-soft: var(--amber-bg); --tier-solid: #fbbf24; }
+.tier-稳 { --tier: var(--emerald); --tier-soft: var(--emerald-bg); --tier-solid: #34d399; }
+.tier-保 { --tier: var(--sky); --tier-soft: var(--sky-bg); --tier-solid: #38bdf8; }
+.tier-数据不足 { --tier: var(--text); --tier-soft: var(--surface-3); --tier-solid: var(--text-faint); }
 
 /* Element 浮层：跟随主题，不参与定位 transform 的过渡 */
 .app-popper { max-width: calc(100vw - 24px); transition: none !important; animation: none !important; }
@@ -223,9 +255,9 @@
 /* ========== 路由转场 ========== */
 ::view-transition-group(root) { animation-duration: 200ms; }
 ::view-transition-old(root) { animation: 120ms ease both page-out; }
-::view-transition-new(root) { animation: 260ms var(--ease-out) both page-in; }
+::view-transition-new(root) { animation: 360ms var(--ease-out) both page-in; }
 @keyframes page-out { to { opacity: 0; } }
-@keyframes page-in { from { opacity: 0; transform: translateY(8px); } }
+@keyframes page-in { from { opacity: 0; transform: translateY(10px) scale(0.992); } }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }

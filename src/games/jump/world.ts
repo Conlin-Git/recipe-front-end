@@ -73,7 +73,7 @@ export class JumpWorld {
     this.events.score(0, 0)
   }
   private make(x: number, z: number, r: number): Platform {
-    return { x, z, r, h: 46, round: Math.random() < 0.35, hue: [16, 42, 96, 158, 205, 262, 330][Math.floor(Math.random() * 7)]!, born: this.time, squash: 0 }
+    return { x, z, r, h: 46, round: Math.random() < 0.35, hue: [24, 42, 158, 190, 215, 243, 270][Math.floor(Math.random() * 7)]!, born: this.time, squash: 0 }
   }
   private get current() { return this.platforms[this.platforms.length - 2]! }
   private get next() { return this.platforms[this.platforms.length - 1]! }
@@ -219,9 +219,9 @@ export class JumpWorld {
       c.globalAlpha = Math.min(1, p.life * 2)
       c.font = `${p.gold ? 800 : 700} ${p.gold ? 19 : 17}px -apple-system, "PingFang SC", sans-serif`
       c.lineWidth = 4
-      c.strokeStyle = dark ? '#0b0c10' : '#f2f2ee'
+      c.strokeStyle = dark ? '#090d16' : '#f8fafc'
       c.strokeText(p.text, p.x, p.y)
-      c.fillStyle = p.gold ? '#e09a00' : dark ? '#f0f1f4' : '#17181b'
+      c.fillStyle = p.gold ? '#e09a00' : dark ? '#f8fafc' : '#0f172a'
       c.fillText(p.text, p.x, p.y)
     }
     c.restore()
@@ -293,11 +293,11 @@ export class JumpWorld {
     c.translate(0, -24); c.rotate(this.me.spin); c.translate(0, 24)
     c.scale(sx, sy)
     const body = c.createLinearGradient(-11, 0, 11, 0)
-    body.addColorStop(0, '#6d5a86'); body.addColorStop(0.35, '#4a3c60'); body.addColorStop(1, '#271f36')
+    body.addColorStop(0, '#818cf8'); body.addColorStop(0.35, '#4f46e5'); body.addColorStop(1, '#312e81')
     c.fillStyle = body
     c.beginPath(); c.moveTo(-11, -3); c.quadraticCurveTo(-8, -26, -5, -32); c.lineTo(5, -32); c.quadraticCurveTo(8, -26, 11, -3); c.ellipse(0, -3, 11, 5.5, 0, 0, Math.PI); c.fill()
     const head = c.createRadialGradient(-3, -45, 1, 0, -41, 10)
-    head.addColorStop(0, '#a592c4'); head.addColorStop(0.5, '#57476f'); head.addColorStop(1, '#2c233d')
+    head.addColorStop(0, '#a5b4fc'); head.addColorStop(0.5, '#6366f1'); head.addColorStop(1, '#3730a3')
     c.fillStyle = head
     c.beginPath(); c.arc(0, -41, 9.5, 0, 7); c.fill()
     c.restore()

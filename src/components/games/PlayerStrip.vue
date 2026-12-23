@@ -13,7 +13,7 @@ const emit = defineEmits<{ select: [player: PlayerInfo] }>()
     <li v-for="p in players" :key="p.seat" :class="{ on: active.includes(p.seat), me: p.seat === me, off: !p.connected }">
       <component :is="canManage && p.seat !== me ? 'button' : 'div'" class="cell" :type="canManage && p.seat !== me ? 'button' : undefined" @click="canManage && p.seat !== me && emit('select', p)">
         <span class="face"><UserAvatar role="user" :avatar-url="p.avatar" :size="32" /><i v-if="p.kind === 'ai' || p.autopilot"><Bot :size="11" /></i><i v-else-if="!p.connected" class="warn"><WifiOff :size="11" /></i></span>
-        <span class="who"><b>{{ p.name }}<em v-if="p.seat === me">你</em></b><small>{{ thinking === p.seat ? '思考中…' : p.autopilot ? 'AI 托管中' : !p.connected ? '掉线' : active.includes(p.seat) ? '行动中' : '等待' }}</small></span>
+        <span class="who"><b>{{ p.name }}<em v-if="p.seat === me">你</em></b><small>{{ thinking === p.seat ? '思考中…' : p.autopilot ? 'AI 托管中' : !p.connected ? '掉线' : active.includes(p.seat) ? '行动中' : active.length ? '等待' : '' }}</small></span>
         <span v-if="scores" class="score num">{{ scores[p.seat] }}</span>
       </component>
     </li>

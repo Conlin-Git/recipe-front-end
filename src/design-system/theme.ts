@@ -17,7 +17,7 @@ export const theme = ref<ThemeName>(saved() ?? (media.matches ? 'dark' : 'light'
 function apply(next: ThemeName) {
   theme.value = next
   document.documentElement.dataset.theme = next
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', next === 'dark' ? '#0b0c10' : '#f2f2ee')
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', next === 'dark' ? '#090d16' : '#f8fafc')
 }
 apply(theme.value)
 media.addEventListener('change', (e) => { if (!saved()) apply(e.matches ? 'dark' : 'light') })

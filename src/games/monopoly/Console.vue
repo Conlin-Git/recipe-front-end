@@ -88,9 +88,9 @@ const hint = computed(() => {
 .hint { font-size: 15.5px; font-weight: 600; line-height: 1.45; color: var(--text-h); text-align: center; text-wrap: balance; }
 .hint i, .log i { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 50%; vertical-align: 0; }
 .acts { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
-.deal { max-width: 250px; animation: rise .45s var(--ease-spring); }
+.deal { max-width: 250px; animation: rise .34s var(--ease-spring); }
 @keyframes rise { from { transform: translateY(26px) scale(.86); opacity: 0; } }
-.card { width: min(290px, 100%); padding: 12px 18px 15px; border-radius: 14px; background: #ffe1c4; color: #4b2a0d; font-size: 15.5px; font-weight: 600; line-height: 1.5; text-align: center; box-shadow: 0 5px 16px #0003; animation: rise .45s var(--ease-spring); }
+.card { width: min(290px, 100%); padding: 12px 18px 15px; border-radius: 14px; background: #ffe1c4; color: #4b2a0d; font-size: 15.5px; font-weight: 600; line-height: 1.5; text-align: center; box-shadow: 0 5px 16px #0003; animation: rise .34s var(--ease-spring); }
 .card small { display: block; font-size: 12.5px; opacity: .75; }
 .card.d1 { background: #d5e6fb; color: #143456; }
 .offer { display: flex; align-items: center; gap: 10px; width: 100%; max-width: 400px; padding: 9px 13px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); color: var(--text-h); font-size: 14px; line-height: 1.5; }

@@ -95,7 +95,7 @@ const popAt = (p: Pop) => (p.row < 0 ? { x: floorX(3) + 18, y: floorTop.value + 
 .slot { fill: var(--az-slot); stroke: var(--az-line); stroke-width: 1; }
 .aim { stroke: var(--accent); stroke-width: 3; }
 .print { opacity: var(--az-print); }
-.laid { animation: lay .42s var(--ease-spring) both; }
+.laid { animation: lay .34s var(--ease-spring) both; }
 @keyframes lay { from { transform: scale(1.5); opacity: 0; } }
 .arrow { fill: none; stroke: var(--az-ink); stroke-opacity: .45; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
 .can { cursor: pointer; outline: none; }

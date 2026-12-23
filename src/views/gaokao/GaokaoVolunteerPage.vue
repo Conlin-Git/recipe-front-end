@@ -2,25 +2,21 @@
 import { FileSpreadsheet, Image, ListOrdered, Plus, Sparkles, Trash2 } from 'lucide-vue-next'
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { downloadVolunteer, saveBlob } from '../../api/gaokao'
 import BaseDialog from '../../components/common/BaseDialog.vue'
 import GaokaoNav from '../../components/gaokao/GaokaoNav.vue'
 import VolunteerPanel from '../../components/gaokao/VolunteerPanel.vue'
 import EmptyState from '../../components/ui/EmptyState.vue'
 import UiButton from '../../components/ui/UiButton.vue'
 import { toast } from '../../composables/useToast'
-import { useUiStore } from '../../stores/ui'
+import { useVolunteerActions } from '../../composables/useVolunteerActions'
 import { useVolunteerStore } from '../../stores/volunteer'
 import { fmt } from '../../utils/gaokao'
-import { drawPoster } from '../../utils/volunteerPoster'
 
 const router = useRouter()
 const store = useVolunteerStore()
-const ui = useUiStore()
+const { busy, done, run, askAi } = useVolunteerActions()
 const loading = ref(true)
 const error = ref('')
-const busy = ref<'' | 'excel' | 'image'>('')
-const done = ref<'' | 'excel' | 'image'>('')
 const confirming = ref(false)
 
 async function init() {
@@ -31,23 +27,6 @@ async function init() {
 onMounted(init)
 onBeforeUnmount(() => void store.flush())
 
-async function run(kind: 'excel' | 'image') {
-  const list = store.current
-  if (!list || busy.value) return
-  busy.value = kind
-  try {
-    await store.flush()
-    if (kind === 'excel') await downloadVolunteer(list.id, list.title)
-    else saveBlob(await drawPoster(list), `${list.title}.png`)
-    done.value = kind
-    setTimeout(() => { done.value = '' }, 1600)
-  } catch (e) { toast.error(e instanceof Error ? e.message : '导出失败') } finally { busy.value = '' }
-}
-async function askAi() {
-  await store.flush()
-  ui.draft = `请帮我分析志愿表 #${store.current!.id}「${store.current!.title}」：梯度是否合理、哪些专业组有调剂或退档风险、顺序要不要调整？`
-  void router.push('/chat')
-}
 async function add() {
   await store.flush()
   try { await store.create(store.current?.profile ?? {}, `志愿表 ${store.lists.length + 1}`) } catch (e) { toast.error(e instanceof Error ? e.message : '新建失败') }
@@ -90,13 +69,13 @@ async function destroy() {
 </template>
 
 <style scoped>
-.layout { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 14px; align-items: start; }
+.layout { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 16px; align-items: start; }
 .main { padding: 22px; min-width: 0; }
 .tools { position: sticky; top: 16px; display: grid; gap: 10px; padding: 18px; }
 .tools p { font-size: 13px; }
 .lists { display: flex; gap: 8px; margin-bottom: 16px; overflow-x: auto; scrollbar-width: none; }
 .lists .chip { flex: none; max-width: 180px; }
-.name { width: 100%; padding: 4px 0; border: 0; border-bottom: 2px solid transparent; outline: 0; background: none; color: var(--text-h); font-size: 24px; font-weight: 700; letter-spacing: -.02em; }
+.name { width: 100%; padding: 4px 0; border: 0; border-bottom: 2px solid transparent; outline: 0; background: none; color: var(--text-h); font-size: 21px; font-weight: 700; letter-spacing: -.02em; }
 .name:hover { border-color: var(--border); }
 .name:focus { border-color: var(--accent); }
 .meta { margin: 2px 0 18px; font-size: 14px; }

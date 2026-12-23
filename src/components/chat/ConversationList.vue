@@ -53,7 +53,7 @@ async function confirmRemove() {
   <Transition name="fade"><div v-if="open" class="backdrop" @click="emit('close')" /></Transition>
   <aside class="sidebar" :class="{ open }" aria-label="会话列表">
     <div class="head">
-      <UiButton block size="sm" @click="emit('create')"><Plus :size="16" />新对话</UiButton>
+      <UiButton block variant="primary" @click="emit('create')"><Plus :size="16" />新建对话</UiButton>
       <button class="icon-button only-mobile" type="button" aria-label="收起会话列表" @click="emit('close')"><PanelLeftClose :size="19" /></button>
     </div>
     <label class="find"><Search :size="15" aria-hidden="true" /><input v-model="keyword" type="search" placeholder="搜索会话" aria-label="搜索会话" /></label>
@@ -88,20 +88,21 @@ async function confirmRemove() {
 </template>
 
 <style scoped>
-.sidebar { flex: none; width: 260px; display: flex; flex-direction: column; min-height: 0; padding: 14px 10px 10px; border-right: 1px solid var(--border); background: var(--surface-2); }
+.sidebar { flex: none; width: 264px; display: flex; flex-direction: column; min-height: 0; padding: 12px 10px 10px; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); box-shadow: var(--shadow-card); }
 .head { display: flex; align-items: center; gap: 6px; padding: 0 4px; }
-.find { display: flex; align-items: center; gap: 8px; margin: 10px 4px 6px; padding: 0 12px; border-radius: 10px; background: var(--surface-3); color: var(--text); }
+.find { display: flex; align-items: center; gap: 8px; margin: 10px 4px 6px; padding: 0 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2); color: var(--text); }
 .find input { flex: 1; min-width: 0; height: 36px; border: 0; outline: 0; background: none; color: var(--text-h); font-size: 14px; }
 .find:focus-within { box-shadow: 0 0 0 2px var(--accent-border); }
 .list { flex: 1; min-height: 0; overflow: auto; }
 h3 { padding: 14px 12px 4px; font-size: 12px; font-weight: 500; color: var(--text-faint); }
 ul { margin: 0; padding: 0; list-style: none; }
 li { position: relative; display: flex; border-radius: 11px; }
-li:hover { background: var(--surface-3); }
-li.active { background: var(--surface); box-shadow: var(--shadow-1); }
+li:hover { background: var(--surface-2); }
+li.active { background: var(--accent-bg); }
 .item { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 12px; border: 0; background: none; text-align: left; }
-.title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; color: var(--text); }
-.active .title, li:hover .title { color: var(--text-h); }
+.title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13.5px; color: var(--text); }
+li:hover .title { color: var(--text-h); }
+.active .title { color: var(--accent); font-weight: 550; }
 .dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--danger); }
 .dot.running { background: var(--accent); animation: pulse 1.2s ease-in-out infinite; }
 @keyframes pulse { 50% { transform: scale(.6); opacity: .5; } }
@@ -118,7 +119,7 @@ li:hover .remove, .remove:focus-visible { opacity: 1; }
 .fade-enter-from, .fade-leave-to { opacity: 0; }
 @media (max-width: 900px) {
   .backdrop { display: block; position: fixed; inset: 0; z-index: 60; background: var(--scrim); }
-  .sidebar { position: fixed; z-index: 61; inset: 0 auto 0 0; width: min(300px, 84vw); padding-top: max(14px, env(safe-area-inset-top)); padding-bottom: max(10px, env(safe-area-inset-bottom)); transform: translateX(-104%); visibility: hidden; transition: transform .34s var(--ease-out), visibility 0s .34s; box-shadow: var(--shadow-3); }
+  .sidebar { border-width: 0 1px 0 0; border-radius: 0; position: fixed; z-index: 61; inset: 0 auto 0 0; width: min(300px, 84vw); padding-top: max(14px, env(safe-area-inset-top)); padding-bottom: max(10px, env(safe-area-inset-bottom)); transform: translateX(-104%); visibility: hidden; transition: transform .34s var(--ease-out), visibility 0s .34s; box-shadow: var(--shadow-3); }
   .sidebar.open { transform: none; visibility: visible; transition: transform .34s var(--ease-out); }
   .only-mobile { display: inline-grid; }
   .item { min-height: 46px; }

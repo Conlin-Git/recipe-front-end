@@ -38,6 +38,6 @@ onMounted(() => {
 nav { position: relative; display: flex; gap: 8px; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
 nav::-webkit-scrollbar { display: none; }
 .chip { text-decoration: none; }
-b { min-width: 18px; padding: 0 5px; border-radius: 9px; background: var(--accent); color: var(--on-accent); font-size: 11px; line-height: 18px; text-align: center; }
-@media (max-width: 767px) { .head { margin-bottom: 16px; } nav { margin-inline: -20px; padding-inline: 20px; } .page-lead { font-size: 14px; } }
+b { min-width: 18px; padding: 0 5px; border-radius: 9px; background: var(--accent-solid); color: var(--on-accent); font-size: 11px; line-height: 18px; text-align: center; }
+@media (max-width: 767px) { .head { margin-bottom: 16px; } nav { margin-inline: -16px; padding-inline: 16px; } .page-lead { font-size: 14px; } }
 </style>
