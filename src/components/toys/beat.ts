@@ -1,6 +1,7 @@
 /** 16 步 8-bit 音序器：方波主旋律、三角波低音、底鼓与军鼓。用 AudioContext 时钟提前排程，切换页面也不抖。 */
 import { keepAudioAlive } from '../../design-system/audioSession'
 import { audioContext } from '../../design-system/sound'
+import { beats } from '../desk/deskLife'
 
 export const STEPS = 16
 export const ROWS = 8
@@ -99,6 +100,7 @@ export class Player {
     while (this.nextAt < ac.currentTime + ahead) {
       const song = this.song(), bits = song.grid[this.step]!
       for (let r = 0; r < ROWS; r++) if (bits & (1 << r)) hit(r, song, this.nextAt)
+      if (bits) beats.value++
       this.queue.push({ step: this.step, at: this.nextAt })
       this.step = (this.step + 1) % STEPS
       this.nextAt += 60 / song.bpm / 4

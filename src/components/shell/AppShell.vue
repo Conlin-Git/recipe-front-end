@@ -6,7 +6,8 @@ import { syncFound, trackAct } from '../../composables/useAchievements'
 import { listenShake, ringBell, ringing, useShake } from '../../composables/useDinnerBell'
 import { toast } from '../../composables/useToast'
 import { burstSparks, pointOf } from '../../design-system/comicPop'
-import { cycleSeason, festival, season, SEASON_META, seasonPref, setSeason } from '../../design-system/season'
+import { reducedMotion } from '../../design-system/motion'
+import { cycleSeason, festival, night, season, SEASON_META, seasonPref, setSeason } from '../../design-system/season'
 import { covered } from '../../design-system/rest'
 import { play, soundOn, vibrate } from '../../design-system/sound'
 import { theme, toggleTheme } from '../../design-system/theme'
@@ -16,6 +17,7 @@ import { useAuthStore } from '../../stores/auth'
 import { useChatStore } from '../../stores/chat'
 import { useFeatureResults } from '../../stores/featureResults'
 import { useUiStore } from '../../stores/ui'
+import { mothCall, mothLuck, ornament } from '../desk/deskLife'
 import MascotFigure from '../mascot/MascotFigure.vue'
 import SeasonCanvas from '../season/SeasonCanvas.vue'
 import SlideThumb from '../ui/SlideThumb.vue'
@@ -37,6 +39,11 @@ const HoldToSave = defineAsyncComponent(() => import('../common/HoldToSave.vue')
 const AgedTable = defineAsyncComponent(() => import('./AgedTable.vue'))
 const WindowLight = defineAsyncComponent(() => import('./WindowLight.vue'))
 const DrawerPull = defineAsyncComponent(() => import('../table/DrawerPull.vue'))
+// 桌面上的小动静：茶印、摆件、飞蛾、敲桌子。都等页面闲下来才下载，首屏不等它们
+const TeaRingLayer = defineAsyncComponent(() => import('../desk/TeaRingLayer.vue'))
+const TableOrnament = defineAsyncComponent(() => import('../desk/TableOrnament.vue'))
+const NightMoth = defineAsyncComponent(() => import('../desk/NightMoth.vue'))
+const DeskKnock = defineAsyncComponent(() => import('../desk/DeskKnock.vue'))
 
 const route = useRoute()
 const router = useRouter()
@@ -148,6 +155,16 @@ function onTap(event: PointerEvent) {
   const el = (event.target as Element | null)?.closest?.('button, a, [role="button"], [role="switch"], summary')
   if (el && !el.closest('[data-silent]') && !(el as HTMLButtonElement).disabled) play('tap')
 }
+// ---- 桌面小生态 ----
+const lively = ref(false)
+let cancelIdle = () => {}
+onMounted(() => {
+  const wake = () => { lively.value = true }
+  if (typeof requestIdleCallback === 'function') { const id = requestIdleCallback(wake, { timeout: 6000 }); cancelIdle = () => cancelIdleCallback(id) } else { const id = setTimeout(wake, 1500); cancelIdle = () => clearTimeout(id) }
+})
+onBeforeUnmount(() => cancelIdle())
+/** 飞蛾：深夜开着暖灯时碰运气会来，叫了就一定来；对局里不来打扰 */
+const mothOut = computed(() => lively.value && !ui.immersive && !reducedMotion() && (mothCall.value === 'on' || (mothCall.value === 'auto' && mothLuck && night.value && theme.value === 'dark')))
 /** 断网：方糖在系断开的红毛线，网络回来自己消失 */
 const offline = ref(!navigator.onLine)
 const onNet = () => { offline.value = !navigator.onLine }
@@ -182,9 +199,10 @@ onBeforeUnmount(() => { drop(); removeEventListener('keydown', onKeydown); remov
         <button v-else class="me login" type="button" @click="ui.requireLogin()">登录</button>
       </div>
     </header>
-    <!-- 从下到上：旧桌面、窗外的光，再上面才是正文；都不写层级，靠先后顺序 -->
+    <!-- 从下到上：旧桌面、茶印、窗外的光，再上面才是正文；都不写层级，靠先后顺序 -->
     <AgedTable v-if="auth.isLoggedIn" />
-    <WindowLight v-if="!ui.immersive" />
+    <TeaRingLayer v-if="lively" />
+    <WindowLight v-if="!ui.immersive" :lively="lively" />
     <LampPullCord v-if="!ui.immersive && !route.meta.fill" />
     <DrawerPull />
 
@@ -214,6 +232,9 @@ onBeforeUnmount(() => { drop(); removeEventListener('keydown', onKeydown); remov
     <DailyOmikuji v-if="ui.omikujiOpen" @close="ui.omikujiOpen = false" />
     <QuickDecider v-if="ui.deciderOpen" @close="ui.deciderOpen = false" />
     <VinylPlayer v-if="!ui.immersive || route.name === 'game'" />
+    <TableOrnament v-if="lively && ornament && !ui.immersive" />
+    <NightMoth v-if="mothOut" />
+    <DeskKnock v-if="lively" />
   </div>
 </template>
 

@@ -12,6 +12,7 @@ import { reducedMotion } from '../../design-system/motion'
 import { season } from '../../design-system/season'
 import { play, vibrate } from '../../design-system/sound'
 import type { DeckCard } from '../../games/deck'
+import FoilGlint from '../desk/FoilGlint.vue'
 import AssetImage from './AssetImage.vue'
 import GameArt from './GameArt.vue'
 
@@ -128,6 +129,8 @@ function onWheel(e: WheelEvent) {
 // ---- 盲抽：飞旋减速，停下时金光一闪 ----
 const spinning = ref(false)
 const boom = ref(0)
+/** 盲抽抽中的那张；是 SSR 就烫一层金，自己翻过去的不算 */
+const drawn = ref('')
 let timer: ReturnType<typeof setTimeout> | undefined
 function draw(e?: Event) {
   const n = props.cards.length
@@ -140,6 +143,7 @@ function draw(e?: Event) {
     boom.value++
     burstSparks(at, '#f6d365', 10)
     const card = props.cards[cur.value]!
+    drawn.value = props.cards[target]!.id // cur 要等父组件更新才变，这一刻读到的还是上一格
     toast.success(`✨ 抽中 ${card.rarity}：《${card.name}》！`, { silent: true })
     trackAct('gacha')
   }
@@ -209,6 +213,7 @@ defineExpose({ draw })
         <article v-for="s in shown" :key="s.card.id" class="tcg season-paper" :class="{ center: s.center, dragging: dragging || (s.center && tilt) }" :data-i="s.i" :style="s.style" :aria-hidden="!s.center">
           <div class="art" :style="s.center ? coverStyle(s.card.id) : undefined">
             <AssetImage :src="`covers/${s.card.id}`" class="cover"><template #fallback><GameArt :kind="s.card.id" class="cover" /></template></AssetImage>
+            <FoilGlint v-if="s.center && drawn === s.card.id && s.card.rarity === 'SSR'" flat />
             <span class="rarity" :class="s.card.rarity.toLowerCase()">{{ s.card.rarity }}</span>
             <span v-if="seals[s.card.id]" class="seal">{{ seals[s.card.id] }}</span>
           </div>

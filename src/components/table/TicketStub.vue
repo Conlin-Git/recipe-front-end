@@ -1,9 +1,12 @@
 <script setup lang="ts">
-/** 一张票根：左右是撕下来的锯齿边，打孔线右边写输赢。纸色不随主题变，深色下只压暗一档。 */
+/** 一张票根：左右是撕下来的锯齿边，打孔线右边写输赢。纸色不随主题变，深色下只压暗一档。赢下来还拿了 MVP 的是黑金烫箔款。 */
 import { computed } from 'vue'
 import type { Ticket } from '../../api/games'
 import { gameById } from '../../games/catalog'
 import AssetImage from '../games/AssetImage.vue'
+import { cheeredAt } from '../../utils/cheers'
+import DogEar from '../desk/DogEar.vue'
+import FoilGlint from '../desk/FoilGlint.vue'
 import GameArt, { coverUrl } from '../games/GameArt.vue'
 import { ticketTime } from './tickets'
 
@@ -15,10 +18,13 @@ const drawn = computed(() => !!meta.value && !!coverUrl(meta.value.id))
 const plain = computed(() => meta.value?.board === 'none')
 /** 比分数的游戏才写得分，0 分也写。单位各不相同（分、元、字每分），只有服务端知道，这里不写 */
 const scored = computed(() => !!meta.value && !meta.value.board)
+const prized = computed(() => props.ticket.won && props.ticket.mvp && !plain.value)
+/** 这一局散场前碰过杯，盖一枚小戳 */
+const cheered = computed(() => cheeredAt(props.ticket.game, props.ticket.at))
 </script>
 
 <template>
-  <article class="ticket" :style="{ '--hue': meta?.hue ?? 'var(--paint-brown)' }">
+  <article class="ticket" :class="{ prized }" :style="{ '--hue': meta?.hue ?? 'var(--paint-brown)' }">
     <div class="paper">
       <span class="cover">
         <AssetImage v-if="meta && drawn" :src="`covers/${meta.id}`" class="art"><template #fallback><GameArt :kind="meta.id" class="art" /></template></AssetImage>
@@ -34,7 +40,10 @@ const scored = computed(() => !!meta.value && !meta.value.board)
         <small v-if="scored" class="num">得分 {{ ticket.score }}</small>
       </div>
       <i v-if="ticket.mvp && !plain" class="mvp">MVP</i>
+      <i v-if="cheered" class="cheered">🍻 已碰杯</i>
+      <FoilGlint v-if="prized" tilt=".ticket" />
     </div>
+    <DogEar kind="ticket" :id="ticket.id" :name="`${meta?.name ?? ticket.game} ${ticketTime(ticket.at)}`" :size="24" behind="var(--ear-behind, var(--canvas))" what="折角，记成最爱的一局" />
   </article>
 </template>
 
@@ -55,4 +64,10 @@ time { display: block; margin-top: 1px; color: #6a5c4c; font-size: 11px; line-he
 .end strong { color: #6a5c4c; font: 800 15px/1.3 var(--serif); } .end .won { color: #b23a1d; font-size: 17px; } .end .same { font-size: 14px; } .end small { color: #6a5c4c; font-size: 11px; line-height: 1.3; }
 /* 朱砂小圆印压在打孔线上 */
 .mvp { position: absolute; right: 48px; top: 6px; display: grid; place-items: center; width: 34px; height: 34px; border: 2px solid #c23c20; border-radius: 50%; color: #c23c20; font: 900 9.5px/1 var(--serif); font-style: normal; letter-spacing: .02em; transform: rotate(-14deg); pointer-events: none; }
+/* 碰过杯的小戳，压在左下角 */
+.cheered { position: absolute; left: 14px; bottom: 5px; padding: 1px 6px; border: 1.5px solid #c23c20; border-radius: 5px; background: #fffaf0e6; color: #b23a1d; font-size: 10px; font-style: normal; font-weight: 800; line-height: 1.5; transform: rotate(-5deg); pointer-events: none; }
+/* 黑金烫箔。字和印压在箔光上面，光流过去也看得清 */
+.prized :is(.body, .end) { position: relative; z-index: 3; } .prized :is(.mvp, .cheered) { z-index: 4; }
+.prized .paper, [data-theme='dark'] .prized .paper { overflow: hidden; background: linear-gradient(118deg, #2a231c, #43341f 52%, #241d17); } .ticket.prized { transition: transform .14s ease-out; color: #f7ebd2; } .prized::before { background: #a5751f; }
+.prized :is(time, .end small, .end strong) { color: #d9c7a0; } .prized .body p { color: #cdbb97; } .prized .end { border-color: #e6ae4766; } .prized .end .won, .prized .body b { color: #f6d98a; } .prized .mvp { border-color: #f6d365; background: #241d17; color: #f6d365; } .prized .art { border-color: #e6ae4780; }
 </style>

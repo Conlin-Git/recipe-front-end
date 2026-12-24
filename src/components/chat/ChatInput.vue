@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { SendHorizontal, Square } from 'lucide-vue-next'
 import { nextTick, onMounted, ref, watch } from 'vue'
+import { useInkTyping } from '../../composables/useInkTyping'
 
 const props = defineProps<{ busy?: boolean; stoppable?: boolean }>()
 const emit = defineEmits<{ send: [text: string]; stop: [] }>()
 const text = defineModel<string>({ default: '' })
 const area = ref<HTMLTextAreaElement | null>(null)
+const ink = useInkTyping()
 
 function resize() {
   const el = area.value
@@ -35,7 +37,7 @@ function onKeydown(e: KeyboardEvent) {
 
 <template>
   <div class="composer season-paper">
-    <textarea ref="area" v-model="text" rows="1" maxlength="4000" aria-label="对话内容" placeholder="继续问方糖…" enterkeyhint="send" @keydown="onKeydown" />
+    <textarea ref="area" v-model="text" v-on="ink" rows="1" maxlength="4000" aria-label="对话内容" placeholder="继续问方糖…" enterkeyhint="send" @keydown="onKeydown" />
     <button v-if="stoppable" class="send stop" type="button" aria-label="停止生成" @click="emit('stop')"><Square :size="13" fill="currentColor" />停止</button>
     <button v-else class="send" type="button" aria-label="发送" :disabled="busy || !text.trim()" @click="submit"><SendHorizontal :size="15" />发送</button>
   </div>

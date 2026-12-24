@@ -18,6 +18,7 @@ import ReportDialog, { type ReportTarget } from '../../components/life/ReportDia
 import TapeNote from '../../components/life/TapeNote.vue'
 import EmptyState from '../../components/ui/EmptyState.vue'
 import UiButton from '../../components/ui/UiButton.vue'
+import { inkIn } from '../../composables/useInkTyping'
 import { toast } from '../../composables/useToast'
 import { echoAt, TINTS } from '../../design-system/comicPop'
 import { play, vibrate } from '../../design-system/sound'
@@ -136,6 +137,8 @@ function spot() {
 async function posted(id: number) {
   await load(true)
   raise(id)
+  await nextTick()
+  inkIn(board.value?.querySelector(`[data-id="${id}"] p`))
 }
 async function remove() {
   const n = removing.value!

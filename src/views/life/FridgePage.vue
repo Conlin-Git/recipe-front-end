@@ -3,6 +3,7 @@ import { Plus, Refrigerator, Search, X } from 'lucide-vue-next'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { searchFridge, suggestIngredients, type FridgeResult, type RecipeCard, type SlotResult } from '../../api/life'
+import DogEar from '../../components/desk/DogEar.vue'
 import RecipeDialog from '../../components/life/RecipeDialog.vue'
 import SlotMachine from '../../components/life/SlotMachine.vue'
 import EmptyState from '../../components/ui/EmptyState.vue'
@@ -11,6 +12,7 @@ import UiButton from '../../components/ui/UiButton.vue'
 import { earn } from '../../composables/useAchievements'
 import { toast } from '../../composables/useToast'
 import { play } from '../../design-system/sound'
+import { earsOf } from '../../utils/dogEars'
 
 const MAX = 8
 const KEY = 'afu_fridge'
@@ -72,6 +74,8 @@ function toggle(name: string) {
   keyword.value = ''
   void search()
 }
+/** 折过角的菜：换了食材、关了网页都还在 */
+const folded = earsOf('recipe')
 const groups = computed(() => (result.value ? [
   { key: 'full', title: '现在就能做', list: result.value.full as Array<RecipeCard & { missing?: string }> },
   { key: 'almost', title: '只差一样', list: result.value.almost as Array<RecipeCard & { missing?: string }> },
@@ -95,10 +99,11 @@ const groups = computed(() => (result.value ? [
 
       <p v-if="result?.unknown.length" class="unknown">菜谱里没有找到：{{ result.unknown.join('、') }}</p>
       <section v-for="g in groups" :key="g.key" class="group" :class="{ stale: loading }"><h2>{{ g.title }}<small class="num">{{ g.list.length }}</small></h2>
-        <ul><li v-for="r in g.list" :key="r.id"><button type="button" class="card pressable dish" @click="opened = r.id"><span class="pic"><img v-if="r.thumb" :src="r.thumb" alt="" loading="lazy" @error="($event.target as HTMLElement).hidden = true" /></span><span class="copy"><b>{{ r.title }}</b><small>{{ [r.costtime, r.difficulty].filter(Boolean).join('，') }}</small><em v-if="r.missing">还差{{ r.missing }}</em></span></button></li></ul></section>
+        <ul><li v-for="r in g.list" :key="r.id"><button type="button" class="card pressable dish" @click="opened = r.id"><span class="pic"><img v-if="r.thumb" :src="r.thumb" alt="" loading="lazy" @error="($event.target as HTMLElement).hidden = true" /></span><span class="copy"><b>{{ r.title }}</b><small>{{ [r.costtime, r.difficulty].filter(Boolean).join('，') }}</small><em v-if="r.missing">还差{{ r.missing }}</em></span></button><DogEar kind="recipe" :id="r.id" :name="r.title" /></li></ul></section>
       <div v-if="loading && !result" class="group"><ul><li v-for="n in 6" :key="n" class="skeleton ghost-card" /></ul></div>
       <EmptyState v-else-if="picked.length && result && !groups.length" :icon="Refrigerator" title="冰箱里只剩一只打哈欠的小番茄" mood="sleepy" description="这几样凑不出一道菜，再加一两样常见的，比如鸡蛋、土豆。"><template #scene><svg class="yawn" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="23" r="14" fill="#d94a2b" stroke="#211b16" stroke-width="2" /><path d="M20 11q-7-5-10 0 6 0 10 2 4-2 10-2-3-5-10 0V5" fill="#52b386" stroke="#211b16" stroke-width="1.6" stroke-linejoin="round" /><path d="M12 21q2 2 5 0M23 21q3 2 5 0" stroke="#211b16" stroke-width="1.8" fill="none" stroke-linecap="round" /><ellipse cx="20" cy="29" rx="3" ry="4" fill="#5c1a0c" /></svg></template><UiButton @click="tab = 'slot'">去摇一把</UiButton></EmptyState>
     </template>
+    <section v-if="folded.length" class="group folded"><h2>折过角的菜<small class="num">{{ folded.length }}</small></h2><div><button v-for="f in folded" :key="f.id" type="button" class="chip" @click="opened = Number(f.id)">{{ f.name || '一道菜' }}</button></div></section>
     <RecipeDialog :open="opened !== null || !!slotRecipe" :id="opened" :recipe="slotRecipe" @close="opened = null; slotRecipe = null" />
   </div>
 </template>
@@ -121,6 +126,7 @@ const groups = computed(() => (result.value ? [
 .group { margin-top: 24px; transition: opacity .2s; } .stale { opacity: .5; }
 h2 { display: flex; align-items: baseline; gap: 8px; font-size: 16px; font-weight: 800; } h2 small { font-size: 14px; font-weight: 400; color: var(--text-faint); }
 .group ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 14px; margin: 12px 0 0; padding: 0; list-style: none; }
+.group li { position: relative; } .folded div { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 12px; }
 .dish { display: block; width: 100%; height: 100%; overflow: hidden; text-align: left; }
 .pic { display: block; aspect-ratio: 16 / 10; background: var(--surface-3); } .pic img { width: 100%; height: 100%; object-fit: cover; }
 .copy { display: block; padding: 11px 13px 14px; } .copy b { display: block; overflow: hidden; color: var(--text-h); font-size: 15px; text-overflow: ellipsis; white-space: nowrap; } .copy small { display: block; margin-top: 5px; font-size: 13px; } .copy em { display: block; margin-top: 7px; font-style: normal; font-size: 13.5px; font-weight: 600; color: var(--warning); }

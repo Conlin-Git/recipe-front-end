@@ -8,6 +8,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { covered } from '../../design-system/rest'
 import { season } from '../../design-system/season'
 import { theme } from '../../design-system/theme'
+import { weighted } from '../desk/deskLife'
 
 const props = defineProps<{ paused?: boolean }>()
 const COUNT = 24
@@ -19,7 +20,8 @@ const active = computed(() => !!season.value && !props.paused && !hidden.value &
 const phone = matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 768
 const SETTLE_MS = 150
 const scrolling = ref(false)
-const held = computed(() => phone && (scrolling.value || covered.value))
+/** 按着黄铜镇纸时也停住 */
+const held = computed(() => weighted.value || (phone && (scrolling.value || covered.value)))
 
 interface Speck { x: number; y: number; r: number; vx: number; vy: number; phase: number; rot: number; spin: number; alpha: number }
 let specks: Speck[] = []

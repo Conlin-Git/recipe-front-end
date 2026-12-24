@@ -3,14 +3,14 @@
  * 桌灵「方糖」：全站唯一的看板角色，原创矢量。平时自己眨眼、呼吸、抖耳朵。
  *
  * 换装由四季、节日、深夜自动决定（plain 关掉）；wear 是在某款游戏里客串时的配件，level 决定解锁了哪些小配饰。
- * look 是眼睛看哪儿：'pointer' 跟着光标，或者直接给一个元素；不传就和从前一样平视。
+ * crumb 是嘴角沾着的碎屑颜色，见 crumb.ts。look 是眼睛看哪儿：'pointer' 跟着光标，或者直接给一个元素；不传就和从前一样平视。
  */
 import { computed, ref } from 'vue'
 import { festival, night, season } from '../../design-system/season'
 import { useGaze, type Look } from './gaze'
 import type { Mood, Wear } from './wear'
 
-const props = withDefaults(defineProps<{ size?: number; mood?: Mood; wear?: Wear; plain?: boolean; level?: number; still?: boolean; look?: Look }>(), { size: 46, mood: 'calm', level: 0 })
+const props = withDefaults(defineProps<{ size?: number; mood?: Mood; wear?: Wear; plain?: boolean; level?: number; crumb?: string; still?: boolean; look?: Look }>(), { size: 46, mood: 'calm', level: 0 })
 const INK = '#211b16'
 /** 戴着游戏配件时不再叠季节的帽子；深夜的睡帽优先于季节 */
 const cap = computed(() => (props.plain ? null : props.wear && ['straw', 'crown', 'chef', 'feather', 'headset', 'train'].includes(props.wear) ? null : night.value ? 'night' : season.value))
@@ -40,6 +40,9 @@ const eyes = computed(() => (gaze.value ? { class: 'look', style: { transform: `
     <path v-if="mood === 'sleepy'" d="M30 43q2 2.500 4 0" :stroke="INK" stroke-width="2" fill="none" stroke-linecap="round" />
     <path v-else-if="mood === 'puzzled'" d="M29 43.500q3-2 6 .5" :stroke="INK" stroke-width="2" fill="none" stroke-linecap="round" />
     <path v-else d="M28 42q2 3 4 0 2 3 4 0" :stroke="INK" stroke-width="2" fill="none" stroke-linecap="round" />
+
+    <!-- 刚偷吃完，嘴角没擦干净 -->
+    <g v-if="crumb" class="crumb" :style="{ fill: crumb }" :stroke="INK" stroke-width=".8"><circle cx="39" cy="44.500" r="1.700" /><circle cx="41.800" cy="41.800" r="1.100" /><circle cx="37.400" cy="47.300" r="1.200" /></g>
 
     <!-- 季节换装 -->
     <g v-if="scarf"><path d="M16 50q16 8 32 0l-2 7q-14 6-28 0Z" fill="#d94a2b" :stroke="INK" stroke-width="1.8" /><path d="m38 54 6 8-7 1-4-7Z" fill="#ef6a46" :stroke="INK" stroke-width="1.6" /><path d="M22 53v5M30 55v5" stroke="#ffe484" stroke-width="1.6" /></g>

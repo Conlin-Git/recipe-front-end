@@ -8,6 +8,7 @@ import DeskMascot from '../../components/home/DeskMascot.vue'
 import FridgeStrip from '../../components/home/FridgeStrip.vue'
 import SeasonInputCap from '../../components/season/SeasonInputCap.vue'
 import { earn } from '../../composables/useAchievements'
+import { useInkTyping } from '../../composables/useInkTyping'
 import { useKonami } from '../../composables/useKonami'
 import { celebrate } from '../../design-system/motion'
 import { play } from '../../design-system/sound'
@@ -40,6 +41,7 @@ const open = (path: string) => { if (auth.isLoggedIn) void router.push(path); el
 
 /** 输入中的文字只留在本页，点了提问才交给对话，否则没写完的半句话会被自动发出去 */
 const question = ref('')
+const ink = useInkTyping()
 function submit() {
   if (!question.value.trim()) return
   ui.draft = question.value
@@ -63,7 +65,7 @@ watch(() => auth.token, (token) => {
     <DeskMascot class="stagger-item" style="--si: 0" :rooms="today?.rooms ?? 0" :name="name" />
     <SeasonInputCap class="ask">
       <form class="ask-bar season-paper" @submit.prevent="submit">
-        <input v-model="question" aria-label="问方糖" placeholder="问菜谱、查志愿、聊代码，直接告诉方糖…" maxlength="4000" enterkeyhint="send" />
+        <input v-model="question" v-on="ink" aria-label="问方糖" placeholder="问菜谱、查志愿、聊代码，直接告诉方糖…" maxlength="4000" enterkeyhint="send" />
         <button type="submit" class="play-cta" @pointerdown="prefetch('/study?tab=chat')">提问</button>
       </form>
     </SeasonInputCap>

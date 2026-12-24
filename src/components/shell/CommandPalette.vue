@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Archive, AudioLines, BookOpen, Camera, ChefHat, Disc3, Dices, Gamepad2, GraduationCap, Hourglass, House, KeyRound, Keyboard, Leaf, MessageCircle, Moon, Music4, Palette, Plus, Refrigerator, ScrollText, Search, Settings, StickyNote, TableProperties, User, Volume2 } from 'lucide-vue-next'
+import { Archive, AudioLines, BookOpen, Bug, Camera, ChefHat, CloudRain, Coffee, Disc3, Dices, Flower2, Gamepad2, GraduationCap, Hourglass, House, KeyRound, Keyboard, Leaf, MessageCircle, Moon, Music4, Palette, Plus, Refrigerator, ScrollText, Search, Settings, Stamp, StickyNote, TableProperties, User, Volume2 } from 'lucide-vue-next'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch, type Component } from 'vue'
 import { useRouter } from 'vue-router'
 import { toast } from '../../composables/useToast'
@@ -11,6 +11,7 @@ import { GAMES } from '../../games/catalog'
 import { usePreset, SEASON_DISC } from '../toys/ambience'
 import { useAuthStore } from '../../stores/auth'
 import { useUiStore } from '../../stores/ui'
+import { mothCall, ORNAMENTS, ornament, pours, putOut, setWeather, SKIES, weatherPref, type OrnamentKind, type WeatherPref } from '../desk/deskLife'
 
 const emit = defineEmits<{ close: [] }>()
 const router = useRouter()
@@ -49,6 +50,13 @@ const items = computed<Item[]>(() => [
   { label: '桌子的抽屉', hint: '桌面小物', icon: Archive, keywords: '票根 徽章 纸带 八音盒 御神签 收藏', run: () => { ui.drawerOpen = true } },
   { label: '今日御神签', hint: '桌面小物', icon: ScrollText, keywords: '抽签 运势', run: () => { ui.omikujiOpen = true } },
   { label: `黑胶唱机：${season.value ? SEASON_DISC[season.value].name : '壁炉柴火'}`, hint: '桌面小物', icon: Disc3, keywords: '白噪音 音乐 氛围', run: () => { usePreset(SEASON_DISC[season.value ?? 'winter'].mix) } },
+  { label: '泡一杯热茶', hint: '桌面小物', icon: Coffee, keywords: '茶印 茶渍 水渍 tea', run: () => { pours.value++; toast.success('热茶放下了，四大空间的桌面上多了一圈水渍', { silent: true }) } },
+  ...(Object.keys(ORNAMENTS) as OrnamentKind[]).filter((k) => k !== ornament.value).map((k) => ({ label: `桌角摆上${ORNAMENTS[k].name}`, hint: '桌面小物', icon: Flower2, keywords: `摆件 解压 ${ORNAMENTS[k].hint}`, run: () => putOut(k) })),
+  ...(ornament.value ? [{ label: `把${ORNAMENTS[ornament.value].name}收回抽屉`, hint: '桌面小物', icon: Flower2, keywords: '摆件', run: () => putOut(null) }] : []),
+  ...(Object.keys(SKIES) as WeatherPref[]).filter((k) => k !== weatherPref.value).map((k) => ({ label: `窗外换成：${SKIES[k].name}`, hint: '桌面小物', icon: CloudRain, keywords: '天气 窗影 weather', run: () => setWeather(k) })),
+  { label: mothCall.value === 'on' ? '送走小飞虫' : season.value === 'summer' ? '放一只萤火虫' : '放一只飞蛾', hint: '桌面小物', icon: Bug, keywords: '深夜 moth firefly', run: () => { mothCall.value = mothCall.value === 'on' ? 'off' : 'on' } },
+  { label: '盖一张藏书票', hint: '桌面小物', icon: Stamp, keywords: '朱砂 印章 印谱', run: () => { ui.drawerView = 'plates'; ui.drawerOpen = true } },
+  { label: '翻到桌底看看', hint: '桌面小物', icon: Archive, keywords: '桌底 刻字 统计 暗语', run: () => { ui.drawerView = 'under'; ui.drawerOpen = true } },
   ...SEASONS.map((s) => ({ label: `换成${SEASON_META[s].name}季`, hint: '四季', icon: Leaf, keywords: 'season 季节 主题', run: () => { setSeason(s); toast.success(SEASON_META[s].toast) } })),
   { label: '季节跟随月份', hint: '四季', icon: Leaf, keywords: 'season auto 自动', run: () => { setSeason('auto'); toast.success('四季物候跟着月份走') } },
   { label: '切换昼夜', hint: '操作', icon: Moon, keywords: 'dark light theme 明暗 主题', run: () => toggleTheme({ x: innerWidth / 2, y: 0 }) },

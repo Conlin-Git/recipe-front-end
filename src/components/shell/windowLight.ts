@@ -35,3 +35,19 @@ export function lightAt(date: Date): Light | null {
   const night = ((hour - 19.5 + 24) % 24) / 9.5
   return night <= 1 ? { x: mix(10, 50, night), skew: mix(-26, 10, night), stretch: 1, color: [214, 226, 232], light: 0, dark: 0.045 * Math.min(1, Math.sin(night * Math.PI) * 2.4) } : null
 }
+
+export type Sky = 'sun' | 'rain' | 'moon'
+/** 冷一点、暗一点：雨天和手动选的月夜 */
+const RAIN: Rgb = [186, 200, 212], MOON: Rgb = [204, 217, 232]
+/**
+ * 窗外是什么天、光落成什么样。auto 跟着时间走，和 lightAt 一样；手动选了就按选的来，白天也能看月亮。
+ * wet 是正放着雨声：自动时跟着下雨。
+ */
+export function skyAt(pref: 'auto' | Sky, wet: boolean, date: Date): { sky: Sky; light: Light | null } {
+  const hour = date.getHours() + date.getMinutes() / 60, day = hour > SUNRISE + 0.8 && hour < SUNSET - 0.8
+  const like = (h: number) => { const d = new Date(date); d.setHours(Math.floor(h), (h % 1) * 60, 0, 0); return lightAt(d)! }
+  if (pref === 'rain' || (pref === 'auto' && wet)) return { sky: 'rain', light: { ...(day ? lightAt(date)! : like(10)), color: RAIN, light: 0.42, dark: 0.07 } }
+  if (pref === 'moon') return { sky: 'moon', light: { ...like(23), color: MOON, light: 0.46, dark: 0.075 } }
+  if (pref === 'sun') return { sky: 'sun', light: day ? lightAt(date) : like(10) }
+  return { sky: hour > SUNRISE && hour < SUNSET ? 'sun' : 'moon', light: lightAt(date) }
+}

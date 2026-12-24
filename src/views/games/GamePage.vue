@@ -16,6 +16,7 @@ import BaseDialog from '../../components/common/BaseDialog.vue'
 import { wearOf } from '../../components/mascot/wear'
 import EmptyState from '../../components/ui/EmptyState.vue'
 import UiButton from '../../components/ui/UiButton.vue'
+import { knockRelay } from '../../components/desk/deskLife'
 import { bellRoom } from '../../composables/useDinnerBell'
 import { toast } from '../../composables/useToast'
 import { gameById } from '../../games/catalog'
@@ -26,6 +27,7 @@ import type { Difficulty, PlayerInfo } from '../../games/core/types'
 import { VoiceRoom } from '../../games/core/voice'
 import { hasHands } from '../../games/social/handZones'
 import { SOCIAL, SocialRoom } from '../../games/social/social'
+import { ACTS, TableActs } from '../../games/social/tableActs'
 import { brokenGames } from '../../router/prefetch'
 import { useAuthStore } from '../../stores/auth'
 import { useUiStore } from '../../stores/ui'
@@ -52,7 +54,11 @@ const InteractionStage = defineAsyncComponent(() => import('../../games/social/I
 const RoomSocialDock = defineAsyncComponent(() => import('../../games/social/RoomSocialDock.vue'))
 /** 第一次进这个房间入座时，撕一张票根；只是看的，不挡操作 */
 const TicketTear = defineAsyncComponent(() => import('../../components/table/TicketTear.vue'))
-function endSocial() { social.value?.dispose(); social.value = null }
+/** 敲桌子、纸飞机、碰杯：同样跟着房间走 */
+const acts = shallowRef<TableActs | null>(null)
+provide(ACTS, acts)
+const RoomMicroActs = defineAsyncComponent(() => import('../../components/games/RoomMicroActs.vue'))
+function endSocial() { knockRelay.value = null; acts.value?.dispose(); acts.value = null; social.value?.dispose(); social.value = null }
 const customSolo = ref(false)
 // 单人练习原来在「生活」里，和联机对战合成一个入口
 const TypingArena = defineAsyncComponent(() => import('../life/TypingPage.vue'))
@@ -146,6 +152,8 @@ function connect(room: string, guest = '', password = '') {
   endSocial()
   social.value = new SocialRoom(next)
   social.value.onMute = (id, on) => voice.value?.setBlocked(id, on)
+  const own = (acts.value = new TableActs(next, social.value.muted))
+  knockRelay.value = (x, y) => own.knock(x, y)
   if (engine.value) {
     const online = new OnlineSession(kind.value, engine.value, next)
     online.onError = (message) => toast.error(message)
@@ -291,7 +299,7 @@ const waiting = computed(() => conn.value?.room.info?.status === 'waiting')
     <div v-else-if="conn" class="center"><EmptyState :mood="conn.status.phase === 'reconnecting' ? 'mend' : 'happy'" :title="conn.status.phase === 'reconnecting' ? '线断了，方糖正在重新系上' : '正在进入房间…'" /></div>
     <div v-else-if="kind === 'typing'" class="setup-scroll"><TypingArena><GameSetup :meta="meta" :module="module" :creating="creating" @solo="solo" @create="create" @rules="rules = true" /></TypingArena></div>
     <div v-else class="setup-scroll"><GameSetup :key="kind" :meta="meta" :module="module" :creating="creating" @solo="solo" @create="create" @rules="rules = true" /></div>
-    <template v-if="social && conn?.room.info && !conn.status.fatal"><InteractionStage :key="conn.code" :social="social" /><RoomSocialDock :social="social" :home="kind === 'nes' ? 0.3 : undefined" /></template>
+    <template v-if="social && conn?.room.info && !conn.status.fatal"><InteractionStage :key="conn.code" :social="social" /><RoomSocialDock :social="social" :acts="acts" :home="kind === 'nes' ? 0.3 : undefined" /><RoomMicroActs v-if="acts" :key="`acts-${conn.code}`" :acts="acts" /></template>
     <TicketTear v-if="waiting && conn && meta && conn.mySeat !== null && !conn.status.fatal" :key="`tear-${conn.code}`" :kind="meta.id" :code="conn.code" />
     <BellPulse v-if="conn?.room.info && !conn.status.fatal" :key="`bell-${conn.code}`" :conn="conn" />
     <RoomClosing v-if="conn?.room.info && !conn.status.fatal" :conn="conn" />

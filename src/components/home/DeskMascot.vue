@@ -1,6 +1,6 @@
 <script lang="ts">
-/** 每次打开页面，方糖最多推两回杯子；离开首页再回来也接着算 */
-let cupsLeft = 2
+/** 每次打开页面，方糖最多推两回杯子、偷玩三回；离开首页再回来也接着算 */
+let cupsLeft = 2, sneaksLeft = 3
 </script>
 
 <script setup lang="ts">
@@ -21,6 +21,7 @@ import { play, vibrate } from '../../design-system/sound'
 import { prefetch } from '../../router/prefetch'
 import { useAuthStore } from '../../stores/auth'
 import { useUiStore } from '../../stores/ui'
+import { crumbOf, takeCooked } from '../mascot/crumb'
 import MascotFigure from '../mascot/MascotFigure.vue'
 
 const props = defineProps<{ rooms: number; name: string }>()
@@ -40,12 +41,19 @@ watch(greeting, (next) => { if (!spoken) line.value = next })
 function say(next: Line | string) { spoken = true; line.value = typeof next === 'string' ? { text: next } : next }
 watch(() => ui.say, (text) => { if (text) { say(text); ui.say = '' } }, { immediate: true })
 
+// ---- 刚在厨房打完卡回来：嘴角沾着那道菜，摸一下头才擦掉 ----
+const crumb = ref('')
+const cooked = takeCooked()
+if (cooked) { crumb.value = crumbOf(cooked); say(`「${cooked}」真香，好满足呀……嗯？嘴角有东西吗？`) }
+
 // ---- 夜猫子模式与月初出刊 ----
 let gone = false
 onMounted(async () => {
+  if (cooked) cheerUp()
   if (!auth.isLoggedIn) return
   if (night.value) {
     void earn('night_owl')
+    if (cooked) return // 刚吃饱，不劝夜宵
     say('这么晚还没睡呀？方糖给你捧杯热牛奶🥛')
     try { const r = await pullSlot('', 'quick', []); if (!gone) say({ text: `饿了的话，十分钟能做好「${r.title}」🌙`, go: go('/kitchen') }) } catch { /* 没摇到就只陪着 */ }
   } else if (new Date().getDate() <= 7) {
@@ -66,6 +74,7 @@ onBeforeUnmount(() => clearTimeout(calm))
 function pet(e: Event) {
   pets++
   const max = pets % 5 === 0, at = pointOf(e)
+  crumb.value = ''
   cheerUp()
   vibrate(max ? [10, 30, 10, 30, 20] : 8)
   play(max ? 'win' : 'meow')
@@ -78,20 +87,47 @@ function pet(e: Event) {
 
 // ---- 发呆 40 秒，方糖开始推杯子。演的那一段等要用时才下载 ----
 const cupShow = shallowRef<Component | null>(null)
+const toyShow = shallowRef<Component | null>(null)
 /** 有弹窗、正在输入、系统减弱动效时不演 */
 const busy = () => document.hidden || reducedMotion() || !!document.querySelector('[role="dialog"]') || !!document.activeElement?.matches('input, textarea, select, [contenteditable]')
 const stopIdle = useIdle(40_000, () => {
   if (cupsLeft < 1) stopIdle()
-  if (cupsLeft > 0 && !cupShow.value && !busy()) void playCup(Date.now())
+  if (cupsLeft > 0 && !cupShow.value && !toyShow.value && !busy()) void playCup(Date.now())
 })
 async function playCup(asked: number) {
   const act = await import('./CupPush.vue').catch(() => null)
   // 下载太久的话，人可能已经回来了
-  if (!act || gone || busy() || Date.now() - asked > 3000) return
+  if (!act || gone || busy() || toyShow.value || Date.now() - asked > 3000) return
   cupsLeft--
   cupShow.value = act.default
 }
 function cupDone(text: string) { cupShow.value = null; if (text) say(text) }
+
+// ---- 发呆 20 秒，方糖以为没人，偷偷掏小玩意儿出来玩；十秒左右就收好，赶在推杯子之前 ----
+/** 自己玩够收起来的：要等你回来过，才会再玩一次 */
+let alone = false
+const STIR = ['pointermove', 'pointerdown', 'keydown'] as const
+function stirred() { alone = false; for (const type of STIR) removeEventListener(type, stirred, { capture: true }) }
+const stopNap = useIdle(20_000, () => {
+  if (sneaksLeft < 1) return stopNap()
+  if (!alone && !toyShow.value && !cupShow.value && !busy()) void playToy(Date.now())
+})
+async function playToy(asked: number) {
+  sneaksLeft--
+  const act = await import('./SneakToy.vue').catch(() => null)
+  // 下载慢了就算了：人可能回来了，再晚也会撞上推杯子
+  if (!act || gone || busy() || cupShow.value || Date.now() - asked > 3000) return
+  toyShow.value = act.default
+}
+/** 被撞见了嘴硬一句。正说着能点的话（出刊了、去做饭）时不抢，人多半就是回来点它的 */
+function caught(excuse: string) { if (!line.value.go) say(excuse) }
+function toyDone(quiet: boolean) {
+  toyShow.value = null
+  if (!quiet) return
+  alone = true
+  for (const type of STIR) addEventListener(type, stirred, { capture: true, passive: true })
+}
+onBeforeUnmount(stirred)
 
 // ---- 投喂 ----
 const SNACKS: Array<[Snack, string]> = [['dango', '🍡'], ['berry', '🍓'], ['fish', '🐟'], ['cookie', '🍪'], ['cupcake', '🧁']]
@@ -138,8 +174,8 @@ const seasonHint = computed(() => (season.value ? SEASON_META[season.value].name
 </script>
 
 <template>
-  <section class="mascot-bar card" :class="{ pushing: cupShow }" aria-label="桌灵方糖">
-    <button ref="figure" type="button" class="figure" data-silent aria-label="摸摸方糖的头" title="点我摸摸头，连摸 5 下有惊喜～" @click="pet"><span :key="bounced" :class="{ bounce: bounced }"><MascotFigure :size="46" :mood="happy ? 'happy' : 'calm'" :level="level" look="pointer" /></span></button>
+  <section class="mascot-bar card" :class="{ pushing: cupShow || toyShow }" aria-label="桌灵方糖">
+    <button ref="figure" type="button" class="figure" data-silent aria-label="摸摸方糖的头" title="点我摸摸头，连摸 5 下有惊喜～" @click="pet"><span :key="bounced" :class="{ bounce: bounced }"><MascotFigure :size="46" :mood="happy ? 'happy' : 'calm'" :level="level" :crumb="crumb || undefined" look="pointer" /></span></button>
     <div class="say">
       <strong>方糖 · 桌灵 <i :title="tip">LV.{{ level }}</i><button type="button" class="feed" data-silent :title="tip" :aria-label="`投喂方糖。${tip}`" @click="feed">🍡 投喂</button></strong>
       <button v-if="line.go" type="button" class="line link" @click="line.go()">{{ line.text }}</button>
@@ -150,6 +186,7 @@ const seasonHint = computed(() => (season.value ? SEASON_META[season.value].name
       <button type="button" class="pill draw" @click="ui.omikujiOpen = true">🎋 今日抽签</button>
     </div>
     <component :is="cupShow" v-if="cupShow && figure" :figure="figure" @done="cupDone" />
+    <component :is="toyShow" v-if="toyShow && figure" :figure="figure" @caught="caught" @done="toyDone" />
   </section>
 </template>
 
@@ -161,7 +198,7 @@ const seasonHint = computed(() => (season.value ? SEASON_META[season.value].name
 strong { display: flex; align-items: center; gap: 6px; color: var(--text-h); font-size: 14.5px; font-weight: 750; line-height: 1.25; white-space: nowrap; } strong i { padding: 2px 6px; border-radius: 99px; background: var(--sakura); color: #fffdf7; font-size: 10px; font-style: normal; font-weight: 700; line-height: 1.1; }
 .feed { position: relative; padding: 2px 7px; border: 1px solid var(--sakura); border-radius: 99px; background: var(--sakura-soft); color: var(--rose); font-size: 10.5px; font-weight: 700; line-height: 1.3; transition: transform .18s var(--ease-spring); } .feed:active { transform: scale(.9); } .feed::after { content: ''; position: absolute; inset: -9px -5px; }
 .line { display: -webkit-box; width: 100%; margin: 3px 0 0; padding: 0; overflow: hidden; border: 0; background: none; color: var(--text); font-size: 12px; font-weight: 500; line-height: 1.35; text-align: left; -webkit-box-orient: vertical; -webkit-line-clamp: 2; } .link { color: var(--accent); font-weight: 650; }
-/* 推杯子的时候把说话的地方腾出来，位置照旧占着，条的高度不变 */
+/* 推杯子、偷玩的时候把说话的地方腾出来，位置照旧占着，条的高度不变 */
 .say { transition: opacity .24s; } .pushing .say { opacity: 0; pointer-events: none; } .pushing .figure { position: relative; z-index: 1; }
 .pills { flex: none; display: grid; gap: 5px; }
 .pill { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-height: 26px; padding: 0 10px; border: 1px solid; border-radius: 99px; font-size: 11.5px; font-weight: 700; line-height: 1; white-space: nowrap; transition: transform .18s var(--ease-spring); } .pill:active { transform: scale(.94); }

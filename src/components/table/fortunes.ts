@@ -10,6 +10,10 @@ const POEMS: Record<Fortune['rank'], string[]> = {
   中吉: ['缓步落子，奇兵制胜；暖锅配好茶，事事皆顺心。', '先失一手莫心急，灶上汤浓局自回。', '东风不必常借得，手中好牌留三分。'],
   小吉: ['林间飞羽，偶得佳音；闲来听雨声，一局解千愁。', '小胜不骄小负笑，碗底留香即是春。', '今日宜慢不宜争，剥颗花生看人生。'],
 }
+/** 藏在金箔底下的一句，按签本身算出来，同一支签总是同一句 */
+const WHISPERS = ['今晚第一个打哈欠的人，负责关灯。', '把手机扣在桌上，手气会顺一点。', '下一局坐到你左边的人，会让你一步。', '冰箱第二层，有人给你留了好吃的。', '今天适合说一句「这次我来洗碗」。', '输了也别急着走，第三局才是你的。', '给很久没见的朋友发个房间码吧。', '今晚的汤，记得多喝一碗。', '方糖说它偷偷替你攒了一点运气。', '把窗开一条缝，好消息顺着风进来。']
+export const whisperOf = (f: Pick<Fortune, 'day' | 'poem' | 'game'>) => WHISPERS[[...`${f.day}${f.poem}${f.game}`].reduce((n, c) => (Math.imul(n, 31) + c.codePointAt(0)!) >>> 0, 7) % WHISPERS.length]!
+
 const pick = <T,>(list: readonly T[], random: () => number) => list[Math.floor(random() * list.length)]!
 const PLAYABLE = GAMES.filter((g) => g.board !== 'none')
 

@@ -6,6 +6,7 @@ import { useRouter } from 'vue-router'
 import { getRecipe, listCheckins, type Checkin, type CheckinPage, type RecipeDetail } from '../../api/life'
 import { useUiStore } from '../../stores/ui'
 import BaseDialog from '../common/BaseDialog.vue'
+import DogEar from '../desk/DogEar.vue'
 import UiButton from '../ui/UiButton.vue'
 import CheckinCard from './CheckinCard.vue'
 import CheckinForm from './CheckinForm.vue'
@@ -60,6 +61,7 @@ function ask(question: string) {
     <p v-if="error">{{ error }}</p>
     <div v-else-if="!recipe" class="skeleton load" />
     <article v-else class="recipe">
+      <DogEar kind="recipe" :id="recipe.id" :name="recipe.title" :size="30" behind="var(--surface)" />
       <RecipeBody :recipe="recipe"><template #actions><UiButton size="sm" @click="shareRecipe(recipe)"><Share2 :size="15" />分享这道菜</UiButton></template></RecipeBody>
       <section v-if="cooked" class="cooked" aria-label="亲友打卡">
         <h3>亲友做过<template v-if="cooked.summary?.count"><StarRating :model-value="cooked.summary.rating ?? 0" readonly /><small class="num">{{ cooked.summary.rating }} 分，{{ cooked.summary.count }} 次</small></template><UiButton size="sm" @click="writing = true"><Camera :size="15" />我做了，打卡</UiButton></h3>
@@ -74,6 +76,8 @@ function ask(question: string) {
 
 <style scoped>
 .load { height: 300px; }
+/* 折角：宽屏在文字右上角，让出一点地方；手机上图片占满整行，就折在图片的角上 */
+.recipe { position: relative; } @media (min-width: 641px) { .recipe > :deep(.top) { padding-right: 34px; } }
 h3 { margin: 28px 0 12px; font-size: 16px; }
 .cooked h3 { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; } .cooked h3 small { font-size: 13px; font-weight: 400; color: var(--text); } .cooked h3 .ui-button { margin-left: auto; }
 .nobody { font-size: 14px; }

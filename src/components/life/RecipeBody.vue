@@ -23,7 +23,7 @@ defineProps<{ recipe: RecipeDetail }>()
 .top > div { flex: 1; min-width: 0; }
 .meta { display: flex; flex-wrap: wrap; gap: 6px; } .meta span { padding: 2px 10px; border-radius: 99px; background: var(--surface-3); font-size: 13px; color: var(--text-h); }
 .desc { margin-top: 8px; font-size: 14px; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
-.actions { margin-top: 11px; }
+.actions { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 11px; }
 h3 { margin: 28px 0 12px; font-size: 16px; }
 .items { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 0 24px; margin: 0; padding: 0; list-style: none; }
 .items li { display: flex; justify-content: space-between; gap: 12px; padding: 11px 0; border-bottom: 1px solid var(--border); font-size: 14.5px; }

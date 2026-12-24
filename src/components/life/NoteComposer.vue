@@ -6,6 +6,7 @@
 import { computed, reactive, ref, watch } from 'vue'
 import { createNote, createVoiceNote, type NoteColor } from '../../api/life'
 import { announceUnlocked, trackAct } from '../../composables/useAchievements'
+import { useInkTyping } from '../../composables/useInkTyping'
 import { MAX_RECORD_MS, useRecorder } from '../../composables/useRecorder'
 import { toast } from '../../composables/useToast'
 import { echoAt, TINTS } from '../../design-system/comicPop'
@@ -22,6 +23,7 @@ const NAMES: Record<NoteColor, string> = { yellow: '奶油黄', pink: '樱花粉
 const colors = computed(() => (props.quick ? QUICK : (Object.keys(NOTE_COLORS) as NoteColor[])))
 const draft = reactive({ text: '', color: 'yellow' as NoteColor, emoji: '' })
 const saving = ref(false)
+const ink = useInkTyping()
 const { state, elapsed, clip, failed, start, stop, drop } = useRecorder()
 watch(failed, (text) => { if (text) toast.error(text) })
 watch(() => props.open, (open) => { if (!open) { stop(); drop() } })
@@ -62,7 +64,7 @@ async function post(e: Event) {
 <template>
   <BaseDialog :open="open" title="📌 贴一张新冰箱贴" @close="emit('close')">
     <form class="compose" @submit.prevent="post">
-      <div class="paper" :style="{ background: NOTE_COLORS[draft.color] }"><textarea v-model="draft.text" maxlength="140" :rows="quick ? 3 : 5" placeholder="写点给家人的留言吧，比如：晚上带杯奶茶～" aria-label="便条内容" /><span class="num">{{ draft.text.length }}/140</span><b v-if="draft.emoji">{{ draft.emoji }}</b></div>
+      <div class="paper" :style="{ background: NOTE_COLORS[draft.color] }"><textarea v-model="draft.text" v-on="ink" maxlength="140" :rows="quick ? 3 : 5" placeholder="写点给家人的留言吧，比如：晚上带杯奶茶～" aria-label="便条内容" /><span class="num">{{ draft.text.length }}/140</span><b v-if="draft.emoji">{{ draft.emoji }}</b></div>
       <div class="row"><small>纸色</small><div class="swatches" role="radiogroup" aria-label="纸色"><button v-for="k in colors" :key="k" type="button" role="radio" data-silent :aria-checked="draft.color === k" :aria-label="NAMES[k]" :style="{ background: NOTE_COLORS[k] }" @click="draft.color = k; play('tick', colors.indexOf(k))" /></div></div>
       <div v-if="!quick" class="emojis" role="radiogroup" aria-label="贴纸"><button v-for="e in EMOJIS" :key="e" type="button" role="radio" :aria-checked="draft.emoji === e" :aria-label="e || '不贴'" @click="draft.emoji = e">{{ e || '无' }}</button></div>
       <div class="voice">

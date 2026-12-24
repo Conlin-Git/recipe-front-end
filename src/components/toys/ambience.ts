@@ -2,10 +2,11 @@
  * 白噪音引擎：六条音轨全部由噪声、滤波器与调度器实时合成，不下载任何音频。
  * 与界面音效共用同一个 AudioContext，但走独立的总线，不受音效开关影响。
  */
-import { reactive } from 'vue'
+import { reactive, watch } from 'vue'
 import { keepAudioAlive } from '../../design-system/audioSession'
 import type { Season } from '../../design-system/season'
 import { audioContext } from '../../design-system/sound'
+import { raining } from '../desk/deskLife'
 
 export const TRACKS = [
   { id: 'rain', name: '雨声' }, { id: 'fire', name: '壁炉' }, { id: 'cafe', name: '咖啡馆' },
@@ -141,6 +142,8 @@ function restore(): Mix { try { const saved = JSON.parse(localStorage.getItem(KE
 
 /** 单例：离开页面继续播放，回来时状态还在。 */
 export const ambience = reactive({ mix: restore(), playing: false, master: 0.8 })
+// 放着雨声时，窗影里也下雨
+watch(() => ambience.playing && ambience.mix.rain > 0, (on) => { raining.value = on })
 const voices = new Map<TrackId, Voice>()
 let bus: GainNode | null = null
 let controls = false

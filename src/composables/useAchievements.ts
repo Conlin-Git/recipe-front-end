@@ -18,8 +18,8 @@ export async function earn(code: string) {
   try { announceUnlocked(await unlockAchievement(code)) } catch { /* 成就是锦上添花，失败不打扰用户 */ }
 }
 
-/** 站内的小彩蛋互动：摸头、投喂、摇铃、抽签、盲抽、拉灯绳……集齐三种算「方桌探索家」 */
-export type Discovery = 'pet' | 'feed' | 'note' | 'gacha' | 'slot' | 'season' | 'prop' | 'cord' | 'bell' | 'omikuji' | 'hourglass' | 'dice' | 'vinyl'
+/** 站内的小彩蛋互动：摸头、投喂、摇铃、抽签、盲抽、拉灯绳、刮金箔、翻桌底……集齐三种算「方桌探索家」 */
+export type Discovery = 'pet' | 'feed' | 'note' | 'gacha' | 'slot' | 'season' | 'prop' | 'cord' | 'bell' | 'omikuji' | 'hourglass' | 'dice' | 'vinyl' | 'scratch' | 'stamp' | 'under' | 'tape' | 'fidget' | 'clip'
 const FOUND_KEY = 'fz_found', SENT_KEY = 'fz_found_sent', NEED = 3
 let found: Set<string> | null = null
 function readFound() { try { const v = JSON.parse(localStorage.getItem(FOUND_KEY) ?? '[]'); return new Set<string>(Array.isArray(v) ? v : []) } catch { return new Set<string>() } }

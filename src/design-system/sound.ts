@@ -167,6 +167,23 @@ const sounds = {
   clink: (i = 0) => { for (const f of [2350, 3520, 5270]) tone(f + i * 90, { dur: 0.5, gain: 0.07 }); hit(4200, { dur: 0.02, gain: 0.2 }); hit(6500, { type: 'highpass', at: 0.1, dur: 0.5, gain: 0.04 }) },
   blast: (i = 0) => { hit(1400, { dur: 0.12, gain: 0.2, to: 4200 }); tone(110, { to: 40, at: 0.1, dur: 0.4, gain: 0.5 }); hit(900, { type: 'lowpass', at: 0.1, dur: 0.5, gain: 0.5, to: 90 }); for (let k = 0; k < 6; k++) hit(3200 + i * 150 + Math.random() * 2400, { at: 0.24 + k * 0.05, dur: 0.03, gain: 0.12, q: 5 }) },
   whoosh: () => hit(700, { dur: 0.3, gain: 0.07, q: 0.8, to: 2600 }),
+  // ---- 纸、木头和小器物 ----
+  /** 朱砂印压在纸上的一声闷响，power 是蓄力多少，0–1。和到处在用的 stamp 分开，不改原来那些操作的听感 */
+  seal: (power = 0.9) => { const g = 0.4 + power * 0.6; tone(95, { to: 42, dur: 0.11, gain: 0.5 * g }); hit(240, { type: 'lowpass', dur: 0.035, gain: 0.6 * g }); hit(520, { dur: 0.04, gain: 0.22 * g }) },
+  /** 刮箔、擦桌子的沙沙声：speed 0–1，手越快越响 */
+  scratch: (speed = 0.5) => hit(2200 + Math.random() * 2600, { dur: 0.028, gain: 0.04 + speed * 0.12, q: 1.2 }),
+  /** 折一下纸角 */
+  fold: () => { hit(1600, { type: 'highpass', dur: 0.045, gain: 0.15 }); tone(800, { type: 'triangle', dur: 0.018, gain: 0.06 }) },
+  /** 剪刀合一下：两片刃先后擦过 */
+  snip: () => { for (const at of [0, 0.022]) hit(3200, { at, dur: 0.02, gain: 0.32, q: 6 }) },
+  /** 指节敲木桌：笃笃 */
+  knock: () => { for (const at of [0, 0.13]) { hit(180, { at, dur: 0.065, gain: 0.95, q: 5 }); hit(340, { at, dur: 0.05, gain: 0.5, q: 6 }); tone(196, { type: 'triangle', to: 118, at, dur: 0.065, gain: 0.2 }) } },
+  /** 铅笔划过宣纸：pitch 是音高倍数，每一笔再随机偏一点 */
+  pencil: (pitch = 1) => hit((1900 + Math.random() * 1700) * pitch * (0.85 + Math.random() * 0.3), { dur: 0.022, gain: 0.07, q: 1.5 }),
+  /** 撕胶带：拖得越快越尖，拖着的时候接连放 */
+  tapeRip: (speed = 0.4) => { for (let k = 0; k < 6; k++) hit(1100 + speed * 2400 + k * 60, { at: k * 0.02, dur: 0.018, gain: 0.13, q: 1.4 }) },
+  /** 小木鱼：空腔里圆圆的一声 */
+  woodfish: () => { tone(520, { to: 440, dur: 0.14, gain: 0.34 }); tone(1040, { to: 900, dur: 0.07, gain: 0.08 }); hit(900, { dur: 0.012, gain: 0.16, q: 2 }) },
   notify: () => { tone(784, { dur: 0.14, gain: 0.1 }); tone(1175, { at: 0.09, dur: 0.22, gain: 0.1 }) },
 }
 

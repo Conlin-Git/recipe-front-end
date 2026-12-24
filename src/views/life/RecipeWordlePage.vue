@@ -2,6 +2,7 @@
 import { Share2 } from 'lucide-vue-next'
 import { computed, onMounted, ref } from 'vue'
 import { getWordle, guessWordle, type WordleState } from '../../api/life'
+import ScratchFoil from '../../components/desk/ScratchFoil.vue'
 import RecipeDialog from '../../components/life/RecipeDialog.vue'
 import EmptyState from '../../components/ui/EmptyState.vue'
 import UiButton from '../../components/ui/UiButton.vue'
@@ -46,6 +47,8 @@ function fail(message: string) { toast.error(message); shaking.value = true; set
 
 const left = computed(() => (game.value ? game.value.max - game.value.guesses.length : 0))
 const countdown = computed(() => { const s = Math.max(0, Math.floor(((game.value?.next_at ?? 0) - now.value) / 1000)); return `${Math.floor(s / 3600)} 小时 ${Math.floor((s % 3600) / 60)} 分` })
+/** 最新的一条线索盖着金箔，刮开才看得见；猜完了就都亮出来 */
+const foiled = (i: number) => game.value?.status === 'playing' && i > 0 && i === game.value.hints.length - 1
 const rows = computed(() => game.value?.guesses.map((g) => [...g.text].map((c, i) => ({ c, m: g.marks[i] }))) ?? [])
 async function share() {
   const g = game.value!
@@ -76,7 +79,7 @@ async function share() {
         <h2>食材</h2>
         <TransitionGroup tag="ul" name="clue" class="foods"><li v-for="n in game.ingredients" :key="n">{{ n }}</li><li v-if="game.more" key="more" class="more">还有 {{ game.more }} 样没揭晓</li></TransitionGroup>
         <h2>线索</h2>
-        <TransitionGroup tag="dl" name="clue"><div v-for="h in game.hints" :key="h.label"><dt>{{ h.label }}</dt><dd>{{ h.value }}</dd></div></TransitionGroup>
+        <TransitionGroup tag="dl" name="clue"><div v-for="(h, i) in game.hints" :key="h.label"><dt>{{ h.label }}</dt><dd><ScratchFoil v-if="foiled(i)" class="foil-hint" :mark="`wordle:${game.date}:${h.label}`" :label="`刮开新线索：${h.label}`" words="刮开看线索">{{ h.value }}</ScratchFoil><template v-else>{{ h.value }}</template></dd></div></TransitionGroup>
         <p v-if="game.status === 'playing' && game.hints.length < 6" class="next">再猜错一次，会多一条</p>
       </section>
     </div>
@@ -102,7 +105,7 @@ form { display: flex; gap: 8px; width: min(400px, 100%); } form .input { font-si
 .legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 22px; font-size: 13px; } .legend span { display: inline-flex; align-items: center; gap: 9px; } .legend i { width: 13px; height: 13px; border-radius: 4px; }
 .clues { padding: 18px 20px; } .clues h2 { font-size: 16px; } .clues h2 + * { margin-top: 14px; }
 .foods { display: flex; flex-wrap: wrap; gap: 11px; margin: 0 0 28px; padding: 0; list-style: none; } .foods li { padding: 8px 17px; border-radius: 11px; background: color-mix(in srgb, var(--hue-life) 14%, var(--surface)); color: var(--text-h); font-weight: 600; } .foods .more { background: none; padding-inline: 4px; font-weight: 400; font-size: 14px; color: var(--text-faint); }
-dl { margin: 0; } dl div { display: flex; justify-content: space-between; gap: 18px; padding: 13px 0; border-bottom: 1px solid var(--border); font-size: 15px; } dt { flex: none; } dd { margin: 0; color: var(--text-h); text-align: right; }
+dl { margin: 0; } dl div { display: flex; justify-content: space-between; gap: 18px; padding: 13px 0; border-bottom: 1px solid var(--border); font-size: 15px; } dt { flex: none; } dd { margin: 0; color: var(--text-h); text-align: right; } .foil-hint { min-width: 148px; margin: -6px 0; padding: 7px 10px; }
 .next { margin-top: 10px; font-size: 13px; color: var(--text-faint); }
 .clue-enter-active { transition: transform .34s var(--ease-spring), opacity .3s; transition-delay: .5s; } .clue-enter-from { opacity: 0; transform: translateY(10px) scale(.94); }
 @media (max-width: 760px) { .cols { grid-template-columns: minmax(0, 1fr); gap: 20px; } .clues { order: -1; padding: 19px 20px; } .foods { margin-bottom: 20px; } dl div { padding: 10px 0; } .row:not(:has(.hit, .near, .miss)) ~ .row:not(:has(.hit, .near, .miss)) { display: none; } }

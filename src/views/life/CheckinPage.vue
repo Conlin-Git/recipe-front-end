@@ -4,6 +4,7 @@ import { Plus } from 'lucide-vue-next'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { deleteCheckin, listCheckins, type Checkin } from '../../api/life'
 import BaseDialog from '../../components/common/BaseDialog.vue'
+import { lazyDesk } from '../../components/desk/lazy'
 import CheckinCard from '../../components/life/CheckinCard.vue'
 import CheckinForm from '../../components/life/CheckinForm.vue'
 import RecipeDialog from '../../components/life/RecipeDialog.vue'
@@ -13,6 +14,7 @@ import SegmentedControl from '../../components/ui/SegmentedControl.vue'
 import UiButton from '../../components/ui/UiButton.vue'
 import { toast } from '../../composables/useToast'
 import { play } from '../../design-system/sound'
+import type { Clipping } from '../../utils/clipping'
 
 const items = ref<Checkin[]>([])
 const next = ref<number | null>(null)
@@ -24,6 +26,13 @@ const writing = ref(false)
 const recipe = ref<number | null>(null)
 const removing = ref<Checkin | null>(null)
 const reporting = ref<ReportTarget | null>(null)
+/** 剪报：把一条打卡剪下来存图 */
+const clipping = ref<Clipping | null>(null)
+const PaperClipper = lazyDesk('剪报', () => import('../../components/desk/PaperClipper.vue'), () => { clipping.value = null })
+function clip(i: Checkin) {
+  play('fold')
+  clipping.value = { kicker: `方桌厨房 · ${new Date(i.created_at).toLocaleDateString('zh-CN', { year: 'numeric', month: 'numeric', day: 'numeric' })}`, title: i.recipe_name, lines: [`${'★'.repeat(Math.round(i.rating))}${'☆'.repeat(Math.max(0, 5 - Math.round(i.rating)))}`, i.note || '光盘就是最好的评价', `掌勺：${i.author}`], photo: i.photo || undefined, foot: '剪自「方桌」美食打卡' }
+}
 
 /** 切换范围后，旧请求的结果不再写进来 */
 let version = 0
@@ -82,7 +91,7 @@ async function remove() {
     <header class="head"><div><h1 class="page-title">美食打卡</h1><p class="page-lead">做了什么好吃的，拍下来，记一笔怎么改更好。</p></div>
       <div class="tools"><SegmentedControl v-model="scope" label="范围" :options="[{ value: 'all', label: '大家的' }, { value: 'mine', label: '我的' }]" /><UiButton variant="primary" @click="writing = true"><Plus :size="18" />打卡</UiButton></div></header>
     <div ref="wall" class="wall" :style="{ '--n': columns.length }">
-      <div v-for="(col, c) in columns" :key="c" class="col"><CheckinCard v-for="item in col" :key="item.id" :item="item" :removable="item.mine || admin" @liked="Object.assign(item, $event)" @remove="removing = item" @report="reporting = { kind: 'checkin', id: item.id, words: item.note ? `${item.recipe_name}：${item.note}` : item.recipe_name }" @recipe="recipe = $event" /></div>
+      <div v-for="(col, c) in columns" :key="c" class="col"><CheckinCard v-for="item in col" :key="item.id" :item="item" :removable="item.mine || admin" @liked="Object.assign(item, $event)" @remove="removing = item" @report="reporting = { kind: 'checkin', id: item.id, words: item.note ? `${item.recipe_name}：${item.note}` : item.recipe_name }" @recipe="recipe = $event" @clip="clip(item)" /></div>
     </div>
     <EmptyState v-if="failed" mood="mend" title="打卡没有取到" :description="failed"><UiButton @click="load(items.length > 0)">重试</UiButton></EmptyState>
     <EmptyState v-else-if="!loading && !items.length" mood="cheer" :title="scope === 'mine' ? '你还没有打过卡' : '还没有人打卡'" description="从冰箱清道夫挑一道菜，做完拍张照。"><UiButton variant="primary" @click="writing = true">第一个打卡</UiButton></EmptyState>
@@ -90,6 +99,7 @@ async function remove() {
     <CheckinForm :open="writing" @close="writing = false" @done="items = [$event, ...items]" />
     <RecipeDialog :open="recipe !== null" :id="recipe" @close="recipe = null" @checkin="items = [$event, ...items]" />
     <ReportDialog :target="reporting" @close="reporting = null" />
+    <PaperClipper v-if="clipping" :clipping="clipping" :name="`方桌剪报-${clipping.title}`" @close="clipping = null" />
     <BaseDialog :open="!!removing" title="删除这条打卡？" @close="removing = null"><p>照片和笔记会一起删掉，不能恢复。</p><div class="acts"><UiButton @click="removing = null">留着</UiButton><UiButton variant="danger" @click="remove">删除</UiButton></div></BaseDialog>
   </div>
 </template>

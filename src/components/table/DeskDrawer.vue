@@ -1,20 +1,18 @@
-<script lang="ts">
-/** iPhone 的方向权限：这次打开页面期间只问一次，不同意就不再提 */
-let tilt: 'ask' | 'granted' | 'denied' = 'ask'
-</script>
-
 <script setup lang="ts">
 /**
  * 桌子的抽屉：从桌沿拉出来，分格放票根、徽章、八音盒纸带和御神签。
  * 手机一歪，格子里的小东西会滚；电脑上拖着抽屉前板晃也会滚。都停稳后不再要帧，关上时所有监听一起撤掉。
+ * 抽屉是从桌沿往外拉的，拉到头还接着使劲，就会翻到底板背面。
  */
 import { ArrowLeft, Smartphone, X } from 'lucide-vue-next'
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { getAchievements, type Achievement } from '../../api/rooms'
+import { trackAct } from '../../composables/useAchievements'
 import { reducedMotion } from '../../design-system/motion'
 import { useCover } from '../../design-system/rest'
 import { play, vibrate } from '../../design-system/sound'
+import { askTilt, mustAsk } from '../../design-system/tiltSense'
 import { gameById } from '../../games/catalog'
 import { useAuthStore } from '../../stores/auth'
 import { useUiStore } from '../../stores/ui'
@@ -34,7 +32,13 @@ const route = useRoute()
 const auth = useAuthStore()
 const ui = useUiStore()
 type Cell = 'tickets' | 'badges' | 'tapes' | 'fortunes'
-const NAMES: Record<Cell, string> = { tickets: '票根', badges: '徽章', tapes: '八音盒纸带', fortunes: '御神签' }
+/** 不滚东西的两处，和拉过头才看得见的桌底 */
+type Nook = 'plates' | 'toys' | 'under'
+const NAMES: Record<Cell | Nook, string> = { tickets: '票根', badges: '徽章', tapes: '八音盒纸带', fortunes: '御神签', plates: '印谱', toys: '小摆件', under: '底板背面' }
+const loadUnder = () => import('./UnderDeskWall.vue')
+const UnderDeskWall = defineAsyncComponent(loadUnder)
+const BookplateShelf = defineAsyncComponent(() => import('./BookplateShelf.vue'))
+const OrnamentShelf = defineAsyncComponent(() => import('./OrnamentShelf.vue'))
 
 // ---- 里面有什么。取不到的那一格不出现 ----
 const { items: tickets, more, busy, state: ticketState, load: loadTickets } = useTickets(20)
@@ -63,7 +67,7 @@ const cells = computed(() => ([
 const shown = ref(false)
 useCover(() => shown.value)
 const sheet = ref<HTMLElement | null>(null)
-const view = ref<Cell | null>(null)
+const view = ref<Cell | Nook | null>(null)
 let opener: HTMLElement | null = null
 let after: (() => void) | null = null
 function close(then?: () => void) {
@@ -82,27 +86,31 @@ onMounted(async () => {
   await nextTick()
   if (!sheet.value) return // 刚打开就换了页面，不能再挂监听
   sheet.value.focus({ preventScroll: true })
+  jump()
   lay()
   addEventListener('resize', lay)
   if (calm || !matchMedia('(pointer: coarse)').matches || typeof DeviceOrientationEvent === 'undefined') return
   addEventListener('deviceorientation', onTilt)
   // 安卓直接就有数据；iPhone 没同意过就一直没有，这时才给出申请的按钮
-  if (asker() && tilt === 'ask') hinting = setTimeout(() => { canAsk.value = !level && shown.value }, 700)
+  if (mustAsk()) hinting = setTimeout(() => { canAsk.value = !level && shown.value }, 700)
 })
 onBeforeUnmount(() => { halt(); opener?.focus?.({ preventScroll: true }) })
 watch(() => route.path, () => { halt(); emit('close') })
 function onKeydown(e: KeyboardEvent) {
   if (e.key === 'Escape' && !e.isComposing) { e.stopPropagation(); close(); return }
   if (e.key !== 'Tab') return
-  const stops = [...(sheet.value?.querySelectorAll<HTMLElement>('button:not([disabled]), a[href]') ?? [])], first = stops[0], last = stops.at(-1)
+  const stops = [...(sheet.value?.querySelectorAll<HTMLElement>('button:not([disabled]), a[href], input:not([disabled]), [role="button"][tabindex="0"]') ?? [])], first = stops[0], last = stops.at(-1)
   if (!first || !last) return
   const now = document.activeElement
   if (e.shiftKey && (now === first || now === sheet.value)) { e.preventDefault(); last.focus() } else if (!e.shiftKey && now === last) { e.preventDefault(); first.focus() }
 }
-async function look(cell: Cell) {
+/** 快捷面板点名要看的那一处；抽屉已经开着时也直接翻过去 */
+function jump() { const to = ui.drawerView; ui.drawerView = ''; if (to) void look(to) }
+watch(() => ui.drawerView, (to) => { if (to && shown.value && sheet.value) jump() })
+async function look(cell: Cell | Nook) {
   view.value = cell
   rest()
-  play('slide')
+  if (cell === 'under') { play('wood'); play('snip'); vibrate([10, 40, 16]); trackAct('under') } else play('slide')
   await nextTick()
   sheet.value?.querySelector<HTMLElement>('.back')?.focus({ preventScroll: true })
 }
@@ -111,7 +119,8 @@ async function back() {
   view.value = null
   await nextTick()
   lay()
-  sheet.value?.querySelector<HTMLElement>(`[data-cell="${from}"]`)?.focus({ preventScroll: true })
+  // 桌底没有对应的入口，焦点还给抽屉本身，不然键盘就够不着了
+  ;(sheet.value?.querySelector<HTMLElement>(`[data-cell="${from}"], [data-nook="${from}"]`) ?? sheet.value)?.focus({ preventScroll: true })
 }
 
 // ---- 滚来滚去 ----
@@ -157,7 +166,6 @@ function shake(dx: number, dy: number) { if (calm) return; for (const box of box
 // 歪一歪手机。iPhone 要在点按里申请，所以给一个小按钮，不在打开时突然弹系统框
 const canAsk = ref(false)
 let hinting: ReturnType<typeof setTimeout> | undefined
-const asker = () => (DeviceOrientationEvent as unknown as { requestPermission?: () => Promise<string> }).requestPermission
 let level: { beta: number; gamma: number } | null = null
 function onTilt(e: DeviceOrientationEvent) {
   if (e.beta === null || e.gamma === null) return
@@ -170,14 +178,17 @@ function onTilt(e: DeviceOrientationEvent) {
 }
 async function allow() {
   canAsk.value = false
-  try { tilt = (await asker()!.call(DeviceOrientationEvent)) === 'granted' ? 'granted' : 'denied' } catch { tilt = 'denied' }
   // 同意之前挂的监听收不到数据，重新挂一次
-  if (tilt === 'granted' && shown.value) { removeEventListener('deviceorientation', onTilt); addEventListener('deviceorientation', onTilt) }
+  if ((await askTilt()) && shown.value) { removeEventListener('deviceorientation', onTilt); addEventListener('deviceorientation', onTilt) }
 }
 function halt() { rest(); clearTimeout(hinting); removeEventListener('deviceorientation', onTilt); removeEventListener('resize', lay) }
 
-// 拖着前板：往下推是关，松手没过线就弹回来，里面的东西跟着惯性跑
+// 拖着前板：往下推是关，松手没过线就弹回来，里面的东西跟着惯性跑。
+// 往上是继续往外拉：拉到头后越拉越沉，过了这条线，木榫一响就翻到底板背面
+const OVER = 65
 const pulling = ref(false)
+/** 往外使了多大劲，0–1 */
+const strain = ref(0)
 let grab: { from: number; y: number; at: number; v: number; off: number } | null = null
 let dragged = false
 function lipDown(e: PointerEvent) { if (e.button > 0) return; dragged = false; grab = { from: e.clientY, y: e.clientY, at: e.timeStamp, v: 0, off: 0 }; (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId) }
@@ -188,14 +199,27 @@ function lipMove(e: PointerEvent) {
   pulling.value = dragged = true
   const v = Math.max(-1600, Math.min(1600, ((e.clientY - grab.y) / Math.max(4, e.timeStamp - grab.at)) * 1000))
   shake(0, (grab.v - v) * 0.4)
-  Object.assign(grab, { y: e.clientY, at: e.timeStamp, v, off: off > 0 ? off : off * 0.12 })
+  // 橡皮筋：使两分劲才动一分
+  const over = !view.value && off < 0 ? -off * 0.45 : 0
+  strain.value = Math.min(1, over / OVER)
+  if (over > 12) void loadUnder().catch(() => {})
+  Object.assign(grab, { y: e.clientY, at: e.timeStamp, v, off: off > 0 ? off : view.value ? off * 0.12 : -over })
   sheet.value!.style.translate = `0 ${grab.off.toFixed(1)}px`
+  if (over >= OVER) flipOver()
+}
+function flipOver() {
+  grab = null
+  pulling.value = false
+  strain.value = 0
+  sheet.value!.style.translate = ''
+  void look('under')
 }
 function lipUp() {
   const g = grab
   grab = null
   if (!pulling.value) return
   pulling.value = false
+  strain.value = 0
   if (g && (g.off > 110 || g.v > 900)) return close()
   sheet.value!.style.translate = ''
   if (g) shake(0, g.v * 0.4 - 160)
@@ -230,8 +254,13 @@ const when = (iso: string) => new Date(iso).toLocaleDateString('zh-CN', { year: 
             </button>
           </div>
 
+          <div v-if="!view" class="nooks"><button type="button" data-silent data-nook="plates" @click="look('plates')">🔖 盖藏书票</button><button type="button" data-silent data-nook="toys" @click="look('toys')">🪔 小摆件</button></div>
+
+          <UnderDeskWall v-else-if="view === 'under'" class="wall" />
           <div v-else class="room">
-            <template v-if="view === 'tickets'">
+            <BookplateShelf v-if="view === 'plates'" />
+            <OrnamentShelf v-else-if="view === 'toys'" />
+            <template v-else-if="view === 'tickets'">
               <EmptyState v-if="!tickets.length" class="blank" mood="cheer" title="还没有票根" description="和朋友联机打完一局，就会撕一张留在这里。" />
               <ul v-else class="stubs"><li v-for="t in tickets" :key="t.id"><TicketStub :ticket="t" /></li></ul>
               <UiButton v-if="more" size="sm" class="next" :loading="busy" @click="loadTickets">再往前翻</UiButton>
@@ -248,7 +277,7 @@ const when = (iso: string) => new Date(iso).toLocaleDateString('zh-CN', { year: 
             </template>
           </div>
 
-          <button type="button" class="lip" aria-label="推回抽屉" title="推回抽屉" data-silent @pointerdown="lipDown" @pointermove="lipMove" @pointerup="lipUp" @pointercancel="lipUp" @click="lipClick"><i aria-hidden="true" /></button>
+          <button type="button" class="lip" aria-label="推回抽屉" title="推回抽屉" data-silent @pointerdown="lipDown" @pointermove="lipMove" @pointerup="lipUp" @pointercancel="lipUp" @click="lipClick"><i aria-hidden="true" /><span v-if="strain > .25" class="creak" aria-hidden="true">{{ strain > .7 ? '再使点劲…' : '好像还能拉？' }}</span></button>
         </section>
       </div>
     </Transition>
@@ -276,7 +305,7 @@ header { flex: none; display: flex; align-items: center; gap: 9px; padding: 13px
 .thing.tapes { width: 34px; height: 34px; } .thing.fortunes { width: 40px; } .thing svg { width: 100%; }
 [data-theme='dark'] .thing { filter: brightness(.86); }
 
-.room { flex: 0 1 calc(2 * clamp(104px, 23dvh, 190px) + 22px); min-height: 0; padding: 14px 13px 18px; overflow: auto; overscroll-behavior: contain; background: repeating-linear-gradient(2deg, transparent 0 13px, var(--floor-line) 13px 14px), var(--floor); box-shadow: inset 0 9px 14px -6px #2c180899; }
+.room { --ear-behind: var(--floor); flex: 0 1 calc(2 * clamp(104px, 23dvh, 190px) + 22px); min-height: 0; padding: 14px 13px 18px; overflow: auto; overscroll-behavior: contain; background: repeating-linear-gradient(2deg, transparent 0 13px, var(--floor-line) 13px 14px), var(--floor); box-shadow: inset 0 9px 14px -6px #2c180899; }
 .room ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; } .room li { min-width: 0; } .stubs li > * { height: 100%; }
 .next { display: flex; margin: 16px auto 0; } .blank { border-radius: 14px; background: var(--surface); }
 .coins li, .slips li { display: flex; align-items: center; gap: 12px; padding: 11px 13px; border: 1.5px solid #211b162e; border-radius: 12px; background: #fffaf0; color: #211b16; box-shadow: 0 2.5px 0 var(--lip-edge); } [data-theme='dark'] :is(.coins, .slips) li { background: #ddd2bd; }
@@ -284,11 +313,14 @@ header { flex: none; display: flex; align-items: center; gap: 9px; padding: 13px
 .coin { display: grid; place-items: center; flex: none; width: 42px; height: 42px; border-radius: 50%; background: conic-gradient(from 200deg, #f6d477, #d6941b, #fce8a8, #c47e0d, #f6d477); color: #5b3a05; box-shadow: inset 0 0 0 3px #ffffff73; }
 .slips em { flex: none; padding: 7px 5px; border-radius: 5px; background: #c23c20; color: #fffdf7; font: 900 14px/1.15 var(--serif); font-style: normal; writing-mode: vertical-rl; }
 
-/* 前板：整条都能按，也能抓着往下推 */
-.lip { flex: none; display: grid; place-items: center; width: 100%; height: calc(52px + var(--safe-b)); padding: 0 0 var(--safe-b); border: 0; border-top: 2px solid #211b16; background: linear-gradient(var(--lip), color-mix(in srgb, var(--lip) 82%, #211b16)); cursor: grab; touch-action: none; box-shadow: inset 0 2px 0 #fff3; } .lip:active { cursor: grabbing; }
+.nooks { flex: none; display: flex; gap: 9px; padding: 0 11px 11px; } .nooks button { flex: 1; min-height: 42px; border: 1.5px solid #211b16; border-radius: 8px; background: linear-gradient(var(--lip), color-mix(in srgb, var(--lip) 84%, #211b16)); color: #fffaf0; font-size: 13px; font-weight: 800; box-shadow: 0 2.5px 0 var(--wall-dark), inset 0 1px 0 #fff3; text-shadow: 0 1px 1px #0006; transition: transform .18s var(--ease-spring), box-shadow .14s; } .nooks button:active { transform: translateY(2.5px); box-shadow: 0 0 0 var(--wall-dark); } .nooks button:focus-visible { outline: 2.5px solid #fffaf0; outline-offset: 2px; }
+.wall { flex: 0 1 auto; min-height: 0; max-height: calc(2 * clamp(104px, 23dvh, 190px) + 90px); }
+.creak { position: absolute; left: 50%; top: 5px; color: #fffaf0; font-size: 11.5px; font-weight: 700; white-space: nowrap; text-shadow: 0 1px 2px #0009; transform: translateX(64px); }
+/* 前板：整条都能按，也能抓着往下推；往上是接着往外拉 */
+.lip { position: relative; flex: none; display: grid; place-items: center; width: 100%; height: calc(52px + var(--safe-b)); padding: 0 0 var(--safe-b); border: 0; border-top: 2px solid #211b16; background: linear-gradient(var(--lip), color-mix(in srgb, var(--lip) 82%, #211b16)); cursor: grab; touch-action: none; box-shadow: inset 0 2px 0 #fff3; } .lip:active { cursor: grabbing; }
 .lip i { width: 92px; height: 17px; border: 2px solid #211b16; border-top-width: 1.5px; border-radius: 5px 5px 14px 14px; background: linear-gradient(#fce8a8, #d6941b 55%, #a86a0c); box-shadow: 0 3px 0 #0003; transition: transform .2s var(--ease-spring); } @media (hover: hover) { .lip:hover i { transform: translateY(2px); } }
 .drawer-enter-active, .drawer-leave-active { transition: opacity .2s ease; } .drawer-enter-active .drawer { transition: transform .42s var(--ease-out); } .drawer-leave-active .drawer { transition: transform .22s ease-in; }
 .drawer-enter-from, .drawer-leave-to { opacity: 0; } .drawer-enter-from .drawer, .drawer-leave-to .drawer { transform: translateY(100%); }
-@media (min-width: 768px) { .grid { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 11px; padding: 2px 14px 14px; } .cell { height: clamp(150px, 28dvh, 230px); } [data-n='3'] > :last-child { grid-column: auto; } .room { flex-basis: 52dvh; padding: 18px 18px 22px; } }
-@media (max-height: 480px) { .cell { height: 92px; } .room { flex-basis: 206px; } .lip { height: 38px; } header { padding-block: 9px 7px; } }
+@media (min-width: 768px) { .nooks { padding: 0 14px 14px; } .wall { max-height: 60dvh; } .grid { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 11px; padding: 2px 14px 14px; } .cell { height: clamp(150px, 28dvh, 230px); } [data-n='3'] > :last-child { grid-column: auto; } .room { flex-basis: 52dvh; padding: 18px 18px 22px; } }
+@media (max-height: 480px) { .grid { gap: 7px; padding-bottom: 7px; } .cell { height: 76px; } .nooks { padding-bottom: 8px; } .nooks button { min-height: 34px; } .room { flex-basis: 206px; } .lip { height: 38px; } header { padding-block: 9px 7px; } }
 </style>

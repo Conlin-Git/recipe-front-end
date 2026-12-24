@@ -23,8 +23,11 @@ import type { VoiceRoom } from '../../games/core/voice'
 import { anchorOf } from '../../games/social/anchor'
 import { handsOn, hasHands, ownTurnOnly } from '../../games/social/handZones'
 import { SOCIAL } from '../../games/social/social'
+import { ACTS } from '../../games/social/tableActs'
 import { useAuthStore } from '../../stores/auth'
 import { useUiStore } from '../../stores/ui'
+import type { Stamped } from '../../utils/cinnabar'
+import { satDown } from '../../utils/deskTally'
 import BaseDialog from '../common/BaseDialog.vue'
 import UserAvatar from '../common/UserAvatar.vue'
 import MascotFigure from '../mascot/MascotFigure.vue'
@@ -43,6 +46,7 @@ const PolaroidRecap = defineAsyncComponent(() => import('./PolaroidRecap.vue'))
 const TapeRecap = defineAsyncComponent(() => import('./TapeRecap.vue'))
 const TableFlip = defineAsyncComponent(() => import('./TableFlip.vue'))
 const HandsLayer = defineAsyncComponent(() => import('../../games/social/HandsLayer.vue'))
+const CinnabarStamp = defineAsyncComponent(() => import('../desk/CinnabarStamp.vue'))
 
 const props = defineProps<{ meta: GameMeta; module: GameModule; view: Component; session: LocalSession | OnlineSession; conn: RoomConnection | null; voice?: VoiceRoom | null }>()
 const emit = defineEmits<{ again: []; exit: []; dissolve: [sure?: boolean] }>()
@@ -98,6 +102,22 @@ const headline = computed(() => {
   if (won.value) return '你赢了'
   return `${winners.value.map((s) => props.session.players[s]?.name).join('、')}获胜`
 })
+/** 坐下来开了一局：桌底记着最晚一次是几点。回来看结果、复盘都不算 */
+watch(() => props.session, (session) => { if (!session.result) satDown() }, { immediate: true })
+/** 联机赢下来的一局，盖一枚印；打平时引擎把全桌都算赢家，不算。同一局只留一枚，刷新回来还是那枚 */
+const winRef = computed(() => (props.conn && won.value && winners.value.length < props.session.players.length ? `${props.conn.code}:${props.conn.room.info?.round ?? 0}` : ''))
+const winStamp = shallowRef<Stamped | null>(null)
+watch(winRef, async (own) => {
+  winStamp.value = null
+  if (!own) return
+  const kept = await import('../../utils/cinnabar').then((m) => m.stampOn('win', own), () => null)
+  if (own === winRef.value) winStamp.value ??= kept
+}, { immediate: true })
+/** 散场前碰一杯：同桌有第二个人也举杯才碰得上，桌上没有别的真人就和方糖碰 */
+const acts = inject(ACTS, null)
+const toastWord = computed(() => { const s = acts?.value?.state; return s?.toasted ? '已碰杯' : s?.raised ? '等人来碰' : s?.calling ? `和${s.calling}碰杯` : '碰杯' })
+/** 举过杯按钮就点不了了，焦点先交回弹窗，不然 Esc 关不掉 */
+function cheer(e: Event) { (e.currentTarget as HTMLElement | null)?.closest<HTMLElement>('[role="dialog"]')?.focus({ preventScroll: true }); play('ceramic', 1); vibrate(10); if (!acts?.value?.cheer()) toast.error('网络断了，杯子没递过去') }
 const watching = computed(() => props.session.mode === 'online' && props.session.mySeat === null)
 const myPlayer = computed(() => props.session.players.find((p) => p.seat === props.session.mySeat))
 
@@ -331,7 +351,8 @@ onBeforeUnmount(() => { ui.immersive = false; clearInterval(timer); clearTimeout
         <thead><tr><th scope="col">项目</th><th v-for="p in session.players" :key="p.seat" scope="col">{{ p.name }}</th></tr></thead>
         <tbody><tr v-for="row in breakdown" :key="row.label" :class="{ plain: row.plain }"><th scope="row">{{ row.label }}</th><td v-for="p in session.players" :key="p.seat" class="num" :class="{ best: bestOf(row) === row.values[p.seat], minus: (row.values[p.seat] ?? 0) < 0 }"><Crown v-if="bestOf(row) === row.values[p.seat]" :size="13" aria-label="这一项最高" />{{ row.values[p.seat] ?? 0 }}</td></tr></tbody>
       </table></div>
-      <div class="result-acts"><UiButton @click="polaroid = true">📸 拍立得</UiButton><UiButton v-if="!conn || auth.isLoggedIn" @click="tape = true"><Music :size="16" />听听这一局</UiButton><UiButton @click="startReplay"><RotateCcw :size="16" />复盘</UiButton><UiButton v-if="!conn || conn.isHost" variant="primary" :class="{ holding }" v-on="hold" @click="tapped(() => emit('again'))($event)">再来一局</UiButton><span v-else class="hint">等房主再开一局</span><UiButton v-if="canFlip" variant="ghost" @click="flip">掀桌</UiButton><UiButton v-if="conn?.isHost" variant="ghost" aria-label="解散房间" @click="showResult = false; emit('dissolve')">解散</UiButton><UiButton variant="ghost" @click="emit('exit')">离开</UiButton></div>
+      <CinnabarStamp v-if="winRef" :key="winRef" class="win-pad" text="旗开得胜" scene="win" :on="meta.name" :ref-id="winRef" :height="104" :size="82" :done="winStamp" hint="按住这里，给赢下的一局盖枚印" @stamped="winStamp = $event"><span class="win-slip"><b>{{ meta.name }}</b><small>赢下这一局</small></span></CinnabarStamp>
+      <div class="result-acts"><UiButton v-if="conn && acts && session.mySeat !== null" data-silent :disabled="acts.state.raised" @click="cheer">🍻 {{ toastWord }}</UiButton><UiButton @click="polaroid = true">📸 拍立得</UiButton><UiButton v-if="!conn || auth.isLoggedIn" @click="tape = true"><Music :size="16" />听听这一局</UiButton><UiButton @click="startReplay"><RotateCcw :size="16" />复盘</UiButton><UiButton v-if="!conn || conn.isHost" variant="primary" :class="{ holding }" v-on="hold" @click="tapped(() => emit('again'))($event)">再来一局</UiButton><span v-else class="hint">等房主再开一局</span><UiButton v-if="canFlip" variant="ghost" @click="flip">掀桌</UiButton><UiButton v-if="conn?.isHost" variant="ghost" aria-label="解散房间" @click="showResult = false; emit('dissolve')">解散</UiButton><UiButton variant="ghost" @click="emit('exit')">离开</UiButton></div>
     </BaseDialog>
     <PolaroidRecap v-if="polaroid" :meta="meta" :ranking="recap" :headline="headline" :record="standing?.fresh" @close="polaroid = false" />
     <TapeRecap v-if="tape" :meta="meta" :module="module" :code="conn?.code" :load="gameLog" @close="tape = false" />
@@ -398,6 +419,7 @@ onBeforeUnmount(() => { ui.immersive = false; clearInterval(timer); clearTimeout
 .detail tbody th { font-weight: 500; color: var(--text-h); } .detail td { color: var(--text-h); font-weight: 600; } .detail .best { color: var(--amber); } .detail .best svg { display: inline-block; margin-right: 4px; vertical-align: -1px; } .detail .minus { color: var(--danger); } .detail .plain > * { color: var(--text); font-weight: 400; }
 .result-acts { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 20px; }
 .hint { font-size: 14px; }
+.win-pad { margin-top: 16px; } .win-slip { position: absolute; left: 16px; top: 13px; display: grid; gap: 2px; max-width: 52%; } .win-slip b { overflow: hidden; color: var(--text-h); font: 800 15px/1.3 var(--serif); text-overflow: ellipsis; white-space: nowrap; } .win-slip small { font-size: 11.5px; }
 .holding { animation: tremble .12s linear infinite; } @keyframes tremble { 25% { transform: translate(-1.5px, 2px) rotate(-.6deg); } 75% { transform: translate(1.5px, 2px) rotate(.6deg); } }
 .manage { display: grid; gap: 10px; }
 @media (max-width: 767px) and (orientation: portrait) {

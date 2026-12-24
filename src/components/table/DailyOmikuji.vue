@@ -11,8 +11,9 @@ import { gameById } from '../../games/catalog'
 import { useAuthStore } from '../../stores/auth'
 import { useUiStore } from '../../stores/ui'
 import BaseDialog from '../common/BaseDialog.vue'
+import ScratchFoil from '../desk/ScratchFoil.vue'
 import RecipeDialog from '../life/RecipeDialog.vue'
-import { draw, savedFortune, saveFortune, today, type Fortune } from './fortunes'
+import { draw, savedFortune, saveFortune, today, whisperOf, type Fortune } from './fortunes'
 
 const emit = defineEmits<{ close: [] }>()
 const router = useRouter()
@@ -73,6 +74,7 @@ function toDish() {
         <button type="button" @click="toGame"><small>今日幸运桌游</small><b>🎲 {{ game?.name }}</b></button>
         <button type="button" @click="toDish"><small>今日幸运好菜</small><b>🍜 {{ fortune.dish?.title ?? '去厨房摇一道' }}</b></button>
       </div>
+      <ScratchFoil :key="fortune.poem + fortune.game" class="whisper" :mark="`omikuji:${fortune.day}:${fortune.poem.slice(0, 4)}:${fortune.game}`" label="刮开签底的金箔，看隐藏的一句" words="签底还有一句，刮开看"><p>{{ whisperOf(fortune) }}</p></ScratchFoil>
       <button type="button" class="mini-btn again" @click="shake">再摇一签</button>
     </div>
     <RecipeDialog :open="recipe !== null" :id="recipe" @close="recipe = null" />
@@ -90,5 +92,6 @@ function toDish() {
 .picks { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; width: 100%; padding-top: 11px; border-top: 1.5px dashed rgba(33, 27, 22, .18); }
 .picks button { min-width: 0; padding: 9px 8px; border: 1.5px solid rgba(33, 27, 22, .16); border-radius: 11px; background: #f5efe4; box-shadow: 0 2.5px 0 #d6cab4; transition: transform .18s var(--ease-spring), box-shadow .14s; } .picks button:active { transform: translateY(2.5px); box-shadow: 0 0 0 #d6cab4; }
 .picks small { display: block; color: #786c5e; font-size: 11px; line-height: 1.4; } .picks b { display: block; margin-top: 2px; overflow: hidden; color: #211b16; font-size: 13.5px; line-height: 1.4; text-overflow: ellipsis; white-space: nowrap; }
+.whisper { width: 100%; } .whisper p { padding: 10px 12px; color: #a63218; font: 700 13px/1.5 var(--serif); }
 .again { background: #f3ecde; border-color: rgba(33, 27, 22, .24); color: #211b16; box-shadow: 0 2px 0 #d6cab4; }
 </style>

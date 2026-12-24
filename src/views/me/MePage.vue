@@ -8,6 +8,7 @@ import { getMe, updateMe, uploadAvatar } from '../../api/user'
 import BaseDialog from '../../components/common/BaseDialog.vue'
 import UserAvatar from '../../components/common/UserAvatar.vue'
 import FriendBoard from '../../components/games/FriendBoard.vue'
+import FoilGlint from '../../components/desk/FoilGlint.vue'
 import DeleteAccount from '../../components/me/DeleteAccount.vue'
 import { badgeIcon } from '../../components/table/badges'
 import TicketAlbum from '../../components/table/TicketAlbum.vue'
@@ -108,7 +109,7 @@ const when = (iso: string) => new Date(iso).toLocaleDateString('zh-CN', { year: 
     <ul class="badges">
       <li v-for="(a, i) in achievements" :key="a.code" class="stagger-item" :class="{ got: a.unlocked_at }" :style="{ '--si': Math.min(i, 12) }">
         <button type="button" class="flip" :class="{ flipped: flipped.has(a.code) }" data-silent :aria-pressed="flipped.has(a.code)" :aria-label="`${a.name}，${a.unlocked_at ? `${when(a.unlocked_at)} 解锁` : '还没解锁'}`" @click="flip(a, i, $event)">
-          <span class="face"><span class="coin"><component :is="badgeIcon(a.icon)" :size="24" :stroke-width="1.9" /></span><b>{{ a.name }}</b></span>
+          <span class="face"><span class="coin"><component :is="badgeIcon(a.icon)" :size="24" :stroke-width="1.9" /></span><b>{{ a.name }}</b><FoilGlint v-if="a.code === 'explorer' && a.unlocked_at" paper /></span>
           <span class="face back"><b>{{ a.name }}</b><small>{{ !a.unlocked_at && SECRET.has(a.code) ? '藏在某个地方' : a.desc }}</small><em>{{ a.unlocked_at ? when(a.unlocked_at) : '未解锁' }}</em></span>
         </button>
       </li>

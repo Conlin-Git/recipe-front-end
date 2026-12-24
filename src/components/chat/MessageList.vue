@@ -3,6 +3,7 @@
 import { ArrowDown } from 'lucide-vue-next'
 import { storeToRefs } from 'pinia'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { inkIn } from '../../composables/useInkTyping'
 import { useChatStore } from '../../stores/chat'
 import UiButton from '../ui/UiButton.vue'
 import MessageItem from './MessageItem.vue'
@@ -63,6 +64,9 @@ watch(() => messages.value.at(-1)?.key, () => {
   if (loadingOlder.value) return
   if (messages.value.at(-1)?.role === 'assistant' && busy.value) following.value = true
   if (following.value) toBottom()
+  // 刚落笔的那一句：墨水晕开再吃进纸里。载入的历史都带着服务端编号，也不在等回答，不会触发
+  const sent = messages.value.at(-2)
+  if (pending.value && sent?.role === 'user' && !sent.id) void nextTick(() => inkIn([...(list.value?.querySelectorAll('.message-bubble.user') ?? [])].at(-1)))
 })
 watch(currentConversationId, () => { loadingOlder.value = false; following.value = true; toBottom() })
 onMounted(() => {

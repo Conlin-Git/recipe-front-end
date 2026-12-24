@@ -10,20 +10,23 @@ import { EMOTES } from './emotes'
 import RingMenu from './RingMenu.vue'
 import { PACKS, PHRASES, phraseText } from './phrases'
 import { PROPS } from './props'
-import type { InteractKind, SocialRoom } from './social'
+import type { DockTab, SocialRoom } from './social'
+import { PLANE_LINES, type PlaneLine, type TableActs } from './tableActs'
 
-/** home 是默认停靠高度（0–1）；掌机的手柄占着下半屏，要停高一点 */
-const props = withDefaults(defineProps<{ social: SocialRoom; home?: number }>(), { home: 0.62 })
+/** home 是默认停靠高度（0–1）；掌机的手柄占着下半屏，要停高一点。acts 给了才能折纸飞机 */
+const props = withDefaults(defineProps<{ social: SocialRoom; home?: number; acts?: TableActs | null }>(), { home: 0.62 })
 const s = computed(() => props.social.state)
 const people = computed(() => props.social.people)
 const target = computed(() => people.value.find((p) => p.id === s.value.target) ?? null)
 // 选中的人离开后，自动换成剩下的唯一一个；人多时让用户自己选
 watch(people, (list) => { if (!list.some((p) => p.id === s.value.target)) props.social.state.target = list.length === 1 ? list[0]!.id : null }, { immediate: true })
-const tabs = [{ value: 'prop', label: '道具' }, { value: 'emote', label: '表情' }, { value: 'phrase', label: '话术' }]
+const tabs = computed(() => [{ value: 'prop', label: '道具' }, { value: 'emote', label: '表情' }, { value: 'phrase', label: '话术' }, ...(props.acts ? [{ value: 'plane', label: '纸飞机' }] : [])] as Array<{ value: DockTab; label: string }>)
 const lines = PHRASES.filter((p) => p.group !== 'egg')
 // 打开话术页就把这套方言先下载好，点了马上能出声
 watch([() => s.value.open && s.value.tab === 'phrase', () => voicePref.pack], ([on]) => { if (on && soundOn.value && voicePref.mode !== 'off') void preloadPack(voicePref.pack) }, { immediate: true })
-const tab = computed({ get: () => s.value.tab, set: (v: InteractKind) => { props.social.state.tab = v } })
+const tab = computed({ get: () => (s.value.tab === 'plane' && !props.acts ? 'prop' : s.value.tab), set: (v: DockTab) => { props.social.state.tab = v } })
+/** 这两页要先挑一个人 */
+const aimed = computed(() => tab.value === 'prop' || tab.value === 'plane')
 const panel = ref<HTMLElement | null>(null)
 const fab = ref<HTMLElement | null>(null)
 
@@ -55,10 +58,11 @@ onMounted(() => { document.addEventListener('pointerdown', outside); document.ad
 onBeforeUnmount(() => { document.removeEventListener('pointerdown', outside); document.removeEventListener('keydown', key) })
 watch(() => s.value.open, async (open) => { if (open) { await nextTick(); panel.value?.focus({ preventScroll: true }) } })
 
-const waiting = computed(() => (s.value.resting ? '歇一下再来' : tab.value === 'prop' && !target.value ? (people.value.length ? '先选一个人' : '房间里还没有别人') : ''))
+const waiting = computed(() => ((tab.value === 'plane' ? props.acts?.state.resting : s.value.resting) ? '歇一下再来' : aimed.value && !target.value ? (people.value.length ? '先选一个人' : '房间里还没有别人') : ''))
 function throwAt(id: string) { if (!waiting.value) props.social.send('prop', id, target.value!.id) }
 function speak(id: string) { if (!waiting.value) props.social.send('phrase', id, null, voicePref.pack) }
 function emote(id: string) { if (!waiting.value) props.social.send('emote', id) }
+function fold(line: PlaneLine) { if (!waiting.value) props.acts?.plane(target.value!.id, line) }
 </script>
 
 <template>
@@ -67,9 +71,13 @@ function emote(id: string) { if (!waiting.value) props.social.send('emote', id) 
     <Transition name="sheet">
       <section v-if="s.open" ref="panel" class="panel" tabindex="-1" role="dialog" aria-label="互动">
         <header><SegmentedControl v-model="tab" small label="互动类型" :options="tabs" /><span class="wait" aria-live="polite">{{ waiting }}</span><button type="button" class="icon-button" aria-label="关闭" @click="close(true)"><X :size="18" /></button></header>
-        <div v-if="tab === 'prop' && people.length > 1" class="people" role="radiogroup" aria-label="对谁用"><button v-for="p in people" :key="p.id" type="button" role="radio" :aria-checked="target?.id === p.id" @click="social.state.target = p.id"><UserAvatar role="user" :avatar-url="p.avatar" :size="24" />{{ p.name }}</button></div>
+        <div v-if="aimed && people.length > 1" class="people" role="radiogroup" aria-label="对谁用"><button v-for="p in people" :key="p.id" type="button" role="radio" :aria-checked="target?.id === p.id" @click="social.state.target = p.id"><UserAvatar role="user" :avatar-url="p.avatar" :size="24" />{{ p.name }}</button></div>
         <ul v-if="tab === 'prop'" class="items" :class="{ off: waiting }"><li v-for="p in PROPS" :key="p.id"><button type="button" data-silent :aria-disabled="!!waiting" :aria-label="target ? `对${target.name}${p.name}` : p.name" @click="throwAt(p.id)"><img :src="p.image" alt="" width="42" height="42" draggable="false" /><small>{{ p.name }}</small></button></li></ul>
-        <template v-if="tab === 'phrase'">
+        <template v-else-if="tab === 'plane'">
+          <ul class="lines slips" :class="{ off: waiting }"><li v-for="l in PLANE_LINES" :key="l.id"><button type="button" data-silent :aria-disabled="!!waiting" :aria-label="target ? `折纸飞机飞给${target.name}：${l.text}` : l.text" @click="fold(l.id)"><span>{{ l.text }}</span></button></li></ul>
+          <p class="made">折成纸飞机飞过去，全桌都看得见</p>
+        </template>
+        <template v-else-if="tab === 'phrase'">
           <SegmentedControl v-model="voicePref.pack" small class="packs" label="方言" :options="PACKS.map((p) => ({ value: p.id, label: p.name }))" />
           <ul class="lines" :class="{ off: waiting }"><li v-for="p in lines" :key="p.id"><button type="button" data-silent :aria-disabled="!!waiting" @click="speak(p.id)"><b>{{ p.label }}</b><span>{{ phraseText(voicePref.pack, p.id) }}</span></button></li></ul>
           <p class="made">AI 合成语音{{ !soundOn ? '，音效关着，只会显示文字' : voicePref.mode === 'off' ? '，你关掉了快捷语音，只会显示文字' : '' }}</p>
@@ -85,7 +93,7 @@ function emote(id: string) { if (!waiting.value) props.social.send('emote', id) 
 .fab { position: fixed; z-index: 40; display: grid; place-items: center; width: 46px; height: 46px; padding: 0; border: 1px solid var(--border-strong); border-radius: 50%; background: var(--glass); color: var(--accent); box-shadow: var(--shadow-2); opacity: .82; backdrop-filter: blur(12px); touch-action: none; transition: transform .28s var(--ease-spring), opacity .2s, top .3s var(--ease-out); }
 .fab:active { transform: scale(.92); } .fab:hover, .fab:focus-visible, .open .fab { opacity: 1; } .dragging { transition: none; opacity: 1; cursor: grabbing; }
 .panel { position: fixed; z-index: 41; right: 66px; bottom: 24px; display: grid; gap: 14px; width: 344px; padding: 16px 18px 18px; border: 1px solid var(--border-strong); border-radius: 20px; background: var(--surface); box-shadow: var(--shadow-3); outline: none; } .left .panel { right: auto; left: 66px; }
-header { display: flex; align-items: center; gap: 10px; } .wait { flex: 1; font-size: 12.5px; color: var(--text); } header .icon-button { margin: -4px -8px -4px 0; }
+header { display: flex; align-items: center; gap: 10px; } .wait { flex: 1; min-width: 0; font-size: 12.5px; line-height: 1.35; color: var(--text); } header :deep(.segmented button) { padding-inline: 9px; } header .icon-button { margin: -4px -8px -4px 0; }
 .people { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; } .people button { flex: none; display: inline-flex; align-items: center; gap: 7px; min-height: 40px; padding: 0 13px 0 8px; border: 1.5px solid var(--border); border-radius: 99px; background: var(--surface-2); color: var(--text-h); font-size: 13px; } .people [aria-checked='true'] { border-color: var(--accent); background: var(--accent-bg); color: var(--accent); }
 .items { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; transition: opacity .2s; } .off { opacity: .5; }
 .items button { display: grid; justify-items: center; gap: 5px; width: 100%; padding: 9px 2px 8px; border: 0; border-radius: 14px; background: var(--surface-2); color: var(--text-h); transition: transform .24s var(--ease-spring), background-color .15s; } .items button:active { transform: scale(.88); } .items small { font-size: 12px; }
@@ -94,6 +102,7 @@ header { display: flex; align-items: center; gap: 10px; } .wait { flex: 1; font-
 .lines { display: grid; gap: 4px; max-height: min(300px, 42dvh); margin: 0 -6px; padding: 0; overflow: auto; list-style: none; overscroll-behavior: contain; transition: opacity .2s; }
 .lines button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 6px 10px; border: 0; border-radius: 12px; background: none; color: var(--text-h); text-align: left; } .lines button:active { background: var(--accent-bg); }
 .lines b { flex: none; width: 46px; color: var(--accent); font-size: 12.5px; font-weight: 600; } .lines span { font-size: 13.5px; line-height: 1.45; }
+.slips { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 0; } .slips button { justify-content: center; border: 1.5px solid var(--border); background: var(--surface-2); text-align: center; box-shadow: 0 2px 0 var(--edge-3d); transition: transform .18s var(--ease-spring), box-shadow .14s; } .slips button:active { transform: translateY(2px); box-shadow: 0 0 0 var(--edge-3d); }
 .made { margin: 0; font-size: 12px; color: var(--text-faint); }
 .faces { gap: 6px; } .faces button { min-height: 52px; padding: 0; place-content: center; background: none; font-size: 29px; line-height: 1; }
 @media (hover: hover) { .items button:hover, .lines button:hover { background: var(--surface-3); } }

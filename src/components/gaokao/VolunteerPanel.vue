@@ -4,14 +4,17 @@ import { ChevronDown, ChevronUp, CloudAlert, CloudCheck, GripVertical, LoaderCir
 import { Reorder } from 'motion-v'
 import { computed, ref } from 'vue'
 import type { VolunteerItem } from '../../api/gaokao'
+import { useInkTyping } from '../../composables/useInkTyping'
 import { play, vibrate } from '../../design-system/sound'
 import { useVolunteerStore } from '../../stores/volunteer'
 import { checkup, fmt } from '../../utils/gaokao'
+import DogEar from '../desk/DogEar.vue'
 import SchoolTags from './SchoolTags.vue'
 
 defineProps<{ detailed?: boolean }>()
 const store = useVolunteerStore()
 const editing = ref<string | null>(null)
+const ink = useInkTyping()
 const values = computed({ get: () => store.items, set: (next: VolunteerItem[]) => store.reorder(next) })
 const report = computed(() => checkup(store.current?.profile ?? {}, store.items))
 const TIERS = ['冲', '稳', '保'] as const
@@ -43,7 +46,7 @@ function shift(index: number, step: number) {
     </ul>
 
     <Reorder.Group v-if="store.items.length" v-model:values="values" axis="y" as="ol" class="rows">
-      <Reorder.Item v-for="(item, index) in store.items" :key="item.id" :value="item" as="li" class="row" :class="`tier-${item.tier}`" :while-drag="{ scale: 1.02, rotate: 2, zIndex: 5, boxShadow: '0 18px 30px -12px rgba(38,28,16,.45)' }" @drag-end="land">
+      <Reorder.Item v-for="(item, index) in store.items" :key="item.id" :value="item" as="li" class="row" :class="[`tier-${item.tier}`, { eared: detailed }]" :while-drag="{ scale: 1.02, rotate: 2, zIndex: 5, boxShadow: '0 18px 30px -12px rgba(38,28,16,.45)' }" @drag-end="land">
         <GripVertical class="grip" :size="17" aria-hidden="true" />
         <span class="no num">{{ index + 1 }}</span>
         <div class="info" @click="editing = editing === item.id ? null : item.id">
@@ -52,7 +55,7 @@ function shift(index: number, step: number) {
           <SchoolTags v-if="detailed && (item.tags.length || item.flags.length)" :tags="[...item.tags, ...item.flags]" />
           <div v-if="editing === item.id" class="edit" @click.stop>
             <label><input v-model="item.adjust" type="checkbox" @change="store.touch()" />服从专业调剂</label>
-            <input v-model="item.note" class="input" maxlength="200" placeholder="备注，例如：学费、想读的专业" aria-label="备注" @input="store.touch()" />
+            <input v-model="item.note" class="input" maxlength="200" placeholder="备注，例如：学费、想读的专业" aria-label="备注" v-on="ink" @input="store.touch()" />
           </div>
         </div>
         <div class="ops">
@@ -60,6 +63,7 @@ function shift(index: number, step: number) {
           <button v-if="detailed" type="button" aria-label="下移" :disabled="index === store.items.length - 1" @click="shift(index, 1)"><ChevronDown :size="16" /></button>
           <button type="button" class="del" :aria-label="`移除 ${item.university_name}`" @click="store.remove(item.id)"><Trash2 :size="15" /></button>
         </div>
+        <DogEar v-if="detailed" kind="school" :id="item.id" :name="item.university_name" :size="24" behind="var(--surface)" what="折角，重点盯防" />
       </Reorder.Item>
     </Reorder.Group>
     <p v-else class="blank">还没有志愿。在查询结果里点「加入」，会自动按门槛高低排好序。</p>
@@ -87,6 +91,8 @@ function shift(index: number, step: number) {
 .row { position: relative; display: flex; align-items: center; gap: 10px; padding: 12px 8px 12px 10px; border: 1.5px solid var(--border); border-left: 5px solid var(--tier); border-radius: 12px; background: linear-gradient(90deg, var(--tier-soft), transparent 42%), var(--surface); box-shadow: 0 2.5px 0 var(--edge-3d); transition: border-color .2s; }
 /* 每张志愿卡右上角别一枚回形针 */
 .row::after { content: ''; position: absolute; right: 11px; top: -7px; width: 8px; height: 19px; border: 2px solid #a3978a; border-radius: 5px; transform: rotate(10deg); pointer-events: none; }
+/* 右上角留给折角：回形针往里挪，按钮让开一点 */
+.eared { padding-right: 26px; } .eared::after { right: 46px; }
 .row:hover { border-color: var(--border-strong); }
 .grip { flex: none; color: var(--text-faint); cursor: grab; touch-action: none; }
 .no { flex: none; width: 20px; text-align: center; font-size: 13px; color: var(--text-faint); }

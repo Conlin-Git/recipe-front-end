@@ -4,11 +4,13 @@
  *
  * 四张以上才滚动：同样的内容排两遍，往左走完一半就无缝回到开头。鼠标停上去、键盘选中、手指按住都会停；
  * 手指左右滑是在拨动动画本身的进度，松手后从拨到的地方接着走。系统开了「减弱动态效果」时改成普通的横向滚动。
+ * 便条顶上的和纸胶带能撕起来重贴，贴歪的角度只留在这次打开期间。
  */
 import { Heart, Pause, Play, Plus } from 'lucide-vue-next'
-import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { getFeaturedNotes, likeNote, type FeaturedNote } from '../../api/life'
+import { inkIn } from '../../composables/useInkTyping'
 import { toast } from '../../composables/useToast'
 import { echoAt, TINTS } from '../../design-system/comicPop'
 import { useRest } from '../../design-system/rest'
@@ -17,6 +19,7 @@ import { play } from '../../design-system/sound'
 import { prefetch } from '../../router/prefetch'
 import { useAuthStore } from '../../stores/auth'
 import { useUiStore } from '../../stores/ui'
+import { weighted } from '../desk/deskLife'
 import { NOTE_COLORS } from '../life/noteColors'
 import { artUrl } from '../life/pixelNote'
 import TapeNote from '../life/TapeNote.vue'
@@ -57,6 +60,8 @@ async function posted(id: number) {
   const i = notes.value.findIndex((n) => n.id === id)
   if (i > 0) notes.value = [notes.value[i]!, ...notes.value.filter((n) => n.id !== id)]
   toast.success('新冰箱贴已贴到首页滚动墙！', { silent: true })
+  await nextTick()
+  if (notes.value[0]?.id === id) inkIn(fridge.value?.querySelector('.note')?.querySelector('p'))
 }
 const fridge = ref<HTMLElement | null>(null)
 useRest(fridge)
@@ -96,8 +101,34 @@ function up(e: PointerEvent) {
   finger = null
   resume = setTimeout(() => { held.value = false }, RESUME_MS)
 }
+// ---- 撕胶带：捕获指针要赶在这一下按下里做，怎么撕等碰到了才下载 ----
+const tapes = reactive(new Map<number, number>())
+const loadPeel = () => import('../life/peelTape')
+const warmPeel = () => { loadPeel().catch(() => {}) }
+let letGo = () => {}, pressing = false
+function peel(n: FeaturedNote, e: PointerEvent) {
+  if (e.button > 0 || pressing) return
+  const tape = e.currentTarget as HTMLElement, note = tape.closest<HTMLElement>('.note')!
+  tape.setPointerCapture?.(e.pointerId)
+  held.value = pressing = true
+  clearTimeout(resume)
+  let up = false
+  const lift = (end: PointerEvent) => {
+    if (end.pointerId !== e.pointerId) return
+    up = true
+    pressing = false
+    tape.removeEventListener('pointerup', lift)
+    tape.removeEventListener('pointercancel', lift)
+    clearTimeout(resume)
+    resume = setTimeout(() => { held.value = false }, RESUME_MS)
+  }
+  tape.addEventListener('pointerup', lift)
+  tape.addEventListener('pointercancel', lift)
+  // 还没下载好就松手了：这次不算，胶带没动过
+  loadPeel().then(({ peelTape }) => { if (!up && tape.isConnected) letGo = peelTape(tape, note, e, (tilt) => { tapes.set(n.id, tilt) }) }, () => {})
+}
 // 键盘选中靠边的便条时浏览器会自己把门往里滚，焦点离开后由模板里的 focusout 归位，否则滚到末尾会露出空白
-onBeforeUnmount(() => { clearTimeout(resume); motion.removeEventListener('change', onMotion) })
+onBeforeUnmount(() => { letGo(); clearTimeout(resume); motion.removeEventListener('change', onMotion) })
 
 async function like(n: FeaturedNote, e: Event) {
   const flip = () => { n.liked = !n.liked; n.likes += n.liked ? 1 : -1 }
@@ -130,10 +161,11 @@ const when = (iso: string) => (iso ? new Date(iso).toLocaleDateString('zh-CN', {
         <template v-else-if="season === 'spring'"><path d="M0 3q60 7 120-1M240 2q60 8 120 0" stroke="#52b386" stroke-width="1.5" fill="none" opacity=".6" /><circle cx="38" cy="7" r="3" fill="#ffb8ce" /><circle cx="84" cy="6" r="2.600" fill="#ffd1e0" /><circle cx="306" cy="6.500" r="3" fill="#ffb8ce" /></template>
         <template v-else><circle cx="36" cy="6" r="4" fill="#b85a26" /><path d="M32 4q4-4 8 0ZM318 4q4-4 8 0Z" fill="#6b4e38" /><circle cx="322" cy="7" r="4" fill="#e6a825" /></template>
       </svg></div>
-      <div ref="track" class="track" :class="{ paused: stopped || held }" :style="{ '--time': `${seconds}s` }">
+      <div ref="track" class="track" :class="{ paused: stopped || held || weighted }" :style="{ '--time': `${seconds}s` }">
         <ul v-for="(lane, copy) in lanes" :key="copy" :aria-hidden="copy > 0 || undefined">
           <template v-if="loading"><li v-for="n in 4" :key="n" class="skeleton blank" /></template>
           <li v-for="(n, i) in lane" :key="i" class="note" :class="{ pic: n.art && !n.text }" :style="{ '--r': `${tilt(n)}deg`, background: NOTE_COLORS[n.color] ?? NOTE_COLORS.yellow }">
+            <i class="washi" title="按住往旁边撕" aria-hidden="true" :style="{ '--tape': `${(tapes.get(n.id) ?? -2).toFixed(1)}deg` }" @pointerenter="warmPeel" @pointerdown.stop="peel(n, $event)" />
             <span v-if="n.emoji" class="sticker" aria-hidden="true">{{ n.emoji }}</span>
             <img v-if="n.art && artUrl(n.art)" class="art" :src="artUrl(n.art)" :alt="n.text ? '' : `${n.author}画的像素贴纸`" />
             <p v-if="n.text">{{ n.text }}</p>
@@ -174,7 +206,10 @@ ul { display: flex; gap: var(--gap); margin: 0; padding: 0 var(--gap) 0 0; list-
 li { flex: none; width: var(--w); height: var(--h); scroll-snap-align: center; }
 .note { position: relative; display: flex; flex-direction: column; gap: 3px; padding: 16px 10px 2px 11px; border-radius: 3px 3px 16px 3px; color: #2b2316; box-shadow: 0 2px 4px rgba(0, 0, 0, .13), 0 8px 14px -8px rgba(0, 0, 0, .26); transform: rotate(var(--r)); transition: transform .26s var(--ease-spring); }
 /* 半透明和纸胶带，加右下角微卷的折角 */
-.note::before { content: ''; position: absolute; left: 50%; top: -4px; width: 38px; height: 12px; margin-left: -19px; border-radius: 2px; background: rgba(255, 255, 255, .56); box-shadow: 0 1px 2px rgba(0, 0, 0, .08); transform: rotate(-2deg); }
+.washi { position: absolute; z-index: 1; left: 50%; top: -4px; width: 38px; height: 12px; margin-left: -19px; border-radius: 2px; background: rgba(255, 255, 255, .56); box-shadow: 0 1px 2px rgba(0, 0, 0, .08); transform: rotate(var(--tape, -2deg)); transition: transform .28s var(--ease-spring), box-shadow .2s; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; } .washi::after { content: ''; position: absolute; inset: -7px -8px; }
+/* 撕起来的那一头翘向人，露出发黄的背胶；--side 是往哪边拽，--peel 是撕了多少 */
+.washi.peeling { box-shadow: 0 calc(1px + var(--peel) * 8px) calc(2px + var(--peel) * 9px) rgba(38, 28, 16, .3); transform: perspective(170px) rotate(calc(var(--tape) - var(--side) * var(--peel) * 22deg)) rotateY(calc(var(--side) * var(--peel) * -56deg)); transform-origin: calc(50% - var(--side) * 50%) 50%; transition: none; cursor: grabbing; }
+.washi.peeling::before { content: ''; position: absolute; top: -1px; bottom: -1px; width: calc(10% + var(--peel) * 52%); border-radius: 4px; background: linear-gradient(90deg, rgba(38, 28, 16, .3), var(--ivory-edge) 26%, var(--ivory) 62%, rgba(38, 28, 16, .16)); opacity: .94; } .washi[data-side='right']::before { right: -1px; } .washi[data-side='left']::before { left: -1px; transform: scaleX(-1); }
 .note::after { content: ''; position: absolute; right: 0; bottom: 0; width: 16px; height: 16px; border-bottom-right-radius: 16px; background: linear-gradient(135deg, transparent 48%, rgba(33, 27, 22, .12) 52%, rgba(255, 255, 255, .45) 100%); pointer-events: none; }
 .sticker { position: absolute; right: 6px; top: 3px; font-size: 16px; line-height: 1.2; }
 .art { position: absolute; right: 7px; top: 9px; width: 42px; height: 42px; border-radius: 6px; image-rendering: pixelated; } .art + p { padding-right: 44px; } .pic .art { left: 50%; right: auto; top: 11px; width: 50px; height: 50px; margin-left: -25px; }

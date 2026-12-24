@@ -4,6 +4,8 @@ import type { ChatEntry, RoomConnection } from '../core/connection'
 import { phraseText, type PackId, type PhraseId } from './phrases'
 
 export type InteractKind = 'prop' | 'emote' | 'phrase'
+/** 悬浮坞的标签页：多一页纸飞机，它不走这条互动总线，见 tableActs.ts */
+export type DockTab = InteractKind | 'plane'
 export interface Interaction { key: string; kind: InteractKind; id: string; from: string; name: string; to: string | null; combo: number; pack: string }
 export interface Person { id: string; name: string; avatar: string | null; ai: boolean; watching: boolean }
 
@@ -11,7 +13,7 @@ export interface Person { id: string; name: string; avatar: string | null; ai: b
 const EVERY = 1200, BURST = 2, SAME_PHRASE = 2500
 
 export class SocialRoom {
-  readonly state = shallowReactive({ open: false, target: null as string | null, tab: 'prop' as InteractKind, resting: false, ring: null as { id: string; box: DOMRect } | null, managing: null as string | null })
+  readonly state = shallowReactive({ open: false, target: null as string | null, tab: 'prop' as DockTab, resting: false, ring: null as { id: string; box: DOMRect } | null, managing: null as string | null })
   /** 我不想看到谁的互动：只影响自己，不通知对方 */
   readonly muted = reactive(new Set<string>())
   /** 屏蔽时连他的语音一起不听；由房间页接到语音上 */

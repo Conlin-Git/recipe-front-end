@@ -7,6 +7,7 @@ import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { reducedMotion } from '../../design-system/motion'
 import { play, vibrate } from '../../design-system/sound'
 import { gameById, type RoomKind } from '../../games/catalog'
+import { tally } from '../../utils/deskTally'
 import GameArt from '../games/GameArt.vue'
 import { firstVisit } from './torn'
 
@@ -18,6 +19,7 @@ function end() { on.value = false; emit('done') }
 onMounted(() => {
   // 先记下再判断能不能演：这次没演的，回头也不补
   const first = firstVisit(props.code)
+  if (first) tally('tears')
   if (!first || reducedMotion() || document.hidden) return end()
   on.value = true
   play('slide')

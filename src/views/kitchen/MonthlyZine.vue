@@ -3,6 +3,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { getZine, listZines, type Zine } from '../../api/life'
+import { lazyDesk } from '../../components/desk/lazy'
 import { artUrl } from '../../components/life/pixelNote'
 import { NOTE_COLORS } from '../../components/life/noteColors'
 import StarRating from '../../components/life/StarRating.vue'
@@ -13,6 +14,7 @@ import { reducedMotion } from '../../design-system/motion'
 import { play, vibrate } from '../../design-system/sound'
 import { boardValue } from '../../games/boards'
 import { gameById } from '../../games/catalog'
+import type { Clipping } from '../../utils/clipping'
 
 const route = useRoute()
 const router = useRouter()
@@ -73,6 +75,23 @@ const photos = computed(() => zine.value?.photos.slice((now.value?.part ?? 0) * 
 const notes = computed(() => zine.value?.notes.slice((now.value?.part ?? 0) * 6, (now.value?.part ?? 0) * 6 + 6) ?? [])
 const game = (id: string) => gameById(id)?.name ?? id
 const day = (iso: string) => { const d = new Date(iso); return `${d.getMonth() + 1}.${d.getDate()}` }
+// ---- 剪报：把正翻着的这一页剪下来存图 ----
+const clipping = ref<Clipping | null>(null)
+const PaperClipper = lazyDesk('剪报', () => import('../../components/desk/PaperClipper.vue'), () => { clipping.value = null })
+function clip() {
+  const z = zine.value, kind = now.value?.kind
+  if (!z || !kind || kind === 'back' || flipping.value) return
+  const kicker = `方桌手账刊 · ${nameOf(z.issue)}`, foot = '剪自「方桌」亲友手账刊'
+  const page: Record<Exclude<Page['kind'], 'back'>, () => Pick<Clipping, 'title' | 'lines' | 'photo'>> = {
+    cover: () => ({ title: `做了 ${z.totals.checkins} 道菜，打了 ${z.totals.plays} 局牌`, lines: [`冰箱门上贴了 ${z.totals.notes} 张便条。`, ...(z.chef ? [`掌勺最勤快的是${z.chef.name}，打卡 ${z.chef.times} 次。`] : [])], photo: z.photos[0]?.photo }),
+    photos: () => ({ title: photos.value.length > 1 ? '厨房里的好时光' : photos.value[0]!.dish, lines: photos.value.map((p) => `${p.dish} · ${p.author}：${p.note || '光盘就是最好的评价'}`), photo: photos.value[0]!.photo }),
+    notes: () => ({ title: '冰箱门上最多人点赞的话', lines: notes.value.filter((n) => n.text).map((n) => `「${n.text}${n.emoji ? ` ${n.emoji}` : ''}」 —— ${n.author}`) }),
+    heroes: () => ({ title: '桌边人物', lines: [...z.players.map((p, i) => `${i + 1}. ${p.name}：联机 ${p.plays} 局，赢了 ${p.wins} 局`), ...(z.chef ? [`掌勺最勤快：${z.chef.name}，打卡 ${z.chef.times} 次`] : []), ...(z.games.length ? [`大家最常开的桌：${z.games.map((g) => game(g.game)).join('、')}`] : [])] }),
+    records: () => ({ title: '破纪录时刻', lines: z.records.map((r) => `${day(r.at)}　${r.name}在《${game(r.game)}》打出 ${boardValue(r.score, r.unit)}`) }),
+  }
+  play('fold')
+  clipping.value = { kicker, foot, ...page[kind]() }
+}
 const lean = (i: number) => ({ '--r': `${[-2.4, 1.8, -1.2, 2.2, -1.8, 1.3][i % 6]}deg` })
 </script>
 
@@ -105,7 +124,8 @@ const lean = (i: number) => ({ '--r': `${[-2.4, 1.8, -1.2, 2.2, -1.8, 1.3][i % 6
           <i class="curl" aria-hidden="true" />
         </article>
       </div>
-      <nav class="pager" aria-label="翻页"><button type="button" class="side-cta" data-silent :disabled="page === 0" @click="turn(-1)">上一页</button><span class="num">{{ page + 1 }} / {{ pages.length }}</span><button type="button" class="side-cta" data-silent :disabled="page === pages.length - 1" @click="turn(1)">下一页</button></nav>
+      <nav class="pager" aria-label="翻页"><button type="button" class="side-cta" data-silent :disabled="page === 0" @click="turn(-1)">上一页</button><span class="num">{{ page + 1 }} / {{ pages.length }}</span><button v-if="now?.kind !== 'back'" type="button" class="side-cta" data-silent @click="clip">✂️ 剪报</button><button type="button" class="side-cta" data-silent :disabled="page === pages.length - 1" @click="turn(1)">下一页</button></nav>
+      <PaperClipper v-if="clipping" :clipping="clipping" :name="`方桌剪报-${nameOf(zine.issue)}`" @close="clipping = null" />
     </template>
   </div>
 </template>
@@ -128,6 +148,6 @@ figure { display: grid; grid-template-columns: 132px minmax(0, 1fr); align-items
 .chef { align-self: flex-start; font-size: 14px; } .chef b { color: var(--text-h); } .hot { display: flex; flex-wrap: wrap; gap: 8px; width: 100%; } .hot small { width: 100%; font-size: 12px; } .hot span { padding: 5px 11px; border-radius: 9px; background: var(--accent-soft); color: var(--accent); font-size: 13px; font-weight: 700; } .hot b { margin-left: 6px; opacity: .7; }
 .records { display: grid; gap: 9px; width: 100%; margin: 0; padding: 0; list-style: none; } .records li { display: flex; align-items: center; gap: 12px; padding: 11px 13px; border-bottom: 1.5px dashed var(--border-strong); font-size: 13.5px; } time { flex: none; padding: 3px 7px; border-radius: 6px; background: var(--accent-solid); color: var(--on-accent); font: 700 11.5px/1.3 var(--mono); } .records span { flex: 1; min-width: 0; } .records span b { color: var(--text-h); } .records em { flex: none; color: var(--amber); font-size: 15px; font-style: normal; font-weight: 800; }
 .back { justify-content: center; text-align: center; } .back h3 { align-self: center; } .back p { max-width: 30ch; font-size: 13.5px; }
-.pager { display: flex; align-items: center; justify-content: center; gap: 18px; margin-top: 20px; font-size: 13px; } .pager button:disabled { opacity: .45; }
+.pager { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px 16px; margin-top: 20px; font-size: 13px; } .pager button:disabled { opacity: .45; }
 @media (max-width: 480px) { .leaf { padding: 20px 16px 22px 26px; } figure, figure:nth-of-type(even) { gap: 11px; } figure { grid-template-columns: 112px minmax(0, 1fr); } figure:nth-of-type(even) { grid-template-columns: minmax(0, 1fr) 112px; } figure img { width: 112px; height: 92px; } h2 { font-size: 60px; } }
 </style>
