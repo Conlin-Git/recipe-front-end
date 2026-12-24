@@ -28,6 +28,7 @@ const TableHourglass = defineAsyncComponent(() => import('../table/TableHourglas
 const DailyOmikuji = defineAsyncComponent(() => import('../table/DailyOmikuji.vue'))
 const QuickDecider = defineAsyncComponent(() => import('../table/QuickDecider.vue'))
 const VinylPlayer = defineAsyncComponent(() => import('../table/VinylPlayer.vue'))
+const AgedTable = defineAsyncComponent(() => import('./AgedTable.vue'))
 
 const route = useRoute()
 const router = useRouter()
@@ -148,6 +149,7 @@ onBeforeUnmount(() => { drop(); removeEventListener('keydown', onKeydown); remov
         <button v-else class="me login" type="button" @click="ui.requireLogin()">登录</button>
       </div>
     </header>
+    <AgedTable v-if="auth.isLoggedIn" />
     <LampPullCord v-if="!ui.immersive && !route.meta.fill" />
 
     <main id="main" class="main" :class="{ fill: route.meta.fill }">
