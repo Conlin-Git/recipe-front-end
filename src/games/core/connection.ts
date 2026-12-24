@@ -32,9 +32,13 @@ type Handler = (message: Message) => void
 
 export type ConnectionPhase = 'connecting' | 'open' | 'reconnecting' | 'closed'
 
+/** 切回前台问一声之后，这么久没有任何回音就当链路已经断了 */
+const PROBE_MS = 3000
+
 export class RoomConnection {
   readonly code: string
-  readonly status = reactive({ phase: 'connecting' as ConnectionPhase, error: '', fatal: false })
+  /** gone：房间本身没了（过期、已关闭），和被移出、密码不对这些「进不去」分开 */
+  readonly status = reactive({ phase: 'connecting' as ConnectionPhase, error: '', fatal: false, gone: false })
   readonly room = shallowReactive<{ info: RoomInfo | null; you: string }>({ info: null, you: '' })
   readonly chat = reactive<ChatEntry[]>([])
   /** 本机时钟与服务端的差值，用于倒计时对齐 */
@@ -48,6 +52,7 @@ export class RoomConnection {
   private disposed = false
   private retryTimer: ReturnType<typeof setTimeout> | undefined
   private heartbeat: ReturnType<typeof setInterval> | undefined
+  private probeTimer: ReturnType<typeof setTimeout> | undefined
   private lastSeen = 0
   private openedAt = 0
 
@@ -100,14 +105,17 @@ export class RoomConnection {
     socket.onmessage = (event) => {
       if (this.socket !== socket) return
       this.lastSeen = Date.now()
+      clearTimeout(this.probeTimer)
       this.receive(JSON.parse(event.data as string))
     }
     socket.onclose = (event) => {
       if (this.socket !== socket) return
       clearInterval(this.heartbeat)
+      clearTimeout(this.probeTimer)
       if (this.disposed || this.status.fatal) { this.status.phase = 'closed'; return }
       if ([4001, 4003, 4004, 4010].includes(event.code)) {
         this.status.fatal = true
+        if (event.code === 4004 || event.code === 4010) this.status.gone = true
         this.status.phase = 'closed'
         this.status.error ||= event.code === 4010 ? '房间已关闭' : '已离开房间'
         this.emit({ t: 'fatal' })
@@ -121,11 +129,34 @@ export class RoomConnection {
 
   /** 切回前台或网络恢复时立即重连，不等退避计时。 */
   private readonly wake = () => {
-    if (document.hidden || this.disposed || this.status.fatal) return
-    if (this.status.phase !== 'reconnecting') { this.send({ t: 'ping' }); return }
+    // 又切走了：后台的计时不准，回来时再重新问
+    if (document.hidden) { clearTimeout(this.probeTimer); return }
+    if (this.disposed || this.status.fatal) return
+    if (this.status.phase !== 'reconnecting') { this.probe(); return }
     // 切回前台和网络恢复常常同时触发；刚发起的重连先等它几秒，不重复开
     if (this.socket && this.socket.readyState <= WebSocket.OPEN && Date.now() - this.openedAt < 5000) return
     clearTimeout(this.retryTimer)
+    this.open()
+  }
+  /** 手机切走再回来，连接常常看着还开着、其实早断了：问一声，3 秒内什么消息都没有就换一条，不等心跳 */
+  private probe() {
+    clearTimeout(this.probeTimer)
+    const sent = this.send({ t: 'ping' })
+    if (this.status.phase !== 'open') return
+    if (!sent) { this.reconnect(); return } // 正卡在关闭途中，等它关完还要很久
+    const due = Date.now() + PROBE_MS
+    this.probeTimer = setTimeout(() => {
+      // 计时器自己就迟到了（合盖、页面被冻结），回音可能还排在后面：重新问一次，不误断
+      if (Date.now() - due > 1000) this.probe()
+      else this.reconnect()
+    }, PROBE_MS)
+  }
+  /** 不等旧连接关完，直接换一条。只在看着还连着时有用，已经在重连就不再添一条 */
+  reconnect() {
+    if (this.disposed || this.status.fatal || this.status.phase !== 'open') return
+    clearTimeout(this.probeTimer)
+    clearInterval(this.heartbeat)
+    this.status.phase = 'reconnecting'
     this.open()
   }
 
@@ -146,7 +177,7 @@ export class RoomConnection {
       case 'replaced': this.fail('已在另一个窗口打开这个房间'); break
       case 'kicked': this.fail('你已被房主移出房间'); break
       case 'closed': this.fail(message.message); break
-      case 'error': if (['auth', 'gone', 'banned', 'full'].includes(message.code)) this.fail(message.message); break
+      case 'error': if (message.code === 'gone') this.status.gone = true; if (['auth', 'gone', 'banned', 'full'].includes(message.code)) this.fail(message.message); break
     }
     this.emit(message)
   }
@@ -156,6 +187,7 @@ export class RoomConnection {
   dispose() {
     this.disposed = true
     clearTimeout(this.retryTimer)
+    clearTimeout(this.probeTimer)
     clearInterval(this.heartbeat)
     document.removeEventListener('visibilitychange', this.wake)
     window.removeEventListener('online', this.wake)

@@ -25,6 +25,7 @@ export default {
   explain,
   hint: true,
   undo: true,
+  foresee: (action) => action?.type === 'move',
   guide,
   summarize,
   outro: 2300,

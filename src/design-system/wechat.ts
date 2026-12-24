@@ -1,4 +1,6 @@
 /** 微信内置浏览器的专项适配。其他浏览器里 inWeChat 为 false，这里的函数什么也不做。 */
+import { shallowRef } from 'vue'
+
 export const inWeChat = typeof navigator !== 'undefined' && /MicroMessenger/i.test(navigator.userAgent)
 
 /** 微信的桥就绪时执行，这时的回调和用户点按一样允许启动音频。页面打开得慢时可能早就就绪了 */
@@ -23,6 +25,15 @@ export function imageUrl(blob: Blob): Promise<string> {
     reader.onerror = () => reject(new Error('图片生成失败，请重试'))
     reader.readAsDataURL(blob)
   })
+}
+
+/** 微信里等着长按保存的图，由外壳显示 */
+export const heldPicture = shallowRef<{ src: string; name: string } | null>(null)
+/** 微信不理会网页发起的下载：把图摊开给人长按保存，返回 true；其他浏览器返回 false，照常下载 */
+export async function holdToSave(blob: Blob, name: string): Promise<boolean> {
+  if (!inWeChat) return false
+  heldPicture.value = { src: await imageUrl(blob), name }
+  return true
 }
 
 /**

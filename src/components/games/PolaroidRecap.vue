@@ -8,6 +8,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { toast } from '../../composables/useToast'
 import { season, type Season } from '../../design-system/season'
 import { play, vibrate } from '../../design-system/sound'
+import { holdToSave } from '../../design-system/wechat'
 import type { GameMeta } from '../../games/catalog'
 import { drawSeal } from '../../utils/paper'
 import BaseDialog from '../common/BaseDialog.vue'
@@ -151,7 +152,7 @@ let url = ''
 onBeforeUnmount(() => { if (url) URL.revokeObjectURL(url) })
 const canShare = typeof navigator.canShare === 'function'
 async function save() {
-  try { if (url) URL.revokeObjectURL(url); const f = await file(), a = document.createElement('a'); a.href = url = URL.createObjectURL(f); a.download = f.name; a.click(); play('stamp') } catch (e) { toast.error(e instanceof Error ? e.message : '没有保存成功') }
+  try { if (url) URL.revokeObjectURL(url); const f = await file(); if (await holdToSave(f, f.name)) { play('stamp'); return } const a = document.createElement('a'); a.href = url = URL.createObjectURL(f); a.download = f.name; a.click(); play('stamp') } catch (e) { toast.error(e instanceof Error ? e.message : '没有保存成功') }
 }
 async function share() {
   try { const f = await file(); if (navigator.canShare?.({ files: [f] })) await navigator.share({ files: [f], title: `《${props.meta.name}》${title.value}` }); else await save() } catch { /* 取消分享 */ }

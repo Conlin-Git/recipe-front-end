@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /** 等待室：座位、AI 补位、房规与邀请链接。 */
-import { Bot, Copy, Crown, DoorOpen, Eye, Play, Share2, Trash2, UserPlus, X } from 'lucide-vue-next'
-import { computed, inject, reactive, ref, watch } from 'vue'
+import { Bot, Copy, Crown, DoorOpen, Eye, Image as Picture, Play, Share2, Trash2, UserPlus, X } from 'lucide-vue-next'
+import { computed, defineAsyncComponent, inject, reactive, ref, watch } from 'vue'
 import { toast } from '../../composables/useToast'
 import { play } from '../../design-system/sound'
 import type { GameMeta } from '../../games/catalog'
@@ -11,6 +11,7 @@ import { hasHands } from '../../games/social/handZones'
 import { SOCIAL } from '../../games/social/social'
 import type { RoomConnection } from '../../games/core/connection'
 import { isCustom, type GameModule, type RoomModule } from '../../games/core/registry'
+import { copyText, inviteLines, inviteLink, inviteOf, inviteText } from '../../utils/share'
 import UserAvatar from '../common/UserAvatar.vue'
 import SegmentedControl from '../ui/SegmentedControl.vue'
 import UiButton from '../ui/UiButton.vue'
@@ -20,12 +21,15 @@ import GameArt from './GameArt.vue'
 import GameOptions from './GameOptions.vue'
 import VoiceControl from './VoiceControl.vue'
 
+/** 海报连同二维码点开才下载 */
+const InvitePoster = defineAsyncComponent(() => import('./InvitePoster.vue'))
 const props = defineProps<{ conn: RoomConnection; meta: GameMeta; module: RoomModule; starting: boolean; voice?: VoiceRoom | null }>()
 const emit = defineEmits<{ start: []; exit: []; dissolve: [] }>()
 const info = computed(() => props.conn.room.info!)
 const social = inject(SOCIAL, null)
 const engine = computed(() => (isCustom(props.module) ? null : (props.module as GameModule)))
-const link = computed(() => `${location.origin}/games/${props.meta.id}?room=${props.conn.code}`)
+const invite = computed(() => inviteOf(info.value, props.meta))
+const link = computed(() => inviteLink(invite.value))
 const level = ref<'easy' | 'normal' | 'hard'>('normal')
 const filled = computed(() => info.value.seats.filter((s) => s.kind !== 'empty').length)
 const least = computed(() => (engine.value?.realtime ? 2 : props.meta.players[0]))
@@ -42,10 +46,15 @@ const NAMES = ['小麦', '阿橘', '团子', '豆包', '芝麻', '年糕', '布�
 const addAi = (seat: number) => props.conn.send({ t: 'seat', op: 'ai', seat, difficulty: level.value, name: NAMES[seat % NAMES.length] })
 function fillAi() { info.value.seats.filter((s) => s.kind === 'empty').forEach((s) => addAi(s.seat)) }
 async function copy(e: Event) {
-  try { await navigator.clipboard.writeText(link.value); copied.value = true; play('pop'); echoAt(e, '已复制✨', TINTS.pine); setTimeout(() => { copied.value = false }, 1600) } catch { toast.error('复制失败，请长按链接手动复制') }
+  if (!(await copyText(inviteText(invite.value)))) { toast.error('复制失败，请长按链接手动复制'); return }
+  copied.value = true
+  play('pop')
+  echoAt(e, '已复制✨', TINTS.pine)
+  setTimeout(() => { copied.value = false }, 1600)
 }
+const poster = ref(false)
 const canShare = 'share' in navigator
-const share = () => navigator.share({ title: `来玩${props.meta.name}`, text: `我在方桌开了一桌${props.meta.name}，点开就能玩`, url: link.value }).catch(() => {})
+const share = () => navigator.share({ title: `来玩${props.meta.name}`, text: inviteLines(invite.value), url: link.value }).catch(() => {})
 </script>
 
 <template>
@@ -54,10 +63,11 @@ const share = () => navigator.share({ title: `来玩${props.meta.name}`, text: `
     <section class="card invite">
       <div class="code"><small>邀请函 · 房间码</small><strong class="num">{{ conn.code }}</strong></div>
       <span class="stamp" aria-hidden="true"><GameArt :kind="meta.id" /></span>
-      <div class="acts"><UiButton :done="copied" variant="primary" @click="copy"><Copy v-if="!copied" :size="16" />{{ copied ? '已复制' : '复制邀请链接' }}</UiButton><UiButton v-if="canShare" @click="share"><Share2 :size="16" />分享</UiButton><VoiceControl v-if="voice" :voice="voice" labelled /></div>
+      <div class="acts"><UiButton :done="copied" variant="primary" @click="copy"><Copy v-if="!copied" :size="16" />{{ copied ? '已复制' : '复制邀请' }}</UiButton><UiButton @click="poster = true"><Picture :size="16" />邀请海报</UiButton><UiButton v-if="canShare" @click="share"><Share2 :size="16" />分享</UiButton><VoiceControl v-if="voice" :voice="voice" labelled /></div>
       <p class="link">{{ link }}</p>
-      <p v-if="info.hasPassword" class="tip">这个房间有密码，记得一起告诉朋友。</p>
+      <p v-if="info.hasPassword" class="tip">这个房间有密码，邀请和海报里都不会写，记得单独告诉朋友。</p>
     </section>
+    <InvitePoster v-if="poster" :invite="invite" :closes-at="info.closesAt" :now="conn.now()" @close="poster = false" />
 
     <section class="card seats" aria-label="座位">
       <header><h2>座位 <span class="num">{{ filled }}/{{ info.seats.length }}</span></h2>

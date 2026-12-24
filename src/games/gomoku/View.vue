@@ -19,7 +19,7 @@ const ghost = computed(() => { const at = armed.value ?? hover.value; return at 
 const stones = computed(() => s.value.moves.map((at, i) => ({ at, n: i + 1, color: s.value.board[at], ...xy(at) })))
 const lineEnds = computed(() => { const l = s.value.line; return l.length ? { a: xy(l[0]!), b: xy(l.at(-1)!) } : null })
 /** 联机时只能收回自己刚下、对方还没应的那一手 */
-const canUndo = computed(() => s.value.moves.length >= (s.value.solo ? 2 : 1) && (s.value.solo || !!s.value.hotseat || !props.session.isMyTurn))
+const canUndo = computed(() => !props.session.previewing && s.value.moves.length >= (s.value.solo ? 2 : 1) && (s.value.solo || !!s.value.hotseat || !props.session.isMyTurn))
 const names = computed(() => props.session.players.map((p) => p.name))
 /** 榧木板上的年轮弧线，压在格线下面 */
 const RINGS = 'M18 74Q230 116 602 52M18 196q250 -34 584 26M18 338q214 44 584 -16M18 470q300 -40 584 22M18 566q236 26 584 -12'
@@ -43,6 +43,8 @@ function onUp(e: PointerEvent) {
   if (at === null || !props.session.isMyTurn || props.session.busy || s.value.board[at]) return
   if (e.pointerType !== 'mouse' && armed.value !== at) { armed.value = at; play('tick'); return }
   props.session.dispatch({ type: 'place', at })
+  // 联机时棋子先摆上去等确认，虚影用完了
+  if (s.value.board[at]) armed.value = null
 }
 </script>
 
@@ -61,7 +63,7 @@ function onUp(e: PointerEvent) {
       <circle v-for="p in [48, 56, 112, 168, 176]" :key="p" :cx="xy(p).x" :cy="xy(p).y" r="4" fill="var(--gm-line)" />
       <!-- 墨晕单独垫在所有棋子下面：跟着每枚子一起挂载，悔棋时留下的子不会重放 -->
       <circle v-for="m in stones" :key="`w${m.n}-${m.at}`" class="wash" :cx="m.x" :cy="m.y" r="17" :style="{ transformOrigin: `${m.x}px ${m.y}px` }" />
-      <g v-for="m in stones" :key="`${m.n}-${m.at}`" class="stone" :style="{ transformOrigin: `${m.x}px ${m.y}px` }">
+      <g v-for="m in stones" :key="`${m.n}-${m.at}`" class="stone" :class="{ wait: session.previewing && m.at === last }" :style="{ transformOrigin: `${m.x}px ${m.y}px` }">
         <ellipse :cx="m.x + 1.5" :cy="m.y + 3.5" rx="17" ry="16" fill="#3d2710" opacity=".35" />
         <circle class="body" :cx="m.x" :cy="m.y" r="17" :fill="m.color === 1 ? 'url(#gm-black)' : 'url(#gm-white)'" /><path v-if="m.color === 1" class="sheen" :d="`M${m.x - 11.5} ${m.y - 4.5}A12.5 12.5 0 0 1 ${m.x - 1} ${m.y - 12.5}`" /><path v-else class="shell" :d="`M${m.x - 13} ${m.y + 4}q13 -7 26 -1M${m.x - 10} ${m.y + 9.5}q10 -5 20 -1`" />
         <circle v-if="m.at === last && !s.line.length" :cx="m.x" :cy="m.y" r="4.8" fill="#d94a2b" stroke="#fffdf7" stroke-width="1.6" />
@@ -95,6 +97,9 @@ function onUp(e: PointerEvent) {
 .mine { cursor: pointer; }
 .stone { animation: drop .34s var(--ease-spring) both; }
 @keyframes drop { from { transform: scale(1.45); opacity: 0; } }
+/* 先摆上去、还没等到确认：网快时看不出区别，等久了才变淡 */
+.wait { animation: drop .34s var(--ease-spring) both, wait .4s .5s ease-out forwards; }
+@keyframes wait { to { opacity: .55; } }
 .ghost { opacity: .5; pointer-events: none; }
 .five { stroke: #d94a2b; stroke-width: 7; stroke-linecap: round; stroke-dasharray: 1; animation: draw .5s .15s var(--ease-out) both, glow 1s .7s ease-in-out infinite alternate; }
 @keyframes draw { from { stroke-dashoffset: 1; } }

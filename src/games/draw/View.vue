@@ -6,6 +6,7 @@ import UiButton from '../../components/ui/UiButton.vue'
 import { useNow } from '../../composables/useCountdown'
 import { celebrate } from '../../design-system/motion'
 import { play } from '../../design-system/sound'
+import { holdToSave, inWeChat } from '../../design-system/wechat'
 import type { RoomConnection } from '../core/connection'
 import type { GameSession } from '../core/types'
 import { drawerOf, type DrawAction, type DrawState } from './engine'
@@ -98,7 +99,8 @@ function guess() {
   props.session.dispatch({ type: 'guess', text: value })
   text.value = ''
 }
-function save(item: { url: string; word: string; name: string }) {
+async function save(item: { url: string; word: string; name: string }) {
+  if (inWeChat && (await holdToSave(await (await fetch(item.url)).blob(), `${item.name}画的${item.word}`))) return
   const a = document.createElement('a')
   a.href = item.url
   a.download = `${item.name}画的${item.word}.webp`

@@ -83,6 +83,8 @@ export interface GameSession<S = unknown, A = unknown> {
   readonly result: GameResult | null
   /** 动作已发出、等待确认 */
   readonly busy: boolean
+  /** 现在显示的是本机先走出来的一步，等确认后才算数；只有联机且模块声明了 foresee 才会出现 */
+  readonly previewing?: boolean
   dispatch(action: A): void
   /** 订阅事件（动效、音效）。返回取消订阅函数，组件卸载时自动取消 */
   onEvents(listener: (events: GameEvent[], state: S, previous: S | null) => void): () => void

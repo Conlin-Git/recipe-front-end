@@ -13,6 +13,7 @@ import { announceUnlocked, earn } from '../../composables/useAchievements'
 import { toast } from '../../composables/useToast'
 import { echoAt, TINTS } from '../../design-system/comicPop'
 import { play } from '../../design-system/sound'
+import { holdToSave } from '../../design-system/wechat'
 import { useAuthStore } from '../../stores/auth'
 
 type Tool = 'pen' | 'erase' | 'fill' | 'pick'
@@ -131,6 +132,7 @@ function usePhoto() { if (!converted.value) return; history.length = 0; canUndo.
 // ---- 导出 ----
 async function download() {
   const blob = await toBlob(render(cells.value, size.value, colors.value, 1024))
+  if (await holdToSave(blob, '像素画')) { void earn('pixel'); return }
   const a = document.createElement('a')
   a.href = URL.createObjectURL(blob)
   a.download = `像素画-${size.value}x${size.value}.png`

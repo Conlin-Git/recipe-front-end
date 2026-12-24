@@ -3,6 +3,7 @@
 import { Gamepad2 } from 'lucide-vue-next'
 import { computed, defineAsyncComponent, onBeforeUnmount, provide, ref, shallowRef, watch, type Component } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { ApiError } from '../../api/request'
 import { createRoom, previewRoom, type RoomPreview } from '../../api/rooms'
 import BellPulse from '../../components/games/BellPulse.vue'
 import GameSetup from '../../components/games/GameSetup.vue'
@@ -18,17 +19,20 @@ import UiButton from '../../components/ui/UiButton.vue'
 import { bellRoom } from '../../composables/useDinnerBell'
 import { toast } from '../../composables/useToast'
 import { gameById } from '../../games/catalog'
-import { RoomConnection } from '../../games/core/connection'
+import { RoomConnection, type RoomInfo } from '../../games/core/connection'
 import { isCustom, loadGame, type GameModule, type RoomModule } from '../../games/core/registry'
 import { LocalSession, OnlineSession } from '../../games/core/session'
 import type { Difficulty, PlayerInfo } from '../../games/core/types'
 import { VoiceRoom } from '../../games/core/voice'
 import { SOCIAL, SocialRoom } from '../../games/social/social'
 import { useAuthStore } from '../../stores/auth'
+import { useUiStore } from '../../stores/ui'
+import { letterOpened, rememberLetter } from '../../utils/letters'
 
 const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
+const ui = useUiStore()
 const kind = computed(() => String(route.params.kind))
 const code = computed(() => String(route.query.room ?? '').toUpperCase())
 const meta = computed(() => gameById(kind.value))
@@ -44,6 +48,8 @@ const social = shallowRef<SocialRoom | null>(null)
 provide(SOCIAL, social)
 const InteractionStage = defineAsyncComponent(() => import('../../games/social/InteractionStage.vue'))
 const RoomSocialDock = defineAsyncComponent(() => import('../../games/social/RoomSocialDock.vue'))
+/** 第一次进这个房间入座时，撕一张票根；只是看的，不挡操作 */
+const TicketTear = defineAsyncComponent(() => import('../../components/table/TicketTear.vue'))
 function endSocial() { social.value?.dispose(); social.value = null }
 const customSolo = ref(false)
 // 单人练习原来在「生活」里，和联机对战合成一个入口
@@ -52,6 +58,16 @@ const TypingArena = defineAsyncComponent(() => import('../life/TypingPage.vue'))
 watch(conn, (now) => { bellRoom.value = now })
 const preview = ref<RoomPreview | null>(null)
 const error = ref('')
+/** 房间不在了（没人用自动关闭、过期）：说明原因，可以再开一桌同样的 */
+const gone = ref('')
+/** 上一次见到的座位数和房规，再开一桌时照旧 */
+let lastTable: { size: number; options: Record<string, unknown> } | null = null
+/** 开局时空座位会去掉，所以座位数只记最多的时候 */
+const note = (room: RoomInfo) => { lastTable = { size: Math.max(lastTable?.size ?? 0, room.seats.length), options: room.options } }
+/** 没登录的朋友第一次点开邀请链接：先看到盖着火漆的信封。加载不出来就直接到加入界面 */
+const sealed = ref(false)
+const SealedInvite = defineAsyncComponent({ loader: () => import('../../components/games/SealedInvite.vue'), onError: (_error, _retry, fail) => { sealed.value = false; fail() } })
+function unseal() { rememberLetter(code.value); sealed.value = false }
 const creating = ref(false)
 const starting = ref(false)
 const rules = ref(false)
@@ -78,7 +94,9 @@ watch([kind, code], async ([k, room]) => {
   const own = ++version
   if (conn.value && conn.value.code === room) return // 刚建好房间，地址栏同步而已
   cleanup()
-  error.value = ''
+  error.value = gone.value = ''
+  lastTable = null
+  sealed.value = !!room && !auth.isLoggedIn && !readGuest(room) && !letterOpened(room)
   module.value = view.value = null
   if (!meta.value) { error.value = '没有这款游戏'; return }
   try {
@@ -88,18 +106,30 @@ watch([kind, code], async ([k, room]) => {
       // 从大厅输入房间码时不知道游戏类型，这里纠正到正确的游戏
       if (info.kind !== k) return void router.replace({ path: `/games/${info.kind}`, query: { room } })
       preview.value = info
+      lastTable = { size: info.capacity, options: {} }
     }
-    const loaded = await loadGame(meta.value.id)
-    const component = (await loaded.view()).default
-    if (own !== version) return
-    module.value = loaded
-    view.value = component
-    document.title = `${meta.value.name} · 方桌`
+    if (!(await prepare(own))) return
     if (room && auth.isLoggedIn && !preview.value?.hasPassword) connect(room)
     else if (room && !auth.isLoggedIn && readGuest(room)) connect(room, readGuest(room))
     else if (room && auth.isLoggedIn) connect(room) // 有密码但可能已是成员：先直连，失败再问密码
-  } catch (e) { if (own === version) error.value = e instanceof Error ? e.message : '加载失败，请重试' }
+  } catch (e) {
+    if (own !== version) return
+    const message = e instanceof Error ? e.message : '加载失败，请重试'
+    // 在大厅手输的房间码不带游戏类型，多半是输错了，不能当成「散了」去开一桌别的游戏
+    if (room && e instanceof ApiError && e.status === 404 && router.options.history.state.back !== '/games') gone.value = message
+    else error.value = message
+  }
 }, { immediate: true })
+/** 下载这款游戏的规则和界面；等待期间换了页面就返回 false */
+async function prepare(own: number) {
+  const loaded = await loadGame(meta.value!.id)
+  const component = (await loaded.view()).default
+  if (own !== version) return false
+  module.value = loaded
+  view.value = component
+  document.title = `${meta.value!.name} · 方桌`
+  return true
+}
 onBeforeUnmount(() => { version++; cleanup(); bellRoom.value = null })
 
 function connect(room: string, guest = '', password = '') {
@@ -118,7 +148,8 @@ function connect(room: string, guest = '', password = '') {
     online.onError = (message) => toast.error(message)
     session.value = online
   }
-  next.on('room', () => { starting.value = false })
+  next.on('welcome', (m) => note(m.room))
+  next.on('room', (m) => { starting.value = false; note(m.room) })
   // 房主解散，或太久没人用：说明原因并回大厅，不再重连
   next.on('closed', (m) => {
     try { localStorage.removeItem(guestKey(room)) } catch { /* 忽略 */ }
@@ -158,8 +189,26 @@ async function create(setup: { size: number; password: string; options: object }
     const room = await createRoom({ kind: kind.value, size: setup.size, password: setup.password || undefined, options: setup.options })
     if (own !== version) return // 等待期间已经离开，不能再连进去占座位
     connect(room.code, '', setup.password)
+    gone.value = ''
     await router.replace({ query: { room: room.code } })
   } catch (e) { toast.error(e instanceof Error ? e.message : '创建失败，请重试') } finally { creating.value = false }
+}
+/** 房间散了：同一款游戏、同样的座位和房规再开一桌。开房要登录，密码不沿用 */
+const scattered = computed(() => gone.value || (conn.value?.status.fatal && conn.value.status.gone ? conn.value.status.error : ''))
+async function reopen() {
+  const own = version, table = lastTable
+  if (!auth.isLoggedIn) {
+    ui.requireLogin(route.fullPath)
+    // 登录好了接着开；没登录就关掉弹窗则作罢
+    const stop = watch(() => ui.authOpen, (open) => { if (open) return; stop(); if (auth.isLoggedIn && own === version) void reopen() })
+    return
+  }
+  if (creating.value) return
+  creating.value = true
+  try { if (!module.value && !(await prepare(own))) return } catch (e) { toast.error(e instanceof Error ? e.message : '加载失败，请重试'); return } finally { creating.value = false }
+  // 只带房规：开局时现出的题目、词语也存在选项里，不能带到新的一桌。不知道原来几个座位就开满，开局时空位会自动去掉
+  const rulesOf = (engine.value?.options ?? []).filter((f) => table && f.key in table.options).map((f) => [f.key, table!.options[f.key]])
+  await create({ size: table?.size ?? meta.value!.players[1], password: '', options: Object.fromEntries(rulesOf) })
 }
 
 let lastSolo: { seats: number; difficulty: Difficulty; hotseat: boolean; options: object } | null = null
@@ -225,7 +274,10 @@ const waiting = computed(() => conn.value?.room.info?.status === 'waiting')
 <template>
   <div class="game">
     <div v-if="error" class="center"><EmptyState :icon="Gamepad2" title="进不去这个房间" mood="search" :description="error"><UiButton variant="primary" @click="goHome">返回</UiButton></EmptyState></div>
+    <div v-else-if="scattered && meta" class="center"><EmptyState mood="sleepy" title="这桌已经散了" :description="`${scattered}。没人在的桌子过一阵会自己收起来，旧链接和海报就进不去了。`"><UiButton variant="primary" :loading="creating" @click="reopen">{{ auth.isLoggedIn ? '再开一桌同样的' : '登录后再开一桌同样的' }}</UiButton><UiButton @click="goHome">{{ auth.isLoggedIn ? '回大厅' : '去方桌看看' }}</UiButton></EmptyState></div>
     <div v-else-if="conn?.status.fatal" class="center"><EmptyState :icon="Gamepad2" title="已离开房间" mood="sleepy" :description="conn.status.error"><UiButton variant="primary" @click="router.go(0)">重新进入</UiButton><UiButton @click="exit">回大厅</UiButton></EmptyState></div>
+    <!-- 拆信的工夫，游戏在后面下载 -->
+    <SealedInvite v-else-if="sealed && preview && meta && !conn && !auth.isLoggedIn" :preview="preview" :meta="meta" @open="unseal" />
     <div v-else-if="!module || !view || !meta" class="center"><div class="skeleton load" /></div>
     <GuestJoin v-else-if="preview && !conn" :preview="preview" :meta="meta" @guest="onGuest" @member="connect(code, '', $event)" />
     <component :is="view" v-else-if="isCustom(module) && (customSolo || conn?.room.info)" :conn="conn" :meta="meta" :rules="module.rules" :guide="module.guide" :voice="voice" @exit="exit" />
@@ -235,6 +287,7 @@ const waiting = computed(() => conn.value?.room.info?.status === 'waiting')
     <div v-else-if="kind === 'typing'" class="setup-scroll"><TypingArena><GameSetup :meta="meta" :module="module" :creating="creating" @solo="solo" @create="create" @rules="rules = true" /></TypingArena></div>
     <div v-else class="setup-scroll"><GameSetup :key="kind" :meta="meta" :module="module" :creating="creating" @solo="solo" @create="create" @rules="rules = true" /></div>
     <template v-if="social && conn?.room.info && !conn.status.fatal"><InteractionStage :key="conn.code" :social="social" /><RoomSocialDock :social="social" :home="kind === 'nes' ? 0.3 : undefined" /></template>
+    <TicketTear v-if="waiting && conn && meta && conn.mySeat !== null && !conn.status.fatal" :key="`tear-${conn.code}`" :kind="meta.id" :code="conn.code" />
     <BellPulse v-if="conn?.room.info && !conn.status.fatal" :key="`bell-${conn.code}`" :conn="conn" />
     <RoomClosing v-if="conn?.room.info && !conn.status.fatal" :conn="conn" />
     <BaseDialog :open="dissolving && !!conn" title="解散房间？" @close="dissolving = false">

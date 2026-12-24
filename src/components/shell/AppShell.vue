@@ -10,7 +10,7 @@ import { cycleSeason, festival, season, SEASON_META, seasonPref, setSeason } fro
 import { covered } from '../../design-system/rest'
 import { play, soundOn, vibrate } from '../../design-system/sound'
 import { theme, toggleTheme } from '../../design-system/theme'
-import { inWeChat } from '../../design-system/wechat'
+import { heldPicture, inWeChat } from '../../design-system/wechat'
 import { prefetch, prefetchLink, shareLoad, warmUp } from '../../router/prefetch'
 import { useAuthStore } from '../../stores/auth'
 import { useChatStore } from '../../stores/chat'
@@ -31,6 +31,7 @@ const TableHourglass = defineAsyncComponent(() => import('../table/TableHourglas
 const DailyOmikuji = defineAsyncComponent(() => import('../table/DailyOmikuji.vue'))
 const QuickDecider = defineAsyncComponent(() => import('../table/QuickDecider.vue'))
 const VinylPlayer = defineAsyncComponent(() => import('../table/VinylPlayer.vue'))
+const HoldToSave = defineAsyncComponent(() => import('../common/HoldToSave.vue'))
 const AgedTable = defineAsyncComponent(() => import('./AgedTable.vue'))
 const WindowLight = defineAsyncComponent(() => import('./WindowLight.vue'))
 const DrawerPull = defineAsyncComponent(() => import('../table/DrawerPull.vue'))
@@ -196,6 +197,7 @@ onBeforeUnmount(() => { drop(); removeEventListener('keydown', onKeydown); remov
     <AuthDialog v-if="ui.authOpen" :open="ui.authOpen" @close="closeAuth" @success="onLoggedIn" />
     <SettingsDialog v-if="usedSettings" ref="settings" :open="ui.settingsOpen && !!settings" @close="ui.settingsOpen = false" @about="ui.aboutOpen = true" />
     <AboutDialog v-if="usedAbout" ref="about" :open="ui.aboutOpen && !!about" @close="ui.aboutOpen = false" />
+    <HoldToSave v-if="heldPicture" :picture="heldPicture" @close="heldPicture = null" />
     <CommandPalette v-if="ui.commandOpen" @close="ui.commandOpen = false" />
     <TableHourglass v-if="ui.hourglassOpen" @close="ui.hourglassOpen = false" />
     <DailyOmikuji v-if="ui.omikujiOpen" @close="ui.omikujiOpen = false" />

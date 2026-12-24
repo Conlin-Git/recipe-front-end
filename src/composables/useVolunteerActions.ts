@@ -2,6 +2,7 @@
 import { onBeforeUnmount, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { downloadVolunteer, saveBlob } from '../api/gaokao'
+import { holdToSave } from '../design-system/wechat'
 import { useUiStore } from '../stores/ui'
 import { useVolunteerStore } from '../stores/volunteer'
 import { drawPoster } from '../utils/volunteerPoster'
@@ -26,7 +27,7 @@ export function useVolunteerActions() {
       // 表格由服务端按已保存的内容生成，没存上就会导出旧版本
       if (kind === 'excel' && store.status === 'error') throw new Error('最新修改还没有保存成功，请检查网络后再导出')
       if (kind === 'excel') await downloadVolunteer(list.id, list.title)
-      else saveBlob(await drawPoster(list), `${list.title}.png`)
+      else { const poster = await drawPoster(list); if (!(await holdToSave(poster, list.title))) saveBlob(poster, `${list.title}.png`) }
       done.value = kind
       timer = setTimeout(() => { done.value = '' }, 1600)
     } catch (e) { toast.error(e instanceof Error ? e.message : '导出失败') } finally { busy.value = '' }

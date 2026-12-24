@@ -1,4 +1,5 @@
 /** 把八音盒纸带画成一张能分享的图：长长一条折成几行，盖上朱砂方印。 */
+import { holdToSave } from '../design-system/wechat'
 import type { Tape } from './keepsakes'
 import { drawSeal, paperGround } from './paper'
 import { inkOf, PITCHES, punch } from './tape'
@@ -70,6 +71,7 @@ async function tapeFile(tape: Tape, name: string) {
 /** 手机上叫出系统分享，其他地方直接下载 */
 export async function shareTape(tape: Tape, name: string) {
   const file = await tapeFile(tape, name)
+  if (await holdToSave(file, file.name)) return
   if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) {
     // 自己点了取消就算了；系统不让分享（做图太久、手势过期）再退回下载
     try { return await navigator.share({ files: [file], title: `《${name}》一局一曲` }) } catch (e) { if ((e as Error).name === 'AbortError') return }

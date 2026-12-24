@@ -127,3 +127,17 @@ describe('长按能存的图片', () => {
     expect(await wechat.imageUrl(new Blob(['a']))).toBe('blob:x')
   })
 })
+
+describe('长按存图', () => {
+  const picture = () => new Blob(['x'], { type: 'image/png' })
+  it('微信里不走下载，把图交给外壳摊开', async () => {
+    await boot(WECHAT)
+    expect(await wechat.holdToSave(picture(), '海报.png')).toBe(true)
+    expect(wechat.heldPicture.value).toMatchObject({ name: '海报.png', src: expect.stringMatching(/^data:image\/png/) })
+  })
+  it('其他浏览器照常下载，不弹任何东西', async () => {
+    await boot(SAFARI)
+    expect(await wechat.holdToSave(picture(), '海报.png')).toBe(false)
+    expect(wechat.heldPicture.value).toBeNull()
+  })
+})

@@ -13,6 +13,8 @@ import { toast } from '../../composables/useToast'
 import { play } from '../../design-system/sound'
 import { useUiStore } from '../../stores/ui'
 import { idbGet } from '../../utils/idb'
+import { copyText, inviteOf, inviteText } from '../../utils/share'
+import type { GameMeta } from '../catalog'
 import type { RoomConnection } from '../core/connection'
 import { rtcSupported, StreamHost, StreamViewer, type ViewerState } from '../core/rtc'
 import type { VoiceRoom } from '../core/voice'
@@ -20,7 +22,7 @@ import { BUILTIN, CoreMissing, Emulator, importRom, localRoms, readGamepad, remo
 import { ACCEPT, maskOf, packInput, readInput, remoteKeys, SYSTEM_LIST, SYSTEMS, type PadButton, type System } from './systems'
 import TouchPad from './TouchPad.vue'
 
-const props = defineProps<{ conn: RoomConnection | null; voice?: VoiceRoom | null }>()
+const props = defineProps<{ conn: RoomConnection | null; meta: GameMeta; voice?: VoiceRoom | null }>()
 const emit = defineEmits<{ exit: [] }>()
 const ui = useUiStore()
 const isPlayer1 = computed(() => !props.conn || props.conn.isHost)
@@ -211,7 +213,7 @@ onBeforeUnmount(() => {
   stop()
 })
 const fullscreen = () => { if (document.fullscreenElement) void document.exitFullscreen(); else void screen.value?.requestFullscreen?.().catch(() => toast.error('这个浏览器不支持全屏')) }
-async function copyLink() { try { await navigator.clipboard.writeText(`${location.origin}/games/nes?room=${props.conn!.code}`); toast.success('邀请链接已复制') } catch { toast.error('复制失败，请手动复制地址栏') } }
+async function copyLink() { if (await copyText(inviteText(inviteOf(props.conn!.room.info!, props.meta)))) toast.success('邀请链接已复制'); else toast.error('复制失败，请手动复制地址栏') }
 const VIEWER_TEXT: Record<ViewerState, string> = { waiting: '等房主插上卡带…', connecting: '正在和房主建立直连…', live: '', failed: '直连没有成功，双方网络可能都在严格防火墙后面。换成手机热点通常可以解决。' }
 </script>
 

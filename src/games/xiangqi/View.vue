@@ -166,11 +166,25 @@ function attempt(from: number, to: number, dragged = false) {
   say.value = null
   vibrate(10)
   props.session.dispatch({ type: 'move', from, to })
+  hold()
   // 没发出去（例如断线）就摆回原位
   if (!props.session.busy && s.value === before) pending.value = null
 }
 watch(() => props.session.busy, (busy) => { if (!busy) pending.value = null })
-watch(s, () => { pending.value = null; chosen.value = null; drag.value = null; sure.value = false })
+/** 联机时这一步先摆给自己看：被吃的子留在原地，等确认了再演飞进吃子区 */
+function hold() {
+  const k = s.value.moves.length - 1, taken = s.value.moves[k]?.taken
+  if (!props.session.previewing || !taken || document.hidden || reducedMotion()) return
+  settle()
+  victim.value = { piece: taken, at: s.value.moves[k]!.to }
+  flying.value = k
+}
+watch(s, () => {
+  if (props.session.previewing) { chosen.value = null; drag.value = null; sure.value = false; return }
+  // 没走成、退回来了：留在原地的那枚本来就在，不用再垫
+  if (flying.value !== null && flying.value >= s.value.moves.length) victim.value = flying.value = null
+  pending.value = null; chosen.value = null; drag.value = null; sure.value = false
+})
 /** 每个子现在画在哪：拖动中的跟手，已发出的先摆到落点 */
 const spotOf = (man: Man) => place(pending.value?.from === man.at ? pending.value.to : man.at)
 const offset = (man: Man) => (drag.value?.moved && drag.value.at === man.at ? { '--dx': `${drag.value.dx}px`, '--dy': `${drag.value.dy}px` } : {})

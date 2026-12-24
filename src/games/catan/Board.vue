@@ -31,6 +31,9 @@ const ports = computed(() => props.state.ports.map((p) => {
   return { ...o, kind: p.kind, a: verts[e.a]!, b: verts[e.b]! }
 }))
 const places = computed(() => (props.mode === 'robber' ? centers : props.mode === 'road' ? mids : verts))
+/** 选中的那个不闪，单独画；其余的合成两层（墨线垫底、本色在上）一起闪，最多 54 个位置也只有两个动画在跑 */
+const waiting = computed(() => props.spots.filter((i) => i !== props.armed))
+const chosen = computed(() => (props.armed !== null && props.spots.includes(props.armed) ? props.armed : null))
 /** 可替换的地形图，按 LAND_NAME 的顺序；-1 是沙漠 */
 const TERRAIN = ['brick', 'wood', 'sheep', 'wheat', 'ore'] as const
 const terrain = (land: number) => `catan/terrains/${land === -1 ? 'desert' : TERRAIN[land]}`
@@ -83,7 +86,10 @@ function click(e: MouseEvent) {
         <polygon v-if="pulse.has(i)" :points="p" class="shine" />
       </g>
       <g v-for="(o, e) in state.roads" :key="`r${e}`"><g v-if="o !== -1" class="road" :style="{ transformOrigin: `${mids[e]!.x}px ${mids[e]!.y}px` }"><line v-bind="lines[e]" transform="translate(0 2.500)" stroke="#211b16" stroke-width="14" /><line v-bind="lines[e]" transform="translate(0 2.500)" :stroke="SEAT_DARK[o]" stroke-width="10" /><line v-bind="lines[e]" stroke="#211b16" stroke-width="14" /><line v-bind="lines[e]" :stroke="SEAT_COLOR[o]" stroke-width="10" /><line v-bind="lines[e]" stroke="#fffdf7" stroke-opacity=".38" stroke-width="2.600" /></g></g>
-      <template v-if="mode === 'road'"><g v-for="e in spots" :key="`s${e}`" :class="{ armed: armed === e }" :style="{ '--c': color }"><line v-bind="lines[e]" class="spot-road rim" /><line v-bind="lines[e]" class="spot-road" /></g></template>
+      <template v-if="mode === 'road'">
+        <g class="hint"><line v-for="e in waiting" :key="e" v-bind="lines[e]" class="spot-road rim" /></g><g class="hint"><line v-for="e in waiting" :key="e" v-bind="lines[e]" class="spot-road" /></g>
+        <g v-if="chosen !== null" :key="`s${chosen}`" class="armed" :style="{ '--c': color }"><line v-bind="lines[chosen]" class="spot-road rim" /><line v-bind="lines[chosen]" class="spot-road" /></g>
+      </template>
       <g v-for="(o, v) in state.owner" :key="`v${v}`">
         <g v-if="o !== -1" :key="state.level[v]" class="house" :style="{ transformOrigin: `${verts[v]!.x}px ${verts[v]!.y}px` }">
           <g :transform="`translate(${verts[v]!.x} ${verts[v]!.y})`" stroke="#211b16" stroke-linejoin="round" stroke-linecap="round">
@@ -93,7 +99,10 @@ function click(e: MouseEvent) {
           </g>
         </g>
       </g>
-      <template v-if="mode === 'town' || mode === 'city'"><g v-for="v in spots" :key="`t${v}`" :class="{ armed: armed === v }" :style="{ '--c': color }"><circle :cx="verts[v]!.x" :cy="verts[v]!.y" :r="mode === 'city' ? 27 : 16" class="spot-v rim" /><circle :cx="verts[v]!.x" :cy="verts[v]!.y" :r="mode === 'city' ? 27 : 16" class="spot-v" /></g></template>
+      <template v-if="mode === 'town' || mode === 'city'">
+        <g class="hint"><circle v-for="v in waiting" :key="v" :cx="verts[v]!.x" :cy="verts[v]!.y" :r="mode === 'city' ? 27 : 16" class="spot-v rim" /></g><g class="hint" :style="{ '--c': color }"><circle v-for="v in waiting" :key="v" :cx="verts[v]!.x" :cy="verts[v]!.y" :r="mode === 'city' ? 27 : 16" class="spot-v" /></g>
+        <g v-if="chosen !== null" :key="`t${chosen}`" class="armed" :style="{ '--c': color }"><circle :cx="verts[chosen]!.x" :cy="verts[chosen]!.y" :r="mode === 'city' ? 27 : 16" class="spot-v rim" /><circle :cx="verts[chosen]!.x" :cy="verts[chosen]!.y" :r="mode === 'city' ? 27 : 16" class="spot-v" /></g>
+      </template>
       <template v-if="mode === 'robber'"><polygon v-for="h in spots" :key="`b${h}`" :points="shape[h]" class="spot-h" :class="{ armed: armed === h }" /></template>
       <g class="robber" :style="{ transform: `translate(${robber.x + 30}px, ${robber.y - 6}px)` }">
         <ellipse cy="20" rx="15" ry="4.500" fill="#211b16" opacity=".35" /><path d="M-12 18C-12 2-9-2-6-5A8.500 8.500 0 1 1 6-5C9-2 12 2 12 18Z" fill="none" stroke="#fffdf7" stroke-width="6" stroke-linejoin="round" /><path d="M-12 18C-12 2-9-2-6-5A8.500 8.500 0 1 1 6-5C9-2 12 2 12 18Z" fill="#4a4037" stroke="#211b16" stroke-width="2.200" stroke-linejoin="round" /><path d="M-7.500 13C-7.500 5-6 1.500-4-1" fill="none" stroke="#fffdf7" stroke-opacity=".4" stroke-width="2" stroke-linecap="round" /><path d="M-6-11H6" stroke="#f6d365" stroke-width="3" stroke-linecap="round" />
@@ -120,15 +129,16 @@ text { font-size: 19px; font-weight: 800; text-anchor: middle; fill: #211b16; po
 .road, .house { animation: drop .34s var(--ease-spring) both; }
 @keyframes drop { from { transform: translateY(-26px) scale(1.4); opacity: 0; } }
 line { stroke-linecap: round; }
-.spot-road { stroke: #fffdf7; stroke-width: 11.500; stroke-dasharray: .1 14; animation: hint 1s ease-in-out infinite alternate; }
+.hint { animation: hint 1s ease-in-out infinite alternate; }
+.spot-road { stroke: #fffdf7; stroke-width: 11.500; stroke-dasharray: .1 14; }
 .spot-road.rim { stroke: #211b16; stroke-width: 15.500; }
-.spot-v { fill: #fffdf7; fill-opacity: .72; stroke: var(--c); stroke-width: 5; animation: hint 1s ease-in-out infinite alternate; }
+.spot-v { fill: #fffdf7; fill-opacity: .72; stroke: var(--c); stroke-width: 5; }
 /* 白色座位的圈和沙滩颜色接近，外面垫一道墨线才看得清 */
 .spot-v.rim { fill: none; stroke: #211b16; stroke-width: 8.500; }
 .spot-h { fill: #fffdf7; fill-opacity: .16; stroke: #fffdf7; stroke-width: 4; stroke-dasharray: 9 7; }
-.armed .spot-road { stroke: var(--c); stroke-width: 12; stroke-dasharray: none; animation: none; }
+.armed .spot-road { stroke: var(--c); stroke-width: 12; stroke-dasharray: none; }
 .armed .spot-road.rim { stroke: #211b16; stroke-width: 17; }
-.armed .spot-v { fill: var(--c); fill-opacity: 1; stroke: #fffdf7; animation: none; }
+.armed .spot-v { fill: var(--c); fill-opacity: 1; stroke: #fffdf7; }
 .armed .spot-v.rim { fill: none; stroke: #211b16; }
 .spot-h.armed { fill: #211b16; fill-opacity: .42; stroke-dasharray: none; }
 @keyframes hint { from { opacity: .55; } to { opacity: 1; } }

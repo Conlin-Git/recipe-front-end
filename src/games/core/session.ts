@@ -18,7 +18,7 @@ abstract class BaseSession implements GameSession<any, any> {
   protected readonly kind: string
   protected readonly module: GameModule
   protected readonly data = shallowReactive({
-    state: null as any, players: [] as PlayerInfo[], result: null as GameResult | null, busy: false, mySeat: null as Seat | null, thinking: null as Seat | null, epoch: 0, undoable: 0,
+    state: null as any, players: [] as PlayerInfo[], result: null as GameResult | null, busy: false, previewing: false, mySeat: null as Seat | null, thinking: null as Seat | null, epoch: 0, undoable: 0,
   })
   private readonly listeners = new Set<Listener>()
   onError: (message: string) => void = () => {}
@@ -32,6 +32,7 @@ abstract class BaseSession implements GameSession<any, any> {
   get mySeat() { return this.data.mySeat }
   get result() { return this.data.result }
   get busy() { return this.data.busy }
+  get previewing() { return this.data.previewing }
   get thinking() { return this.data.thinking }
   /** 悔棋一次加一：界面据此整体重建，不残留半截的选择和动画 */
   get epoch() { return this.data.epoch }
@@ -164,6 +165,10 @@ export class LocalSession extends BaseSession {
 
 // ---------------- 联机 ----------------
 
+/** 出手后这么久没有回音，就用同一个编号再发一次；还没有回音就换一条连接 */
+const RESEND_MS = 8000
+/** 已经发出、还没等到确认的动作。cid 从头到尾不变，服务端靠它认出重发 */
+interface Flight { cid: string; seat: Seat; action: unknown; round: number; tries: number }
 interface HostHandover { version: number; state: any; seed: number; status: string; pending: ActionRequest[] }
 
 export class OnlineSession extends BaseSession {
@@ -173,7 +178,12 @@ export class OnlineSession extends BaseSession {
   /** 仅房主持有完整状态 */
   private full: any = null
   private fullVersion = 0
-  private pendingCid = ''
+  private flight: Flight | null = null
+  private flightTimer: ReturnType<typeof setTimeout> | undefined
+  /** 服务端认得重发的动作时才自救，否则会多走一步 */
+  private dedupe = false
+  /** 预览期间收着的权威局面 */
+  private settled: any = null
   private aiTimers = new Map<Seat, ReturnType<typeof setTimeout>>()
   private deadlineTimer: ReturnType<typeof setTimeout> | undefined
   private offlineTimer: ReturnType<typeof setInterval> | undefined
@@ -183,16 +193,30 @@ export class OnlineSession extends BaseSession {
     super(kind, module)
     this.conn = conn
     this.offs.push(
-      conn.on('welcome', (m) => { this.sync(); this.data.result = m.result; this.data.busy = false; if (m.view) this.publish(m.view.state, []); else this.data.state = null }),
+      conn.on('welcome', (m) => {
+        this.dedupe = Array.isArray(m.features) && m.features.includes('dedupe')
+        this.sync()
+        this.data.result = m.result
+        const flight = this.dedupe && m.view && !m.result ? this.flight : null
+        if (!flight) this.land()
+        this.withdraw()
+        if (m.view) this.publish(m.view.state, []); else this.data.state = null
+        // 断线时手里那一步不知道送到没有：原样再发，没走过的会走，走过的只回一句确认
+        if (flight) this.launch(flight)
+      }),
       conn.on('room', () => { this.sync(); this.drive() }),
       conn.on('state', (m) => {
         this.data.result = m.result
-        if (m.ack && m.ack === this.pendingCid) { this.data.busy = false; this.pendingCid = '' }
+        if (m.result || (m.ack && m.ack === this.flight?.cid)) this.land()
+        this.withdraw()
         this.publish(m.view.state, m.view.events ?? [])
       }),
-      conn.on('reject', (m) => { if (m.cid === this.pendingCid) { this.data.busy = false; this.pendingCid = '' } this.onError(m.message) }),
-      // 聊天太快、互动对象刚离开之类的提示与手头的动作无关，不能提前解锁
-      conn.on('error', (m) => { if (m.code !== 'too_fast' && m.code !== 'bad_target') this.data.busy = false; if (!conn.status.fatal) this.onError(m.message) }),
+      conn.on('reject', (m) => { if (m.cid === this.flight?.cid) this.land(); this.onError(m.message) }),
+      conn.on('error', (m) => {
+        // 聊天太快、互动对象刚离开之类的提示与手头的动作无关，不能提前解锁。积压（busy）是这一步没被收下，可以直接重点
+        if (m.code !== 'too_fast' && m.code !== 'bad_target') this.land()
+        if (!conn.status.fatal) this.onError(m.message)
+      }),
       conn.on('host', (m) => this.takeOver(m as unknown as HostHandover)),
       conn.on('request', (m) => this.process(m as unknown as ActionRequest)),
     )
@@ -205,18 +229,68 @@ export class OnlineSession extends BaseSession {
     if (!info) return
     this.data.players = info.seats
     this.data.mySeat = this.conn.mySeat
+    // 这一局已经过去，没等到回音的动作也跟着作废
+    if (this.flight && (info.status !== 'playing' || info.round !== this.flight.round)) this.land()
     if (info.status === 'waiting') { this.data.state = null; this.data.result = null; this.full = null; this.clearTimers() }
   }
 
   // ---- 玩家 ----
   dispatch(action: unknown) {
-    if (this.data.mySeat === null || this.data.busy || this.data.result) return
-    this.pendingCid = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`
+    const seat = this.data.mySeat
+    if (seat === null || this.data.busy || this.data.result) return
+    const ahead = this.foresee(seat, action)
+    if (typeof ahead === 'string') { this.onError(ahead); return }
+    const flight = { cid: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`, seat, action, round: this.conn.room.info!.round, tries: 0 }
+    this.flight = flight
     this.data.busy = true
-    if (!this.conn.send({ t: 'action', seat: this.data.mySeat, action, cid: this.pendingCid })) {
-      this.data.busy = false
+    if (ahead) { this.settled = this.data.state; this.data.previewing = true; this.data.state = ahead.state }
+    if (!this.launch(flight)) {
+      this.land()
       this.onError('网络已断开，正在重连')
     }
+  }
+  /**
+   * 先在本机走一遍，界面不用等来回。只用于声明了 foresee 的模块，而且引擎不能有隐藏信息。
+   * 返回文字是不合法的原因，返回局面就先显示出来，返回 null 照旧等确认。
+   */
+  private foresee(seat: Seat, action: unknown): string | { state: any } | null {
+    const { engine, foresee } = this.module, now = this.data.state
+    if (!foresee || engine.view || !now) return null
+    const ctx = { rand: 0, now: this.conn.now() }
+    try {
+      const reason = engine.validate(now, seat, action, ctx)
+      if (reason) return reason
+      if (!foresee(action)) return null
+      const { state } = engine.reduce(now, seat, action, ctx)
+      // 会分出胜负的一步不提前演：结算、战绩、成就只认权威局面
+      return engine.result(state) ? null : { state }
+    } catch { return null }
+  }
+  /** 收起预览，回到最近一次权威局面 */
+  private withdraw() {
+    if (!this.data.previewing) return
+    this.data.state = this.settled
+    this.settled = null
+    this.data.previewing = false
+  }
+  /** 手里这一步有了结果（或者作废）：解锁 */
+  private land() {
+    clearTimeout(this.flightTimer)
+    this.flight = null
+    this.data.busy = false
+    this.withdraw()
+  }
+  private launch({ cid, seat, action }: Flight) {
+    clearTimeout(this.flightTimer)
+    if (this.dedupe) this.flightTimer = setTimeout(() => this.retry(), RESEND_MS)
+    return this.conn.send({ t: 'action', seat, action, cid })
+  }
+  private retry() {
+    // 正在重连：连上后的 welcome 会接着发
+    if (!this.flight || this.conn.status.phase !== 'open') return
+    // 重发也没有回音，多半是链路假死，换一条连接。只换一次：再没动静就是房主那边慢，安心等着
+    if (++this.flight.tries === 2) this.conn.reconnect()
+    else this.launch(this.flight)
   }
 
   // ---- 房主：确定性引擎 ----
@@ -304,7 +378,7 @@ export class OnlineSession extends BaseSession {
     this.aiTimers.clear()
     clearTimeout(this.deadlineTimer)
   }
-  dispose() { this.clearTimers(); clearInterval(this.offlineTimer); this.offs.forEach((off) => off()) }
+  dispose() { this.clearTimers(); clearTimeout(this.flightTimer); clearInterval(this.offlineTimer); this.offs.forEach((off) => off()) }
 }
 
 // ---------------- 复盘 ----------------
