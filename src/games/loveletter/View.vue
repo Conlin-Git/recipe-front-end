@@ -372,7 +372,8 @@ const clock = () => props.conn?.now() ?? Date.now()
 
 <style scoped>
 .ll { position: relative; height: 100%; overflow: hidden; container-type: size; }
-.ll::before { content: ''; position: absolute; inset: 0; background: radial-gradient(70% 50% at 50% 42%, #c92f5522, transparent); pointer-events: none; }
+/* 一张摊开的信笺：樱粉晕染加横格，往四周淡出 */
+.ll::before { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(transparent 0 30px, #e6648726 30px 31.5px), radial-gradient(70% 50% at 50% 42%, #e6648726, transparent); mask-image: radial-gradient(80% 62% at 50% 44%, #000 30%, transparent); pointer-events: none; }
 i, em { font-style: normal; }
 .felt { --cw: min(29cqw, 20.4cqh, 128px); --deck: 38px; position: relative; display: grid; grid-template: 'rivals rivals' auto 'feed feed' minmax(0, 1fr) 'tracker tracker' auto 'bar bar' auto 'self hand' auto 'stock hand' auto / minmax(0, 1fr) auto; gap: 7px 10px; height: 100%; padding: 4px 10px max(10px, env(safe-area-inset-bottom)); }
 /* 对手少时上面有空，牌堆放回台面中间，自己的弃牌区多留一些 */
@@ -386,12 +387,12 @@ i, em { font-style: normal; }
 
 .stock { grid-area: stock; display: flex; align-items: center; justify-content: center; gap: 12px; min-width: 0; min-height: 0; }
 .deck { position: relative; flex: none; width: var(--deck); aspect-ratio: 360 / 520; margin: 4px 5px 0 0; } .layer { position: absolute; inset: 0; transform: translate(calc(var(--i) * 2px), calc(var(--i) * -2.5px)); }
-.deck b { position: absolute; left: 50%; bottom: 8%; min-width: 26px; padding: 0 6px; border-radius: 9px; background: #1c1016d9; color: #fff; font-size: 13px; line-height: 19px; text-align: center; translate: -50% 0; }
+.deck b { position: absolute; left: 50%; bottom: 8%; min-width: 26px; padding: 0 6px; border-radius: 9px; background: #211b16e6; color: var(--ivory); font-size: 13px; line-height: 19px; text-align: center; translate: -50% 0; }
 .aside { flex: none; display: grid; justify-items: center; gap: 3px; width: calc(var(--deck) * .72); } .aside > .role-card { rotate: -9deg; } .aside small, .open small { color: var(--text); font-size: 11px; line-height: 1.3; white-space: nowrap; }
 .open { flex: none; display: grid; justify-items: center; gap: 4px; --mini: 36px; } .open > span { display: flex; gap: 3px; } .open .mini { flex: none; width: var(--mini); }
 .feed { grid-area: feed; display: flex; flex-direction: column; gap: 5px; width: min(420px, 100%); min-height: 0; margin: 0 auto; padding: 4px 4px 10px; overflow-y: auto; list-style: none; scrollbar-width: none; mask-image: linear-gradient(#000 calc(100% - 16px), transparent); }
 .feed li { flex: none; display: flex; gap: 7px; color: var(--text); font-size: 12.5px; line-height: 1.5; } .feed li:first-child { color: var(--text-h); margin-top: auto; } .feed li:last-child { margin-bottom: auto; }
-.feed i { flex: none; display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; color: #fff; font-size: 11px; font-weight: 750; } .feed b { font-weight: 650; }
+.feed i { flex: none; display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; color: var(--ivory); font-size: 11px; font-weight: 750; } .feed b { font-weight: 650; }
 .feed .quiet { color: var(--text); }
 .mark { position: absolute; left: 50%; top: 42%; width: 70px; height: 100px; translate: -50% -50%; visibility: hidden; }
 /* 五位对手：第五位右边空着的半行让给最近行动 */
@@ -399,13 +400,13 @@ i, em { font-style: normal; }
 
 .tracker { grid-area: tracker; display: flex; align-items: stretch; justify-content: center; gap: 4px; }
 .tracker > small { flex: none; align-self: center; width: 27px; color: var(--text); font-size: 11px; line-height: 1.35; }
-.cell { flex: 1 1 0; display: grid; justify-items: center; align-content: center; min-width: 0; max-width: 92px; min-height: 42px; border: 1px solid var(--border); border-bottom: 3px solid var(--tone); border-radius: 9px; background: var(--surface); }
-.cell > span { display: flex; align-items: center; gap: 2px; } .cell i { display: grid; place-items: center; width: 15px; height: 15px; border-radius: 50%; background: var(--tone); color: #fff; font-size: 11px; font-weight: 750; line-height: 1; } .cell b { color: var(--text-h); font-size: 13px; letter-spacing: -.02em; font-weight: 750; line-height: 1.4; }
+.cell { flex: 1 1 0; display: grid; justify-items: center; align-content: center; min-width: 0; max-width: 92px; min-height: 42px; border: 1px solid var(--border-strong); border-bottom: 3px solid var(--tone); border-radius: 9px; background: var(--surface); }
+.cell > span { display: flex; align-items: center; gap: 2px; } .cell i { display: grid; place-items: center; width: 15px; height: 15px; border-radius: 50%; background: var(--tone); color: var(--ivory); font-size: 11px; font-weight: 750; line-height: 1; } .cell b { color: var(--text-h); font-size: 13px; letter-spacing: -.02em; font-weight: 750; line-height: 1.4; }
 .cell em { color: var(--text-h); font-size: 11px; line-height: 1.4; white-space: nowrap; } .spent { opacity: .42; }
 
 .bar { grid-area: bar; display: flex; align-items: center; justify-content: center; gap: 6px 10px; min-height: 46px; }
 .bar p { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 6px 14px; border-radius: 16px; color: var(--text-h); font-size: 14px; line-height: 1.45; }
-.turn p { background: var(--accent); color: var(--on-accent); font-weight: 600; } .turn p i { flex: none; padding: 0 8px; border-radius: 8px; background: #ffffff2e; font-size: 12px; line-height: 20px; }
+.turn p { background: var(--accent-solid); color: var(--on-accent); font-weight: 600; } .turn p i { flex: none; padding: 0 8px; border-radius: 8px; background: #fffdf733; font-size: 12px; line-height: 20px; }
 .acts { flex: none; display: flex; gap: 7px; } .acts:empty { display: none; } .acts :deep(button) { padding-inline: 14px; }
 
 .hand { grid-area: hand; display: flex; align-items: flex-end; justify-content: center; gap: 9px; min-width: calc(var(--cw) * 2 + 9px); min-height: calc(var(--cw) * 1.4445 + 8px); padding-top: 8px; }
@@ -414,16 +415,16 @@ i, em { font-style: normal; }
 @keyframes turn-up { from { opacity: 0; transform: perspective(600px) rotateY(88deg) translateY(12px); } }
 .ready { cursor: pointer; } .ready > .role-card { outline: 2.5px solid var(--accent); outline-offset: 1.5px; }
 .chosen { z-index: 2; transform: translateY(-5px); } .chosen > .role-card { outline-width: 4px; } .dim { filter: brightness(.7) saturate(.7); }
-.stay { position: absolute; left: 50%; top: -8px; padding: 0 11px; border-radius: 10px; background: var(--accent-solid); color: #fff; font-size: 12.5px; font-weight: 700; line-height: 21px; white-space: nowrap; translate: -50% 0; } .calm { background: #2b3242; }
-.seen { position: absolute; right: -4px; bottom: 36%; display: flex; align-items: center; gap: 4px; max-width: calc(100% + 4px); padding: 0 8px; overflow: hidden; border-radius: 10px 0 0 10px; background: #0e7490; color: #fff; font-size: 11px; font-weight: 600; line-height: 21px; white-space: nowrap; }
+.stay { position: absolute; left: 50%; top: -8px; padding: 0 11px; border-radius: 10px; background: var(--paint-red); color: var(--ivory); font-size: 12.5px; font-weight: 700; line-height: 21px; white-space: nowrap; box-shadow: 0 0 0 1.5px var(--ink); translate: -50% 0; } .calm { background: #6b5f52; }
+.seen { position: absolute; right: -4px; bottom: 36%; display: flex; align-items: center; gap: 4px; max-width: calc(100% + 4px); padding: 0 8px; overflow: hidden; border-radius: 10px 0 0 10px; background: #2d6699; color: var(--ivory); font-size: 11px; font-weight: 600; line-height: 21px; white-space: nowrap; }
 .none { align-self: center; color: var(--text); font-size: 13px; }
 
 /* 中央展示层，不接收点击 */
-.spot { --bw: min(31cqw, 21cqh, 150px); position: absolute; z-index: 15; left: 50%; top: 45%; display: grid; justify-items: center; gap: 10px; width: max-content; max-width: 96cqw; padding: 16px 20px 13px; border: 1px solid var(--border-strong); border-radius: 24px; background: var(--glass); box-shadow: var(--shadow-3); backdrop-filter: blur(14px); translate: -50% -50%; pointer-events: none; }
+.spot { --bw: min(31cqw, 21cqh, 150px); position: absolute; z-index: 15; left: 50%; top: 45%; display: grid; justify-items: center; gap: 10px; width: max-content; max-width: 96cqw; padding: 16px 20px 13px; border: 1.5px solid var(--border-strong); border-radius: 24px; background: var(--glass); box-shadow: var(--shadow-3); backdrop-filter: blur(14px); translate: -50% -50%; pointer-events: none; }
 .show { display: flex; align-items: center; gap: 12px; } .to { color: var(--text-h); }
 .big { position: relative; display: block; width: var(--bw); } .big small { display: block; overflow: hidden; margin-bottom: 4px; color: var(--text-h); font-size: 13px; font-weight: 650; line-height: 1.4; text-align: center; text-overflow: ellipsis; white-space: nowrap; }
 .spot p { max-width: 84cqw; color: var(--text-h); font-size: 15px; font-weight: 650; line-height: 1.45; text-align: center; }
-.stampy { position: absolute; left: 50%; top: 42%; padding: 0 14px; border: 3px solid currentColor; border-radius: 12px; background: #fffaf0ee; color: #6b5a4c; font-size: 21px; font-weight: 850; line-height: 36px; white-space: nowrap; translate: -50% -50%; rotate: -11deg; } .hit .stampy { color: #c3222f; } .miss .stampy { color: #47566b; } .miss .show .big:last-child > .role-card { filter: grayscale(.8) brightness(.82); }
+.stampy { position: absolute; left: 50%; top: 42%; padding: 0 14px; border: 3px solid currentColor; border-radius: 12px; background: #fffdf7f0; color: #6b5a4c; font-size: 21px; font-weight: 850; line-height: 36px; white-space: nowrap; translate: -50% -50%; rotate: -11deg; } .hit .stampy { color: #c03a1d; } .miss .stampy { color: #6b5f52; } .miss .show .big:last-child > .role-card { filter: grayscale(.8) brightness(.82); }
 .beaten > .role-card { filter: grayscale(.75) brightness(.7); }
 @media (prefers-reduced-motion: no-preference) {
   .spot { animation: come .26s var(--ease-spring) backwards; }
@@ -438,17 +439,17 @@ i, em { font-style: normal; }
 @keyframes thump { from { opacity: 0; transform: scale(2.4); } }
 @keyframes ram-left { 0% { opacity: 0; transform: translateX(-130%) rotate(-16deg); } 70% { opacity: 1; transform: translateX(22px) rotate(5deg); } 100% { transform: none; } }
 @keyframes ram-right { 0% { opacity: 0; transform: translateX(130%) rotate(16deg); } 70% { opacity: 1; transform: translateX(-22px) rotate(-5deg); } 100% { transform: none; } }
-@keyframes spark { 0% { transform: scale(2.6); color: #f59e0b; } }
+@keyframes spark { 0% { transform: scale(2.6); color: var(--amber); } }
 @keyframes topple { to { transform: translateY(9px) rotate(-7deg); } }
 @keyframes jolt { 25% { transform: translateX(-8px); } 50% { transform: translateX(7px); } 75% { transform: translateX(-4px); } }
 
-/* 神父与国王：微光弹层，只给自己看 */
-.secret { position: absolute; z-index: 25; inset: 0; display: grid; place-items: center; width: 100%; padding: 12px; border: 0; background: radial-gradient(closest-side, #0b4a5bb0, #060b17d9); color: #fff; }
-.glow { display: grid; justify-items: center; gap: 12px; } .glow > b { font-size: 17px; } .glow em { display: flex; align-items: center; gap: 6px; color: #a5f3fc; font-size: 13px; }
-.pair { display: flex; align-items: flex-end; gap: 18px; } .pair > span { width: min(38cqw, 30cqh, 190px); } .pair .gave { width: min(27cqw, 21cqh, 132px); opacity: .82; } .pair small { display: block; margin-top: 6px; font-size: 13.5px; font-weight: 600; text-align: center; } .pair .role-card { box-shadow: 0 0 0 2px #a5f3fc, 0 0 44px #22d3eeb0; }
+/* 神父与国王：烛光弹层，只给自己看 */
+.secret { position: absolute; z-index: 25; inset: 0; display: grid; place-items: center; width: 100%; padding: 12px; border: 0; background: radial-gradient(closest-side, #8a4a35c7, #211611e6); color: var(--ivory); }
+.glow { display: grid; justify-items: center; gap: 12px; } .glow > b { font-size: 17px; } .glow em { display: flex; align-items: center; gap: 6px; color: #ffe3b0; font-size: 13px; }
+.pair { display: flex; align-items: flex-end; gap: 18px; } .pair > span { width: min(38cqw, 30cqh, 190px); } .pair .gave { width: min(27cqw, 21cqh, 132px); opacity: .82; } .pair small { display: block; margin-top: 6px; font-size: 13.5px; font-weight: 600; text-align: center; } .pair .role-card { box-shadow: 0 0 0 2.5px var(--gold), 0 0 38px #f6b46a99; }
 @media (prefers-reduced-motion: no-preference) { .secret { animation: dusk .24s backwards; } .pair > span { animation: flip .5s .1s var(--ease-out) backwards; } .pair .role-card { animation: shimmer-glow 1.4s ease-in-out infinite alternate; } }
 @keyframes dusk { from { opacity: 0; } }
-@keyframes shimmer-glow { to { box-shadow: 0 0 0 2px #cffafe, 0 0 70px #22d3ee; } }
+@keyframes shimmer-glow { to { box-shadow: 0 0 0 2.5px #ffe9a8, 0 0 60px #f6b46acc; } }
 
 /* 手机竖屏但很矮（复盘时底部有控制条）：全部收紧，手牌只留点数和名字 */
 @container (max-width: 539.98px) and (max-height: 470px) {

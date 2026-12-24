@@ -79,7 +79,7 @@ const leaders = computed(() => props.session.result?.winners ?? [])
 .track { flex: 1; height: 12px; overflow: hidden; border-radius: 99px; background: var(--surface-3); }
 .track i { display: block; height: 100%; border-radius: 99px; background: var(--hue-toys); transform-origin: left; transition: transform .3s var(--ease-out); }
 .me .track i { background: var(--accent); }
-.won .track i { background: linear-gradient(90deg, #f59e0b, #fbbf24); } .won b { color: var(--warning); } .won em { animation: cheer .6s var(--ease-spring) 2; }
+.won .track i { background: linear-gradient(90deg, #c4821a, #e6ae47); } .won b { color: var(--warning); } .won em { animation: cheer .6s var(--ease-spring) 2; }
 @keyframes cheer { 50% { transform: scale(1.28); } }
 .lanes em { flex: 0 0 84px; font-size: 19px; font-style: normal; font-weight: 700; text-align: right; color: var(--text-h); }
 .lanes small { margin-left: 3px; font-size: 12px; font-weight: 400; color: var(--text-faint); }

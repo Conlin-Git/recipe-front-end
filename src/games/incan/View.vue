@@ -342,16 +342,16 @@ const tip = computed(() => {
 .rounds li { display: grid; place-items: center; width: 26px; height: 26px; border: 1.5px solid var(--border-strong); border-radius: 50%; background: var(--surface); color: var(--text); font-size: 12.5px; font-weight: 650; }
 .rounds .past { border-color: transparent; background: var(--emerald-bg); color: var(--emerald); }
 .rounds .boom { background: var(--rose-bg); color: var(--rose); }
-.rounds .now { border-color: #d97706; background: #b45309; color: #fff; box-shadow: 0 0 0 3px var(--amber-bg); }
+.rounds .now { border-color: #8f2c12; background: #c9451f; color: var(--ivory); box-shadow: 0 0 0 3px var(--accent-soft); }
 .traps { grid-row: 2; grid-column: 1 / -1; display: flex; gap: 6px; }
-.trap-cell { flex: 1 1 0; display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 0; height: 34px; padding: 0 6px; border: 1.5px solid var(--border); border-radius: 10px; background: var(--surface); transition: border-color .25s, background-color .25s; }
-.trap-cell.hot { border-color: #ea8a1f; background: var(--amber-bg); }
+.trap-cell { flex: 1 1 0; display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 0; height: 34px; padding: 0 6px; border: 1.5px solid var(--border); border-radius: 10px; background: var(--surface); box-shadow: 0 2px 0 var(--edge-3d); transition: border-color .25s, background-color .25s; }
+.trap-cell.hot { border-color: var(--brass); background: var(--amber-bg); }
 .trap-cell.boom { border-color: var(--rose); background: var(--rose-bg); }
-.mini { flex: none; width: 26px; height: 26px; overflow: hidden; border-radius: 7px; background: #4a2622; }
+.mini { flex: none; width: 26px; height: 26px; overflow: hidden; border-radius: 7px; background: linear-gradient(#f6dcc8, #dba383); box-shadow: 0 0 0 1px var(--ink); }
 .mini-pic { width: 100%; height: 100%; object-fit: cover; }
 .pips { display: flex; gap: 3px; }
 .pips i { width: 7px; height: 7px; border-radius: 50%; background: var(--text-faint); transition: background-color .25s; }
-.pips .lit { background: #ea6a1f; box-shadow: 0 0 0 2px #ea6a1f40; }
+.pips .lit { background: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
 .pips .lost { border: 1.5px solid var(--border-strong); background: none; }
 .risk { grid-column: 3; display: flex; align-items: baseline; gap: 8px; padding: 1px 12px; border-radius: 99px; background: var(--surface-2); color: var(--text-h); }
 .risk small { font-size: 12px; white-space: nowrap; }
@@ -360,12 +360,12 @@ const tip = computed(() => {
 .risk.warm { background: var(--amber-bg); color: var(--amber); }
 .risk.hot { background: var(--rose-bg); color: var(--rose); }
 
-/* ---------- 山洞：明暗主题都是同一座暗洞，火把越往里越弱 ---------- */
-.cave { grid-area: cave; position: relative; display: flex; min-height: 0; overflow: hidden; border: 1px solid #00000059; border-radius: 16px; background: radial-gradient(110% 75% at 50% 108%, #57402f, transparent 70%), linear-gradient(#1b1318, #2b1f21 45%, #20171a); container-type: size; --h: min(100cqh - 30px, 47cqw, 250px); --w: calc(var(--h) * .72); }
-.cave::before { content: ''; position: absolute; z-index: 1; inset: 0 0 auto; height: 18px; pointer-events: none; background: #110b0e; clip-path: polygon(0 0, 100% 0, 100% 40%, 96% 78%, 92% 34%, 87% 60%, 82% 30%, 77% 100%, 72% 36%, 66% 62%, 60% 28%, 55% 84%, 50% 34%, 44% 56%, 38% 30%, 33% 96%, 28% 38%, 22% 66%, 17% 30%, 12% 80%, 7% 36%, 3% 60%, 0 34%); }
-.camp { flex: none; position: relative; z-index: 2; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; width: 66px; padding: 20px 8px 8px 2px; background: linear-gradient(#3d4f86, #b9718a 52%, #f0a760 72%, #6d5a34 73%, #4f4226); clip-path: polygon(0 0, 88% 0, 100% 14%, 90% 30%, 98% 48%, 88% 66%, 100% 82%, 92% 100%, 0 100%); }
+/* ---------- 山洞：明暗主题都是同一座石砌神庙，火把越往里越弱。砖缝用一小张矢量图平铺 ---------- */
+.cave { grid-area: cave; position: relative; display: flex; min-height: 0; overflow: hidden; border: 1.5px solid var(--ink); border-radius: 16px; background: radial-gradient(110% 80% at 50% 108%, #d3934f73, transparent 72%), linear-gradient(#2f2117b3, transparent 46%), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='112' height='72'%3E%3Cg fill='none' stroke-linecap='round'%3E%3Cpath d='M0 1.500h112M0 37.500h112M28 1.500v36M84 1.500v36M0 37.500v36M56 37.500v36' stroke='%23211b16' stroke-opacity='.42' stroke-width='2.200'/%3E%3Cpath d='M4 4.500h20M32 4.500h40M88 4.500h20M4 40.500h34M60 40.500h44' stroke='%23fff0d2' stroke-opacity='.13' stroke-width='1.600'/%3E%3Cpath d='M41 18l5 4-2 5M95 56l6-3M12 60l4 3M70 14l4-2' stroke='%23211b16' stroke-opacity='.22' stroke-width='1.400'/%3E%3C/g%3E%3C/svg%3E"), #7a5b41; box-shadow: 0 3px 0 var(--edge-3d); container-type: size; --h: min(100cqh - 30px, 47cqw, 250px); --w: calc(var(--h) * .72); }
+.cave::before { content: ''; position: absolute; z-index: 1; inset: 0 0 auto; height: 18px; pointer-events: none; background: #33261c; clip-path: polygon(0 0, 100% 0, 100% 40%, 96% 78%, 92% 34%, 87% 60%, 82% 30%, 77% 100%, 72% 36%, 66% 62%, 60% 28%, 55% 84%, 50% 34%, 44% 56%, 38% 30%, 33% 96%, 28% 38%, 22% 66%, 17% 30%, 12% 80%, 7% 36%, 3% 60%, 0 34%); }
+.camp { flex: none; position: relative; z-index: 2; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; width: 66px; padding: 20px 8px 8px 2px; background: linear-gradient(#9cc0c6, #f3ddb6 50%, #f2bd86 72%, #9a9a63 73%, #75774a); clip-path: polygon(0 0, 88% 0, 100% 14%, 90% 30%, 98% 48%, 88% 66%, 100% 82%, 92% 100%, 0 100%); }
 .tent { width: 100%; }
-.camp small { color: #fff; font-size: 11.5px; font-weight: 650; line-height: 1.3; text-shadow: 0 1px 3px #000a; }
+.camp small { color: var(--ivory); font-size: 11.5px; font-weight: 650; line-height: 1.3; text-shadow: 0 1px 2px #211b16cc; }
 .resting { display: flex; flex-wrap: wrap; justify-content: center; gap: 1px; min-height: 16px; --meeple: 16px; }
 .rest-enter-active { transition: transform .4s var(--ease-spring), opacity .25s; }
 .rest-enter-from { opacity: 0; transform: translateY(-10px) scale(.5); }
@@ -373,12 +373,12 @@ const tip = computed(() => {
 .trail { position: relative; display: flex; align-items: center; gap: 10px; width: max-content; min-width: 100%; height: 100%; padding: 14px 14px 6px 12px; overflow: clip; }
 .stone { flex: none; position: relative; z-index: 1; width: var(--w); height: var(--h); filter: brightness(var(--dim)); transition: filter .5s; }
 .stone:hover { filter: none; }
-.next { flex: none; position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 5px; width: max(96px, var(--w)); height: var(--h); padding: 6px; border: 1.5px dashed #ffce8a66; border-radius: 11px; }
-.glow { position: absolute; left: 50%; top: 38%; width: calc(var(--h) * 3.4 * var(--torch)); aspect-ratio: 1; border-radius: 50%; background: radial-gradient(closest-side, #ffb75c8c, #ff93304d 34%, transparent); opacity: var(--torch); translate: -50% -50%; pointer-events: none; transition: width .6s, opacity .6s; }
+.next { flex: none; position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 5px; width: max(96px, var(--w)); height: var(--h); padding: 6px; border: 1.5px dashed #ffe0ac8c; border-radius: 11px; }
+.glow { position: absolute; left: 50%; top: 38%; width: calc(var(--h) * 3.4 * var(--torch)); aspect-ratio: 1; border-radius: 50%; background: radial-gradient(closest-side, #ffd08a99, #f29a4a59 34%, transparent); opacity: var(--torch); translate: -50% -50%; pointer-events: none; transition: width .6s, opacity .6s; }
 .torch { flex: 0 1 auto; position: relative; min-height: 0; height: 46%; overflow: visible; filter: brightness(calc(.55 + var(--torch) * .5)); }
 .flame { transform-box: fill-box; transform-origin: 50% 100%; }
 .walkers { position: relative; display: flex; flex-wrap: wrap; justify-content: center; gap: 1px; --meeple: clamp(17px, 11cqh, 26px); }
-.next small { position: relative; color: #ffe0b3; font-size: 11.5px; line-height: 1.3; white-space: nowrap; }
+.next small { position: relative; color: #fff0d2; font-size: 11.5px; line-height: 1.3; white-space: nowrap; }
 @media (prefers-reduced-motion: no-preference) {
   .flame { animation: flicker 1.1s ease-in-out infinite alternate; }
   .glow { animation: breath 1.7s ease-in-out infinite alternate; }
@@ -389,28 +389,28 @@ const tip = computed(() => {
 @keyframes breath { from { scale: .95; } to { scale: 1.05; } }
 @keyframes quake { 10% { transform: translate(-7px, 3px) rotate(-.4deg); } 25% { transform: translate(8px, -4px) rotate(.4deg); } 40% { transform: translate(-6px, -3px); } 55% { transform: translate(6px, 4px) rotate(-.3deg); } 70% { transform: translate(-4px, 2px); } 85% { transform: translate(3px, -1px); } }
 .rocks { position: absolute; z-index: 4; inset: 0; overflow: hidden; pointer-events: none; }
-.rocks i { position: absolute; top: 0; width: calc(14px + mod(var(--n) * 7, 5) * 7px); aspect-ratio: 1.15; background: linear-gradient(140deg, #b3a794, #6b6055 60%, #494037); clip-path: polygon(22% 8%, 70% 0, 100% 38%, 88% 86%, 40% 100%, 0 66%); opacity: 0; }
+.rocks i { position: absolute; top: 0; width: calc(14px + mod(var(--n) * 7, 5) * 7px); aspect-ratio: 1.15; background: linear-gradient(140deg, #d3c4a8, #96836a 60%, #6b5844); clip-path: polygon(22% 8%, 70% 0, 100% 38%, 88% 86%, 40% 100%, 0 66%); opacity: 0; }
 @keyframes drop { 0% { opacity: 1; transform: translateY(-50px) rotate(0); } 85% { opacity: 1; } 100% { opacity: 0; transform: translateY(105cqh) rotate(260deg); } }
-.sign { position: absolute; z-index: 5; inset: 0; display: grid; place-items: center; padding: 12px; background: #0d080a80; pointer-events: none; text-align: center; }
-.sign p { display: grid; gap: 4px; max-width: 460px; padding: 12px 24px; border: 1.5px solid #d9a233; border-radius: 14px; background: #2b1d16f2; box-shadow: 0 16px 40px -12px #000; color: #f6e3bd; }
+.sign { position: absolute; z-index: 5; inset: 0; display: grid; place-items: center; padding: 12px; background: #2a1b1099; pointer-events: none; text-align: center; }
+.sign p { display: grid; gap: 4px; max-width: 460px; padding: 12px 24px; border: 1.5px solid var(--ink); border-radius: 14px; background: linear-gradient(var(--ivory), #f7e8c6); box-shadow: 0 3px 0 #c4821a, 0 16px 36px -12px #211b16b3; color: #5a3a08; }
 .sign b { font-size: 22px; font-weight: 800; line-height: 1.4; letter-spacing: .04em; }
 .sign span { font-size: 13.5px; line-height: 1.5; }
-.sign.boom p { border-color: #ff6a4d; background: #4a1410f2; color: #ffe1d6; }
+.sign.boom p { background: linear-gradient(#d94a2b, #b53a1d); box-shadow: 0 3px 0 #7c2411, 0 16px 36px -12px #211b16b3; color: var(--ivory); }
 .sign-enter-active { transition: opacity .2s; } .sign-enter-active p { transition: transform .38s var(--ease-spring); }
 .sign-leave-active { transition: opacity .2s; }
 .sign-enter-from, .sign-leave-to { opacity: 0; } .sign-enter-from p { transform: scale(.8); }
 
 /* ---------- 队员 ---------- */
 .folk { grid-area: folk; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
-.mate { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 1px 6px; padding: 4px 9px; border: 1px solid var(--border); border-radius: 11px; background: var(--surface); --meeple: 18px; --gem: 13px; transition: background-color .3s; }
+.mate { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 1px 6px; padding: 4px 9px; border: 1.5px solid var(--border); border-radius: 11px; background: var(--surface); box-shadow: 0 2px 0 var(--edge-3d); --meeple: 18px; --gem: 13px; transition: background-color .3s; }
 .mate.out { background: var(--surface-2); }
 .who { display: flex; align-items: center; gap: 5px; min-width: 0; }
 .who b { overflow: hidden; color: var(--text-h); font-size: 12.5px; font-weight: 600; line-height: 1.5; text-overflow: ellipsis; white-space: nowrap; }
 .state { justify-self: end; display: flex; align-items: center; justify-content: flex-end; gap: 3px; color: var(--text); font-size: 11.5px; line-height: 1.5; white-space: nowrap; }
 .state i { font-style: normal; }
 .state.set { color: var(--emerald); font-weight: 600; }
-.state.go, .state.back { padding: 0 7px; border-radius: 6px; background: #b45309; color: #fff; font-weight: 650; }
-.state.back { background: #0f766e; }
+.state.go, .state.back { padding: 0 7px; border-radius: 6px; background: #c9451f; color: var(--ivory); font-weight: 650; }
+.state.back { background: #2d7353; }
 .sum { position: relative; display: inline-flex; align-items: center; gap: 4px; width: max-content; color: var(--text-h); font-size: 14px; font-weight: 700; line-height: 1.4; }
 .safe { justify-self: end; color: var(--emerald); }
 .sum em { color: var(--amber); font-size: 12px; font-style: normal; }
@@ -423,15 +423,15 @@ const tip = computed(() => {
 .crowd .state i { display: none; }
 .crowd .state:is(.go, .back) { padding: 0 4px; }
 .crowd .sum { gap: 3px; font-size: 13.5px; }
-.crowd .sum em { width: 6px; height: 6px; overflow: hidden; border-radius: 50%; background: #d9a233; color: transparent; }
+.crowd .sum em { width: 6px; height: 6px; overflow: hidden; border-radius: 50%; background: var(--brass); color: transparent; }
 /* 从数字旁边起飞，不压住名字 */
 .puff { top: 24px; left: calc(100% + 14px); }
 .safe .puff { left: -14px; }
 
 /* ---------- 我 ---------- */
 .mine { grid-area: mine; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.pile { position: relative; display: flex; align-items: center; gap: 10px; min-width: 0; padding: 5px 12px; border: 1.5px solid var(--border); border-radius: 13px; background: var(--surface); color: var(--emerald); --gem: 24px; transition: border-color .25s, background-color .25s; }
-.pile.risky { border-color: #ea8a1f99; background: linear-gradient(var(--amber-bg), var(--amber-bg)), var(--surface); }
+.pile { position: relative; display: flex; align-items: center; gap: 10px; min-width: 0; padding: 5px 12px; border: 1.5px solid var(--border); border-radius: 13px; background: var(--surface); color: var(--emerald); box-shadow: 0 2.5px 0 var(--edge-3d); --gem: 24px; transition: border-color .25s, background-color .25s; }
+.pile.risky { border-color: var(--brass); background: linear-gradient(var(--amber-bg), var(--amber-bg)), var(--surface); }
 .pile > span { display: grid; min-width: 0; }
 .pile small { color: var(--text); font-size: 12px; line-height: 1.4; white-space: nowrap; }
 .pile b { color: var(--text-h); font-size: 21px; font-weight: 800; line-height: 1.2; }
@@ -448,14 +448,15 @@ const tip = computed(() => {
 .clock { flex: none; display: flex; align-items: center; gap: 4px; padding: 1px 9px; border-radius: 99px; background: var(--amber-bg); color: var(--amber); font-size: 13px; font-weight: 700; }
 .clock.late { background: var(--rose-bg); color: var(--rose); }
 .picks { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.pick { display: flex; align-items: center; justify-content: center; gap: 10px; min-width: 0; min-height: 58px; padding: 6px 10px; border: 0; border-radius: 15px; background: var(--tone); color: #fff; text-align: left; box-shadow: 0 8px 18px -10px var(--tone), inset 0 1px 0 #ffffff40; transition: transform .28s var(--ease-spring), opacity .25s, box-shadow .25s, filter .2s; }
-.pick.go { --tone: #b45309; }
-.pick.back { --tone: #0f766e; }
+.pick { display: flex; align-items: center; justify-content: center; gap: 10px; min-width: 0; min-height: 58px; padding: 6px 10px; border: 1.5px solid var(--tone-dark); border-radius: 15px; background: var(--tone); color: var(--ivory); text-align: left; box-shadow: 0 3px 0 var(--tone-dark); transition: transform .28s var(--ease-spring), opacity .25s, box-shadow .25s, filter .2s; }
+/* 深色主题的语义色偏亮，压不住小字，按钮固定用颜料色 */
+.pick.go { --tone: #c9451f; --tone-dark: #8f2c12; }
+.pick.back { --tone: #2d7353; --tone-dark: #1c4f38; }
 .pick span { display: grid; min-width: 0; }
 .pick b { font-size: 16px; font-weight: 700; line-height: 1.35; white-space: nowrap; }
 .pick small { font-size: 11.5px; line-height: 1.35; opacity: .92; }
 @media (hover: hover) { .pick:hover:enabled { filter: brightness(1.1); transform: translateY(-2px); } }
-.pick:active:enabled { transform: scale(.965); }
+.pick:active:enabled { transform: translateY(3px); box-shadow: 0 0 0 var(--tone-dark); }
 .pick:disabled { opacity: .5; }
 .pick.chosen { opacity: 1; box-shadow: 0 0 0 3px var(--surface), 0 0 0 5px var(--tone); }
 .pick.dropped { opacity: .28; }
@@ -463,6 +464,8 @@ const tip = computed(() => {
 .snug span { display: grid; }
 .snug b { color: var(--text-h); font-size: 15px; line-height: 1.4; }
 .snug small { color: var(--text); font-size: 12.5px; line-height: 1.4; }
+
+[data-theme='dark'] .cave { filter: brightness(.86); }
 
 /* 洞很矮时帐篷让位给队员 */
 @container (max-height: 118px) { .tent { display: none; } .camp { padding-top: 14px; } .torch { display: none; } }

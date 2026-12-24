@@ -27,13 +27,14 @@ const cloth = FABRICS.slice(0, LEATHER)
         <g v-else-if="b.weave === 'scale'" fill="none" :stroke="b.ink" stroke-width="1.2"><path d="M0 0a5 5 0 0 0 10 0M-5 5a5 5 0 0 0 10 0M5 5a5 5 0 0 0 10 0M0 10a5 5 0 0 0 10 0M-5 15a5 5 0 0 0 10 0M5 15a5 5 0 0 0 10 0" /><circle cx="5" cy="1.8" r=".7" :fill="b.spark" stroke="none" /><circle cx="5" cy="11.8" r=".7" :fill="b.spark" stroke="none" /></g>
         <template v-else><path d="M10 1 17 10 10 19 3 10Z" :fill="b.ink" /><path d="M0 0 20 20M20 0 0 20" :stroke="b.spark" stroke-width=".8" stroke-dasharray="2 1.33" /></template>
       </pattern>
-      <pattern :id="`pw-f${LEATHER}`" width="7" height="7" patternUnits="userSpaceOnUse"><rect width="7" height="7" fill="#a56b3d" /><path d="M1 1.5l1.5.6M4.5 1l1 1M2 5l1.2-.5M5 4.5l1 .8" stroke="#7a4a26" stroke-width=".6" stroke-linecap="round" /></pattern>
+      <pattern :id="`pw-f${LEATHER}`" width="7" height="7" patternUnits="userSpaceOnUse"><rect width="7" height="7" fill="#b87545" /><path d="M1 1.5l1.5.6M4.5 1l1 1M2 5l1.2-.5M5 4.5l1 .8" stroke="#8a5530" stroke-width=".6" stroke-linecap="round" /></pattern>
       <!-- 布面从左上到右下的明暗，让每块布微微鼓起 -->
-      <linearGradient id="pw-puff" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".26" /><stop offset=".5" stop-color="#fff" stop-opacity="0" /><stop offset="1" stop-color="#2a1608" stop-opacity=".2" /></linearGradient>
-      <radialGradient id="pw-pearl" cx=".36" cy=".3" r=".8"><stop offset="0" stop-color="#fffefa" /><stop offset=".6" stop-color="#efe4cf" /><stop offset="1" stop-color="#bfa988" /></radialGradient>
-      <radialGradient id="pw-amber" cx=".36" cy=".3" r=".8"><stop offset="0" stop-color="#ffe3a0" /><stop offset=".55" stop-color="#e5a63a" /><stop offset="1" stop-color="#a8691a" /></radialGradient>
-      <symbol v-for="[id, fill, rim, hole] in [['pw-sewn', 'url(#pw-pearl)', '#8f7955', '#6e5a3c'], ['pw-coin', 'url(#pw-amber)', '#8a5414', '#6b3d0a']]" :id="id" :key="id" viewBox="0 0 20 20">
-        <circle cx="10" cy="10" r="9.2" :fill="fill" :stroke="rim" stroke-width="1" /><circle cx="10" cy="10" r="6.3" fill="none" :stroke="rim" stroke-width=".8" stroke-opacity=".55" />
+      <linearGradient id="pw-puff" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fffaf0" stop-opacity=".26" /><stop offset=".5" stop-color="#fffaf0" stop-opacity="0" /><stop offset="1" stop-color="#2a1608" stop-opacity=".16" /></linearGradient>
+      <!-- 两种木纽扣：缝在布上的是漂白的浅木，当钱用的是打过蜡的金黄木 -->
+      <pattern id="pw-pearl" width="20" height="20" patternUnits="userSpaceOnUse"><rect width="20" height="20" fill="#fffaf0" /><path d="M0 4q10 3 20-1M0 10.500q9 2 20 0M0 16q11-2 20 1" fill="none" stroke="#e3d3b2" stroke-width="1" /></pattern>
+      <pattern id="pw-amber" width="20" height="20" patternUnits="userSpaceOnUse"><rect width="20" height="20" fill="#eebb58" /><path d="M0 4q10 3 20-1M0 10.500q9 2 20 0M0 16q11-2 20 1" fill="none" stroke="#d0912f" stroke-width="1.200" /></pattern>
+      <symbol v-for="[id, fill, rim, hole] in [['pw-sewn', 'url(#pw-pearl)', '#a8936c', '#4a3a28'], ['pw-coin', 'url(#pw-amber)', '#8f5c0d', '#4a2c0d']]" :id="id" :key="id" viewBox="0 0 20 20">
+        <circle cx="10" cy="10" r="9.2" :fill="fill" stroke="#211b16" stroke-width="1.5" /><circle cx="10" cy="10" r="6.200" fill="none" :stroke="rim" stroke-width="1.100" />
         <g :fill="hole"><circle cx="7.8" cy="7.8" r="1.25" /><circle cx="12.2" cy="7.8" r="1.25" /><circle cx="7.8" cy="12.2" r="1.25" /><circle cx="12.2" cy="12.2" r="1.25" /></g>
       </symbol>
     </defs>

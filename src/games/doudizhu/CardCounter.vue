@@ -14,8 +14,8 @@ const cells = computed(() => { const count = tally(props.cards); return Array.fr
 </template>
 
 <style scoped>
-.counter { display: grid; grid-template-columns: repeat(15, minmax(0, 1fr)); overflow: hidden; border: 1px solid var(--border-strong); border-radius: 11px; background: var(--surface); }
+.counter { display: grid; grid-template-columns: repeat(15, minmax(0, 1fr)); overflow: hidden; border: 1.5px solid var(--border-strong); border-radius: 11px; background: var(--surface); box-shadow: 0 2px 0 var(--edge-3d); }
 span { display: grid; justify-items: center; padding: 2px 0 3px; color: var(--text-h); line-height: 1.35; } span + span { border-left: 1px solid var(--border); }
 small { color: var(--text); font-size: 11px; } b { font-size: 13.5px; font-weight: 750; }
-.none b { color: var(--text-faint); font-weight: 500; } .four b { color: var(--rose); }
+.none b { color: var(--text-faint); font-weight: 500; } .four b { color: var(--accent); }
 </style>

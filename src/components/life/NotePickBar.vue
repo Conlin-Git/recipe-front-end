@@ -1,22 +1,14 @@
 <script setup lang="ts">
-/** 批量管理的悬浮操作栏。停在底栏上方，并把全局提示抬到自己上面，免得「撤销」和操作按钮叠在一起。 */
+/** 批量管理的悬浮操作栏，停在底栏上方。 */
 import { Trash2 } from 'lucide-vue-next'
-import { onBeforeUnmount, onMounted, ref } from 'vue'
 import UiButton from '../ui/UiButton.vue'
 
 defineProps<{ count: number; all: boolean; empty: boolean }>()
 const emit = defineEmits<{ all: []; invert: []; peel: []; leave: [] }>()
-const bar = ref<HTMLElement | null>(null)
-let observer: ResizeObserver | null = null
-onMounted(() => {
-  observer = new ResizeObserver(() => document.documentElement.style.setProperty('--toast-lift', `${(bar.value?.offsetHeight ?? 0) + 12}px`))
-  observer.observe(bar.value!)
-})
-onBeforeUnmount(() => { observer?.disconnect(); document.documentElement.style.removeProperty('--toast-lift') })
 </script>
 
 <template>
-  <div ref="bar" class="pickbar" role="group" aria-label="批量操作">
+  <div class="pickbar" role="group" aria-label="批量操作">
     <strong role="status">已选 <span class="num">{{ count }}</span> 张</strong>
     <div class="choose">
       <UiButton variant="ghost" :disabled="empty" @click="emit('all')">{{ all ? '取消全选' : '全选' }}</UiButton>

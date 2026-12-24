@@ -101,19 +101,19 @@ const open = (s: CatalogItem) => s.school_code && router.push(`/gaokao/school/${
 </template>
 
 <style scoped>
-.filters { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)) minmax(0, 1.6fr); gap: 13px; margin-bottom: 22px; }
-.list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 13px; margin: 0; padding: 0; list-style: none; transition: opacity .15s; }
+.filters { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)) minmax(0, 1.6fr); gap: 10px; margin-bottom: 16px; }
+.list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; margin: 0; padding: 0 0 3px; list-style: none; transition: opacity .15s; }
 .stale { opacity: .55; }
-.row { display: grid; grid-template-columns: minmax(0, 1fr) 130px 110px 80px; align-items: center; gap: 18px; width: 100%; padding: 18px 25px; border-radius: 16px; text-align: left; }
+.row { display: grid; grid-template-columns: minmax(0, 1fr) 130px 110px 80px; align-items: center; gap: 16px; width: 100%; padding: 13px 18px; border-radius: 14px; text-align: left; }
 .row:hover:enabled { border-color: var(--border-strong); }
 .title { display: flex; flex-wrap: wrap; align-items: center; gap: 7px 11px; }
-strong { font-size: 16px; color: var(--text-h); }
+strong { font-size: 15px; font-weight: 800; color: var(--text-h); }
 small { display: block; margin-top: 4px; font-size: 12.5px; color: var(--text); }
 .stat { text-align: right; }
-.stat b { font-size: 16px; color: var(--text-h); font-weight: 600; }
+.stat b { font-size: 15px; color: var(--text-h); font-weight: 700; }
 .pager { display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 18px; font-size: 14px; }
 .pager button:disabled { opacity: .3; }
 .note { margin-top: 20px; font-size: 12.5px; color: var(--text-faint); }
 @media (max-width: 900px) { .filters { grid-template-columns: repeat(2, minmax(0, 1fr)); } .key { grid-column: 1 / -1; } }
-@media (max-width: 640px) { .row { grid-template-columns: repeat(3, 1fr); gap: 13px; padding: 17px 19px; } .who { grid-column: 1 / -1; } .stat { text-align: left; } }
+@media (max-width: 640px) { .row { grid-template-columns: repeat(3, 1fr); gap: 10px; padding: 13px 15px; } .who { grid-column: 1 / -1; } .stat { text-align: left; } }
 </style>

@@ -33,8 +33,8 @@ watch(() => props.active.join(), () => nextTick(() => {
 .strip { position: relative; display: flex; gap: 6px; margin: 0; padding: 0; list-style: none; overflow-x: auto; scrollbar-width: none; }
 .vertical { flex-direction: column; overflow: visible; }
 .vertical li { flex: none; }
-li { flex: 1 1 0; min-width: 108px; border-radius: 14px; border: 1.5px solid transparent; background: var(--surface-2); transition: border-color .2s, background-color .2s; }
-li.on { border-color: var(--accent); background: var(--surface); }
+li { flex: 1 1 0; min-width: 108px; border-radius: 13px; border: 1.5px solid var(--border); background: var(--surface-2); transition: border-color .2s, background-color .2s, box-shadow .2s; }
+li.on { border-color: var(--accent); background: var(--surface); box-shadow: 0 2.5px 0 var(--accent-dark); }
 li.off { opacity: .7; }
 .cell { display: flex; align-items: center; gap: 9px; width: 100%; min-height: 48px; padding: 6px 12px 6px 7px; border: 0; background: none; text-align: left; }
 .face { position: relative; flex: none; }

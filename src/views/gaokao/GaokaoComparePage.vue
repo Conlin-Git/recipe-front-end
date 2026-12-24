@@ -93,26 +93,26 @@ function isBest(row: (typeof rows)[number], s: SchoolDetail) {
 </template>
 
 <style scoped>
-.picks { display: flex; gap: 13px; margin-bottom: 20px; }
+.picks { display: flex; gap: 13px; margin-bottom: 14px; }
 .picks .input { width: auto; min-width: 104px; }
 .add-mobile { display: none; align-self: center; margin-left: auto; }
 .table { overflow-x: auto; }
 .stale { opacity: .6; }
 table { width: 100%; border-collapse: collapse; }
-th, td { padding: 17px 23px; border-bottom: 1px solid var(--border); text-align: left; font-size: 15px; }
+th, td { padding: 13px 18px; border-bottom: 1px dashed var(--border-strong); text-align: left; font-size: 14px; }
 tr:last-child > * { border-bottom: 0; }
 tbody th { width: 128px; font-weight: 400; font-size: 14px; color: var(--text); white-space: nowrap; }
 td { color: var(--text-h); min-width: 128px; }
-.best { color: var(--success); font-weight: 650; }
+.best { color: var(--pine); font-weight: 800; }
 .school { position: relative; display: grid; gap: 6px; justify-items: start; padding-right: 26px; }
 .school a { color: var(--text-h); font-size: 17px; text-decoration: none; }
 .school a:hover { color: var(--accent); }
 .x { position: absolute; top: -4px; right: -10px; display: grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: 9px; background: none; color: var(--text-faint); }
 .x:hover { background: var(--surface-3); color: var(--text-h); }
 .sr { position: absolute; clip-path: inset(50%); }
-.chart { margin-top: 20px; padding: 28px; }
-h2 { margin-bottom: 8px; font-size: 18px; }
-.find { display: flex; align-items: center; gap: 10px; padding: 0 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2); }
+.chart { margin-top: 14px; padding: 18px 20px; }
+h2 { margin-bottom: 8px; font-size: 15.5px; font-weight: 800; }
+.find { display: flex; align-items: center; gap: 10px; padding: 0 14px; border: 1.5px solid var(--border-strong); border-radius: 12px; background: var(--surface); }
 .find input { flex: 1; min-width: 0; height: 46px; border: 0; outline: 0; background: none; color: var(--text-h); font-size: 16px; }
 .found { min-height: 180px; margin: 10px 0 0; padding: 0; list-style: none; }
 .found button { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 50px; padding: 6px 10px; border: 0; border-radius: 11px; background: none; text-align: left; color: var(--text-h); }

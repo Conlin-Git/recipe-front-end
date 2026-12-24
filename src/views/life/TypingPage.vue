@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { RotateCcw, Swords, Trophy } from 'lucide-vue-next'
+/** 打字竞技场：单人冲榜和联机对战合在一页，联机的开局设置由对局页从插槽放进来。 */
+import { RotateCcw, Trophy } from 'lucide-vue-next'
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
 import { getLeaderboard, submitScore, type BoardRow } from '../../api/rooms'
 import UserAvatar from '../../components/common/UserAvatar.vue'
 import TypingBoard, { type TypingProgress } from '../../components/games/TypingBoard.vue'
@@ -14,7 +14,7 @@ import { freshSeed } from '../../games/core/rng'
 import { buildText, MODES, speedOf, unitOf, type TypingMode } from '../../games/typing/texts'
 import { useAuthStore } from '../../stores/auth'
 
-const router = useRouter()
+const side = ref<'solo' | 'online'>('solo')
 const auth = useAuthStore()
 const mode = ref<TypingMode>('poem')
 const seconds = ref(30)
@@ -71,8 +71,8 @@ function restart(next = true) {
   board.value?.reset()
   setTimeout(() => board.value?.focus(), 30)
 }
-watch([mode, seconds], () => restart())
-function onKey(e: KeyboardEvent) { if (e.key === 'Tab' && phase.value !== 'idle' && !(e.target as HTMLElement).closest('[role=dialog]')) { e.preventDefault(); restart() } }
+watch([mode, seconds, side], () => restart())
+function onKey(e: KeyboardEvent) { if (side.value === 'solo' && e.key === 'Tab' && phase.value !== 'idle' && !(e.target as HTMLElement).closest('[role=dialog]')) { e.preventDefault(); restart() } }
 onMounted(() => addEventListener('keydown', onKey))
 onBeforeUnmount(() => { clearInterval(timer); removeEventListener('keydown', onKey) })
 
@@ -88,7 +88,9 @@ const chart = computed(() => {
 
 <template>
   <div class="page typing">
-    <header><div><h1 class="page-title">打字竞技场</h1><p class="page-lead">按下第一个键就开始计时<span class="fine">，Tab 换一段重来</span>。</p></div><UiButton @click="router.push('/games/typing')"><Swords :size="16" />约好友比一场</UiButton></header>
+    <header><div><h1 class="page-title">打字竞技场</h1><p class="page-lead">按下第一个键就开始计时<span class="fine">，Tab 换一段重来</span>。</p></div><SegmentedControl v-model="side" label="怎么玩" :options="[{ value: 'solo', label: '单人冲榜' }, { value: 'online', label: '和朋友联机' }]" /></header>
+    <slot v-if="side === 'online'" />
+    <template v-else>
     <div class="opts"><SegmentedControl v-model="mode" label="内容" :options="MODES" /><SegmentedControl v-model="seconds" label="时长" :options="[15, 30, 60].map((n) => ({ value: n, label: `${n} 秒` }))" />
       <div class="live num"><span><b>{{ phase === 'idle' ? seconds : Math.max(0, left) }}</b>秒</span><span><b>{{ speed }}</b>{{ unitOf(mode) }}</span><span><b>{{ accuracy }}</b>%</span></div></div>
 
@@ -104,6 +106,7 @@ const chart = computed(() => {
     </section>
 
     <section v-if="ranking.length" class="card board"><h2><Trophy :size="17" />手速榜</h2><ol><li v-for="(r, i) in ranking" :key="r.user_id" :class="{ me: r.user_id === auth.user?.id }"><span class="num">{{ i + 1 }}</span><UserAvatar role="user" :avatar-url="r.avatar" :size="28" /><b>{{ r.name }}</b><em class="num">{{ r.score }}</em></li></ol></section>
+    </template>
   </div>
 </template>
 
@@ -118,7 +121,7 @@ header { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content:
 .result > svg { width: min(720px, 100%); } .axis path { stroke: var(--border); } .axis text { fill: var(--text-faint); font-size: 12px; }
 path.spd, path.acc { fill: none; stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; } path.spd { stroke: var(--accent); } path.acc { stroke: var(--success); stroke-width: 2; stroke-dasharray: 2 6; }
 .key { display: flex; gap: 18px; font-size: 13px; } .key span { display: inline-flex; align-items: center; gap: 6px; } .key i { width: 16px; height: 3px; border-radius: 3px; background: var(--accent); } .key i.acc { background: var(--success); }
-.board { margin-top: 24px; padding: 24px 26px; } h2 { display: flex; align-items: center; gap: 8px; font-size: 17px; } h2 svg { color: var(--warning); }
+.board { margin-top: 24px; padding: 16px 18px; } h2 { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 800; } h2 svg { color: var(--warning); }
 ol { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 6px 24px; margin: 16px 0 0; padding: 0; list-style: none; } li { display: flex; align-items: center; gap: 14px; min-height: 48px; padding: 0 14px; border-radius: 11px; } li > span { width: 16px; color: var(--text-faint); font-size: 13px; } li b { flex: 1; min-width: 0; overflow: hidden; color: var(--text-h); font-weight: 500; text-overflow: ellipsis; white-space: nowrap; } li em { font-style: normal; font-weight: 700; color: var(--text-h); } .me { background: var(--accent-bg); }
 @media (pointer: coarse) { .fine { display: none; } }
 @media (max-width: 640px) { .live { margin-left: 0; width: 100%; justify-content: space-between; } .arena { height: 240px; } .result { padding: 18px 14px; } }

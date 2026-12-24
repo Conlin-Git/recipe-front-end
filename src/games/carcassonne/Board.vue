@@ -78,7 +78,7 @@ function onMove(e: PointerEvent) { if (e.pointerType === 'mouse' && props.cells.
           </g>
           <use v-if="p.abbey" href="#cc-abbey" :x="p.abbey[0] - 24" :y="p.abbey[1] - 29" width="48" height="52" />
           <use v-if="p.shield" href="#cc-shield" :x="p.shield[0] - 12" :y="p.shield[1] - 13.5" width="24" height="27" />
-          <rect x=".4" y=".4" width="99.200" height="99.200" fill="none" stroke="#3f3320" stroke-opacity=".26" stroke-width=".8" />
+          <path d="M2.200 97.800V2.200H97.800" fill="none" stroke="#fffdf7" stroke-opacity=".5" stroke-width="1.200" /><rect x=".6" y=".6" width="98.800" height="98.800" fill="none" stroke="#211b16" stroke-opacity=".82" stroke-width="1.400" />
         </g>
       </g>
       <rect v-if="last" class="newest" :x="last.x * CELL + 1.500" :y="last.y * CELL + 1.500" width="97" height="97" rx="4" :style="{ stroke: last.seat === null ? 'transparent' : SEAT_COLORS[last.seat % SEAT_COLORS.length] }" />
@@ -114,6 +114,8 @@ function onMove(e: PointerEvent) { if (e.pointerType === 'mouse' && props.cells.
 .land { position: relative; transform-origin: 0 0; }
 .ground { display: block; width: 100%; height: 100%; overflow: visible; }
 .tint { opacity: .5; }
+/* 深色下地形整体压暗，保留水彩本色 */
+[data-theme='dark'] .ground { filter: brightness(.84); }
 /* 描边按屏幕像素算，凑近看时不会变成一圈粗框 */
 .newest { fill: none; stroke-width: calc(3px * clamp(.55, var(--inv), 1.6)); opacity: .9; pointer-events: none; }
 
@@ -124,26 +126,26 @@ function onMove(e: PointerEvent) { if (e.pointerType === 'mouse' && props.cells.
 .taken { opacity: 0; }
 
 .shade { cursor: pointer; opacity: .62; }
-.shade.pinned { opacity: 1; filter: drop-shadow(0 5px 7px #0007); }
+.shade.pinned { opacity: 1; filter: drop-shadow(0 3px 0 #211b16) drop-shadow(0 6px 6px rgba(38, 28, 16, .4)); }
 .face { transform-origin: 50px 50px; transition: transform .28s var(--ease-spring); }
 .frame { fill: none; stroke: var(--accent); stroke-width: calc(4px * clamp(.6, var(--inv), 1.6)); }
-.good .frame { stroke: #ffd24a; }
+.good .frame { stroke: #e6ae47; }
 
 .lane { fill: none; stroke-width: 15; stroke-linejoin: round; opacity: .85; }
-.core { fill: none; stroke: #fffbe6; stroke-width: 7; }
+.core { fill: none; stroke: #fffdf7; stroke-width: 7; }
 .wall { stroke-width: 7; opacity: 1; }
-.town { fill: #fff3b8; opacity: .55; }
-.yard { fill: #fff3b8; fill-opacity: .22; stroke-width: 7; }
+.town { fill: #f9e6a0; opacity: .55; }
+.yard { fill: #f9e6a0; fill-opacity: .22; stroke-width: 7; }
 .glow { pointer-events: none; }
 
-.man { position: absolute; --man: 31px; translate: -50% -58%; filter: drop-shadow(0 0 1.200px #fff) drop-shadow(0 0 1.200px #fff) drop-shadow(0 2.500px 1.500px #0008); pointer-events: none; }
-.sign { position: absolute; z-index: 3; padding: 0 9px; border: 2px solid #fff; border-radius: 99px; background: #1b1a17; color: #fff; font-size: 17px; line-height: 25px; white-space: nowrap; pointer-events: none; box-shadow: 0 0 0 2.500px var(--c), 0 4px 10px #0007; transform: translate(-50%, -128%) scale(clamp(1, var(--inv) * .8, 2.6)); }
+.man { position: absolute; --man: 31px; translate: -50% -58%; filter: drop-shadow(0 0 1.200px #fffdf7) drop-shadow(0 0 1.200px #fffdf7) drop-shadow(0 2px 1.500px rgba(33, 27, 22, .5)); pointer-events: none; }
+.sign { position: absolute; z-index: 3; padding: 0 9px; border: 2px solid var(--ivory); border-radius: 99px; background: var(--ink); color: var(--ivory); font-size: 17px; line-height: 25px; white-space: nowrap; pointer-events: none; box-shadow: 0 0 0 2.500px var(--c), 0 4px 10px rgba(33, 27, 22, .45); transform: translate(-50%, -128%) scale(clamp(1, var(--inv) * .8, 2.6)); }
 
-.dot { position: absolute; z-index: 4; display: grid; align-content: center; justify-items: center; min-width: 48px; height: 42px; padding: 0 6px; border: 2px solid #fff; border-radius: 21px; background: #234a8f; color: #fff; line-height: 1.2; box-shadow: 0 0 0 2px #1b1a17aa, 0 5px 12px #0008; transform: translate(-50%, -50%) scale(var(--inv)); cursor: pointer; }
+.dot { position: absolute; z-index: 4; display: grid; align-content: center; justify-items: center; min-width: 48px; height: 42px; padding: 0 6px; border: 2px solid var(--ivory); border-radius: 21px; background: #2d6699; color: var(--ivory); line-height: 1.2; box-shadow: 0 0 0 2px var(--ink), 0 4px 0 2px var(--ink); transform: translate(-50%, -50%) scale(var(--inv)); cursor: pointer; }
 .dot b { font-size: 13px; font-weight: 700; color: inherit; }
 .dot small { font-size: 11px; white-space: nowrap; }
-.dot.city { background: #a23c26; } .dot.road { background: #6d5530; } .dot.field { background: #3b7030; }
-.dot.off { border-color: #c3c7cf; background: #4b515c; color: #dfe3ea; cursor: help; box-shadow: none; }
+.dot.city { background: #b3401f; } .dot.road { background: #80572f; } .dot.field { background: #2d7353; }
+.dot.off { border-color: #d6cab4; background: #63584c; color: #f3ecde; cursor: help; box-shadow: none; }
 
 @media (prefers-reduced-motion: no-preference) {
   .cell rect, .cell path { animation: breathe 1.7s ease-in-out infinite alternate; }
@@ -153,7 +155,7 @@ function onMove(e: PointerEvent) { if (e.pointerType === 'mouse' && props.cells.
   .hop { animation: hop .42s var(--ease-spring) backwards; }
   .sign { animation: sign .36s var(--ease-spring) backwards; }
   .dot { animation: sign .3s var(--ease-spring) backwards; }
-  .dot:not(.off)::after { content: ''; position: absolute; inset: -4px; border: 2px solid #ffd24a; border-radius: 25px; animation: ring 1.3s ease-out infinite; }
+  .dot:not(.off)::after { content: ''; position: absolute; inset: -4px; border: 2px solid var(--gold); border-radius: 25px; animation: ring 1.3s ease-out infinite; }
 }
 @keyframes breathe { from { opacity: .45; } to { opacity: 1; } }
 @keyframes land { from { opacity: 0; transform: translateY(-34px) scale(1.24); } 70% { opacity: 1; transform: translateY(0) scale(.985); } }

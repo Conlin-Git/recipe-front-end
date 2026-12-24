@@ -20,7 +20,7 @@ defineProps<{ s: DdzState; order: number[]; nameOf: (seat: number) => string; sa
 
 <style scoped>
 .compact { display: grid; grid-template: minmax(0, 1fr) auto / repeat(3, minmax(0, 1fr)); gap: 3px 6px; height: 100%; padding: 2px 8px; }
-section { display: grid; align-content: start; gap: 3px; min-width: 0; padding: 3px 8px; overflow: hidden; border: 1.5px solid var(--border); border-radius: 11px; background: var(--surface); } .on { border-color: var(--accent); }
+section { display: grid; align-content: start; gap: 3px; min-width: 0; padding: 3px 8px; overflow: hidden; border: 1.5px solid var(--border-strong); border-radius: 11px; background: var(--surface); box-shadow: 0 2px 0 var(--edge-3d); } .on { border-color: var(--accent); }
 p { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 12px; line-height: 1.4; } p b { flex: 1; overflow: hidden; color: var(--text-h); text-overflow: ellipsis; white-space: nowrap; } p svg { font-size: 16px; }
 .laid { min-height: 22px; } em { flex: none; font-size: 11px; font-style: normal; } .own { gap: 1px; opacity: .85; } .own :deep(i) { width: 15px; height: 18px; font-size: 11px; }
 footer { grid-column: 1 / -1; overflow: hidden; color: var(--text-h); font-size: 12px; line-height: 1.4; text-align: center; text-overflow: ellipsis; white-space: nowrap; }

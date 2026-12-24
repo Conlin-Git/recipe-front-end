@@ -12,7 +12,7 @@ import { drawerOf, type DrawAction, type DrawState } from './engine'
 import { eraserSize, H, Ink, PAPER, W } from './ink'
 
 const props = defineProps<{ session: GameSession<DrawState, DrawAction>; conn: RoomConnection | null }>()
-const COLORS = ['#0f172a', '#8b8f98', '#d43b2f', '#ef7d22', '#f2c230', '#3f9b46', '#2f9fc4', '#2b52b5', '#7c4bb5', '#e070a8', '#8a5a34', '#f0c9a4']
+const COLORS = ['#211b16', '#988c7d', '#d94a2b', '#ef8f4a', '#f2c230', '#2d7353', '#4a9fc0', '#2d5a99', '#8a5a9c', '#e66487', '#8c5a34', '#f0c9a4']
 const SIZES = [6, 14, 28, 54]
 
 const s = computed(() => props.session.state)
@@ -162,8 +162,8 @@ const status = computed(() => {
 
 <style scoped>
 /* 画布永远是白纸，明暗主题只换相框和外围 */
-[data-theme='dark'] .draw { --frame: #232d45; }
-.draw { --frame: #ffffff; display: flex; flex-direction: column; gap: 10px; height: 100%; min-height: 0; padding: 6px 16px 14px; container-type: size; }
+[data-theme='dark'] .draw { --frame: #8c6239; }
+.draw { --frame: var(--wood); display: flex; flex-direction: column; gap: 10px; height: 100%; min-height: 0; padding: 6px 16px 14px; container-type: size; }
 .head { flex: none; display: flex; align-items: center; gap: 14px; min-height: 44px; }
 .word { display: flex; gap: 6px; }
 .word b { font-size: 18px; color: var(--text-h); }
@@ -174,7 +174,7 @@ const status = computed(() => {
 .hurry { background: conic-gradient(var(--danger) calc(var(--p) * 1turn), var(--surface-3) 0); color: var(--danger); animation: beat 1s infinite; }
 @keyframes beat { 10% { transform: scale(1.12); } 30% { transform: none; } }
 .main { flex: 1; min-height: 0; display: flex; gap: 14px; justify-content: center; }
-.paper { position: relative; flex: none; align-self: start; width: min(100cqw - 32px - 214px, (100cqh - 190px) * 4 / 3); aspect-ratio: 4 / 3; overflow: hidden; border-radius: 18px; background: #fff; box-shadow: 0 0 0 5px var(--frame), 0 0 0 6px var(--border-strong), var(--shadow-2); }
+.paper { position: relative; flex: none; align-self: start; width: min(100cqw - 32px - 214px, (100cqh - 190px) * 4 / 3); aspect-ratio: 4 / 3; overflow: hidden; border-radius: 18px; background: #fff; box-shadow: 0 0 0 6px var(--frame), 0 0 0 8px var(--ink), 0 5px 0 8px var(--wood-dark), var(--shadow-float); }
 canvas { width: 100%; height: 100%; touch-action: none; }
 .live canvas { cursor: crosshair; }
 .cover { position: absolute; z-index: 4; inset: 0; display: grid; place-content: center; gap: 12px; background: var(--surface-2); color: var(--text); font-size: 17px; }
@@ -182,11 +182,11 @@ canvas { width: 100%; height: 100%; touch-action: none; }
 .choices button { display: grid; gap: 2px; min-width: 120px; padding: 16px 18px; border: 2px solid var(--hue); border-radius: 16px; background: var(--surface); }
 .choices b { font-size: 21px; color: var(--text-h); }
 .choices small { font-size: 13px; color: var(--text); }
-.answer { position: absolute; z-index: 5; left: 50%; bottom: 14px; width: max-content; max-width: calc(100% - 24px); padding: 10px 24px 12px; border-radius: 18px; background: #0f172ae8; color: #fff; text-align: center; transform: translateX(-50%); }
+.answer { position: absolute; z-index: 5; left: 50%; bottom: 14px; width: max-content; max-width: calc(100% - 24px); padding: 10px 24px 12px; border-radius: 18px; background: #211b16e8; color: #fff; text-align: center; transform: translateX(-50%); }
 .answer strong { display: block; font-size: 26px; line-height: 1.3; }
 .answer small { color: #ffffffa8; font-size: 12.5px; }
 .answer ul { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 14px; margin: 4px 0 0; padding: 0; list-style: none; font-size: 13.5px; }
-.answer li b { color: #7ddba9; }
+.answer li b { color: #8fd0b0; }
 .pop-enter-active { transition: transform .34s var(--ease-spring), opacity .2s; } .pop-enter-from { opacity: 0; transform: translateX(-50%) scale(.8); }
 .gallery { position: absolute; z-index: 5; inset: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); align-content: start; gap: 12px; padding: 14px; overflow: auto; background: var(--surface-2); }
 .gallery p { color: var(--text); }

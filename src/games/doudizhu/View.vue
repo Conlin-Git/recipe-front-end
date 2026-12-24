@@ -421,36 +421,41 @@ const signed = (n: number) => `${n > 0 ? '+' : ''}${n} 分`
 <style scoped>
 .ddz { position: relative; height: 100%; overflow: hidden; container: ddz / size; }
 .layout { --laid: 48px; display: grid; grid-template: 'left mid right' auto 'more more more' auto 'felt felt felt' minmax(0, 1fr) 'status status status' auto 'acts acts acts' auto 'hand hand hand' auto / minmax(0, 1fr) auto minmax(0, 1fr); gap: 0 9px; height: 100%; padding: 8px 8px max(4px, env(safe-area-inset-bottom)); }
-.at-left { grid-area: left; align-self: start; } .at-right { grid-area: right; align-self: start; }
+/* 座位下沿的「只剩几张」会垂到木桌上，要压在桌面之上 */
+.at-left, .at-right { z-index: 2; align-self: start; } .at-left { grid-area: left; } .at-right { grid-area: right; }
 
 /* ---- 底牌与倍数 ---- */
 .mid { grid-area: mid; display: grid; justify-items: center; align-content: start; gap: 4px; }
 .bottom { position: relative; display: flex; gap: 4px; } .slot { width: 34px; } .up { animation: turn .45s var(--ease-out) backwards; } .up:nth-child(2) { animation-delay: .09s; } .up:nth-child(3) { animation-delay: .18s; }
 .pack .slot { margin-inline: -13px; }
 @keyframes turn { from { transform: rotateY(90deg) scale(1.15); } }
-.mid p { display: flex; align-items: baseline; gap: 8px; font-size: 12px; line-height: 1.4; white-space: nowrap; } .mid b { color: var(--text-h); font-size: 14px; } .mid .hot { color: var(--rose); }
+.mid p { display: flex; align-items: baseline; gap: 8px; font-size: 12px; line-height: 1.4; white-space: nowrap; } .mid b { color: var(--text-h); font-size: 14px; } .mid .hot { color: var(--accent); }
 
 .counted, .opened { grid-area: more; margin-top: 12px; }
 .opened { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; } .flip { justify-content: flex-end; }
 
 /* ---- 出牌区 ---- */
 .felt { grid-area: felt; display: grid; grid-template: 'l r' minmax(0, 1fr) 'm m' minmax(0, 1fr) / 1fr 1fr; gap: 4px; min-height: 0; padding-top: 14px; }
+/* 暖木桌面：几块拼板加一圈深色桌沿。画在伪元素上，出牌区的尺寸和间距不受影响 */
+.felt { --wood-1: #ecc891; --wood-2: #dcae6c; --rim: #c98f4c; --rim-line: #8c6239; --seam: #8c62395c; --grain: #8c62391a; --on-wood: #4f3722; position: relative; isolation: isolate; }
+[data-theme='dark'] .felt { --wood-1: #6a4b30; --wood-2: #54391f; --rim: #46301b; --rim-line: #23170d; --seam: #2a1b0f8c; --grain: #1f130a24; --on-wood: #e9d6b8; }
+.felt::before { content: ''; position: absolute; z-index: -1; inset: 9px 0 3px; border: 5px solid var(--rim); border-radius: 20px; box-shadow: 0 0 0 1.5px var(--rim-line), 0 4px 0 1px var(--rim-line), inset 0 0 0 1.5px var(--rim-line), inset 0 6px 14px -6px #211b1659; background: radial-gradient(75% 70% at 50% 40%, #fff3d630, transparent), repeating-linear-gradient(180deg, transparent 0 56px, var(--seam) 56px 57.5px), repeating-linear-gradient(178.6deg, var(--grain) 0 1.5px, transparent 1.5px 7px, var(--grain) 7px 8px, transparent 8px 15px), linear-gradient(170deg, var(--wood-1), var(--wood-2)); }
 .zone { display: grid; align-content: center; justify-items: center; gap: 5px; min-width: 0; min-height: 0; border-radius: 16px; }
 .z-left { grid-area: l; justify-self: start; --from-x: -50px; --from-y: -40px; } .z-right { grid-area: r; justify-self: end; --from-x: 50px; --from-y: -40px; } .z-mid { grid-area: m; justify-self: center; --from-y: 70px; }
-.zone small { color: var(--text); font-size: 12px; line-height: 1.3; white-space: nowrap; }
-.top :deep(.played) { filter: drop-shadow(0 0 7px color-mix(in srgb, var(--warning) 60%, transparent)); }
-.say { padding: 5px 17px; border: 1px solid var(--border-strong); border-radius: 99px; background: var(--surface); color: var(--text-h); font-size: 15px; font-style: normal; font-weight: 650; box-shadow: var(--shadow-1); white-space: nowrap; animation: pop .3s var(--ease-spring) backwards; }
+.zone small { color: var(--on-wood); font-size: 12px; font-weight: 600; line-height: 1.3; white-space: nowrap; }
+.top :deep(.played) { filter: drop-shadow(0 0 6px #fff0c4); }
+.say { padding: 5px 17px; border: 1.5px solid var(--ink); border-radius: 99px; background: var(--surface); color: var(--text-h); font-size: 15px; font-style: normal; font-weight: 650; box-shadow: 0 2.5px 0 var(--rim-line); white-space: nowrap; animation: pop .3s var(--ease-spring) backwards; }
 @keyframes pop { from { opacity: 0; transform: scale(.6); } }
 
 /* ---- 状态与操作 ---- */
 .status { grid-area: status; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; min-height: 42px; }
-.self { position: relative; display: flex; align-items: center; gap: 5px; height: 34px; padding: 0 11px 0 8px; border: 1.5px solid var(--border); border-radius: 12px; background: var(--surface); color: var(--text-h); white-space: nowrap; } .self b { max-width: 84px; overflow: hidden; font-size: 13px; text-overflow: ellipsis; } .self small { font-size: 12px; } .self > svg { font-size: 19px; }
+.self { position: relative; display: flex; align-items: center; gap: 5px; height: 34px; padding: 0 11px 0 8px; border: 1.5px solid var(--border-strong); border-radius: 12px; background: var(--surface); color: var(--text-h); box-shadow: 0 2px 0 var(--edge-3d); white-space: nowrap; } .self b { max-width: 84px; overflow: hidden; font-size: 13px; text-overflow: ellipsis; } .self small { font-size: 12px; } .self > svg { font-size: 19px; }
 .self.on { border-color: var(--accent); } .self.few { border-color: var(--danger); }
 .total { color: var(--text); font-size: 12px; font-weight: 650; } .rise { top: 2px; } .rise :deep(i) { font-size: 20px; }
 /* 手机竖屏放不下，总分看上面的玩家条 */
 @container ddz (max-width: 539.98px) { .total { display: none; } }
-.tip { color: var(--text); font-size: 14px; line-height: 1.35; text-align: center; text-wrap: balance; word-break: keep-all; overflow-wrap: anywhere; } .call { color: var(--text-h); font-weight: 600; } .good { color: var(--emerald); font-weight: 650; } .bad { color: var(--rose); font-weight: 600; }
-.toggle { display: flex; align-items: center; gap: 4px; height: 40px; padding: 0 10px; border: 1.5px solid var(--border); border-radius: 12px; background: var(--surface); color: var(--text); font-size: 12.5px; } .lit { border-color: var(--accent-border); background: var(--accent-bg); color: var(--accent); }
+.tip { color: var(--text); font-size: 14px; line-height: 1.35; text-align: center; text-wrap: balance; word-break: keep-all; overflow-wrap: anywhere; } .call { color: var(--text-h); font-weight: 600; } .good { color: var(--emerald); font-weight: 650; } .bad { color: var(--danger); font-weight: 600; }
+.toggle { display: flex; align-items: center; gap: 4px; height: 40px; padding: 0 10px; border: 1.5px solid var(--border-strong); border-radius: 12px; background: var(--surface); color: var(--text); font-size: 12.5px; box-shadow: 0 2px 0 var(--edge-3d); } .toggle:active { transform: translateY(2px); box-shadow: 0 0 0 var(--edge-3d); } .lit { border-color: var(--accent-border); background: var(--accent-bg); color: var(--accent); }
 .acts { grid-area: acts; display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 52px; }
 .act { flex: 0 1 112px; min-width: 0; padding-inline: 8px; } .off { opacity: .48; box-shadow: none; }
 .clock { display: flex; align-items: center; gap: 4px; min-width: 46px; color: var(--text-h); font-size: 16px; font-weight: 750; } .late { color: var(--danger); }
@@ -458,7 +463,7 @@ const signed = (n: number) => `${n > 0 ? '+' : ''}${n} 分`
 /* ---- 手牌 ---- */
 .hand { grid-area: hand; min-width: 0; } .hand :deep(.card-fan) { display: flex; flex-direction: column; justify-content: flex-end; height: 100%; } .hand :deep(.spread) { flex: none; } .idle :deep(.playing-card) { filter: brightness(.93) saturate(.85); }
 .hand :deep(.held) { transition-property: transform, left, top, filter; }
-.hand .fresh { border-color: #f59e0b; box-shadow: inset 0 0 0 2.5px #f59e0b, inset 0 0 12px #f59e0b66; }
+.hand .fresh { border-color: var(--paint-gold); box-shadow: inset 0 0 0 2.5px var(--paint-gold), inset 0 0 12px #f6d365a6, 0 2.5px 0 var(--ivory-edge); }
 .blind { display: flex; justify-content: center; padding: 20px 0 6px; } .blind > span { flex: 0 1 17px; min-width: 0; } .blind > span:last-child { flex: none; width: 56px; } .blind .playing-card { width: 56px; }
 
 /* 矮一些的手机竖屏：出牌区收紧，两行牌也压不到别处 */
@@ -481,7 +486,7 @@ const signed = (n: number) => `${n > 0 ? '+' : ''}${n} 分`
   .layout { grid-template: 'left mid right' auto 'more more more' auto 'felt felt felt' minmax(0, 1fr) 'status status acts' auto 'hand hand hand' auto / minmax(0, 1fr) auto minmax(0, 1fr); padding: 4px 10px 2px; gap: 0 10px; }
   .layout { --laid: 42px; --tuck: -.86; } .mid { grid-template-columns: auto auto; align-items: center; gap: 10px; } .slot { width: 29px; } .mid p { display: grid; gap: 0; }
   .counted, .opened { margin-top: 4px; } .counted { justify-self: center; width: min(540px, 100%); } .counted :deep(> span) { padding: 0 0 1px; line-height: 1.25; }
-  .felt { grid-template: 'l m r' minmax(0, 1fr) / 1fr 1.1fr 1fr; padding-top: 3px; } .zone { gap: 2px; } .zone small { display: none; }
+  .felt { grid-template: 'l m r' minmax(0, 1fr) / 1fr 1.1fr 1fr; padding-top: 3px; } .felt::before { inset: 4px 0 2px; border-width: 3px; border-radius: 14px; } .zone { gap: 2px; } .zone small { display: none; }
   .status { min-height: 40px; } .acts { min-height: 44px; justify-content: flex-end; gap: 7px; } .act { min-height: 40px; padding-inline: 4px; } .act svg, .toggle span { display: none; } .clock { min-width: 38px; } .tip { font-size: 13px; }
   .replaying .status { grid-column: 1 / -1; }
   .hand :deep(.card-fan) { padding: 17px 0 2px; } .blind { padding-top: 12px; } .blind .playing-card, .blind > span:last-child { width: 46px; }

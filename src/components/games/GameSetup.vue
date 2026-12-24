@@ -59,18 +59,19 @@ function start() {
 </template>
 
 <style scoped>
-.setup { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 420px); align-items: center; align-content: center; gap: 24px 56px; max-width: 920px; min-height: 100%; margin: 0 auto; padding: 32px 24px; }
-.hero { display: grid; justify-items: start; gap: 8px; }
+.setup { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 420px); align-items: center; align-content: center; gap: 18px 44px; max-width: 940px; min-height: 100%; margin: 0 auto; padding: 22px 24px 28px; }
+.hero { display: grid; justify-items: start; gap: 5px; }
 .board { grid-column: 1; align-self: start; } .board:empty { display: none; }
-.big { width: 176px; height: 132px; margin-bottom: 18px; } .cover { width: min(320px, 100%); aspect-ratio: 16 / 10; margin-bottom: 18px; border-radius: 18px; object-fit: cover; box-shadow: var(--shadow-2); }
-h1 { font-size: clamp(30px, 5vw, 44px); letter-spacing: -.03em; }
-.hero p { font-size: 17px; margin-bottom: 8px; }
-.form { grid-column: 2; grid-row: 1 / span 2; display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; padding: 30px; }
-.row { display: flex; align-items: center; justify-content: space-between; gap: 14px; font-size: 15px; color: var(--text-h); }
+/* 封面像礼盒盖子一样有厚度 */
+.big, .cover { width: min(330px, 100%); aspect-ratio: 16 / 10; margin-bottom: 12px; border: 2px solid var(--ink); border-radius: 16px; object-fit: cover; box-shadow: 0 5px 0 var(--edge-3d), 0 18px 34px -16px rgba(38, 28, 16, .45); }
+h1 { font-size: clamp(24px, 3.6vw, 32px); font-weight: 800; letter-spacing: -.02em; line-height: 1.25; }
+.hero p { margin-bottom: 4px; font-size: 14.5px; }
+.form { grid-column: 2; grid-row: 1 / span 2; display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; padding: 22px; }
+.row { display: flex; align-items: center; justify-content: space-between; gap: 14px; font-size: 14px; font-weight: 650; color: var(--text-h); }
 .row > span:first-child { flex: none; } .row .segmented { min-width: 0; }
-.row small { margin-left: 6px; color: var(--text-faint); }
+.row small { margin-left: 6px; color: var(--text-faint); font-weight: 400; }
 .pw { width: 170px; }
-.tip { display: flex; gap: 11px; font-size: 13px; line-height: 1.7; }
+.tip { display: flex; gap: 9px; font-size: 12.5px; line-height: 1.65; }
 .tip svg { margin-top: 3px; }
-@media (max-width: 760px) { .setup { grid-template-columns: minmax(0, 1fr); align-content: center; padding: 20px 18px; } .hero { justify-items: center; text-align: center; } .big { width: 124px; height: 93px; margin-bottom: 8px; } .hero p { font-size: 15px; } .form { grid-column: 1; grid-row: auto; padding: 22px 20px; } .board { order: 1; } .seats .segmented { gap: 0; } .seats :deep(button) { padding-inline: 11px; } }
+@media (max-width: 760px) { .setup { grid-template-columns: minmax(0, 1fr); align-content: center; gap: 14px; padding: 14px 15px 20px; } .hero { justify-items: center; text-align: center; } .big, .cover { width: 190px; margin-bottom: 8px; border-radius: 13px; } .hero p { font-size: 13.5px; } .form { grid-column: 1; grid-row: auto; padding: 16px 15px 18px; } .board { order: 1; } .seats .segmented { gap: 0; } .seats :deep(button) { padding-inline: 11px; } }
 </style>

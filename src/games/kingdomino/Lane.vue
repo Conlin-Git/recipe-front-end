@@ -38,7 +38,7 @@ h3 { flex: none; width: 18px; font-size: 12px; font-weight: 600; line-height: 1.
 ol { display: flex; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .spot { position: relative; display: block; width: var(--tw); padding: 0; border: 0; border-radius: 9px; background: none; transition: transform .28s var(--ease-spring), opacity .25s, filter .25s; }
 .hollow { display: block; aspect-ratio: 2; border: 1.5px dashed var(--border-strong); border-radius: 8px; background: var(--surface-2); }
-.base { position: absolute; left: 50%; top: 50%; width: calc(var(--tw) * .29); aspect-ratio: 40 / 54; translate: -50% -54%; font-style: normal; filter: drop-shadow(0 2px 2px #0007); }
+.base { position: absolute; left: 50%; top: 50%; width: calc(var(--tw) * .29); aspect-ratio: 40 / 54; translate: -50% -54%; font-style: normal; filter: drop-shadow(0 2px 1.5px rgba(33, 27, 22, .45)); }
 .base.off { opacity: 0; }
 .now .spot { outline: 3px solid var(--accent); outline-offset: 2px; }
 .gone .spot { opacity: .45; }

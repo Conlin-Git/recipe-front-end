@@ -305,11 +305,11 @@ const label = computed(() => `中国象棋棋盘，已走 ${s.value.moves.length
 
 <style scoped>
 .xq {
-  --xq-a: #efcf97; --xq-b: #e4bb7c; --xq-c: #d8a963; --xq-rim-a: #a8713a; --xq-rim-b: #7f5025; --xq-line: #6b4420; --xq-ink: #6b4420; --xq-mark: #0d7f62; --xq-go: #0d8f6d;
+  --xq-a: #ecc892; --xq-b: #e2b574; --xq-c: #d6a45f; --xq-rim-a: #a9773d; --xq-rim-b: #8c6239; --xq-line: #6b4e38; --xq-ink: #6b4e38; --xq-mark: #1f6246; --xq-go: #2d7353;
   position: relative; height: 100%; overflow: hidden; container-type: size;
 }
 /* 夜间换胡桃木，线条改用浅金色，深色木头上才看得清 */
-[data-theme='dark'] .xq { --xq-a: #7d5535; --xq-b: #6c4628; --xq-c: #5b391f; --xq-rim-a: #4a2e19; --xq-rim-b: #2f1c0e; --xq-line: #d9b57f; --xq-ink: #e6c795; --xq-mark: #63e2bb; --xq-go: #4fd8ae; }
+[data-theme='dark'] .xq { --xq-a: #7d5535; --xq-b: #6c4628; --xq-c: #5b391f; --xq-rim-a: #4a2e19; --xq-rim-b: #2f1c0e; --xq-line: #d9b57f; --xq-ink: #e6c795; --xq-mark: #a5d8ae; --xq-go: #7ec99b; }
 
 /* ---------------- 竖排：手机竖屏和窄窗口 ---------------- */
 /* --chrome 是棋盘以外几行的总高 */
@@ -320,13 +320,13 @@ const label = computed(() => `中国象棋棋盘，已走 ${s.value.moves.length
 .note { grid-area: note; } .line { grid-area: line; } .acts { grid-area: acts; }
 
 .camp { display: flex; align-items: center; gap: 8px; min-width: 0; height: 26px; padding: 0 12px; }
-.dot { flex: none; width: 10px; height: 10px; border-radius: 50%; background: #23262d; box-shadow: 0 0 0 1.5px var(--border-strong); }
-[data-theme='dark'] .dot { background: #0b0d12; box-shadow: 0 0 0 1.5px #8b95a8; }
-.dot.red, [data-theme='dark'] .dot.red { background: #d2392f; }
+.dot { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--ink); box-shadow: 0 0 0 1.5px var(--border-strong); }
+[data-theme='dark'] .dot { background: #0d0b09; box-shadow: 0 0 0 1.5px #a99e90; }
+.dot.red, [data-theme='dark'] .dot.red { background: var(--accent); }
 .name { flex: none; display: flex; align-items: baseline; gap: 6px; max-width: 46%; color: var(--text); font-size: 13px; font-weight: 600; line-height: 1.4; white-space: nowrap; }
 .name small { overflow: hidden; color: var(--text); font-size: 12px; font-weight: 400; text-overflow: ellipsis; }
 .on .name { color: var(--text-h); }
-.on .dot { outline: 2px solid var(--accent); outline-offset: 3px; }
+.on .dot { outline: 2px solid var(--brass); outline-offset: 3px; }
 .loot { flex: 1; display: flex; align-items: center; min-width: 0; padding-left: 2px; font-size: 21px; }
 /* 子多了自动叠紧，不会把一行撑破 */
 .mini { flex: 0 1 .7em; min-width: 0; } .mini:last-child { flex: none; }
@@ -348,8 +348,8 @@ const label = computed(() => `中国象棋棋盘，已走 ${s.value.moves.length
 .fresh { z-index: 4; }
 .victim { z-index: 3; transition: none; }
 .held { z-index: 6; }
-.held > * { scale: 1.1; filter: drop-shadow(0 .1em .1em #0007); }
-.held::before { content: ''; position: absolute; inset: -3%; border-radius: 50%; box-shadow: 0 0 0 calc(var(--u) * .05) #ffcf4d, 0 0 calc(var(--u) * .3) #ffcf4db3; }
+.held > * { scale: 1.1; filter: drop-shadow(0 .1em .1em #26180c80); }
+.held::before { content: ''; position: absolute; inset: -3%; border-radius: 50%; box-shadow: 0 0 0 calc(var(--u) * .06) #c4821a, 0 0 calc(var(--u) * .3) calc(var(--u) * .08) #f6d365cc; }
 .dragging { z-index: 9; transition: none; cursor: grabbing; }
 .dragging > * { scale: 1.2; }
 /* 手指会挡住棋子，放大一圈让字露出来 */
@@ -365,8 +365,8 @@ const label = computed(() => `中国象棋棋盘，已走 ${s.value.moves.length
 .from::before { inset: 14%; }
 /* 能走的位置：空位实心圆点，能吃的套红圈 */
 .go { z-index: 5; }
-.go::after { content: ''; position: absolute; inset: 36%; border-radius: 50%; background: var(--xq-go); box-shadow: 0 0 0 calc(var(--u) * .04) #ffffffb8, 0 1px 4px #0006; transition: scale .16s var(--ease-spring); }
-.go.eat::after { inset: 0; background: none; border: calc(var(--u) * .07) solid #e5342b; box-shadow: 0 0 0 calc(var(--u) * .025) #fff9, inset 0 0 0 calc(var(--u) * .025) #fff9; }
+.go::after { content: ''; position: absolute; inset: 36%; border-radius: 50%; background: var(--xq-go); box-shadow: 0 0 0 calc(var(--u) * .04) #fffdf7cc, 0 1px 4px #26180c66; transition: scale .16s var(--ease-spring); }
+.go.eat::after { inset: 0; background: none; border: calc(var(--u) * .07) solid #d94a2b; box-shadow: 0 0 0 calc(var(--u) * .025) #fffdf7aa, inset 0 0 0 calc(var(--u) * .025) #fffdf7aa; }
 .go.aim::after { scale: 1.7; } .go.eat.aim::after { scale: 1.12; }
 @media (prefers-reduced-motion: no-preference) {
   .go::after { animation: sprout .22s var(--ease-spring) backwards; }
@@ -376,13 +376,13 @@ const label = computed(() => `中国象棋棋盘，已走 ${s.value.moves.length
 }
 @keyframes sprout { from { opacity: 0; scale: .2; } }
 @keyframes thud { 0% { transform: scale(1.13); } 55% { transform: scale(.96); } 100% { transform: scale(1); } }
-.alarm::before { content: ''; position: absolute; inset: -4%; border-radius: 50%; box-shadow: 0 0 0 calc(var(--u) * .05) #ff3b30, 0 0 calc(var(--u) * .42) calc(var(--u) * .12) #ff3b30b8; }
+.alarm::before { content: ''; position: absolute; inset: -4%; border-radius: 50%; box-shadow: 0 0 0 calc(var(--u) * .06) #d94a2b, 0 0 calc(var(--u) * .4) calc(var(--u) * .12) #d94a2bb8; }
 @keyframes danger { from { opacity: .45; scale: .96; } to { opacity: 1; scale: 1.06; } }
 @keyframes quake { 12% { transform: translate(-7px, 3px); } 28% { transform: translate(6px, -3px); } 46% { transform: translate(-5px, 2px); } 66% { transform: translate(3px, -1px); } 84% { transform: translate(-1px, 0); } }
 /* 棋盘中央的大字 */
 .flash { z-index: 20; inset: 0; display: grid; place-items: center; pointer-events: none; }
 .flash b {
-  padding: .16em .7em .2em; border-radius: .3em; background: linear-gradient(90deg, #a3160f00, #a3160fe6 18% 82%, #a3160f00); color: #fff3d6; font-size: calc(100cqw * .1); font-weight: 700; line-height: 1.3; letter-spacing: .16em; text-indent: .16em; white-space: nowrap; font-synthesis: weight; text-shadow: 0 2px 6px #0008;
+  padding: .16em .7em .2em; border-radius: .3em; background: linear-gradient(90deg, #a6321800, #a63218ee 18% 82%, #a6321800); color: #fff3d6; font-size: calc(100cqw * .1); font-weight: 700; line-height: 1.3; letter-spacing: .16em; text-indent: .16em; white-space: nowrap; font-synthesis: weight; text-shadow: 0 .035em 0 #5c1a0b;
   font-family: 'Kaiti SC', STKaiti, KaiTi, 楷体, 'TW-Kai', 'BiauKai', 'AR PL UKai CN', 'LXGW WenKai', 'Songti SC', 'Noto Serif CJK SC', SimSun, serif; animation: shout .32s var(--ease-spring);
 }
 .flash.big b { width: 100%; font-size: calc(100cqw * .15); text-align: center; }
@@ -396,9 +396,10 @@ const label = computed(() => `中国象棋棋盘，已走 ${s.value.moves.length
 .acts { display: flex; align-items: center; justify-content: flex-end; gap: 6px; min-height: 40px; padding-right: 10px; }
 .acts > * { min-height: 40px; }
 .dim { opacity: .55; }
-.line { justify-self: start; display: flex; align-items: center; gap: 4px; min-height: 40px; margin-left: 10px; padding: 0 10px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); color: var(--text-h); font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.line { justify-self: start; display: flex; align-items: center; gap: 4px; min-height: 40px; margin-left: 10px; padding: 0 10px; border: 1.5px solid var(--border-strong); border-radius: 12px; background: var(--surface); box-shadow: 0 2px 0 var(--edge-3d); color: var(--text-h); font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.line:active { transform: translateY(2px); box-shadow: 0 0 0 var(--edge-3d); }
 .line svg { color: var(--text-faint); }
-.log { position: absolute; z-index: 30; left: 10px; right: 10px; bottom: 54px; display: none; flex-direction: column; max-height: min(62cqh, 420px); padding: 8px 10px 10px; border: 1px solid var(--border-strong); border-radius: 18px; background: var(--surface); box-shadow: var(--shadow-3); }
+.log { position: absolute; z-index: 30; left: 10px; right: 10px; bottom: 54px; display: none; flex-direction: column; max-height: min(62cqh, 420px); padding: 8px 10px 10px; border: 1.5px solid var(--border-strong); border-radius: 18px; background: var(--surface); box-shadow: var(--shadow-3); }
 .log.open { display: flex; animation: rise .26s var(--ease-out); }
 @keyframes rise { from { opacity: 0; transform: translateY(14px); } }
 .log header { flex: none; display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 6px; }
@@ -422,12 +423,12 @@ const label = computed(() => `中国象棋棋盘，已走 ${s.value.moves.length
   .board, .replaying .board { --w: min((100cqh - 28px) * var(--ratio), 100cqw - 276px); }
   .ended:not(.replaying) .hold { place-items: start center; }
   .ended:not(.replaying) .board { --w: min((100cqh - 88px) * var(--ratio), 100cqw - 276px); }
-  .camp { height: auto; min-height: 48px; flex-wrap: wrap; padding: 9px 14px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); }
-  .camp.on { border-color: var(--accent-border); }
+  .camp { height: auto; min-height: 48px; flex-wrap: wrap; padding: 9px 14px; border: 1.5px solid var(--border); border-radius: 14px; background: var(--surface); box-shadow: var(--shadow-1); }
+  .camp.on { border-color: var(--brass); }
   .name { flex: 1; max-width: none; font-size: 14px; }
   .loot { flex: 1 0 100%; order: 1; flex-wrap: wrap; min-height: 26px; padding: 0; font-size: 24px; }
   .mini, .mini:last-child { flex: none; width: .86em; }
-  .log, .replaying .log { grid-area: log; position: static; display: flex; min-height: 0; max-height: none; padding: 8px 10px; border-color: var(--border); border-radius: 14px; box-shadow: none; animation: none; }
+  .log, .replaying .log { grid-area: log; position: static; display: flex; min-height: 0; max-height: none; padding: 8px 10px; border-color: var(--border); border-radius: 14px; box-shadow: var(--shadow-1); animation: none; }
   .log header { min-height: 32px; } .shut, .line { display: none; }
   .note { min-height: 44px; display: grid; place-items: center; padding: 4px 6px; font-size: 15.5px; line-height: 1.5; }
   .replaying .note { display: grid; }

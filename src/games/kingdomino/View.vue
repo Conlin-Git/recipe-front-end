@@ -359,7 +359,8 @@ onBeforeUnmount(() => { alive = false; timers.forEach(clearTimeout); observer?.d
 .last { display: grid; place-items: center; height: calc(var(--tw) / 2); border: 1.5px dashed var(--border-strong); border-radius: 10px; font-size: 13px; color: var(--text); }
 
 .foes { grid-area: foes; display: flex; gap: 6px; min-width: 0; }
-.foe { flex: 1 1 0; display: flex; align-items: center; gap: 8px; min-width: 0; padding: 4px 8px 4px 4px; border: 1.5px solid var(--border); border-radius: 12px; background: var(--surface); text-align: left; }
+.foe { flex: 1 1 0; display: flex; align-items: center; gap: 8px; min-width: 0; padding: 4px 8px 4px 4px; border: 1.5px solid var(--border); border-radius: 12px; background: var(--surface); box-shadow: 0 2.5px 0 var(--edge-3d); text-align: left; transition: box-shadow .14s; }
+.foe:active { transform: translateY(2.5px); box-shadow: 0 0 0 var(--edge-3d); }
 .foe.on { border-color: var(--accent); }
 .small { flex: none; width: 56px; height: 56px; }
 .who { display: grid; flex: 1; min-width: 0; font-size: 12.5px; line-height: 1.35; color: var(--text-h); }
@@ -372,12 +373,12 @@ onBeforeUnmount(() => { alive = false; timers.forEach(clearTimeout); observer?.d
 .head em { position: relative; flex: none; margin-left: auto; font-size: 21px; font-style: normal; font-weight: 780; line-height: 1.1; }
 .head em small { margin-left: 2px; font-size: 12px; font-weight: 500; color: var(--text); }
 .round { flex: none; font-size: 12.5px; color: var(--text); }
-.back { position: relative; display: inline-flex; flex: none; align-items: center; gap: 4px; min-height: 28px; padding: 0 10px; border: 1px solid var(--border-strong); border-radius: 99px; background: var(--surface); font-size: 12.5px; color: var(--text-h); }
+.back { position: relative; display: inline-flex; flex: none; align-items: center; gap: 4px; min-height: 28px; padding: 0 10px; border: 1.5px solid var(--border-strong); border-radius: 99px; background: var(--surface); font-size: 12.5px; color: var(--text-h); }
 /* 看着小巧，点击区仍有 40px 高 */
 .back::after { content: ''; position: absolute; inset: -7px -4px; }
 .book { display: grid; grid-auto-columns: 1fr; grid-auto-flow: column; gap: 3px; margin: 0; padding: 0; list-style: none; }
 .book li { display: flex; align-items: center; justify-content: center; gap: 4px; min-width: 0; height: 22px; border-radius: 7px; background: var(--surface-2); font-size: 12px; color: var(--text-h); transition: opacity .2s; }
-.book i { flex: none; width: 9px; height: 9px; border-radius: 3px; box-shadow: inset 0 0 0 1px #0003; }
+.book i { flex: none; width: 9px; height: 9px; border-radius: 3px; box-shadow: 0 0 0 1.2px var(--ink); }
 .book span { display: none; }
 .zero { opacity: .55; }
 
@@ -386,17 +387,19 @@ onBeforeUnmount(() => { alive = false; timers.forEach(clearTimeout); observer?.d
 @media (prefers-reduced-motion: no-preference) { .field { animation: change .26s var(--ease-out) backwards; } }
 @keyframes change { from { opacity: 0; transform: scale(.96); } }
 
-.tray { grid-area: tray; display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 3px 10px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); }
+.tray { grid-area: tray; display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 3px 10px; border: 1.5px solid var(--border); border-radius: 14px; background: var(--surface); box-shadow: 0 2.5px 0 var(--edge-3d); }
 .hand { display: grid; flex: none; place-items: center; width: 56px; height: 54px; }
 .hand:empty { display: none; }
-.half { width: 100%; height: 100%; border-radius: 4px; box-shadow: 0 0 0 1px #0006; }
+.half { width: 100%; height: 100%; border-radius: 4px; box-shadow: 0 0 0 1.5px var(--ink), 0 2.5px 0 1px var(--wood-dark); }
 .tossed { opacity: 0; transform: translateY(24px) rotate(14deg); transition: opacity .5s .15s, transform .5s .15s; }
 .tray p { flex: 1; min-width: 0; line-height: 1.4; }
 .tray p b { display: block; text-wrap: balance; font-size: 14px; font-weight: 600; color: var(--text-h); }
 .tray p small { display: block; font-size: 12.5px; }
 .keys { display: flex; flex: none; align-items: center; gap: 8px; }
-.turn-key { display: grid; place-items: center; width: 42px; height: 42px; border: 1px solid var(--border-strong); border-radius: 12px; background: var(--surface-2); color: var(--text-h); transition: transform .28s var(--ease-spring); }
-.turn-key:active { transform: scale(.92) rotate(40deg); }
+.turn-key { display: grid; place-items: center; width: 42px; height: 42px; border: 1.5px solid var(--border-strong); border-radius: 12px; background: var(--surface-2); box-shadow: 0 2.5px 0 var(--edge-3d); color: var(--text-h); transition: transform .28s var(--ease-spring), box-shadow .14s; }
+.turn-key:active { transform: translateY(2.5px) scale(.94); box-shadow: 0 0 0 var(--edge-3d); }
+.turn-key svg { transition: transform .28s var(--ease-spring); }
+.turn-key:active svg { transform: rotate(40deg); }
 .tray :deep(.ui-button) { flex: none; min-height: 42px; }
 
 /* 手机竖屏的两人局：只有一位对手，和自己的得分并排，省下的高度给棋盘 */

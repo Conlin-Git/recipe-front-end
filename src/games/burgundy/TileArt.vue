@@ -53,40 +53,42 @@ const clip = `hexclip-${useId()}`
 </script>
 
 <template>
-  <g class="tile">
-    <polygon :points="HEX" :fill="COLORS[kind]" stroke="#0003" stroke-width="1.5" stroke-linejoin="round" />
+  <g class="tile" stroke-linejoin="round" stroke-linecap="round">
+    <polygon :points="HEX" :fill="COLORS[kind]" stroke="#211b16" stroke-width="2.200" />
     <template v-if="assetUrl(texture)"><clipPath :id="clip"><polygon :points="HEX" /></clipPath><AssetImage svg :src="texture" x="-30" y="-30" width="60" height="60" :clip-path="`url(#${clip})`" /></template>
-    <polygon points="22,-12.700 22,12.700 0,25.400 -22,12.700 -22,-12.700 0,-25.400" fill="none" stroke="#fff" stroke-opacity=".38" stroke-width="1.4" stroke-linejoin="round" />
-    <g v-if="kind === 'building'" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" transform="translate(0,-5)"><path :d="icon" /></g>
-    <g v-else-if="kind === 'cloister'" transform="translate(0,-6)">
+    <path d="M-23.500 13.500V-13.500L0-27" fill="none" stroke="#fffdf7" stroke-opacity=".55" stroke-width="1.500" /><path d="M-23 14 0 27 23 14V-12" fill="none" stroke="#211b16" stroke-opacity=".2" stroke-width="2.600" />
+    <!-- 名字写在一条象牙纸签上，缩到最小也看得清 -->
+    <path v-if="label" d="M-26 5.500H26V15L22.500 17H-22.500L-26 15Z" fill="#fffdf7" stroke="#211b16" stroke-width="1.300" />
+    <path v-if="kind === 'building'" :d="icon" transform="translate(0,-6)" fill="#fffdf7" stroke="#211b16" stroke-width="1.700" />
+    <g v-else-if="kind === 'cloister'" transform="translate(0,-8.500)">
       <AssetImage svg :src="`burgundy/cloisters/c${tile.sub}`" x="-15" y="-15" width="30" height="30"><template #fallback>
-        <circle r="15.500" fill="#fff" fill-opacity=".13" /><path :d="badge" :transform="book ? 'translate(0,1) scale(.92)' : 'scale(.92)'" fill="none" :stroke="book ? '#ffe08a' : '#fff'" stroke-width="1.700" stroke-linecap="round" stroke-linejoin="round" />
+        <circle r="14" :fill="book ? '#f6d365' : '#fffdf7'" stroke="#211b16" stroke-width="1.500" /><path :d="badge" :transform="book ? 'translate(0,1) scale(.8)' : 'scale(.8)'" fill="none" stroke="#211b16" stroke-width="1.900" />
       </template></AssetImage>
     </g>
-    <g v-else-if="kind === 'castle'" fill="#fff">
-      <path d="M-14 14V-6H-10V-10H-6V-6H-3V-14H3V-6H6V-10H10V-6H14V14H4V7A4 4 0 0 0-4 7V14Z" /><path d="M0-14V-21L8-18 0-15" fill="#ffd34d" />
+    <g v-else-if="kind === 'castle'" stroke="#211b16" stroke-width="1.800">
+      <path d="M0-14V-23" fill="none" /><path d="M0-23 9-19.500 0-16Z" fill="#f6d365" stroke-width="1.500" /><path d="M-14 14V-6H-10V-10H-6V-6H-3V-14H3V-6H6V-10H10V-6H14V14Z" fill="#fffdf7" /><path d="M-4 14V7A4 4 0 0 1 4 7V14Z" fill="#6b4e38" stroke-width="1.500" /><path d="M-10 0V3M10 0V3M0-8V-5" fill="none" stroke-width="1.700" />
     </g>
-    <g v-else-if="kind === 'mine'">
-      <path d="M-18 13-6-9 0 0 5-6 18 13Z" fill="#e8ecf1" /><path d="M-6-9-10-1-6 1-3-3Z" fill="#fff" /><path d="M-5 13V7A5 5 0 0 1 5 7V13Z" fill="#39424d" /><path d="M9 6 12 9 9 12 6 9Z" fill="#ffd34d" />
+    <g v-else-if="kind === 'mine'" stroke="#211b16" stroke-width="1.700">
+      <path d="M-18 13-6-11 0 0 5-6 18 13Z" fill="#d9cfc2" /><path d="M-6-11-10.500-2-6.500 0-3.500-4Z" fill="#fffdf7" stroke-width="1.300" /><path d="M-5 13V7A5 5 0 0 1 5 7V13Z" fill="#4a4037" stroke-width="1.500" /><path d="M10 5 13.500 9 10 13 6.500 9Z" fill="#f6d365" stroke-width="1.300" />
     </g>
-    <g v-else-if="kind === 'ship'">
-      <path d="M-16 6H16L11 14H-11Z" fill="#6b3f22" /><path d="M0-17V6" stroke="#6b3f22" stroke-width="2" /><path d="M1-16C12-12 14-3 13 3H1Z" fill="#fff" /><path d="M-1-11C-9-7-11-1-11 3H-1Z" fill="#e6eef5" /><path d="M-18 18Q-13 14-8 18T2 18T12 18T18 17" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="1.6" />
+    <g v-else-if="kind === 'ship'" stroke="#211b16" stroke-width="1.600">
+      <path d="M0-19V6" fill="none" stroke-width="2" /><path d="M1.500-17C12-13 14-3 13 3H1.500Z" fill="#fffdf7" /><path d="M-1.500-12C-9-8-11-1-11 3H-1.500Z" fill="#f3ecde" /><path d="M-16 6H16L11 14H-11Z" fill="#a87442" /><path d="M-18 19Q-13 15-8 19T2 19T12 19" fill="none" stroke="#fffdf7" stroke-opacity=".85" stroke-width="1.700" />
     </g>
     <g v-else>
-      <g transform="translate(0,-6)" stroke-linejoin="round">
-        <g v-if="tile.sub === 0"><path d="M-9-6C-15-7-15-12-12-13-11-10-8-9-6-9M9-6C15-7 15-12 12-13 11-10 8-9 6-9" fill="#f3e3c3" /><path d="M-8-9H8L9 0 5 9H-5L-9 0Z" fill="#7a4a2c" /><ellipse cy="6" rx="6" ry="4" fill="#efc7a8" /><circle cx="-4" cy="-2" r="1.500" fill="#fff" /><circle cx="4" cy="-2" r="1.500" fill="#fff" /></g>
-        <g v-else-if="tile.sub === 1"><path d="M-10 0A5 5 0 0 1-8-8 6 6 0 0 1 0-12 6 6 0 0 1 8-8 5 5 0 0 1 10 0 5 5 0 0 1 5 6H-5A5 5 0 0 1-10 0Z" fill="#fff" /><path d="M-5-3H5L4 5 0 9-4 5Z" fill="#3d3a3a" /><circle cx="-2" cy="0" r="1" fill="#fff" /><circle cx="2" cy="0" r="1" fill="#fff" /></g>
-        <g v-else-if="tile.sub === 2"><path d="M-9-10-3-8-9-2ZM9-10 3-8 9-2Z" fill="#d97f92" /><circle r="9.500" fill="#f2a5b3" /><ellipse cy="3" rx="5" ry="3.600" fill="#d97f92" /><circle cx="-1.700" cy="3" r="1" fill="#7c3b49" /><circle cx="1.700" cy="3" r="1" fill="#7c3b49" /><circle cx="-3.500" cy="-3" r="1.200" fill="#4a2730" /><circle cx="3.500" cy="-3" r="1.200" fill="#4a2730" /></g>
-        <g v-else><path d="M-4-8C-4-13-1-12 0-10 1-13 4-12 4-8Z" fill="#d63b34" /><path d="M-5-7A6 6 0 0 1 6-5C12-6 13 0 11 4 8 10-6 10-8 3-9-1-6-3-5-7Z" fill="#fdf6e6" /><path d="M-5-5-11-3-5-1Z" fill="#f0a52c" /><circle cx="-1" cy="-4.500" r="1.200" fill="#3a2a1a" /></g>
+      <g transform="translate(0,-6)" stroke="#211b16" stroke-width="1.400">
+        <g v-if="tile.sub === 0"><path d="M-9-6C-15-7-15-12-12-13-11-10-8-9-6-9M9-6C15-7 15-12 12-13 11-10 8-9 6-9" fill="#f3e3c3" /><path d="M-8-9H8L9 0 5 9H-5L-9 0Z" fill="#96613a" /><ellipse cy="6" rx="6" ry="4" fill="#f0c9a8" /><circle cx="-4" cy="-2" r="1.600" fill="#fffdf7" stroke="none" /><circle cx="4" cy="-2" r="1.600" fill="#fffdf7" stroke="none" /></g>
+        <g v-else-if="tile.sub === 1"><path d="M-10 0A5 5 0 0 1-8-8 6 6 0 0 1 0-12 6 6 0 0 1 8-8 5 5 0 0 1 10 0 5 5 0 0 1 5 6H-5A5 5 0 0 1-10 0Z" fill="#fffdf7" /><path d="M-5-3H5L4 5 0 9-4 5Z" fill="#4a4037" /><circle cx="-2" cy="0" r="1.100" fill="#fffdf7" stroke="none" /><circle cx="2" cy="0" r="1.100" fill="#fffdf7" stroke="none" /></g>
+        <g v-else-if="tile.sub === 2"><path d="M-9-10-3-8-9-2ZM9-10 3-8 9-2Z" fill="#d97b8c" /><circle r="9.500" fill="#f0a6b2" /><ellipse cy="3" rx="5" ry="3.600" fill="#d97b8c" stroke-width="1.200" /><g fill="#211b16" stroke="none"><circle cx="-1.700" cy="3" r="1" /><circle cx="1.700" cy="3" r="1" /><circle cx="-3.500" cy="-3" r="1.300" /><circle cx="3.500" cy="-3" r="1.300" /></g></g>
+        <g v-else><path d="M-4-8C-4-13-1-12 0-10 1-13 4-12 4-8Z" fill="#d94a2b" /><path d="M-5-7A6 6 0 0 1 6-5C12-6 13 0 11 4 8 10-6 10-8 3-9-1-6-3-5-7Z" fill="#fffdf7" /><path d="M-5-5-11-3-5-1Z" fill="#e6ae47" /><circle cx="-1" cy="-4.500" r="1.300" fill="#211b16" stroke="none" /></g>
       </g>
-      <text y="20" class="count">×{{ tile.n }}</text>
+      <text y="19.500" class="count">×{{ tile.n }}</text>
     </g>
-    <text v-if="label" y="16" class="name" :textLength="label.length > 4 ? 40 : undefined" lengthAdjust="spacingAndGlyphs">{{ label }}</text>
+    <text v-if="label" y="14.900" class="name" :textLength="label.length > 4 ? 40 : undefined" lengthAdjust="spacingAndGlyphs">{{ label }}</text>
   </g>
 </template>
 
 <style scoped>
-text { fill: #fff; font-weight: 700; text-anchor: middle; pointer-events: none; paint-order: stroke; stroke: #0005; stroke-width: 1.6px; stroke-linejoin: round; }
-.name { font-size: 10.5px; }
-.count { font-size: 13px; }
+text { font-weight: 800; text-anchor: middle; pointer-events: none; }
+.name { fill: #211b16; font-size: 10.5px; }
+.count { fill: #fffdf7; font-size: 13.5px; paint-order: stroke; stroke: #211b16; stroke-width: 3.200px; stroke-linejoin: round; }
 </style>

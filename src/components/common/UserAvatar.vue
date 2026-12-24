@@ -1,10 +1,10 @@
 <script setup lang="ts">
 /**
- * 统一头像组件：有 avatar_url 显示图片，否则用户显示默认图标、助手显示品牌头像。
+ * 统一头像组件：有 avatar_url 显示图片，否则用户显示默认图标、助手显示桌灵方糖。
  */
 import { UserRound } from 'lucide-vue-next'
 import { computed, ref, watch } from 'vue'
-import BrandMark from '../shell/BrandMark.vue'
+import MascotFigure from '../mascot/MascotFigure.vue'
 
 const props = withDefaults(
   defineProps<{
@@ -39,13 +39,13 @@ const sizeRem = computed(() => `${props.size / 16}rem`)
       class="avatar-img"
       @error="handleImageError"
     />
-    <BrandMark v-else-if="role === 'assistant'" :size="size" />
+    <MascotFigure v-else-if="role === 'assistant'" :size="size" still />
     <UserRound v-else :size="Math.round(size * 0.55)" aria-hidden="true" />
   </div>
 </template>
 
 <style scoped>
 .avatar { flex-shrink: 0; display: grid; place-items: center; overflow: hidden; border-radius: 50%; background: var(--surface-3); color: var(--text); }
-.avatar.assistant { border-radius: 0; background: none; }
+.avatar.assistant { overflow: visible; border-radius: 0; background: none; }
 .avatar-img { width: 100%; height: 100%; object-fit: cover; }
 </style>

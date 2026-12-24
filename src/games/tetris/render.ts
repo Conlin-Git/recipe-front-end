@@ -2,8 +2,10 @@
 import { cellsOf, VISIBLE, WIDTH, type Active, type Board } from './board'
 import { JUNK, type Cell } from './pieces'
 
-/** 固定配色，明暗主题共用；场地始终是深色底，浅色主题下也看得清黄色和青色 */
-export const COLORS = ['', '#22c1e6', '#f5bd23', '#a45cf0', '#3fc75b', '#ef4a5f', '#4076f0', '#f0803a', '#8a94a8']
+/** 固定配色，明暗主题共用：七种水彩色的木块，明度和色相都拉开。场地始终是深胡桃木底，浅色主题下也看得清淡黄和水青 */
+export const COLORS = ['', '#83cdc9', '#f6d365', '#c97fae', '#5a9655', '#cf3d22', '#3f78b3', '#e39a48', '#857a6b']
+/** 墨线，和全站插画同色；画布里取不到 CSS 变量 */
+export const INK = '#211b16'
 const FLASH = 150, FALL = 100, TRAIL = 170, SHAKE = 150, RISE = 130, GLOW = 130, GREY_ROW = 26
 
 export interface Scene {
@@ -137,7 +139,7 @@ export class Stage {
     if (this.glow) {
       const t = (now - this.glow.at) / GLOW
       if (t >= 1 || t < 0) this.glow = null
-      else { ctx.fillStyle = `rgba(255,255,255,${0.5 * (1 - t)})`; for (const [x, y] of this.glow.cells) ctx.fillRect(x * cell, (VISIBLE - 1 - y) * cell, cell, cell) }
+      else { ctx.fillStyle = `rgba(255,250,235,${0.5 * (1 - t)})`; for (const [x, y] of this.glow.cells) ctx.fillRect(x * cell, (VISIBLE - 1 - y) * cell, cell, cell) }
     }
   }
   /** 满行先整行发亮，再从中间向两边收掉 */
@@ -148,7 +150,7 @@ export class Stage {
       for (let x = 0; x < WIDTH; x++) if (before[y]![x] && !(full && Math.abs(x - 4.5) < gone)) this.put(x, y, before[y]![x]!)
       if (!full) continue
       const top = (VISIBLE - 1 - y) * cell, light = ctx.createLinearGradient(0, 0, WIDTH * cell, 0), a = Math.sin(Math.min(1, t * 1.25) * Math.PI) * 0.95
-      light.addColorStop(0, `rgba(255,255,255,${a * 0.35})`); light.addColorStop(0.5, `rgba(255,255,255,${a})`); light.addColorStop(1, `rgba(255,255,255,${a * 0.35})`)
+      light.addColorStop(0, `rgba(255,250,235,${a * 0.35})`); light.addColorStop(0.5, `rgba(255,250,235,${a})`); light.addColorStop(1, `rgba(255,250,235,${a * 0.35})`)
       ctx.fillStyle = light
       ctx.fillRect(0, top, WIDTH * cell, cell)
     }
@@ -169,7 +171,7 @@ export class Stage {
     }
     for (const [x, y] of cellsOf(p)) {
       this.put(x, y, p.type)
-      if (scene.lock > 0) { ctx.fillStyle = `rgba(255,255,255,${scene.lock * 0.32})`; ctx.fillRect(x * cell, (VISIBLE - 1 - y) * cell, cell, cell) }
+      if (scene.lock > 0) { ctx.fillStyle = `rgba(255,250,235,${scene.lock * 0.32})`; ctx.fillRect(x * cell, (VISIBLE - 1 - y) * cell, cell, cell) }
     }
   }
   private effects(now: number) {
@@ -203,15 +205,15 @@ export class Stage {
     }
     ctx.globalAlpha = 1
   }
-  /** 左侧预警条，和场地连成一体：一格代表一行，亮红的下次锁定就会顶上来 */
+  /** 左侧预警条，和场地连成一体：一格代表一行，亮朱砂的下次锁定就会顶上来 */
   private warn(scene: Scene) {
     const { ctx, cell } = this, w = this.left - Math.max(2, cell * 0.16), h = VISIBLE * cell
-    ctx.fillStyle = '#0c1322'
+    ctx.fillStyle = '#1c1611'
     ctx.fillRect(0, 0, this.left, h)
-    ctx.fillStyle = 'rgba(148,170,220,.28)'
+    ctx.fillStyle = 'rgba(255,242,222,.24)'
     ctx.fillRect(this.left - 1, 0, 1, h)
     for (let i = 0; i < Math.min(VISIBLE, scene.incoming); i++) {
-      ctx.fillStyle = i < scene.ripe ? '#ff3b4e' : '#b4364a'
+      ctx.fillStyle = i < scene.ripe ? '#ef6a46' : '#9c3f28'
       ctx.fillRect(0, h - (i + 1) * cell + 1, w, cell - 1.5)
     }
   }
@@ -219,35 +221,37 @@ export class Stage {
 const ease = (t: number) => 1 - (1 - Math.min(1, Math.max(0, t))) ** 3
 
 function sheet(w: number, h: number) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c }
-/** 一格方块：四边斜面加中间一块微微反光的面，看起来像小积木 */
+/** 一格方块：上了水彩的小木块，一圈墨线、下沿压暗当厚度、左上角一笔暖白。格子太小时只留色块和细线，免得糊成一团 */
 function tile(s: number, color: string): HTMLCanvasElement {
   const canvas = sheet(s, s), ctx = canvas.getContext('2d')!
   if (!color) return canvas
-  const gap = s > 14 ? 0.5 : 0, b = Math.max(1, s * 0.15), e = s - gap
-  const face = (points: number[][], fill: string) => { ctx.fillStyle = fill; ctx.beginPath(); points.forEach(([x, y], i) => (i ? ctx.lineTo(x!, y!) : ctx.moveTo(x!, y!))); ctx.closePath(); ctx.fill() }
-  ctx.beginPath()
-  if (typeof ctx.roundRect === 'function') ctx.roundRect(gap, gap, s - gap * 2, s - gap * 2, s * 0.12); else ctx.rect(gap, gap, s - gap * 2, s - gap * 2)
-  ctx.clip()
+  const line = s < 8 ? 0 : Math.max(1, s * 0.075), half = line / 2, r = s * 0.18
+  const body = () => { ctx.beginPath(); if (typeof ctx.roundRect === 'function') ctx.roundRect(half, half, s - line, s - line, r); else ctx.rect(half, half, s - line, s - line) }
+  ctx.save()
+  body(); ctx.clip()
   ctx.fillStyle = color
   ctx.fillRect(0, 0, s, s)
-  face([[gap, gap], [e, gap], [e - b, gap + b], [gap + b, gap + b]], 'rgba(255,255,255,.5)')
-  face([[gap, gap], [gap + b, gap + b], [gap + b, e - b], [gap, e]], 'rgba(255,255,255,.2)')
-  face([[e, gap], [e, e], [e - b, e - b], [e - b, gap + b]], 'rgba(0,0,0,.18)')
-  face([[gap, e], [gap + b, e - b], [e - b, e - b], [e, e]], 'rgba(0,0,0,.36)')
-  const shine = ctx.createLinearGradient(0, b, 0, s - b)
-  shine.addColorStop(0, 'rgba(255,255,255,.2)'); shine.addColorStop(0.55, 'rgba(255,255,255,0)'); shine.addColorStop(1, 'rgba(0,0,0,.08)')
-  ctx.fillStyle = shine
-  ctx.fillRect(b, b, s - b * 2, s - b * 2)
+  ctx.fillStyle = 'rgba(33,27,22,.24)'
+  ctx.fillRect(0, s * 0.8, s, s * 0.2)
+  ctx.restore()
+  if (!line) return canvas
+  ctx.strokeStyle = INK; ctx.lineWidth = line
+  body(); ctx.stroke()
+  if (s < 14) return canvas
+  ctx.strokeStyle = 'rgba(255,253,247,.68)'; ctx.lineWidth = s * 0.09; ctx.lineCap = ctx.lineJoin = 'round'
+  ctx.beginPath(); ctx.moveTo(s * 0.25, s * 0.56); ctx.lineTo(s * 0.25, s * 0.25); ctx.lineTo(s * 0.56, s * 0.25); ctx.stroke()
   return canvas
 }
-/** 空场地：深色底加细网格 */
+/** 空场地：深胡桃木底，几道竖木纹，加细网格 */
 function well(s: number): HTMLCanvasElement {
   const canvas = sheet(s * WIDTH, s * VISIBLE), ctx = canvas.getContext('2d')!
   const fill = ctx.createLinearGradient(0, 0, 0, canvas.height)
-  fill.addColorStop(0, '#111a2e'); fill.addColorStop(1, '#0b1120')
+  fill.addColorStop(0, '#372b21'); fill.addColorStop(1, '#271e17')
   ctx.fillStyle = fill
   ctx.fillRect(0, 0, canvas.width, canvas.height)
-  ctx.fillStyle = 'rgba(148,170,220,.1)'
+  ctx.fillStyle = 'rgba(20,14,9,.16)'
+  for (const [x, w] of [[0.9, 0.5], [2.7, 0.25], [4.2, 0.7], [6.35, 0.3], [7.6, 0.55], [9.2, 0.3]] as const) ctx.fillRect(x * s, 0, w * s, canvas.height)
+  ctx.fillStyle = 'rgba(255,242,222,.085)'
   const line = Math.max(1, Math.round(s / 28))
   for (let x = 1; x < WIDTH; x++) ctx.fillRect(x * s, 0, line, canvas.height)
   for (let y = 1; y < VISIBLE; y++) ctx.fillRect(0, y * s, canvas.width, line)

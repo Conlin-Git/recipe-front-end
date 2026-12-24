@@ -8,9 +8,9 @@ export const guide: GameGuide = {
     { title: '摊牌比大小', text: '七张里选最好的五张，最大的拿走底池' },
   ],
   legend: { title: '桌上的标记', items: [
-    { color: '#f8fafc', label: '庄', text: '按钮位，每手顺移一位，翻牌后最后行动' },
-    { color: '#2563eb', label: '小', text: '小盲，发牌前先下一半的注' },
-    { color: '#f59e0b', label: '大', text: '大盲，发牌前先下一整注，翻牌前最后行动' },
+    { color: '#d6cab4', label: '庄', text: '按钮位，每手顺移一位，翻牌后最后行动' },
+    { color: '#2d6699', label: '小', text: '小盲，发牌前先下一半的注' },
+    { color: '#c4821a', label: '大', text: '大盲，发牌前先下一整注，翻牌前最后行动' },
   ] },
   tour: [
     { title: '你的两张底牌', text: '旁边会随时告诉你眼下能凑出的最佳牌型，用到的五张牌都会亮起金边。' },

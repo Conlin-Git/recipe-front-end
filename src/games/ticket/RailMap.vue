@@ -3,7 +3,7 @@
 import { computed, ref } from 'vue'
 import { CITIES, COLOR_NAME, MAP_H, MAP_W, POINTS, TRACKS } from './data'
 import { DOT, labelAt, labelSize, labelText, nearest, SHAPES } from './geometry'
-import { GREY, GREY_SHADE, MARK_INK, MARKS, PAINT, SEAT_COLOR, SEAT_DARK, SEAT_MARK, SHADE } from './palette'
+import { GREY, MARK_INK, MARKS, PAINT, SEAT_COLOR, SEAT_DARK, SEAT_MARK } from './palette'
 
 const props = withDefaults(defineProps<{
   owner: Array<number | null>
@@ -64,10 +64,10 @@ const WAVES = [[900, 440], [928, 640], [876, 772], [786, 780], [930, 330], [600,
     <path v-if="picked !== null" :d="SHAPES[picked]!.d" class="aim" />
 
     <g v-for="t in TRACKS" :key="t.id" class="track" :class="{ can: can.has(t.id), taken: owner[t.id] !== null, shut: shut.has(t.id), wanted: adviceSet.has(t.id) }" :data-track="t.id" data-tap :tabindex="live ? 0 : -1" role="button" :aria-label="describe(t.id)" @keydown.enter.prevent="emit('pick', t.id)" @keydown.space.prevent="emit('pick', t.id)">
-      <path :d="SHAPES[t.id]!.d" class="bed" />
+      <path :d="SHAPES[t.id]!.d" class="bed" /><path :d="SHAPES[t.id]!.d" class="rail" /><path :d="SHAPES[t.id]!.d" class="gauge" />
       <template v-if="owner[t.id] === null">
         <g v-for="(p, i) in SHAPES[t.id]!.slots" :key="i" :transform="`translate(${p.x} ${p.y}) rotate(${p.angle})`">
-          <rect class="slot" :x="-p.w / 2" y="-7" :width="p.w" height="14" rx="4" :fill="t.color === null ? GREY : PAINT[t.color]" :stroke="t.color === null ? GREY_SHADE : SHADE[t.color]" />
+          <rect class="slot" :x="-p.w / 2" y="-7" :width="p.w" height="14" rx="4" :fill="t.color === null ? GREY : PAINT[t.color]" />
           <path v-if="t.color !== null" :d="MARKS[t.color]" :fill="MARK_INK[t.color]" transform="scale(.86)" />
           <path v-else d="M-6-2.500L-1 0L-6 2.500M1-2.500L6 0L1 2.500" class="any" />
         </g>
@@ -76,9 +76,10 @@ const WAVES = [[900, 440], [928, 640], [876, 772], [786, 780], [930, 330], [600,
         <path :d="SHAPES[t.id]!.d" class="belt" :stroke="SEAT_DARK[owner[t.id]!]" />
         <g v-for="(p, i) in SHAPES[t.id]!.slots" :key="i" :transform="`translate(${p.x} ${p.y}) rotate(${p.angle})`">
           <g class="wagon" :class="{ drop: fresh === t.id }" :style="{ '--i': i }">
-            <rect :x="-p.w / 2 - 1" :y="t.lane ? -8 : -10" :width="p.w + 2" :height="t.lane ? 16 : 20" rx="5" :fill="SEAT_COLOR[owner[t.id]!]" stroke="#fff" stroke-width="2.200" />
-            <rect :x="-p.w / 2 + 2.500" :y="t.lane ? -6 : -7.500" :width="p.w - 5" :height="t.lane ? 4 : 5" rx="2" fill="#fff" opacity=".38" />
-            <path :d="SEAT_MARK[owner[t.id]!]" fill="#fff" :transform="`scale(${t.lane ? .78 : .92})`" />
+            <!-- 上色木车厢：象牙色外圈、墨线、一条暗边 -->
+            <rect :x="-p.w / 2" :y="t.lane ? -7 : -9" :width="p.w" :height="t.lane ? 14 : 18" rx="4" :fill="SEAT_COLOR[owner[t.id]!]" stroke="#fffdf7" stroke-width="5.600" /><rect :x="-p.w / 2" :y="t.lane ? -7 : -9" :width="p.w" :height="t.lane ? 14 : 18" rx="4" :fill="SEAT_COLOR[owner[t.id]!]" stroke="#211b16" stroke-width="2" />
+            <rect :x="-p.w / 2 + 2" :y="t.lane ? 3.200 : 4.500" :width="p.w - 4" :height="t.lane ? 2.800 : 3.500" rx="1.500" :fill="SEAT_DARK[owner[t.id]!]" /><rect :x="-p.w / 2 + 3" :y="t.lane ? -5 : -6.800" :width="p.w - 6" height="2" rx="1" fill="#fffdf7" opacity=".45" />
+            <path :d="SEAT_MARK[owner[t.id]!]" fill="#fffdf7" :transform="`scale(${t.lane ? .78 : .92})`" />
           </g>
         </g>
       </template>
@@ -96,39 +97,41 @@ const WAVES = [[900, 440], [928, 640], [876, 772], [786, 780], [930, 330], [600,
 
 <style scoped>
 .rail-map {
-  --land-0: #fbf6e8; --land-1: #efe7d0; --land-2: #cfe0e2; --line: #b9a87f; --name: #2d2616; --rim: #fbf6e8; --bed: #8f8264; --dot: #fffdf6; --dot-rim: #3a3222;
+  --land-0: #fbf3dc; --land-1: #f0e2c0; --land-2: #cfdcd2; --line: #b39563; --name: #211b16; --rim: #fbf3dc; --dot: #fffdf7; --dot-rim: #211b16;
   display: block; max-width: none; overflow: visible; border-radius: 26px; -webkit-tap-highlight-color: transparent;
 }
-[data-theme='dark'] .rail-map { --land-0: #2b3a4c; --land-1: #1f2c3b; --land-2: #13202e; --line: #6f89a3; --name: #f5f1e4; --rim: #17212d; --bed: #0d151e; --dot: #f5f1e4; --dot-rim: #0c131b; }
+/* 羊皮地图在深色下保持纸色，只整体压暗 */
+[data-theme='dark'] .rail-map { filter: brightness(.8); }
 .g0 { stop-color: var(--land-0); } .g1 { stop-color: var(--land-1); } .g2 { stop-color: var(--land-2); }
-.land { stroke: color-mix(in srgb, var(--line) 55%, transparent); stroke-width: 2; }
+.land { stroke: var(--ink); stroke-width: 2.400; }
 .grain { fill: none; stroke: var(--line); stroke-width: 1.200; opacity: .2; }
-.contour path { fill: none; stroke: var(--line); stroke-width: 1.500; opacity: .26; }
+.contour path { fill: none; stroke: var(--line); stroke-width: 1.500; opacity: .3; }
 .peaks path { fill: none; stroke: var(--line); stroke-width: 2.200; stroke-linecap: round; stroke-linejoin: round; opacity: .5; }
-.waves path { fill: none; stroke: #5d9fb0; stroke-width: 2.400; stroke-linecap: round; opacity: .5; }
+.waves path { fill: none; stroke: #5b97a8; stroke-width: 2.400; stroke-linecap: round; opacity: .5; }
 
 .track { outline: none; }
-.bed { fill: none; stroke: var(--bed); stroke-width: 5; stroke-dasharray: 2.500 5; opacity: .75; }
-.slot { stroke-width: 1.600; }
-[data-theme='dark'] .slot { stroke: #ffffff8c; stroke-width: 1.400; }
-.any { fill: none; stroke: #fff; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; opacity: .85; }
+.bed { fill: none; stroke: #a9824f; stroke-width: 11; stroke-dasharray: 2.500 5; }
+/* 先画一道粗墨线，再用纸色抽掉中间，就成了两根铁轨 */
+.rail { fill: none; stroke: var(--ink); stroke-width: 6; } .gauge { fill: none; stroke: #ecdcb8; stroke-width: 3.200; }
+.slot { stroke: var(--ink); stroke-width: 1.800; }
+.any { fill: none; stroke: #6b5f52; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .belt { fill: none; stroke-width: 7; }
 .shut { opacity: .3; }
 .live { cursor: pointer; }
 /* 能占的线路：槽位外面一圈亮边，轻轻呼吸 */
-.can .slot { stroke: #fff; stroke-width: 3; filter: drop-shadow(0 0 3px var(--accent)) drop-shadow(0 0 1px #0008); }
+.can .slot { stroke: #fffdf7; stroke-width: 3; filter: drop-shadow(0 0 .8px #211b16) drop-shadow(0 0 2.4px #d94a2b); }
 .track:focus-visible .slot { stroke: var(--accent); stroke-width: 4; }
-.advice { fill: none; stroke: #ffb52e; stroke-width: 27; stroke-linecap: round; opacity: .55; }
+.advice { fill: none; stroke: #e6ae47; stroke-width: 27; stroke-linecap: round; opacity: .55; }
 .aim { fill: none; stroke: var(--accent); stroke-width: 32; stroke-linecap: round; opacity: .5; }
 .halo { fill: none; stroke-width: 26; stroke-linecap: round; opacity: .42; }
-.run { fill: none; stroke: #fff; stroke-width: 8; stroke-linecap: round; stroke-dasharray: 18 30; opacity: .95; }
+.run { fill: none; stroke: #fffdf7; stroke-width: 8; stroke-linecap: round; stroke-dasharray: 18 30; opacity: .95; }
 
-.dot { fill: var(--dot); stroke: var(--dot-rim); stroke-width: 3.500; } .core { fill: var(--dot-rim); }
-.city.end .dot { fill: #ffb52e; stroke: #7a3d00; } .ping { fill: #ffb52e; opacity: .35; }
+.dot { fill: var(--dot); stroke: var(--dot-rim); stroke-width: 3.500; } .core { fill: #d94a2b; }
+.city.end .dot { fill: #f6d365; } .ping { fill: #e6ae47; opacity: .4; }
 text { fill: var(--name); stroke: var(--rim); stroke-width: 6; stroke-linejoin: round; paint-order: stroke; font-weight: 700; letter-spacing: 0; pointer-events: none; }
 /* 简称直接压在站点上，描边加粗当底 */
 .brief text { stroke-width: 12; }
-text.end { fill: #7a3d00; stroke: #ffe2a8; stroke-width: 8; }
+text.end { fill: #8f2c18; stroke: #fbe39a; stroke-width: 8; }
 
 @media (prefers-reduced-motion: no-preference) {
   .drop { animation: drop .36s var(--ease-spring) backwards; animation-delay: calc(var(--i) * 105ms); }

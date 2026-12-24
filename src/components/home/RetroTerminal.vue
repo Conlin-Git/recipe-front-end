@@ -24,7 +24,7 @@ const screen = ref<HTMLElement | null>(null)
 const field = ref<HTMLInputElement | null>(null)
 const print = (...text: string[]) => { lines.value.push(...text.map((t) => ({ text: t }))); void nextTick(() => screen.value?.scrollTo({ top: screen.value.scrollHeight })) }
 
-const BANNER = ['  __ _  / _|_   _ ', ' / _` || |_| | | |', '| (_| ||  _| |_| |', ' \\__,_||_|  \\__,_|', '', '阿福终端 1.0，输入 help 看看能做什么']
+const BANNER = [' _____  _    ____  _     _____ ', '|_   _|/ \\  | __ )| |   | ____|', '  | | / _ \\ |  _ \\| |   |  _|  ', '  | |/ ___ \\| |_) | |___| |___ ', '  |_/_/   \\_\\____/|_____|_____|', '', '方桌终端 1.0，输入 help 看看能做什么']
 const started = Date.now()
 const COMMANDS: Record<string, { help: string; run: (arg: string) => void | Promise<void> }> = {
   help: { help: '列出命令', run: () => print(...Object.entries(COMMANDS).map(([name, c]) => `${name.padEnd(9)}${c.help}`)) },

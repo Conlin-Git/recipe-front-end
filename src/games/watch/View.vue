@@ -327,7 +327,7 @@ header strong { flex: 1; min-width: 0; overflow: hidden; color: var(--text-h); t
 .people { display: inline-flex; align-items: center; justify-content: center; gap: 4px; width: auto; padding: 0 8px; } .people i { font-style: normal; font-size: 13px; }
 .body { flex: 1; min-height: 0; display: flex; gap: 14px; padding: 0 14px 14px; }
 .left { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
-.stage { position: relative; flex: 1; min-height: 0; display: grid; place-items: center; overflow: hidden; border-radius: 20px; background: #0b0c10; }
+.stage { position: relative; flex: 1; min-height: 0; display: grid; place-items: center; overflow: hidden; border: 6px solid #6b4e38; outline: 2px solid var(--ink); border-radius: 16px; background: #17110d; }
 .stage:fullscreen { border-radius: 0; }
 video { width: 100%; height: 100%; object-fit: contain; } .hide { visibility: hidden; position: absolute; }
 .pick { position: absolute; z-index: 4; inset: 0; display: grid; place-content: center; justify-items: center; gap: 14px; padding: 20px; border: 1px solid var(--border); border-radius: inherit; background: var(--surface); color: var(--text); text-align: center; overflow: auto; }
@@ -339,9 +339,9 @@ video { width: 100%; height: 100%; object-fit: contain; } .hide { visibility: hi
 .ways { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
 .ways > * { display: grid; justify-items: start; gap: 3px; width: 232px; padding: 16px 18px; border: 1px solid var(--border); border-radius: 18px; background: var(--surface-2); color: var(--text); text-align: left; cursor: pointer; }
 .ways > *:hover { border-color: var(--accent-border); } .ways b { margin-top: 6px; color: var(--text-h); font-size: 16px; } .ways small { font-size: 13px; line-height: 1.5; } .ways button:disabled { opacity: .55; cursor: default; }
-.open { display: inline-flex; align-items: center; gap: 8px; min-height: 46px; padding: 0 22px; border-radius: 14px; background: var(--accent-solid); color: #fff; font-weight: 600; cursor: pointer; }
+.open { display: inline-flex; align-items: center; gap: 8px; min-height: 46px; padding: 0 22px; border-radius: 14px; background: var(--accent-solid); color: var(--on-accent); font-weight: 700; cursor: pointer; box-shadow: 0 3px 0 var(--accent-dark); }
 .tap { width: 100%; border: 0; background: #0009; color: #fff; font-size: 17px; }
-.vinyl { width: min(46vh, 56%); aspect-ratio: 1; display: grid; place-items: center; border-radius: 50%; background: repeating-radial-gradient(circle, #1b1d24 0 3px, #111218 3px 6px); animation: spin 6s linear infinite paused; } .vinyl i { width: 34%; aspect-ratio: 1; border-radius: 50%; background: conic-gradient(var(--accent), #e3b23c, var(--accent)); } .vinyl.on { animation-play-state: running; }
+.vinyl { width: min(46vh, 56%); aspect-ratio: 1; display: grid; place-items: center; border-radius: 50%; background: repeating-radial-gradient(circle, #2c2520 0 3px, #1c1713 3px 6px); animation: spin 6s linear infinite paused; } .vinyl i { width: 34%; aspect-ratio: 1; border-radius: 50%; background: conic-gradient(var(--accent), #e3b23c, var(--accent)); } .vinyl.on { animation-play-state: running; }
 @keyframes spin { to { transform: rotate(1turn); } }
 .controls { flex: none; display: flex; align-items: center; gap: 11px; padding: 7px 12px; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); font-size: 13px; }
 .grow { flex: 1; padding-left: 8px; font-size: 14px; color: var(--text-h); }

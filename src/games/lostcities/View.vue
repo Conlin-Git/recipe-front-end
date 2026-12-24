@@ -285,17 +285,20 @@ const clock = () => props.conn?.now() ?? Date.now()
 .area-foe { grid-area: foe; } .area-mine { grid-area: mine; }
 
 /* ---- 五条线 ---- */
-.board { grid-area: board; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; min-height: 0; }
-.lane { --edge: color-mix(in srgb, var(--deep) 55%, transparent); display: grid; grid-template-rows: minmax(0, 1fr) auto var(--heap) auto minmax(0, 1.12fr); gap: 4px; min-width: 0; min-height: 0; padding: 4px 3px; border-radius: 12px; background: color-mix(in srgb, var(--tone) 13%, color-mix(in srgb, var(--surface) 70%, transparent)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--deep) 24%, transparent); }
+.board { grid-area: board; position: relative; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; min-height: 0; }
+/* 底下垫一张探险羊皮图，伸出边界一点，不占版面 */
+.board::before { content: ''; position: absolute; inset: -4px; border: 1.500px solid var(--ink); border-radius: 15px; background: radial-gradient(70% 40% at 20% 0, #fffdf780, transparent), radial-gradient(60% 40% at 90% 100%, #b9853f33, transparent), #ecdcb8; }
+[data-theme='dark'] .board::before { background: radial-gradient(70% 40% at 20% 0, #6b563c66, transparent), #382e22; }
+.lane { position: relative; --edge: color-mix(in srgb, var(--deep) 55%, transparent); display: grid; grid-template-rows: minmax(0, 1fr) auto var(--heap) auto minmax(0, 1.12fr); gap: 4px; min-width: 0; min-height: 0; padding: 4px 3px; border-radius: 12px; background: var(--weave), color-mix(in srgb, var(--tone) 22%, var(--surface)); box-shadow: inset 0 0 0 1.500px color-mix(in srgb, var(--deep) 62%, transparent); }
 .track { position: relative; container-type: size; min-width: 0; min-height: 0; padding: 0; border: 0; border-radius: 9px; background: none; color: inherit; font: inherit; transition: background-color .2s, box-shadow .2s; }
 .track > .line-stack { position: absolute; inset: 0; }
-.can { background: color-mix(in srgb, var(--accent) 13%, transparent); box-shadow: 0 0 0 2px var(--accent); cursor: pointer; }
+.can { background: color-mix(in srgb, var(--brass) 18%, transparent); box-shadow: 0 0 0 2px var(--brass); cursor: pointer; }
 .cannot { box-shadow: 0 0 0 2px color-mix(in srgb, var(--danger) 55%, transparent); }
 .here { font-size: 12px; font-weight: 700; line-height: 1.25; text-align: center; }
-.stop { position: absolute; z-index: 14; left: 50%; bottom: 6px; display: flex; align-items: center; gap: 3px; padding: 3px 7px; border-radius: 8px; background: var(--danger); color: #fff; font-size: 11.500px; font-weight: 650; line-height: 1.4; white-space: nowrap; translate: -50% 0; } [data-theme='dark'] .stop { color: #2a0808; }
-.rich { background: color-mix(in srgb, #e8b73a 20%, transparent); box-shadow: inset 0 0 0 1.500px #e0a92e; } .rich.can { box-shadow: 0 0 0 2px var(--accent); }
+.stop { position: absolute; z-index: 14; left: 50%; bottom: 6px; display: flex; align-items: center; gap: 3px; padding: 3px 7px; border-radius: 8px; background: var(--danger); color: var(--ivory); font-size: 11.500px; font-weight: 650; line-height: 1.4; white-space: nowrap; translate: -50% 0; } [data-theme='dark'] .stop { color: #2a0808; }
+.rich { background: color-mix(in srgb, #e9b13c 22%, transparent); box-shadow: inset 0 0 0 1.500px #d99c26; } .rich.can { box-shadow: 0 0 0 2px var(--accent); }
 /* 满八：一道金光顺着整条线流过去 */
-.stream::after { content: ''; position: absolute; z-index: 15; inset: -4px; border-radius: 12px; background: linear-gradient(180deg, transparent, rgba(255, 240, 180, .95) 45%, #ffcf4a 52%, transparent) 0 -120% / 100% 60% no-repeat; box-shadow: 0 0 22px #ffcf4a; mix-blend-mode: screen; pointer-events: none; opacity: 0; animation: stream .85s ease-in-out 2; }
+.stream::after { content: ''; position: absolute; z-index: 15; inset: -4px; border-radius: 12px; background: linear-gradient(180deg, transparent, rgba(255, 243, 207, .95) 45%, #f6d365 52%, transparent) 0 -120% / 100% 60% no-repeat; box-shadow: 0 0 20px #f6d365; mix-blend-mode: screen; pointer-events: none; opacity: 0; animation: stream .85s ease-in-out 2; }
 @keyframes stream { 0% { background-position: 0 -150%; opacity: 1; } 100% { background-position: 0 250%; opacity: 1; } }
 
 /* ---- 弃牌堆 ---- */
@@ -307,21 +310,21 @@ const clock = () => props.conn?.now() ?? Date.now()
 .heap .fresh::after { content: ''; position: absolute; z-index: 3; inset: -2px; border: 2px solid var(--accent); border-radius: 9px; }
 .stock { position: absolute; z-index: 4; right: -3px; top: -5px; min-width: 18px; padding: 0 4px; border-radius: 9px; background: var(--text-h); color: var(--surface); font-size: 11.500px; line-height: 18px; text-align: center; }
 .label { position: absolute; z-index: 5; left: 0; right: 0; bottom: 0; display: flex; align-items: center; justify-content: center; gap: 3px; padding: 2px 0; border-radius: 0 0 7px 7px; background: var(--accent-solid); color: var(--on-accent); font-size: 11.500px; font-weight: 650; line-height: 1.35; white-space: nowrap; }
-.no { padding: 3px 0; background: rgba(28, 32, 42, .86); color: #ffd9d4; font-size: 11px; line-height: 1.25; } .no svg { flex: none; }
+.no { padding: 3px 0; background: #211b16e0; color: #ffdccf; font-size: 11px; line-height: 1.25; } .no svg { flex: none; }
 .toss, .take { box-shadow: 0 0 0 2.500px var(--accent), 0 0 14px var(--accent-border); } .toss { border-color: transparent; }
 .barred .layer { filter: saturate(.4) brightness(.8); }
 
 /* ---- 牌堆与提示 ---- */
 .deck { grid-area: deck; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-width: 54px; padding: 0 2px; border: 0; border-radius: 12px; background: none; color: var(--text); line-height: 1.2; }
 .pack { position: relative; display: block; width: 40px; height: 46px; font-size: 12px; } .pack .layer { position: absolute; inset: 0; translate: calc(var(--i) * 1.500px) calc(var(--i) * -1.500px); }
-.pack b { position: absolute; z-index: 4; left: 50%; top: 50%; min-width: 30px; padding: 0 5px; border-radius: 9px; background: rgba(18, 23, 33, .9); color: #fff; font-size: 17px; font-weight: 800; line-height: 24px; text-align: center; translate: -45% -52%; }
+.pack b { position: absolute; z-index: 4; left: 50%; top: 50%; min-width: 30px; padding: 0 5px; border-radius: 9px; border: 1px solid #f6d36599; background: #211b16eb; color: var(--ivory); font-size: 17px; font-weight: 800; line-height: 24px; text-align: center; translate: -45% -52%; }
 .deck small { font-size: 11.500px; white-space: nowrap; }
 .deck.ready { color: var(--accent); } .deck.ready .pack { border-radius: 8px; box-shadow: 0 0 0 2.500px var(--accent), 0 0 16px var(--accent); }
-.low b { background: #f0a11e; color: #2b1a00; } .low small { color: var(--warning); font-weight: 700; }
-.bar { grid-area: bar; display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 56px; padding: 5px 11px; border-radius: 14px; background: color-mix(in srgb, var(--surface) 82%, transparent); box-shadow: inset 0 0 0 1px var(--border); }
+.low b { border-color: var(--ink); background: #e9b13c; color: #2b1a00; } .low small { color: var(--warning); font-weight: 700; }
+.bar { grid-area: bar; display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 56px; padding: 5px 11px; border-radius: 14px; background: color-mix(in srgb, var(--surface) 90%, transparent); box-shadow: inset 0 0 0 1.500px var(--border-strong), 0 2px 0 var(--edge-3d); }
 .bar p { display: flex; flex: 1; align-items: center; gap: 9px; min-width: 0; color: var(--text); font-size: 13px; line-height: 1.4; } .bar p > span { min-width: 0; } .bar p b { color: var(--text-h); font-weight: 600; } .bar p small { display: block; overflow: hidden; font-size: 11.500px; line-height: 1.4; text-overflow: ellipsis; white-space: nowrap; }
 .bar i em { font-style: normal; } .bar i { flex: none; padding: 1px 8px; border-radius: 99px; background: var(--accent-solid); color: var(--on-accent); font-size: 11.500px; font-style: normal; font-weight: 650; line-height: 20px; white-space: nowrap; }
-.mine { box-shadow: inset 0 0 0 1.500px var(--accent-border); background: color-mix(in srgb, var(--accent) 9%, var(--surface)); } .warn { box-shadow: inset 0 0 0 1.500px color-mix(in srgb, var(--danger) 55%, transparent); background: color-mix(in srgb, var(--danger) 8%, var(--surface)); }
+.mine { box-shadow: inset 0 0 0 1.500px var(--accent-border), 0 2px 0 var(--edge-3d); background: color-mix(in srgb, var(--accent) 9%, var(--surface)); } .warn { box-shadow: inset 0 0 0 1.500px color-mix(in srgb, var(--danger) 55%, transparent), 0 2px 0 var(--edge-3d); background: color-mix(in srgb, var(--danger) 8%, var(--surface)); }
 
 /* 收起小结后只留按钮，窄屏放不下文字 */
 .stowed { justify-content: center; } .stowed p { display: none; }
@@ -332,15 +335,15 @@ const clock = () => props.conn?.now() ?? Date.now()
 .hold:last-child { flex: none; width: var(--hold); }
 .hold > .lost-card { width: var(--hold); border-radius: 9px; }
 .ready.hold { cursor: pointer; }
-.chosen { transform: translateY(-10px); } .chosen > .lost-card { outline: 3px solid var(--accent); outline-offset: -1px; }
-.tag { position: absolute; z-index: 3; left: 4px; top: calc(var(--hand-num) * 1.2 + 4px); display: grid; place-items: center; min-width: 20px; height: 20px; border-radius: 10px; background: rgba(18, 23, 33, .82); color: #fff; font-size: 11.500px; font-weight: 700; line-height: 1; } .new { background: var(--accent-solid); color: var(--on-accent); }
+.chosen { transform: translateY(-10px); } .chosen > .lost-card { outline: 3px solid var(--accent); outline-offset: -1px; box-shadow: 0 0 16px 3px #f6d365; }
+.tag { position: absolute; z-index: 3; left: 4px; top: calc(var(--hand-num) * 1.2 + 4px); display: grid; place-items: center; min-width: 20px; height: 20px; border-radius: 10px; background: #211b16d9; color: var(--ivory); font-size: 11.500px; font-weight: 700; line-height: 1; } .new { background: var(--accent-solid); color: var(--on-accent); }
 @media (prefers-reduced-motion: no-preference) {
   .ready .pack, .take { animation: beckon 1.3s ease-in-out infinite alternate; }
   .low b { animation: urge .9s ease-in-out infinite alternate; }
   .hold.gained > .lost-card { animation: glow 1.100s var(--ease-out) backwards; }
 }
 @keyframes beckon { to { box-shadow: 0 0 0 4px var(--accent-border), 0 0 20px var(--accent-border); } }
-@keyframes urge { to { box-shadow: 0 0 0 5px rgba(240, 161, 30, .32); } }
+@keyframes urge { to { box-shadow: 0 0 0 5px rgba(233, 177, 60, .36); } }
 @keyframes glow { from { box-shadow: 0 0 0 4px var(--accent), 0 0 24px var(--accent); } }
 
 /* 竖屏矮一些的手机：手牌、弃牌堆和提示行都收一点，把高度留给探险线 */
@@ -378,7 +381,7 @@ const clock = () => props.conn?.now() ?? Date.now()
   .area-mine { display: none; }
   .heap { width: 100%; height: 100%; } .blank { font-size: 18px; } .label { padding: 1px 0; font-size: 11px; line-height: 1.2; } .no svg { display: none; }
   .here { font-size: 11px; line-height: 1.1; writing-mode: vertical-rl; } .stop { bottom: auto; top: 50%; left: auto; right: 6px; translate: 0 -50%; }
-  .stream::after { background: linear-gradient(90deg, transparent, rgba(255, 240, 180, .95) 45%, #ffcf4a 52%, transparent) -120% 0 / 60% 100% no-repeat; animation-name: stream-x; }
+  .stream::after { background: linear-gradient(90deg, transparent, rgba(255, 243, 207, .95) 45%, #f6d365 52%, transparent) -120% 0 / 60% 100% no-repeat; animation-name: stream-x; }
   .deck { min-width: 44px; } .pack { width: 38px; height: 44px; } .bar { min-height: 48px; padding: 2px 8px; border-radius: 10px; } .bar p { gap: 6px; font-size: 11.500px; line-height: 1.25; } .bar p small, .bar i em { display: none; } .bar i { padding: 0 7px; line-height: 18px; } .stowed { gap: 5px; padding-inline: 5px; } .stowed .ui-button { flex: 1; min-width: 0; padding: 0; } .stowed svg { display: none; }
   .hand { display: grid; grid-template: repeat(2, minmax(0, 1fr)) / repeat(4, minmax(0, 1fr)); gap: 4px; height: auto; min-height: 0; padding: 0; } .hold, .hold:last-child { width: auto; height: auto; } .hold > .lost-card { width: 100%; border-radius: 7px; } .chosen { transform: translateY(-3px); }
 }

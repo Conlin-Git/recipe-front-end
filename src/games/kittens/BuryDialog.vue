@@ -37,15 +37,16 @@ function go(to: number) { place.value = to; play('tick') }
 </template>
 
 <style scoped>
-.bury { display: grid; gap: 12px; width: min(400px, 100%); max-height: 100%; padding: 18px; overflow-y: auto; border: 1px solid var(--border-strong); border-radius: 22px; background: var(--surface); box-shadow: var(--shadow-3); animation: up .3s var(--ease-spring); }
+.bury { display: grid; gap: 12px; width: min(400px, 100%); max-height: 100%; padding: 18px; overflow-y: auto; border: 1.5px solid var(--border-strong); border-radius: 22px; background: var(--surface); box-shadow: var(--shadow-3); animation: up .3s var(--ease-spring); }
 @keyframes up { from { transform: translateY(22px) scale(.95); opacity: 0; } }
 header { display: flex; align-items: center; gap: 14px; } .pic { flex: none; width: 54px; transform: rotate(-5deg); }
 h3 { margin: 0; color: var(--text-h); font-size: 17px; font-weight: 700; } header p, .note { color: var(--text); font-size: 13px; line-height: 1.5; }
 .spot { display: flex; align-items: baseline; gap: 10px; color: var(--text); font-size: 13px; } .spot b { color: var(--text-h); font-size: 27px; font-weight: 800; line-height: 1.1; }
-.slide { display: flex; align-items: center; gap: 10px; color: var(--text); font-size: 13px; } .slide input { flex: 1; min-width: 0; height: 40px; accent-color: #d7263d; cursor: pointer; }
+.slide { display: flex; align-items: center; gap: 10px; color: var(--text); font-size: 13px; } .slide input { flex: 1; min-width: 0; height: 40px; accent-color: #d94a2b; cursor: pointer; }
 .quick { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-.quick button { display: flex; align-items: center; justify-content: center; gap: 5px; min-height: 42px; border: 1px solid var(--border-strong); border-radius: 12px; background: var(--surface-2); color: var(--text-h); font: inherit; font-size: 14px; cursor: pointer; }
-.quick .set { border-color: #d7263d; background: color-mix(in srgb, #d7263d 14%, var(--surface)); }
+.quick button { display: flex; align-items: center; justify-content: center; gap: 5px; min-height: 42px; border: 1.5px solid var(--border-strong); border-radius: 12px; background: var(--surface-2); box-shadow: 0 2px 0 var(--edge-3d); color: var(--text-h); font: inherit; font-size: 14px; cursor: pointer; }
+.quick button:active { transform: translateY(2px); box-shadow: none; }
+.quick .set { border-color: var(--accent); background: var(--accent-soft); }
 .note { min-height: 20px; }
 @container (max-height: 479.98px) {
   .bury { grid-template-columns: 1.15fr 1fr; align-items: center; gap: 4px 16px; width: min(580px, 100%); padding: 8px 14px 10px; } .pic { width: 26px; } header { gap: 10px; } h3 { font-size: 15px; } header p { font-size: 11.5px; line-height: 1.35; }

@@ -43,24 +43,24 @@ const emit = defineEmits<{ pick: [] }>()
 </template>
 
 <style scoped>
-.kitty-seat { position: relative; flex: 0 1 150px; display: grid; justify-items: center; align-content: start; gap: 2px; min-width: 0; padding: 7px 5px 6px; border: 2px solid transparent; border-radius: 15px; background: color-mix(in srgb, var(--surface) 76%, transparent); color: inherit; font: inherit; transition: border-color .2s, box-shadow .2s, filter .4s, opacity .4s; }
-.on { border-color: var(--accent); background: var(--surface); box-shadow: 0 0 0 3px var(--accent-bg), var(--shadow-1); }
+.kitty-seat { position: relative; flex: 0 1 150px; display: grid; justify-items: center; align-content: start; gap: 2px; min-width: 0; padding: 7px 5px 6px; border: 2px solid var(--border); border-radius: 15px; background: color-mix(in srgb, var(--surface) 86%, transparent); box-shadow: 0 2px 0 var(--edge-3d); color: inherit; font: inherit; transition: border-color .2s, box-shadow .2s, filter .4s, opacity .4s; }
+.on { border-color: var(--accent); background: var(--surface); box-shadow: 0 2px 0 var(--edge-3d), 0 0 0 3px var(--accent-bg); }
 .backs { position: relative; display: flex; align-items: center; justify-content: center; height: 33px; }
 .backs > span { width: 23px; margin: 0 -7px; transform: rotate(calc(var(--i) * 6deg)) translateY(calc(var(--i) * var(--i) * .6px)); transform-origin: 50% 120%; }
 .faces { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px; max-height: 70px; overflow-y: auto; scrollbar-width: none; } .faces > span { width: 22px; }
 .who { max-width: 100%; overflow: hidden; color: var(--text-h); font-size: 13px; font-weight: 600; line-height: 1.35; text-overflow: ellipsis; white-space: nowrap; }
 .info { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 1px 5px; color: var(--text); font-size: 12px; line-height: 1.4; white-space: nowrap; }
 .info b { font-weight: 650; } .more i { font-style: normal; } .info em { padding: 0 5px; border-radius: 6px; background: var(--surface-3); font-size: 11px; font-style: normal; }
-.on .info em { background: var(--accent-bg); color: var(--accent); } .info .more, .on .info .more { background: #d9541e; color: #fff; font-weight: 650; }
+.on .info em { background: var(--accent-bg); color: var(--accent); } .info .more, .on .info .more { background: #b84c18; color: var(--ivory); font-weight: 650; }
 .out { filter: grayscale(1); opacity: .52; } .bones { color: var(--text); }
-.can { border-color: #d9541e; background: var(--surface); cursor: pointer; }
+.can { border-color: #d9682a; background: var(--surface); cursor: pointer; }
 .no { opacity: .5; cursor: not-allowed; }
-.sight { position: absolute; top: 5px; right: 5px; color: #d9541e; }
-@media (prefers-reduced-motion: no-preference) { .can { animation: aimed .7s ease-in-out infinite alternate; } @keyframes aimed { to { box-shadow: 0 0 0 5px #d9541e33; } } }
+.sight { position: absolute; top: 5px; right: 5px; color: #d9682a; }
+@media (prefers-reduced-motion: no-preference) { .can { animation: aimed .7s ease-in-out infinite alternate; } @keyframes aimed { to { box-shadow: 0 0 0 5px #d9773c40; } } }
 @media (hover: hover) { .can:hover { transform: translateY(-2px); } }
 @container (min-width: 700px) and (min-height: 480px) { .kitty-seat { flex-basis: 168px; gap: 2px; padding: 9px 10px 8px; } .backs { height: 46px; } .backs > span { width: 31px; margin: 0 -9px; } .who { font-size: 14px; } .info { font-size: 13px; } .info em { font-size: 12px; } .faces > span { width: 28px; } .faces { max-height: 84px; } }
 /* 手机竖屏：张数压在牌背上，标记单独一行，座位不长高 */
-@container (max-width: 539.98px) { .kitty-seat { padding: 6px 3px 5px; } .info { display: grid; min-height: 17px; } .info b.num { position: absolute; top: 25px; left: 50%; padding: 0 7px; border-radius: 9px; background: #000000b8; color: #fff; font-size: 11.5px; line-height: 17px; translate: -50% 0; } .info em { line-height: 17px; } .faces { max-height: 52px; } .faces > span { width: 17px; } .faces ~ .info b.num { display: none; } .sight { top: 2px; right: 2px; } }
+@container (max-width: 539.98px) { .kitty-seat { padding: 6px 3px 5px; } .info { display: grid; min-height: 17px; } .info b.num { position: absolute; top: 25px; left: 50%; padding: 0 7px; border-radius: 9px; background: #211b16d9; color: var(--ivory); font-size: 11.5px; line-height: 17px; translate: -50% 0; } .info em { line-height: 17px; } .faces { max-height: 52px; } .faces > span { width: 17px; } .faces ~ .info b.num { display: none; } .sight { top: 2px; right: 2px; } }
 /* 手机横屏：只留名字和一行状态 */
 @container (min-width: 540px) and (max-height: 479.98px) { .kitty-seat { gap: 0; min-height: 42px; padding: 2px 3px; border-radius: 11px; } .backs { display: none; } .faces { flex-wrap: nowrap; max-height: 26px; } .faces > span { width: 16px; } .who { font-size: 12px; } .info { flex-wrap: nowrap; gap: 3px; font-size: 11px; } .info em { padding: 0 4px; } .more i { display: none; } .sight { top: 1px; right: 1px; width: 15px; height: 15px; } }
 @container (max-height: 199.98px) { .faces { display: none; } }

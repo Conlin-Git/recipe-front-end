@@ -1,7 +1,7 @@
 <template>
-  <svg class="gold" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12.9" r="10.4" fill="#9a5f0a" /><circle cx="12" cy="11.4" r="10.4" fill="#f4b93a" /><circle cx="12" cy="11.4" r="7.6" fill="#dd9820" /><path d="M12 6 17.6 15.6H6.4Z" fill="#ffe7a3" /><path d="M12 6 14 15.6H6.4Z" fill="#fff4cf" /><path d="M4.2 8.2A8.8 8.8 0 0 1 9.2 3.3" fill="none" stroke="#fff3c9" stroke-width="1.5" stroke-linecap="round" /></svg>
+  <svg class="gold" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13.1" r="9.9" fill="#8f5c0d" stroke="#211b16" stroke-width="1.6" /><circle cx="12" cy="11" r="9.9" fill="#ecb94f" stroke="#211b16" stroke-width="1.6" /><circle cx="12" cy="11" r="7" fill="#d39a34" stroke="#8f5c0d" stroke-width="1" /><path d="M12 5.8 17.2 14.6H6.8Z" fill="#fbe3a2" stroke="#6e4508" stroke-width="1" stroke-linejoin="round" /><path d="M12 5.8 13.6 14.6H6.8Z" fill="#fff3d2" /></svg>
 </template>
 
 <style scoped>
-.gold { display: block; flex: none; width: var(--gold, 20px); height: var(--gold, 20px); }
+.gold { display: block; flex: none; width: var(--coin, 20px); height: var(--coin, 20px); }
 </style>

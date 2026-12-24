@@ -132,7 +132,16 @@ const sounds = {
   dice: () => { for (let i = 0; i < 7; i++) hit(900 + Math.random() * 1500, { at: i * 0.06 + Math.random() * 0.03, dur: 0.035, gain: 0.26 - i * 0.025, q: 2.4 }) },
   step: (i = 0) => tone(300 + (i % 6) * 34, { type: 'triangle', dur: 0.06, gain: 0.16 }),
   stamp: () => { tone(120, { to: 58, dur: 0.16, gain: 0.45 }); hit(500, { dur: 0.05, gain: 0.25 }) },
-  tick: () => hit(4200, { dur: 0.012, gain: 0.16, q: 4 }),
+  /** 给了音高就是棘轮音：一格一格往上走，扇形卡带、底栏切换、转轴用 */
+  tick: (pitch?: number) => (pitch === undefined ? hit(4200, { dur: 0.012, gain: 0.16, q: 4 }) : tone(640 + pitch * 34, { type: 'triangle', to: 220, dur: 0.03, gain: 0.2 })),
+  /** 桌灵方糖：软软地往上扬一下 */
+  meow: () => { tone(620, { to: 980, dur: 0.09, gain: 0.17 }); tone(980, { to: 740, at: 0.075, dur: 0.12, gain: 0.15 }) },
+  /** 实体小铜铃：两次敲击，泛音慢慢散开 */
+  bell: () => { for (const at of [0, 0.16]) for (const [f, g, d] of [[1244.5, 0.12, 0.9], [2489, 0.07, 0.6], [3735, 0.04, 0.4], [5587, 0.02, 0.25]] as const) tone(f, { at, dur: d, gain: g }) },
+  /** 唱针落盘：一声闷响，接着几下黑胶底噪 */
+  needle: () => { tone(90, { to: 52, dur: 0.12, gain: 0.3 }); hit(700, { type: 'lowpass', dur: 0.1, gain: 0.2 }); for (let k = 0; k < 16; k++) hit(1800 + Math.random() * 3400, { at: 0.12 + Math.random() * 1.9, dur: 0.008, gain: 0.03 + Math.random() * 0.07, q: 2 }) },
+  /** 玻璃风铃 */
+  chime: () => [7, 9, 5, 8].forEach((n, i) => tone(PENTATONIC[n]! * 1.25, { at: i * 0.09, dur: 0.7, gain: 0.06 })),
   key: () => { hit(2300 + Math.random() * 700, { dur: 0.022, gain: 0.2, q: 1.8 }); tone(170, { type: 'triangle', dur: 0.03, gain: 0.08 }) },
   combo: (i = 0) => tone(PENTATONIC[Math.min(i, PENTATONIC.length - 1)]!, { type: 'triangle', dur: 0.24, gain: 0.2 }),
   success: () => [0, 2, 4].forEach((n, i) => tone(PENTATONIC[n]!, { type: 'triangle', at: i * 0.07, dur: 0.22, gain: 0.13 })),

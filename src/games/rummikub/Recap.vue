@@ -42,7 +42,7 @@ onBeforeUnmount(() => clearInterval(timer))
 
 <style scoped>
 .veil { position: absolute; z-index: 20; inset: 0; display: grid; place-items: center; padding: 10px; overflow-y: auto; background: var(--scrim); }
-.recap { width: min(440px, 100%); padding: 18px 20px; border: 1px solid var(--border-strong); border-radius: 20px; background: var(--surface); box-shadow: var(--shadow-3); }
+.recap { width: min(440px, 100%); padding: 18px 20px; border: 1.5px solid var(--border-strong); border-radius: 20px; background: var(--surface); box-shadow: var(--shadow-3); }
 @media (prefers-reduced-motion: no-preference) { .recap { animation: come .34s var(--ease-spring) backwards; } }
 @keyframes come { from { opacity: 0; transform: translateY(18px) scale(.96); } }
 header { display: flex; align-items: center; gap: 12px; } header > svg { flex: none; color: var(--warning); } header div { flex: 1; min-width: 0; } h3 { font-size: 16.5px; } header p { font-size: 12.5px; line-height: 1.5; }

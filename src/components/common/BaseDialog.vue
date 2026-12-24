@@ -61,24 +61,24 @@ onBeforeUnmount(() => opener?.focus?.({ preventScroll: true }))
 </template>
 
 <style scoped>
-.overlay { position: fixed; inset: 0; z-index: 100; display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; padding: 20px; background: var(--scrim); backdrop-filter: blur(3px); }
-.dialog { width: 100%; max-width: 420px; max-height: min(86dvh, 820px); display: flex; flex-direction: column; border: 1px solid var(--border-strong); border-radius: 16px; background: var(--surface); box-shadow: var(--shadow-3); outline: none; }
+.overlay { position: fixed; inset: 0; z-index: 100; display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; padding: 20px; background: var(--scrim); backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px); }
+.dialog { width: 100%; max-width: 440px; max-height: min(86dvh, 820px); display: flex; flex-direction: column; overflow: hidden; border: 1.5px solid var(--border-strong); border-radius: 22px; background: radial-gradient(var(--halftone) 1px, transparent 1px) 0 0 / 14px 14px, var(--surface); box-shadow: var(--shadow-float); outline: none; }
 .wide { max-width: 720px; }
-header { display: flex; align-items: center; gap: 12px; padding: 22px 18px 10px 28px; }
-h2 { flex: 1; min-width: 0; font-size: 17px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.body { flex: 1; min-height: 0; overflow: auto; padding: 12px 28px 28px; overscroll-behavior: contain; }
-footer { padding: 16px 28px 22px; border-top: 1px solid var(--border); }
+header { flex: none; display: flex; align-items: center; gap: 10px; padding: 14px 14px 11px 20px; border-bottom: 1px solid var(--border); }
+h2 { flex: 1; min-width: 0; font-size: 16px; font-weight: 800; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+header .icon-button { width: 34px; height: 34px; border: 1px solid var(--border-strong); border-radius: 10px; background: var(--surface-2); color: var(--text-h); box-shadow: 0 2px 0 var(--edge-3d); } header .icon-button:active { transform: translateY(2px); box-shadow: 0 0 0 var(--edge-3d); }
+.body { flex: 1; min-height: 0; overflow: auto; padding: 18px 20px 22px; overscroll-behavior: contain; }
+footer { flex: none; padding: 14px 20px 18px; border-top: 1px solid var(--border); }
 .dialog-enter-active, .dialog-leave-active { transition: opacity .18s ease; }
-.dialog-enter-active .dialog { transition: transform .34s var(--ease-spring); }
+.dialog-enter-active .dialog { transition: transform .36s var(--ease-spring); }
 .dialog-leave-active .dialog { transition: transform .16s ease; }
 .dialog-enter-from, .dialog-leave-to { opacity: 0; }
-.dialog-enter-from .dialog { transform: scale(.92) translateY(12px); }
+.dialog-enter-from .dialog { transform: translateY(28px) scale(.96); }
 .dialog-leave-to .dialog { transform: scale(.98); }
 @media (max-width: 640px) {
-  .overlay { place-items: end stretch; padding: 0; }
-  .dialog { max-width: none; max-height: 90dvh; border-width: 1px 0 0; border-radius: 20px 20px 0 0; padding-bottom: env(safe-area-inset-bottom); }
-  .dialog-enter-from .dialog, .dialog-leave-to .dialog { transform: translateY(100%); }
-  header { padding: 20px 14px 8px 22px; }
-  .body { padding-inline: 22px; }
+  .overlay { place-items: end stretch; padding: 12px 12px calc(12px + env(safe-area-inset-bottom)); }
+  .dialog { max-width: none; max-height: 86dvh; }
+  .dialog-enter-from .dialog, .dialog-leave-to .dialog { transform: translateY(60%); }
+  .body { padding: 16px 16px 18px; } header { padding-left: 16px; } footer { padding: 12px 16px 14px; }
 }
 </style>

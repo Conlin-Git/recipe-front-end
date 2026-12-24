@@ -8,9 +8,9 @@ export const guide: GameGuide = {
     { title: '投票', text: '得票最多的人出局' },
   ],
   legend: { title: '三种身份', items: [
-    { color: '#6366f1', label: '平民', text: '拿到相同的词' },
-    { color: '#dc2626', label: '卧底', text: '拿到相近的词，自己并不知道是卧底' },
-    { color: '#94a3b8', label: '白板', text: '没有词，靠听别人的描述混过去' },
+    { color: '#2d7353', label: '平民', text: '拿到相同的词' },
+    { color: '#d94a2b', label: '卧底', text: '拿到相近的词，自己并不知道是卧底' },
+    { color: '#988c7d', label: '白板', text: '没有词，靠听别人的描述混过去' },
   ] },
   tour: [
     { title: '先看你的词', text: '点开看，再点一下盖住，别让旁边的人看到。' },

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-/** 位次标尺：把「冲稳保是怎么划的」画出来。横轴为位次，越靠左越难。 */
+/** 木质位次标尺：把「冲稳保是怎么划的」画在一把尺子上。横轴为位次，越靠左越难。 */
 import { computed } from 'vue'
 import { fmt, tierRange } from '../../utils/gaokao'
 
@@ -40,13 +40,14 @@ const view = computed(() => {
 
 <style scoped>
 .ruler { margin: 0; padding-top: 48px; }
-.track { position: relative; height: 40px; border-radius: 14px; background: repeating-linear-gradient(90deg, var(--border) 0 1px, transparent 1px 5%) , var(--surface-3); }
-.zone { position: absolute; inset-block: 0; display: grid; place-items: center; background: var(--tier-soft); color: var(--tier); font-size: 15px; transition: left .34s var(--ease-spring), width .34s var(--ease-spring); }
-.zone:first-child { border-radius: 14px 0 0 14px; }
-.zone:nth-child(3) { border-radius: 0 14px 14px 0; }
-.mark { position: absolute; bottom: 5px; width: 2px; height: 9px; border-radius: 2px; background: var(--text-h); opacity: .35; }
-.me { position: absolute; top: -8px; bottom: -8px; width: 2px; border-radius: 2px; background: var(--text-h); transition: left .34s var(--ease-spring); }
-.me em { position: absolute; bottom: calc(100% + 2px); left: 0; padding: 2px 9px; border-radius: 8px; background: var(--text-h); color: var(--surface); font-size: 12px; font-style: normal; font-weight: 600; white-space: nowrap; transform: translateX(-50%); font-variant-numeric: tabular-nums; }
+.track { position: relative; height: 44px; overflow: visible; border: 1.8px solid var(--ink); border-radius: 7px; background: repeating-linear-gradient(90deg, rgba(33, 27, 22, .55) 0 1.2px, transparent 1.2px 10%) 0 0 / 100% 12px no-repeat, repeating-linear-gradient(90deg, rgba(33, 27, 22, .4) 0 1px, transparent 1px 2%) 0 0 / 100% 7px no-repeat, repeating-linear-gradient(2deg, transparent 0 7px, rgba(140, 98, 57, .16) 7px 8px), var(--wood); box-shadow: 0 3px 0 var(--wood-dark); }
+[data-theme='dark'] .track { filter: brightness(.86); }
+.zone { position: absolute; inset-block: 0; display: grid; place-items: end center; padding-bottom: 8px; border-right: 1.5px dashed rgba(33, 27, 22, .45); background: color-mix(in srgb, var(--tier-solid) 34%, transparent); color: #211b16; font-size: 14px; font-weight: 900; line-height: 1.2; transition: left .34s var(--ease-spring), width .34s var(--ease-spring); }
+.zone:first-child { border-radius: 5px 0 0 5px; }
+.zone:nth-child(3) { border-right: 0; border-radius: 0 5px 5px 0; }
+.mark { position: absolute; bottom: 0; width: 2px; height: 6px; border-radius: 2px; background: #211b16; opacity: .4; }
+.me { position: absolute; z-index: 1; top: -8px; bottom: -8px; width: 9px; margin-left: -4.5px; border: 1.6px solid #211b16; border-radius: 4px; background: linear-gradient(180deg, #f6d365, #c4821a); box-shadow: 0 2px 0 #8f5c0d; transition: left .34s var(--ease-spring); }
+.me em { position: absolute; bottom: calc(100% + 3px); left: 50%; padding: 2px 9px; border-radius: 8px; background: #211b16; color: #fffdf7; font-size: 12px; font-style: normal; font-weight: 600; white-space: nowrap; transform: translateX(-50%); font-variant-numeric: tabular-nums; }
 figcaption { display: flex; flex-wrap: wrap; gap: 8px 24px; margin-top: 18px; font-size: 13px; }
 figcaption b { margin-right: 8px; color: var(--tier); }
 .blank { padding-top: 4px; } .blank .track { opacity: .7; }

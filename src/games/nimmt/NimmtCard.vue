@@ -5,7 +5,9 @@
  * lift：拿在手里、可以打出的牌才带扫光与按压。
  */
 import { computed } from 'vue'
+import CardBack from '../shared/CardBack.vue'
 import { BULL, TONE } from './art'
+import BullHead from './BullHead.vue'
 import { headsOf } from './rules'
 
 const props = defineProps<{ card: number | null; mini?: boolean; held?: boolean; lift?: boolean }>()
@@ -15,36 +17,38 @@ const long = computed(() => (props.card ?? 0) > 99)
 </script>
 
 <template>
-  <span class="nimmt-card" :class="[`h${heads}`, { 'card-lift': lift }]"><svg viewBox="0 0 100 140" preserveAspectRatio="xMidYMid slice" role="img" :aria-label="card === null ? '牌背' : `${card}，${heads} 个牛头`">
-    <template v-if="card !== null">
+  <span class="nimmt-card" :class="[`h${heads}`, { small: mini, 'card-lift': lift }]">
+    <span v-if="card === null" class="back" role="img" aria-label="牌背"><CardBack seal="牛" tone="#7a5636" /></span>
+    <svg v-else viewBox="0 0 100 140" preserveAspectRatio="xMidYMid slice" role="img" :aria-label="`${card}，${heads} 个牛头`">
       <rect width="100" height="140" :fill="tone.paper" />
+      <!-- 水彩晕染：上沿颜色浅，下沿积色 -->
+      <path d="M0 0h100v44C70 30 30 58 0 40Z" fill="#fffdf7" opacity=".2" /><path d="M0 108c30 14 68 2 100 10v22H0Z" fill="#211b16" opacity=".05" />
       <template v-if="mini"><path :d="BULL" transform="translate(50 74) scale(1.12)" :fill="tone.bull" /><text class="digit" x="50" y="74" :font-size="long ? 62 : 66" :textLength="long ? 92 : undefined" lengthAdjust="spacingAndGlyphs" :fill="tone.ink">{{ card }}</text></template>
       <template v-else-if="held">
-        <path :d="BULL" transform="translate(57 92) scale(.88)" :fill="tone.bull" />
+        <BullHead :tone="tone" transform="translate(62 101) scale(.8)" />
         <text class="digit corner" x="6" y="22" :font-size="long ? 22 : 31" :fill="tone.ink">{{ card }}</text>
         <path v-for="i in heads" :key="i" :d="BULL" :transform="`translate(${13 + ((i - 1) % 3) * 14} ${47 + Math.floor((i - 1) / 3) * 14}) scale(.15)`" :fill="tone.pip" />
       </template>
       <template v-else>
-        <path class="face" :d="BULL" transform="translate(50 62) scale(1.06)" :fill="tone.bull" />
+        <BullHead class="face" :tone="tone" transform="translate(50 62) scale(1.06)" />
         <text class="digit outlined main" x="50" y="70" :font-size="long ? 47 : 62" :fill="tone.ink" :stroke="tone.paper">{{ card }}</text>
         <g class="pips"><path v-for="i in heads" :key="i" :d="BULL" :transform="`translate(${50 + (i - (heads + 1) / 2) * 12.6} 126) scale(.135)`" :fill="tone.pip" /></g>
       </template>
-    </template>
-    <template v-else>
-      <rect width="100" height="140" fill="#27304a" />
-      <rect x="8" y="8" width="84" height="124" rx="7" fill="none" stroke="#ffffff33" stroke-width="2.5" />
-      <path :d="BULL" transform="translate(50 70) scale(.8)" fill="#e6b54a" />
-    </template>
-  </svg></span>
+    </svg>
+  </span>
 </template>
 
 <style scoped>
-.nimmt-card { position: relative; display: block; width: 100%; aspect-ratio: 5 / 7; overflow: hidden; border-radius: var(--round, 6px); box-shadow: 0 1px 2px #0004, 0 3px 7px #0002, var(--lift-shadow, 0 0 #0000); container-type: size; }
+.nimmt-card { --thick: 2.5px; position: relative; display: block; width: 100%; aspect-ratio: 5 / 7; overflow: hidden; border-radius: var(--round, 6px); box-shadow: 0 var(--thick) 0 var(--ivory-edge), 0 calc(var(--thick) * 2) 8px -3px rgba(38, 28, 16, .34), var(--lift-shadow, 0 0 #0000); container-type: size; }
+.small { --thick: 1.5px; }
 .nimmt-card > svg { width: 100%; height: 100%; }
-/* 描边画在牌面之上；覆膜高光很淡，不影响认牌 */
-.nimmt-card::before { content: ''; position: absolute; inset: 0; border: 1px solid #0f172a33; border-radius: inherit; background: linear-gradient(135deg, #ffffff38, transparent 42%); pointer-events: none; }
-.h5 { box-shadow: 0 1px 2px #0004, 0 3px 9px #d0213f55, var(--lift-shadow, 0 0 #0000); }
-.h7 { box-shadow: 0 1px 2px #0004, 0 3px 12px #6d28d988, var(--lift-shadow, 0 0 #0000); }
+.back { position: absolute; inset: 0; }
+/* 墨线画在牌面之上；覆膜的暖白高光很淡，不影响认牌 */
+.nimmt-card::before { content: ''; position: absolute; z-index: 1; inset: 0; border: 1.5px solid var(--ink); border-radius: inherit; background: linear-gradient(135deg, #fff8e433, transparent 42%); pointer-events: none; }
+.small::before { border-width: 1px; }
+/* 全副只有一张的 7 头牌多一圈金线 */
+.h7:not(.small)::before { outline: 1.5px solid var(--gold); outline-offset: -4.5px; }
+[data-theme='dark'] .nimmt-card > svg { filter: brightness(.88) sepia(.14); }
 .digit { font-family: 'Arial Black', 'Helvetica Neue', Arial, sans-serif; font-weight: 900; letter-spacing: -.05em; text-anchor: middle; dominant-baseline: central; }
 .outlined { paint-order: stroke; stroke-width: 7; stroke-linejoin: round; }
 .corner { text-anchor: start; }

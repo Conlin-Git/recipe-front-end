@@ -107,13 +107,15 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-.jump { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 14px; height: 100%; padding: 12px 16px 16px; }
-.stage { position: relative; min-height: 0; overflow: hidden; border-radius: 24px; background: linear-gradient(180deg, var(--surface-3), var(--surface-2)); touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: pointer; }
+/* 天色：淡晴空落到暖宣纸，再染一点樱粉；夜里是灯火映着的深棕 */
+.jump { --sky-top: #dfe9e8; --sky-mid: #faf2e3; --sky-low: #f8dfdd; display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 14px; height: 100%; padding: 12px 16px 16px; }
+[data-theme='dark'] .jump { --sky-top: #1b1d20; --sky-mid: #241e1a; --sky-low: #38241f; }
+.stage { position: relative; min-height: 0; overflow: hidden; border-radius: 24px; background: linear-gradient(180deg, var(--sky-top), var(--sky-mid) 48%, var(--sky-low)); touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: pointer; }
 canvas { width: 100%; height: 100%; max-width: none; }
 .back, .help { position: absolute; z-index: 1; top: 10px; left: 10px; background: color-mix(in srgb, var(--surface) 70%, transparent); } .help { right: 10px; left: auto; }
 .hud { position: absolute; top: 16px; left: 0; right: 0; display: grid; justify-items: center; pointer-events: none; }
 .hud strong { font-size: 54px; line-height: 1; font-weight: 750; color: var(--text-h); letter-spacing: -.03em; animation: bump .34s var(--ease-spring); }
-.hud span { margin-top: 4px; font-weight: 700; color: #c98a00; }
+.hud span { margin-top: 4px; font-weight: 700; color: var(--amber); }
 @keyframes bump { from { transform: scale(1.35); } }
 .hint { position: absolute; left: 16px; right: 16px; bottom: 26px; text-align: center; font-size: 15px; pointer-events: none; }
 .over { position: absolute; inset: 0; display: grid; place-items: center; padding: 20px; background: color-mix(in srgb, var(--canvas) 55%, transparent); backdrop-filter: blur(4px); cursor: default; }

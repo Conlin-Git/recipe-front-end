@@ -1,19 +1,26 @@
 <script setup lang="ts">
 /**
- * 首页冰箱门：大家的便条贴成一排慢慢走。
+ * 首页冰箱门：大家的便条用和纸胶带贴成一排慢慢走，可以当场再贴一张。
  *
  * 四张以上才滚动：同样的内容排两遍，往左走完一半就无缝回到开头。鼠标停上去、键盘选中、手指按住都会停；
  * 手指左右滑是在拨动动画本身的进度，松手后从拨到的地方接着走。系统开了「减弱动态效果」时改成普通的横向滚动。
  */
-import { ChevronRight, Heart, Pause, Play, Plus, StickyNote } from 'lucide-vue-next'
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { Heart, Pause, Play, Plus } from 'lucide-vue-next'
+import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { getFeaturedNotes, likeNote, type FeaturedNote } from '../../api/life'
 import { toast } from '../../composables/useToast'
+import { echoAt, TINTS } from '../../design-system/comicPop'
+import { season } from '../../design-system/season'
 import { play } from '../../design-system/sound'
 import { useAuthStore } from '../../stores/auth'
 import { useUiStore } from '../../stores/ui'
 import { NOTE_COLORS } from '../life/noteColors'
+import { artUrl } from '../life/pixelNote'
+import TapeNote from '../life/TapeNote.vue'
+
+// 点了「贴一张」才下载编辑器
+const NoteComposer = defineAsyncComponent(() => import('../life/NoteComposer.vue'))
 
 const router = useRouter()
 const auth = useAuthStore()
@@ -30,16 +37,27 @@ const RESUME_MS = 1500
 const notes = ref<FeaturedNote[]>([])
 const total = ref(0)
 const loading = ref(true)
-watch(() => auth.token, async (token) => {
-  notes.value = token ? [] : SAMPLES
-  total.value = 0
-  loading.value = !!token
-  if (!token) return
+async function load(token: string) {
   try {
     const data = await getFeaturedNotes()
     if (auth.token === token) { notes.value = data.notes; total.value = data.total }
   } catch { /* 取不到就只留「来贴一张」，不影响首页其他内容 */ } finally { if (auth.token === token) loading.value = false }
+}
+watch(() => auth.token, (token) => {
+  notes.value = token ? [] : SAMPLES
+  total.value = 0
+  loading.value = !!token
+  if (token) void load(token)
 }, { immediate: true })
+/** 刚贴的一张排到最前面，让人马上看见 */
+async function posted(id: number) {
+  await load(auth.token)
+  const i = notes.value.findIndex((n) => n.id === id)
+  if (i > 0) notes.value = [notes.value[i]!, ...notes.value.filter((n) => n.id !== id)]
+  toast.success('新冰箱贴已贴到首页滚动墙！', { silent: true })
+}
+const writing = ref(false)
+const compose = () => { if (auth.isLoggedIn) writing.value = true; else ui.requireLogin('/life/wall?compose=1') }
 
 const motion = matchMedia('(prefers-reduced-motion: reduce)')
 const calm = ref(motion.matches)
@@ -77,10 +95,11 @@ function up(e: PointerEvent) {
 // 键盘选中靠边的便条时浏览器会自己把门往里滚，焦点离开后由模板里的 focusout 归位，否则滚到末尾会露出空白
 onBeforeUnmount(() => { clearTimeout(resume); motion.removeEventListener('change', onMotion) })
 
-async function like(n: FeaturedNote) {
+async function like(n: FeaturedNote, e: Event) {
   const flip = () => { n.liked = !n.liked; n.likes += n.liked ? 1 : -1 }
   flip()
-  play(n.liked ? 'pop' : 'slide')
+  play(n.liked ? 'pop' : 'wood')
+  if (n.liked) echoAt(e, '♥ +1', TINTS.sakura)
   try { Object.assign(n, await likeNote(n.id)) } catch (e) { flip(); toast.error(e instanceof Error ? e.message : '没有点上') }
 }
 const go = (path: string) => { if (auth.isLoggedIn) void router.push(path); else ui.requireLogin(path) }
@@ -92,60 +111,74 @@ const when = (iso: string) => (iso ? new Date(iso).toLocaleDateString('zh-CN', {
 <template>
   <section class="fridge card" aria-labelledby="fridge-title">
     <header>
-      <h2 id="fridge-title"><StickyNote :size="17" />冰箱贴留言墙<small v-if="total" class="num">{{ total }} 条留言</small></h2>
+      <h2 id="fridge-title">📌 冰箱贴手账墙<small v-if="total" class="num"> · {{ total }} 条</small></h2>
       <div class="tools">
-        <button v-if="rolling" type="button" class="icon-button" :aria-label="stopped ? '继续滚动' : '暂停滚动'" :title="stopped ? '继续滚动' : '暂停滚动'" @click="stopped = !stopped"><Play v-if="stopped" :size="16" /><Pause v-else :size="16" /></button>
-        <button type="button" class="link" @click="go('/life/wall?compose=1')"><Plus :size="15" />贴一张</button>
-        <button type="button" class="link" @click="go('/life/wall')">整面墙<ChevronRight :size="15" /></button>
+        <button v-if="rolling" type="button" class="icon-button" :aria-label="stopped ? '继续滚动' : '暂停滚动'" :title="stopped ? '继续滚动' : '暂停滚动'" @click="stopped = !stopped"><Play v-if="stopped" :size="14" /><Pause v-else :size="14" /></button>
+        <button type="button" class="act soft" @click="go('/life/wall')">整面墙</button>
+        <button type="button" class="act" @click="compose">+ 贴一张</button>
       </div>
     </header>
     <div class="door" :class="{ rolling }" @pointerdown="down" @pointermove="move" @pointerup="up" @pointercancel="up" @focusout="rolling && (($event.currentTarget as HTMLElement).scrollLeft = 0)">
+      <!-- 冰箱门顶上的四季小挂饰 -->
+      <div v-if="season" class="deco" aria-hidden="true"><svg v-for="n in 3" :key="n" width="360" height="14" viewBox="0 0 360 14">
+        <template v-if="season === 'winter'"><path d="M0 2q45 9 90 1t90 1 90-1 90-1" stroke="#62584c" fill="none" opacity=".55" /><g class="bulbs"><circle cx="45" cy="7" r="2.800" fill="#ffe484" /><circle cx="135" cy="8" r="2.800" fill="#ff9e82" /><circle cx="225" cy="7" r="2.800" fill="#ffe484" /><circle cx="315" cy="8" r="2.800" fill="#bfe6f7" /></g></template>
+        <template v-else-if="season === 'summer'"><path d="M18 0h16l-8 12Z" fill="#e65555" stroke="#2d7353" stroke-width="1.6" /><path d="M23 4v1M28 5v1" stroke="#211b16" stroke-width="1.4" stroke-linecap="round" /><circle cx="332" cy="6" r="4.500" fill="#f6d365" opacity=".85" /></template>
+        <template v-else-if="season === 'spring'"><path d="M0 3q60 7 120-1M240 2q60 8 120 0" stroke="#52b386" stroke-width="1.5" fill="none" opacity=".6" /><circle cx="38" cy="7" r="3" fill="#ffb8ce" /><circle cx="84" cy="6" r="2.600" fill="#ffd1e0" /><circle cx="306" cy="6.500" r="3" fill="#ffb8ce" /></template>
+        <template v-else><circle cx="36" cy="6" r="4" fill="#b85a26" /><path d="M32 4q4-4 8 0ZM318 4q4-4 8 0Z" fill="#6b4e38" /><circle cx="322" cy="7" r="4" fill="#e6a825" /></template>
+      </svg></div>
       <div ref="track" class="track" :class="{ paused: stopped || held }" :style="{ '--time': `${seconds}s` }">
         <ul v-for="(lane, copy) in lanes" :key="copy" :aria-hidden="copy > 0 || undefined">
           <template v-if="loading"><li v-for="n in 4" :key="n" class="skeleton blank" /></template>
-          <li v-for="(n, i) in lane" :key="i" class="note" :style="{ '--r': `${tilt(n)}deg`, background: NOTE_COLORS[n.color] ?? NOTE_COLORS.yellow }">
-            <i class="magnet" /><span v-if="n.emoji" class="sticker" aria-hidden="true">{{ n.emoji }}</span>
-            <p>{{ n.text }}</p>
+          <li v-for="(n, i) in lane" :key="i" class="note" :class="{ pic: n.art && !n.text }" :style="{ '--r': `${tilt(n)}deg`, background: NOTE_COLORS[n.color] ?? NOTE_COLORS.yellow }">
+            <span v-if="n.emoji" class="sticker" aria-hidden="true">{{ n.emoji }}</span>
+            <img v-if="n.art && artUrl(n.art)" class="art" :src="artUrl(n.art)" :alt="n.text ? '' : `${n.author}画的像素贴纸`" />
+            <p v-if="n.text">{{ n.text }}</p>
+            <TapeNote v-if="n.voice" :voice="n.voice" :tabindex="copy > 0 || i >= notes.length ? -1 : undefined" />
             <footer><small>{{ n.author }} {{ when(n.created_at) }}</small>
               <!-- 重复的那几份照样能点，只是不再让键盘和读屏走第二遍 -->
-              <button v-if="n.id > 0" type="button" class="heart" :class="{ on: n.liked }" :aria-pressed="n.liked" :aria-label="`赞，${n.likes}`" :tabindex="copy > 0 || i >= notes.length ? -1 : undefined" data-silent @click="like(n)"><Heart :size="15" :fill="n.liked ? 'currentColor' : 'none'" /><span v-if="n.likes" class="num">{{ n.likes }}</span></button></footer>
+              <button v-if="n.id > 0" type="button" class="heart" :class="{ on: n.liked }" :aria-pressed="n.liked" :aria-label="`赞，${n.likes}`" :tabindex="copy > 0 || i >= notes.length ? -1 : undefined" data-silent @click="like(n, $event)"><Heart :size="13" :fill="n.liked ? 'currentColor' : 'none'" /><span v-if="n.likes" class="num">{{ n.likes }}</span></button></footer>
           </li>
-          <li v-if="!rolling && !loading" class="add"><button type="button" @click="go('/life/wall?compose=1')"><Plus :size="20" />{{ auth.isLoggedIn ? '来贴一张' : '登录后看大家的留言' }}</button></li>
+          <li v-if="!rolling && !loading" class="add"><button type="button" @click="compose"><Plus :size="18" />{{ auth.isLoggedIn ? '来贴一张' : '登录后看大家的留言' }}</button></li>
         </ul>
       </div>
     </div>
+    <NoteComposer v-if="writing" open quick @close="writing = false" @posted="posted" />
   </section>
 </template>
 
 <style scoped>
-.fridge { --w: 210px; --h: 132px; --gap: 20px; overflow: hidden; }
-header { display: flex; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 13px 16px 13px 22px; }
-h2 { display: flex; align-items: center; gap: 9px; min-width: 0; font-size: 16px; white-space: nowrap; } h2 svg { color: var(--accent); } h2 small { color: var(--text); font-size: 12.5px; font-weight: 400; }
-.tools { display: flex; align-items: center; gap: 4px; }
-.link { display: inline-flex; align-items: center; gap: 5px; min-height: 40px; padding: 0 10px; border: 0; border-radius: 10px; background: none; color: var(--accent); font-size: 13px; white-space: nowrap; }
-/* 冰箱门：和留言墙同一种拉丝质感 */
-.door { padding: 22px 0 24px; border-top: 1px solid var(--border); background: repeating-linear-gradient(90deg, #ffffff0a 0 2px, #0000000a 2px 3px), linear-gradient(100deg, #dfe3e6, #f2f4f5 38%, #d6dbdf); overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; }
-[data-theme='dark'] .door { background: repeating-linear-gradient(90deg, #ffffff08 0 2px, #0000001a 2px 3px), linear-gradient(100deg, #2b3038, #3a4049 38%, #262b32); }
+.fridge { --w: 156px; --h: 90px; --gap: 12px; flex: none; overflow: hidden; border-color: var(--border-strong); }
+header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 9px 6px 13px; border-bottom: 1px solid var(--border); }
+h2 { min-width: 0; overflow: hidden; font-size: 12.5px; font-weight: 700; line-height: 1.3; text-overflow: ellipsis; white-space: nowrap; } h2 small { font-size: inherit; font-weight: inherit; }
+.tools { flex: none; display: flex; align-items: center; gap: 5px; } .tools .icon-button { width: 26px; height: 26px; min-width: 26px; min-height: 26px; border-radius: 8px; }
+.act { position: relative; min-height: 26px; padding: 0 10px; border: 0; border-radius: 8px; background: var(--accent-soft); color: var(--accent); font-size: 11.5px; font-weight: 700; line-height: 1.2; white-space: nowrap; transition: transform .18s var(--ease-spring); } .act:active { transform: scale(.94); } .act::after, .tools .icon-button::after { content: ''; position: absolute; inset: -8px -2px; } .tools .icon-button { position: relative; } .soft { background: none; color: var(--text); padding: 0 6px; }
+/* 冰箱门：米白拉丝，和留言墙同一种质感 */
+.door { position: relative; padding: 13px 0 14px; background: repeating-linear-gradient(90deg, rgba(255, 255, 255, .06) 0 2px, rgba(0, 0, 0, .035) 2px 3px), linear-gradient(105deg, #dfd9ce, #eee9e0 42%, #d5cec2); overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; }
+[data-theme='dark'] .door { background: repeating-linear-gradient(90deg, rgba(255, 255, 255, .04) 0 2px, rgba(0, 0, 0, .12) 2px 3px), linear-gradient(105deg, #28231e, #342e27 42%, #221e1a); }
+.deco { position: absolute; z-index: 1; left: 0; right: 0; top: 0; display: flex; height: 14px; overflow: hidden; pointer-events: none; } .deco svg { flex: none; } .bulbs circle { animation: bulb 2.4s ease-in-out infinite alternate; } .bulbs circle:nth-child(2) { animation-delay: .6s; } .bulbs circle:nth-child(3) { animation-delay: 1.2s; } @keyframes bulb { from { opacity: .5; } }
 .track { display: flex; width: max-content; }
 ul { display: flex; gap: var(--gap); margin: 0; padding: 0 var(--gap) 0 0; list-style: none; }
-.door:not(.rolling) ul { padding-left: 22px; }
+.door:not(.rolling) ul { padding-left: 14px; }
 /* 滚动时两端淡出；竖着滑仍然滚页面，横着滑交给脚本 */
-.rolling { overflow: hidden; touch-action: pan-y; }
+.rolling { overflow: hidden; touch-action: pan-y; -webkit-mask-image: linear-gradient(90deg, transparent, #000 5%, #000 95%, transparent); mask-image: linear-gradient(90deg, transparent, #000 5%, #000 95%, transparent); }
 .rolling .track { -webkit-user-select: none; user-select: none; will-change: transform; animation: roll var(--time) linear infinite; }
-.rolling { -webkit-mask-image: linear-gradient(90deg, transparent, #000 5%, #000 95%, transparent); mask-image: linear-gradient(90deg, transparent, #000 5%, #000 95%, transparent); }
 @keyframes roll { to { transform: translate3d(-50%, 0, 0); } }
 .track.paused { animation-play-state: paused; }
 /* 只认键盘焦点：用鼠标点过赞的按钮一直占着焦点，不能因此永远停住 */
 .door:has(:focus-visible) .track { animation-play-state: paused; }
-@media (hover: hover) { .door:hover .track { animation-play-state: paused; } }
+@media (hover: hover) { .door:hover .track { animation-play-state: paused; } .note:hover { transform: rotate(0) translateY(-4px) scale(1.04); } }
 li { flex: none; width: var(--w); height: var(--h); scroll-snap-align: center; }
-.note { position: relative; display: flex; flex-direction: column; padding: 25px 14px 4px; border-radius: 3px 3px 18px 3px; color: #2d2718; box-shadow: 0 1px 2px #0003, 0 8px 14px -8px #0006; transform: rotate(var(--r)); }
-.magnet { position: absolute; left: 50%; top: 6px; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #ff8f7a, #c5341d 65%); box-shadow: 0 2px 3px #0005; }
-.sticker { position: absolute; right: 5px; top: 1px; font-size: 21px; transform: rotate(9deg); }
-.note p { flex: none; max-height: 4.5em; overflow: hidden; color: inherit; font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
-.note footer { display: flex; align-items: center; margin: auto -5px 0 0; } .note small { flex: 1; min-width: 0; overflow: hidden; color: #2d2718a8; font-size: 11.5px; line-height: 32px; text-overflow: ellipsis; white-space: nowrap; }
-.heart { display: inline-flex; align-items: center; justify-content: center; gap: 3px; min-width: 36px; height: 32px; padding: 0 6px; border: 0; background: none; color: #2d271899; font-size: 13px; } .heart.on { color: #d2263c; }
-.add button { display: grid; place-content: center; justify-items: center; gap: 8px; width: 100%; height: 100%; padding: 0 12px; border: 1.5px dashed #64748b; border-radius: 12px; background: none; color: #475569; font-size: 13.5px; } [data-theme='dark'] .add button { border-color: #94a3b8; color: #cbd5e1; }
-.blank { border-radius: 3px 3px 18px 3px; }
-@media (max-width: 640px) { .fridge { --w: 176px; --h: 116px; --gap: 16px; } header { padding: 9px 8px 9px 16px; } h2 { font-size: 15px; } h2 small { display: none; } .link { padding: 0 8px; } .door { padding: 18px 0 20px; } .door:not(.rolling) ul { padding-left: 16px; } .note { padding: 22px 12px 1px; } .note p { font-size: 13px; line-height: 1.45; } .sticker { font-size: 18px; } }
+.note { position: relative; display: flex; flex-direction: column; gap: 3px; padding: 16px 10px 2px 11px; border-radius: 3px 3px 16px 3px; color: #2b2316; box-shadow: 0 2px 4px rgba(0, 0, 0, .13), 0 8px 14px -8px rgba(0, 0, 0, .26); transform: rotate(var(--r)); transition: transform .26s var(--ease-spring); }
+/* 半透明和纸胶带，加右下角微卷的折角 */
+.note::before { content: ''; position: absolute; left: 50%; top: -4px; width: 38px; height: 12px; margin-left: -19px; border-radius: 2px; background: rgba(255, 255, 255, .56); box-shadow: 0 1px 2px rgba(0, 0, 0, .08); transform: rotate(-2deg); }
+.note::after { content: ''; position: absolute; right: 0; bottom: 0; width: 16px; height: 16px; border-bottom-right-radius: 16px; background: linear-gradient(135deg, transparent 48%, rgba(33, 27, 22, .12) 52%, rgba(255, 255, 255, .45) 100%); pointer-events: none; }
+.sticker { position: absolute; right: 6px; top: 3px; font-size: 16px; line-height: 1.2; }
+.art { position: absolute; right: 7px; top: 9px; width: 42px; height: 42px; border-radius: 6px; image-rendering: pixelated; } .art + p { padding-right: 44px; } .pic .art { left: 50%; right: auto; top: 11px; width: 50px; height: 50px; margin-left: -25px; }
+.note p { overflow: hidden; color: inherit; font-size: 12px; font-weight: 550; line-height: 1.38; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; } .note:has(.tape) p { -webkit-line-clamp: 1; }
+.note footer { display: flex; align-items: center; margin: auto -4px 0 0; } .note small { flex: 1; min-width: 0; overflow: hidden; color: rgba(43, 35, 22, .68); font-size: 10.5px; line-height: 22px; text-overflow: ellipsis; white-space: nowrap; }
+.heart { position: relative; z-index: 1; display: inline-flex; align-items: center; justify-content: center; gap: 3px; min-width: 32px; height: 24px; padding: 0 5px; border: 0; background: none; color: rgba(43, 35, 22, .6); font-size: 11px; font-weight: 600; } .heart::after { content: ''; position: absolute; inset: -9px -2px -4px; } .heart.on { color: #d62448; }
+.add button { display: grid; place-content: center; justify-items: center; gap: 5px; width: 100%; height: 100%; padding: 0 12px; border: 1.5px dashed #988c7d; border-radius: 12px; background: none; color: #63584c; font-size: 12.5px; font-weight: 650; } [data-theme='dark'] .add button { border-color: #756b5e; color: #d8cdbd; }
+.blank { border-radius: 3px 3px 16px 3px; }
+@media (min-width: 1024px) { .fridge { --w: 170px; --h: 100px; --gap: 14px; } h2 { font-size: 13px; } .door { padding: 16px 0 17px; } .note p { font-size: 12.5px; } }
+@media (max-height: 640px) { .fridge { --h: 82px; } .door { padding: 11px 0 11px; } .note { padding-top: 13px; } }
 </style>

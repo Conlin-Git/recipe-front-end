@@ -1,103 +1,112 @@
+<script lang="ts">
+import type { DeckCategory } from '../../games/deck'
+/** 从一局里出来还停在原来那张牌上 */
+const memory = { category: 'all' as DeckCategory, id: '' }
+</script>
+
 <script setup lang="ts">
-import { ChevronRight, Hash, RefreshCw, Trophy } from 'lucide-vue-next'
+/** 开桌：分类、房间码、TCG 扇形牌堆，一屏放完。正在进行的房间收在「在玩」里，亲友总榜收在「总榜」里。 */
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
-import { getBoardOverview, getStats, listRooms, type Champion, type RoomPreview } from '../../api/rooms'
-import AssetImage from '../../components/games/AssetImage.vue'
+import { useRoute, useRouter } from 'vue-router'
+import { getBoardOverview, listRooms, type Champion, type RoomPreview } from '../../api/rooms'
+import BaseDialog from '../../components/common/BaseDialog.vue'
+import FanDeckSelector from '../../components/games/FanDeckSelector.vue'
 import FriendBoard from '../../components/games/FriendBoard.vue'
-import FamicomSpotlight from '../../components/games/FamicomSpotlight.vue'
 import GameArt from '../../components/games/GameArt.vue'
-import PlayableTile from '../../components/games/PlayableTile.vue'
-import BentoCard from '../../components/ui/BentoCard.vue'
-import SegmentedControl from '../../components/ui/SegmentedControl.vue'
-import UiButton from '../../components/ui/UiButton.vue'
-import { championText } from '../../games/boards'
-import { CATEGORIES, GAMES, gameById, playersText, type GameCategory } from '../../games/catalog'
-import { hasModule } from '../../games/core/registry'
+import GameLeaderboard from '../../components/games/GameLeaderboard.vue'
+import EmptyState from '../../components/ui/EmptyState.vue'
+import { toast } from '../../composables/useToast'
+import { play } from '../../design-system/sound'
+import { boardValue } from '../../games/boards'
+import { gameById, type GameMeta } from '../../games/catalog'
+import { DECK_CATEGORIES, deckOf, type DeckCard } from '../../games/deck'
+import { useUiStore } from '../../stores/ui'
 
+const route = useRoute()
 const router = useRouter()
-const category = ref<GameCategory | 'all'>('all')
-/** 切过分类才交错进场，首次打开由路由转场负责 */
-const switched = ref(false)
-watch(category, () => { switched.value = true })
-const rooms = ref<RoomPreview[]>([])
-const code = ref('')
-/** 前四款带可以先试手感的预览，小霸王在顶部单独展示 */
-const PLAYABLE = ['jump', 'gomoku', 'machikoro', 'splendor']
-const TONES: Record<GameCategory, string> = { casual: '', board: 'emerald', strategy: 'amber', party: 'sky' }
-const games = computed(() => GAMES.filter((g) => hasModule(g.id) && (category.value === 'all' || g.category === category.value)))
-const playable = computed(() => games.value.filter((g) => PLAYABLE.includes(g.id)))
-const others = computed(() => games.value.filter((g) => !PLAYABLE.includes(g.id) && !(g.id === 'nes' && category.value === 'all')))
-const labelOf = (c: GameCategory) => CATEGORIES.find((x) => x.value === c)!.label
-const best = ref<number>()
-/** 各游戏榜首，一次取完；取不到时卡片上只是少一行 */
-const champions = ref<Record<string, Champion>>({})
+const ui = useUiStore()
+const category = ref<DeckCategory>(memory.category)
+const cards = computed(() => deckOf(category.value))
+const picked = typeof route.query.pick === 'string' ? route.query.pick : memory.id
+const at = ref(Math.max(0, cards.value.findIndex((c) => c.id === picked)))
+function pick(next: DeckCategory) {
+  if (next === category.value) return
+  play('wood')
+  category.value = next
+  at.value = 0
+}
+watch([category, at], () => { memory.category = category.value; memory.id = cards.value[at.value]?.id ?? '' })
 
+const rooms = ref<RoomPreview[]>([])
+const champions = ref<Record<string, Champion>>({})
+/** 有人在玩就写人数，否则写全站冠军 */
+const seals = computed(() => {
+  const live: Record<string, number> = {}
+  for (const r of rooms.value) live[r.kind] = (live[r.kind] ?? 0) + r.seated
+  return {
+    ...Object.fromEntries(Object.entries(champions.value).map(([id, c]) => [id, `👑 ${boardValue(c.score, c.unit)} · ${c.name}`])),
+    ...Object.fromEntries(Object.entries(live).map(([id, n]) => [id, `🔥 ${n} 人热玩中`])),
+  }
+})
 async function refresh() { try { rooms.value = await listRooms() } catch { /* 列表取不到时只是不显示，不影响开局 */ } }
 let timer: ReturnType<typeof setInterval> | undefined
-onMounted(() => { getBoardOverview().then((data) => { champions.value = data }, () => {}); getStats().then((s) => { best.value = s.find((x) => x.game === 'jump')?.best }, () => {}); void refresh(); timer = setInterval(() => { if (!document.hidden) void refresh() }, 12_000) })
+onMounted(() => { getBoardOverview().then((data) => { champions.value = data }, () => {}); void refresh(); timer = setInterval(() => { if (!document.hidden) void refresh() }, 12_000) })
 onBeforeUnmount(() => clearInterval(timer))
+
+const code = ref('')
 function join() {
   const value = code.value.trim().toUpperCase()
+  if (value.length !== 6) { play('wood'); toast.error('请输入 6 位房间码', { silent: true }); return }
+  play('win')
   const room = rooms.value.find((r) => r.code === value)
   // 房间码里不含游戏类型，交给对局页去查
-  if (value.length === 6) void router.push(`/games/${room?.kind ?? 'gomoku'}?room=${value}`)
+  void router.push(`/games/${room?.kind ?? 'gomoku'}?room=${value}`)
 }
+const launch = (card: DeckCard) => void router.push(card.to)
+const board = ref<GameMeta | null>(null)
+const boardOpen = ref(false)
+function openBoard(card: DeckCard) { board.value = card.meta ?? null; boardOpen.value = true }
+const friends = ref(false)
+const lobby = ref(false)
+const STATUS = (r: RoomPreview) => (r.status === 'waiting' ? `${r.seated}/${r.capacity} 等人` : r.status === 'playing' ? '对局中，可观战' : '刚结束')
 </script>
 
 <template>
-  <div class="page">
-    <h1 class="sr-only">互动游戏大厅</h1>
-    <FamicomSpotlight />
-    <section v-if="rooms.length" class="rooms" aria-label="正在进行的房间">
-      <div class="rooms-head"><h2>正在进行</h2><button class="icon-button" type="button" aria-label="刷新房间列表" @click="refresh"><RefreshCw :size="16" /></button></div>
-      <ul><li v-for="r in rooms" :key="r.code"><button type="button" class="card room press" @click="router.push(`/games/${r.kind}?room=${r.code}`)"><span><b>{{ gameById(r.kind)?.name ?? r.title }}</b><small>{{ r.host }} 的房间 · <span class="num">{{ r.code }}</span></small></span><em :class="r.status">{{ r.status === 'waiting' ? `${r.seated}/${r.capacity} 等人` : r.status === 'playing' ? '对局中，可观战' : '刚结束' }}</em><ChevronRight :size="16" /></button></li></ul>
-    </section>
-    <div class="bar"><SegmentedControl v-model="category" label="游戏分类" :options="CATEGORIES" class="cats" />
-      <form class="join" @submit.prevent="join"><Hash :size="16" /><input v-model="code" maxlength="6" placeholder="输入房间码" aria-label="房间码" autocapitalize="characters" spellcheck="false" /><UiButton type="submit" size="sm" variant="primary" :disabled="code.trim().length !== 6">加入</UiButton></form></div>
-    <div v-if="playable.length" :key="`play-${category}`" class="grid two" :class="{ stagger: switched }"><PlayableTile v-for="(g, i) in playable" :key="g.id" :game="g" :best="best" :champion="champions[g.id]" :style="{ '--i': i }" /></div>
-    <div :key="category" class="grid" :class="{ stagger: switched }">
-      <BentoCard v-for="(g, i) in others" :key="g.id" :to="`/games/${g.id}`" class="game" :style="{ '--hue': g.hue, '--i': playable.length + i }">
-        <div class="preview"><AssetImage :src="`covers/${g.id}`" class="cover"><template #fallback><GameArt :kind="g.id" /></template></AssetImage></div>
-        <div class="title"><h3>{{ g.name }}</h3><span class="tag pill" :class="g.id === 'nes' ? 'rose' : TONES[g.category]">{{ labelOf(g.category) }}</span></div>
-        <p>{{ g.tagline }}</p>
-        <small>{{ playersText(g.players) }}<template v-if="g.minutes !== '∞'"> · 约 {{ g.minutes }} 分钟</template><span v-if="champions[g.id]" class="champ"><Trophy :size="13" />{{ championText(champions[g.id]!) }}</span></small>
-      </BentoCard>
+  <div class="hub-page hall">
+    <h1 class="sr-only">开桌</h1>
+    <div class="top">
+      <div class="cats" role="tablist" aria-label="游戏分类">
+        <button type="button" class="find" aria-label="找游戏" title="找游戏" @click="ui.commandOpen = true">🔍</button>
+        <button v-for="c in DECK_CATEGORIES" :key="c.value" type="button" role="tab" data-silent :aria-selected="category === c.value" @click="pick(c.value)">{{ c.label }}</button>
+      </div>
+      <div class="quick">
+        <form class="code" @submit.prevent="join"><span aria-hidden="true">#</span><input v-model="code" maxlength="6" placeholder="输入 6 位房间码加入" aria-label="房间码" autocapitalize="characters" autocomplete="off" spellcheck="false" /><button type="submit" class="mini-btn accent" data-silent>加入</button></form>
+        <button v-if="rooms.length" type="button" class="mini-btn live" @click="lobby = true"><i class="pulse" />{{ rooms.length }} 桌</button>
+        <button type="button" class="mini-btn" @click="friends = true">🏆 总榜</button>
+      </div>
     </div>
-    <FriendBoard />
+    <FanDeckSelector v-model="at" :cards="cards" :seals="seals" @launch="launch" @board="openBoard" />
+
+    <GameLeaderboard v-if="board" :key="board.id" v-model:open="boardOpen" :meta="board" />
+    <BaseDialog :open="friends" title="🏆 全站亲友战绩总榜" wide @close="friends = false"><FriendBoard bare /></BaseDialog>
+    <BaseDialog :open="lobby" title="🃏 正在进行的桌子" @close="lobby = false">
+      <ul v-if="rooms.length" class="rooms"><li v-for="r in rooms" :key="r.code"><button type="button" class="card pressable" @click="router.push(`/games/${r.kind}?room=${r.code}`)"><GameArt v-if="gameById(r.kind)" :kind="gameById(r.kind)!.id" /><span><b>{{ gameById(r.kind)?.name ?? r.title }}</b><small>{{ r.host }} 的房间 · <span class="num">{{ r.code }}</span></small></span><em :class="r.status">{{ STATUS(r) }}</em></button></li></ul>
+      <EmptyState v-else mood="sleepy" title="大家都散场了" description="挑一张牌，自己开一桌吧。" />
+    </BaseDialog>
   </div>
 </template>
 
 <style scoped>
-.rooms { margin-top: 28px; }
-.rooms-head { display: flex; align-items: center; gap: 4px; }
-h2 { font-size: 15px; }
-.rooms ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 14px; margin: 10px 0 0; padding: 0; list-style: none; }
-.room { display: flex; align-items: center; gap: 16px; width: 100%; min-height: 66px; padding: 12px 20px; text-align: left; }
-.room:hover { border-color: var(--border-strong); }
-.room > span { flex: 1; min-width: 0; }
-.room b { display: block; color: var(--text-h); font-size: 14.5px; }
-.room small { font-size: 12.5px; }
-.room em { font-size: 13px; font-style: normal; color: var(--text); }
-.room .waiting { color: var(--success); font-weight: 600; }
-.bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; margin: 30px 0 20px; }
-.join { display: flex; align-items: center; gap: 10px; padding: 5px 5px 5px 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); } .join:focus-within { border-color: var(--accent); }
-.join input { width: 116px; height: 32px; border: 0; outline: 0; background: none; color: var(--text-h); font: 600 16px var(--mono); letter-spacing: .08em; text-transform: uppercase; }
-.join input::placeholder { font: 400 13.5px var(--sans); letter-spacing: 0; color: var(--text-faint); text-transform: none; }
-.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 20px; } .two { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-bottom: 20px; }
-.game { display: flex; flex-direction: column; padding: 16px 18px 20px; }
-.preview { position: relative; display: grid; place-items: center; height: 116px; margin-bottom: 18px; overflow: hidden; border: 1px solid var(--border); border-radius: 12px; background: radial-gradient(70% 90% at 50% 110%, color-mix(in srgb, var(--hue) 20%, transparent), transparent), var(--surface-2); }
-.cover { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.title { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-h3 { font-size: 16px; } .title .tag { font-size: 11.5px; }
-.game p { flex: 1; margin-top: 7px; font-size: 13.5px; line-height: 1.65; }
-.game small { margin-top: 14px; font-size: 12.5px; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-@media (max-width: 640px) {
-  .two { grid-template-columns: minmax(0, 1fr); } .grid { gap: 14px; } .two { margin-bottom: 14px; }
-  .grid:not(.two) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .join { width: 100%; } .join input { flex: 1; width: auto; height: 40px; } .cats { width: 100%; }
-  .game { padding: 13px 14px 17px; } .preview { height: 92px; margin-bottom: 14px; } .preview .art { width: 76px; height: 57px; }
-  .title { display: block; } .title .tag { margin-top: 6px; } .game p { font-size: 13px; }
-}
+.top { flex: none; display: flex; flex-direction: column; gap: 8px; }
+.cats { display: flex; gap: 6px; margin-inline: -15px; padding: 2px 15px 4px; overflow-x: auto; scrollbar-width: none; } .cats::-webkit-scrollbar { display: none; }
+.cats button { flex: none; min-height: 30px; padding: 0 12px; border: 1.5px solid var(--border); border-radius: 99px; background: var(--surface); color: var(--text); font-size: 12px; font-weight: 650; line-height: 1.2; white-space: nowrap; box-shadow: 0 2px 0 var(--edge-3d); transition: transform .2s var(--ease-spring), box-shadow .14s, background-color .2s, color .2s; } .cats button:active, .cats [aria-selected='true'] { transform: translateY(1.5px); box-shadow: 0 0 0 var(--edge-3d); } .cats [aria-selected='true'] { border-color: var(--text-h); background: var(--text-h); color: var(--surface); } .cats .find { padding: 0 10px; }
+.quick { display: flex; align-items: center; gap: 7px; }
+.code { flex: 1; display: flex; align-items: center; gap: 6px; min-width: 0; padding: 3px 4px 5px 11px; border: 1.5px solid var(--border-strong); border-radius: 11px; background: var(--surface); } .code:focus-within { border-color: var(--accent); } .code > span { color: var(--accent); font: 800 13px/1 var(--mono); }
+.code input { flex: 1; min-width: 0; height: 30px; padding: 0; border: 0; outline: 0; background: none; color: var(--text-h); font: 700 16px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; } .code input::placeholder { font: 400 12px var(--sans); letter-spacing: 0; text-transform: none; color: var(--text-faint); }
+.quick > .mini-btn { min-height: 36px; } .live { border-color: color-mix(in srgb, var(--pine) 40%, transparent); background: var(--pine-soft); color: var(--pine); }
+.rooms { display: grid; gap: 10px; margin: 0; padding: 0 0 3px; list-style: none; } .rooms button { display: flex; align-items: center; gap: 12px; width: 100%; padding: 9px 13px 9px 9px; text-align: left; } .rooms :deep(.art) { flex: none; width: 74px; } .rooms span:not(.num) { flex: 1; min-width: 0; } .rooms b { display: block; color: var(--text-h); font-size: 14.5px; } .rooms small { font-size: 12px; } .rooms em { flex: none; color: var(--text); font-size: 12px; font-style: normal; font-weight: 600; } .rooms .waiting { color: var(--pine); }
+@media (min-width: 768px) { .cats { margin-inline: -20px; padding-inline: 20px; } }
+@media (min-width: 1024px) { .top { flex-direction: row; align-items: center; justify-content: space-between; gap: 16px; } .cats { min-width: 0; margin: 0; padding: 2px 0 4px; } .cats button { font-size: 12.5px; min-height: 32px; padding: 0 13px; } .quick { flex: none; width: 340px; } }
+@media (max-height: 520px) { .hall { min-height: 460px; } }
 </style>

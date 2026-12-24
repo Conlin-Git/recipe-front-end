@@ -3,7 +3,7 @@
 import { computed } from 'vue'
 
 const props = defineProps<{ value: number }>()
-const tone = computed(() => (props.value >= 13 ? 'gold' : props.value >= 9 ? 'plum' : props.value >= 5 ? 'teal' : 'ash'))
+const tone = computed(() => (props.value >= 13 ? 'gold' : props.value >= 9 ? 'sakura' : props.value >= 5 ? 'matcha' : 'plain'))
 </script>
 
 <template>
@@ -17,11 +17,11 @@ const tone = computed(() => (props.value >= 13 ? 'gold' : props.value >= 9 ? 'pl
 
 <style scoped>
 .cheque-card {
-  position: relative; display: grid; place-items: center; width: 100%; aspect-ratio: 1.86; overflow: hidden; border-radius: max(3px, 3%); container-type: inline-size; color: var(--ink);
+  position: relative; display: grid; place-items: center; width: 100%; aspect-ratio: 1.86; overflow: hidden; border-radius: max(3px, 3%); container-type: inline-size; color: var(--pen);
   background: repeating-radial-gradient(circle at 78% 130%, transparent 0 5px, color-mix(in srgb, var(--tint) 34%, transparent) 5px 6px), linear-gradient(120deg, var(--paper), color-mix(in srgb, var(--tint) 32%, var(--paper)));
-  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--tint) 80%, #0000), 0 2px 6px -1px #0000004d;
+  box-shadow: inset 0 0 0 1.5px #211b16, inset 0 0 0 max(3px, 3.5cqw) #fffdf799, 0 2.5px 0 var(--ivory-edge), 0 4px 7px -2px #21181059;
 }
-.stub { position: absolute; inset: 0 auto 0 0; width: 11%; border-right: 1.5px dashed color-mix(in srgb, var(--ink) 45%, transparent); background: color-mix(in srgb, var(--tint) 70%, transparent); }
+.stub { position: absolute; inset: 0 auto 0 0; width: 11%; border-right: 1.5px dashed color-mix(in srgb, var(--pen) 55%, transparent); background: color-mix(in srgb, var(--tint) 70%, transparent); }
 .amount { position: relative; padding-left: 11%; font-size: clamp(15px, 30cqw, 40px); font-weight: 800; line-height: 1; letter-spacing: -.03em; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .amount small { margin-left: .08em; font-size: max(11px, .42em); font-weight: 700; letter-spacing: 0; }
 .bank, .sign { display: none; }
@@ -30,8 +30,9 @@ const tone = computed(() => (props.value >= 13 ? 'gold' : props.value >= 9 ? 'pl
   .sign { position: absolute; right: 6%; bottom: 5%; display: block; width: 24%; opacity: .75; }
   .amount { padding-top: 3%; font-size: clamp(22px, 26cqw, 40px); }
 }
-.ash { --paper: #f3f1ea; --tint: #a9aca4; --ink: #474a45; }
-.teal { --paper: #ecf7f2; --tint: #7fc3ab; --ink: #14523f; }
-.plum { --paper: #f3eefb; --tint: #ae97dc; --ink: #41277a; }
-.gold { --paper: #fff6d9; --tint: #e5bb4e; --ink: #5e3d00; }
+.plain { --paper: #faf4e6; --tint: #c2b49a; --pen: #4f4336; }
+.matcha { --paper: #eef5e0; --tint: #9cc78c; --pen: #1c4f38; }
+.sakura { --paper: #fff0f0; --tint: #f0a6b8; --pen: #7d1f3a; }
+.gold { --paper: #fff4d0; --tint: #eebb4d; --pen: #7a2c10; }
+[data-theme='dark'] .cheque-card { filter: brightness(.88); }
 </style>

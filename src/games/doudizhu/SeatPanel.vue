@@ -38,12 +38,13 @@ const signed = (n: number) => `${n > 0 ? '+' : ''}${n} 分`
 </template>
 
 <style scoped>
-.seat { position: relative; display: flex; align-items: center; gap: 12px; min-width: 0; padding: 7px 10px 7px 8px; border: 1.5px solid var(--border); border-radius: 15px; background: color-mix(in srgb, var(--surface) 90%, transparent); color: var(--text-h); transition: border-color .2s, box-shadow .25s; }
+.seat { position: relative; display: flex; align-items: center; gap: 12px; min-width: 0; padding: 7px 10px 7px 8px; border: 1.5px solid var(--border-strong); border-radius: 15px; background: var(--surface); color: var(--text-h); box-shadow: 0 2.5px 0 var(--edge-3d); transition: border-color .2s, box-shadow .25s; }
 .right { flex-direction: row-reverse; padding: 7px 8px 7px 10px; text-align: right; }
-.on { border-color: var(--accent); background: var(--surface); box-shadow: 0 0 0 3px var(--accent-bg), var(--shadow-1); }
+.on { border-color: var(--accent); box-shadow: 0 2.5px 0 var(--edge-3d), 0 0 0 4px var(--accent-bg); }
 .stack { position: relative; flex: none; width: var(--stack, 32px); aspect-ratio: 5 / 7; }
 .back { position: absolute; inset: 0; transform: translate(calc(var(--i) * 2px), calc(var(--i) * -2px)); }
-.stack b { position: absolute; inset: 0; display: grid; place-items: center; color: #fff; font-size: 17px; font-weight: 800; text-shadow: 0 1px 3px #000a, 0 0 6px #0008; }
+/* 张数盖在牌背的方印上，用象牙小牌托底，压着麻叶纹也读得清 */
+.stack b { position: absolute; inset: 0; display: grid; place-items: center; width: 1.62em; height: 1.4em; margin: auto; border: 1.5px solid var(--ink); border-radius: .4em; background: var(--ivory); color: var(--ink); font-size: 16px; font-weight: 800; line-height: 1; }
 .who { flex: 1; min-width: 0; line-height: 1.4; } .who > b { display: block; overflow: hidden; font-size: 13px; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
 .line { display: flex; align-items: center; gap: 7px; min-height: 20px; font-size: 12px; white-space: nowrap; } .right .line { flex-direction: row-reverse; }
 em { display: inline-flex; align-items: center; gap: 3px; color: var(--emerald); font-style: normal; font-weight: 650; } em svg { font-size: 17px; } .lord { color: var(--amber); }
@@ -55,7 +56,7 @@ em { display: inline-flex; align-items: center; gap: 3px; color: var(--emerald);
 .clock { top: -8px; bottom: auto; right: 8px; display: flex; align-items: center; gap: 3px; background: var(--text-h); } .right .clock { right: auto; left: 8px; } .late { background: var(--danger); }
 .few { border-color: var(--danger); }
 @media (prefers-reduced-motion: no-preference) { .few { animation: warn .8s ease-in-out infinite alternate; } }
-@keyframes warn { to { box-shadow: 0 0 0 4px var(--rose-bg), 0 0 16px var(--rose-bg); } }
+@keyframes warn { to { box-shadow: 0 2.5px 0 var(--edge-3d), 0 0 0 4px color-mix(in srgb, var(--danger) 22%, transparent); } }
 @container ddz (min-width: 760px) and (min-height: 480px) {
   .seat { --stack: 46px; gap: 16px; min-width: 210px; padding: 12px 18px 12px 14px; border-radius: 19px; } .right { padding: 12px 14px 12px 18px; }
   .stack b { font-size: 23px; } .who > b { font-size: 15px; } .line { min-height: 25px; gap: 11px; font-size: 14px; } em svg { font-size: 21px; } .alarm { font-size: 12.5px; line-height: 21px; bottom: -11px; } .clock { font-size: 13px; line-height: 21px; }

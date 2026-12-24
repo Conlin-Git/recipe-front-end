@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CloudRain, Coffee, Flame, Keyboard, Pause, Play, RotateCcw, SkipForward, Trees, Waves } from 'lucide-vue-next'
+import { CloudRain, Coffee, Flame, Keyboard, Pause, Play, RotateCcw, SkipForward, Trees, TreePalm, Waves } from 'lucide-vue-next'
 import { computed, onBeforeUnmount, watch } from 'vue'
 import { ambience, PRESETS, setPlaying, setTrack, TRACKS, usePreset, type TrackId } from '../../components/toys/ambience'
 import { LENGTHS, pause, pomodoro, reset, setMinutes, start, total } from '../../components/toys/pomodoro'
@@ -7,8 +7,8 @@ import SegmentedControl from '../../components/ui/SegmentedControl.vue'
 import UiButton from '../../components/ui/UiButton.vue'
 import { play } from '../../design-system/sound'
 
-const ICONS = { rain: CloudRain, fire: Flame, cafe: Coffee, wave: Waves, keys: Keyboard, wind: Trees }
-const HUES: Record<TrackId, string> = { rain: '#3f7fc4', fire: '#d9601f', cafe: '#8a5a34', wave: '#1f8f9a', keys: '#6b6f7b', wind: '#4c8a45' }
+const ICONS = { rain: CloudRain, fire: Flame, cafe: Coffee, wave: Waves, keys: Keyboard, wind: Trees, cicada: TreePalm }
+const HUES: Record<TrackId, string> = { rain: '#2d6699', fire: '#d94a2b', cafe: '#8c6239', wave: '#4d86ba', keys: '#988c7d', wind: '#2d7353', cicada: '#c4821a' }
 const active = (mix: Partial<Record<TrackId, number>>) => ambience.playing && TRACKS.every((t) => Math.abs(ambience.mix[t.id] - (mix[t.id] ?? 0)) < 0.01)
 const silent = computed(() => TRACKS.every((t) => ambience.mix[t.id] === 0))
 
@@ -38,7 +38,7 @@ function onKey(id: TrackId, e: KeyboardEvent) {
 }
 const clock = computed(() => { const s = Math.ceil(pomodoro.left / 1000); return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}` })
 const part = computed(() => 1 - pomodoro.left / total.value)
-const stop = watch(clock, (text) => { document.title = pomodoro.running ? `${text} ${pomodoro.phase === 'focus' ? '专注中' : '休息中'}` : '白噪音调音台 · 阿福' })
+const stop = watch(clock, (text) => { document.title = pomodoro.running ? `${text} ${pomodoro.phase === 'focus' ? '专注中' : '休息中'}` : '白噪音调音台 · 方桌' })
 onBeforeUnmount(stop)
 </script>
 
@@ -68,15 +68,15 @@ onBeforeUnmount(stop)
 </template>
 
 <style scoped>
-header { margin-bottom: 26px; }
-.cols { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 20px; }
-.mixer, .timer { padding: 28px; }
+header { margin-bottom: 18px; }
+.cols { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 14px; }
+.mixer, .timer { padding: 20px; }
 .mixer { display: grid; gap: 28px; }
 .presets { display: flex; flex-wrap: wrap; gap: 11px; }
-.tracks { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 14px; }
+.tracks { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 12px; }
 .track { display: grid; justify-items: center; gap: 14px; } .track b { font-size: 14px; font-weight: 550; color: var(--text); } .live b { color: var(--text-h); }
-.fader { position: relative; overflow: hidden; width: 100%; max-width: 84px; height: 250px; border-radius: 26px; background: var(--surface-3); cursor: ns-resize; touch-action: none; }
-.fill { position: absolute; inset: 0; background: var(--c); transform: scaleY(var(--v)); transform-origin: bottom; opacity: .5; transition: transform .12s ease-out, opacity .3s; } .live .fill { opacity: 1; }
+.fader { position: relative; overflow: hidden; width: 100%; max-width: 84px; height: 250px; border: 2px solid var(--wood-dark); border-radius: 22px; background: var(--surface-3); box-shadow: inset 0 3px 6px rgba(38, 28, 16, .18), 0 3px 0 var(--edge-3d); cursor: ns-resize; touch-action: none; }
+.fill { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(255, 253, 247, .2), transparent 40%), var(--c); transform: scaleY(var(--v)); transform-origin: bottom; opacity: .5; transition: transform .12s ease-out, opacity .3s; } .live .fill { opacity: 1; }
 .icon { position: absolute; left: 50%; bottom: 18px; color: var(--text); transform: translateX(-50%); transition: color .2s; } .track[style*='--v: 0;'] .icon, .track[style*='--v:0;'] .icon { color: var(--text-faint); }
 .live .icon { color: #fff; }
 .timer { display: grid; justify-items: center; align-content: space-between; gap: 24px; }
@@ -86,8 +86,8 @@ circle { fill: none; stroke-width: 12; } .base { stroke: var(--surface-3); } .ru
 .ctl { display: flex; align-items: center; gap: 17px; } .done { font-size: 14px; }
 @media (max-width: 860px) { .cols { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 640px) {
-  .mixer, .timer { padding: 20px 18px; } .mixer { gap: 21px; }
-  .presets { flex-wrap: nowrap; margin-inline: -18px; padding-inline: 18px; overflow-x: auto; scrollbar-width: none; } .presets .chip { flex: none; }
+  .mixer, .timer { padding: 15px; } .mixer { gap: 18px; }
+  .presets { flex-wrap: nowrap; margin-inline: -15px; padding: 0 15px 3px; overflow-x: auto; scrollbar-width: none; } .presets .chip { flex: none; }
   .tracks { grid-template-columns: minmax(0, 1fr); gap: 13px; } .track { grid-template-columns: 62px minmax(0, 1fr); align-items: center; } .track b { order: -1; justify-self: start; }
   .fader { max-width: none; height: 52px; border-radius: 17px; cursor: ew-resize; touch-action: pan-y; } .fill { transform: scaleX(var(--v)); transform-origin: left; } .icon { left: 16px; bottom: 50%; transform: translateY(50%); }
 }

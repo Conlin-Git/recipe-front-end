@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Camera, ChefHat, Crown, Dices, Feather, Footprints, Gamepad2, Keyboard, KeyRound, LogOut, Music, Palette, Pencil, Refrigerator, Settings, StickyNote, Terminal, Trophy, type LucideIcon } from 'lucide-vue-next'
+import { Camera, Cat, ChefHat, Compass, Crown, Dices, Feather, Footprints, Gamepad2, Keyboard, KeyRound, LogOut, Moon, Music, Palette, Pencil, Refrigerator, Settings, StickyNote, Terminal, Trophy, type LucideIcon } from 'lucide-vue-next'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { changePassword } from '../../api/auth'
@@ -11,14 +11,15 @@ import FriendBoard from '../../components/games/FriendBoard.vue'
 import EmptyState from '../../components/ui/EmptyState.vue'
 import UiButton from '../../components/ui/UiButton.vue'
 import { toast } from '../../composables/useToast'
-import { play } from '../../design-system/sound'
+import { echoAt, TINTS } from '../../design-system/comicPop'
+import { play, vibrate } from '../../design-system/sound'
 import { gameById } from '../../games/catalog'
 import { useAuthStore } from '../../stores/auth'
 import { useUiStore } from '../../stores/ui'
 
-const ICONS: Record<string, LucideIcon> = { gamepad: Gamepad2, terminal: Terminal, 'chef-hat': ChefHat, refrigerator: Refrigerator, music: Music, palette: Palette, 'sticky-note': StickyNote, trophy: Trophy, crown: Crown, dices: Dices, footprints: Footprints, feather: Feather, keyboard: Keyboard }
+const ICONS: Record<string, LucideIcon> = { gamepad: Gamepad2, terminal: Terminal, 'chef-hat': ChefHat, refrigerator: Refrigerator, music: Music, palette: Palette, 'sticky-note': StickyNote, trophy: Trophy, crown: Crown, dices: Dices, footprints: Footprints, feather: Feather, keyboard: Keyboard, compass: Compass, cat: Cat, moon: Moon }
 /** 行为型彩蛋没解锁时不剧透做法 */
-const SECRET = new Set(['konami', 'terminal'])
+const SECRET = new Set(['konami', 'terminal', 'night_owl', 'sugar'])
 const router = useRouter()
 const auth = useAuthStore()
 const ui = useUiStore()
@@ -34,6 +35,16 @@ onMounted(async () => {
   if (s.status === 'rejected' || a.status === 'rejected') toast.error('战绩没有加载完整，刷新再试')
   ready.value = true
 })
+/** 点徽章翻面看解锁条件；没解锁的也能翻，背面写怎么拿 */
+const flipped = ref(new Set<string>())
+function flip(a: Achievement, i: number, e: Event) {
+  const next = new Set(flipped.value)
+  if (!next.delete(a.code)) next.add(a.code)
+  flipped.value = next
+  play('gem', i % 6)
+  vibrate(6)
+  if (a.unlocked_at) echoAt(e, '✨', TINTS.brass)
+}
 const unlocked = computed(() => achievements.value.filter((a) => a.unlocked_at).length)
 const online = computed(() => stats.value.filter((s) => s.mode === 'online'))
 const totals = computed(() => ({ plays: online.value.reduce((n, s) => n + s.plays, 0), wins: online.value.reduce((n, s) => n + s.wins, 0) }))
@@ -80,7 +91,7 @@ const when = (iso: string) => new Date(iso).toLocaleDateString('zh-CN', { year: 
 <template>
   <div class="page profile-page">
     <section class="card profile">
-      <label class="avatar press" :class="{ busy: uploading }"><UserAvatar role="user" :avatar-url="auth.user?.avatar_url" :size="92" /><span><Camera :size="17" /></span><input type="file" accept="image/jpeg,image/png,image/webp" hidden :disabled="uploading" @change="pickAvatar(($event.target as HTMLInputElement).files); ($event.target as HTMLInputElement).value = ''" /></label>
+      <label class="portrait press" :class="{ busy: uploading }"><UserAvatar role="user" :avatar-url="auth.user?.avatar_url" :size="92" /><span><Camera :size="17" /></span><input type="file" accept="image/jpeg,image/png,image/webp" hidden :disabled="uploading" @change="pickAvatar(($event.target as HTMLInputElement).files); ($event.target as HTMLInputElement).value = ''" /></label>
       <div class="who">
         <form v-if="editing" @submit.prevent="save"><input v-model="nickname" class="input" maxlength="20" aria-label="昵称" autofocus /><UiButton type="submit" size="sm" variant="primary" :loading="saving" :disabled="!nickname.trim()">保存</UiButton><UiButton size="sm" variant="ghost" @click="editing = false">取消</UiButton></form>
         <h1 v-else>{{ auth.user?.nickname || auth.user?.username }}<button class="icon-button" type="button" aria-label="改昵称" @click="nickname = auth.user?.nickname || auth.user?.username || ''; editing = true"><Pencil :size="17" /></button></h1>
@@ -90,9 +101,14 @@ const when = (iso: string) => new Date(iso).toLocaleDateString('zh-CN', { year: 
       <div class="acts"><UiButton size="sm" @click="router.push('/life/pixel')"><Palette :size="15" />画个像素头像</UiButton><UiButton size="sm" @click="passwordOpen = true"><KeyRound :size="15" />修改密码</UiButton><UiButton size="sm" @click="ui.settingsOpen = true"><Settings :size="15" />设置与关于</UiButton><UiButton size="sm" variant="ghost" @click="logout"><LogOut :size="15" />退出登录</UiButton></div>
     </section>
 
-    <h2>徽章</h2>
+    <h2>徽章墙 <small>点一下翻到背面</small></h2>
     <ul class="badges">
-      <li v-for="a in achievements" :key="a.code" class="card" :class="{ got: a.unlocked_at }" @pointerenter="a.unlocked_at && play('gem', achievements.indexOf(a) % 5)"><span class="medal"><component :is="ICONS[a.icon] ?? Trophy" :size="26" :stroke-width="1.8" /></span><b>{{ a.name }}</b><small>{{ !a.unlocked_at && SECRET.has(a.code) ? '藏在某个地方' : a.desc }}</small><em v-if="a.unlocked_at">{{ when(a.unlocked_at) }}</em></li>
+      <li v-for="(a, i) in achievements" :key="a.code" class="stagger-item" :class="{ got: a.unlocked_at }" :style="{ '--si': Math.min(i, 12) }">
+        <button type="button" class="flip" :class="{ flipped: flipped.has(a.code) }" data-silent :aria-pressed="flipped.has(a.code)" :aria-label="`${a.name}，${a.unlocked_at ? `${when(a.unlocked_at)} 解锁` : '还没解锁'}`" @click="flip(a, i, $event)">
+          <span class="face"><span class="coin"><component :is="ICONS[a.icon] ?? Trophy" :size="24" :stroke-width="1.9" /></span><b>{{ a.name }}</b></span>
+          <span class="face back"><b>{{ a.name }}</b><small>{{ !a.unlocked_at && SECRET.has(a.code) ? '藏在某个地方' : a.desc }}</small><em>{{ a.unlocked_at ? when(a.unlocked_at) : '未解锁' }}</em></span>
+        </button>
+      </li>
       <li v-for="n in ready ? 0 : 8" :key="`s${n}`" class="skeleton wait" />
     </ul>
 
@@ -100,7 +116,7 @@ const when = (iso: string) => new Date(iso).toLocaleDateString('zh-CN', { year: 
 
     <h2>我的战绩</h2>
     <ul v-if="rows.length" class="card stats"><li v-for="r in rows" :key="r.game + r.mode"><b>{{ r.name }}</b><span v-if="r.mode === 'online'" class="bar"><i :style="{ transform: `scaleX(${r.plays ? r.wins / r.plays : 0})` }" /></span><span class="text num">{{ r.text }}</span></li></ul>
-    <EmptyState v-else-if="ready" :icon="Gamepad2" title="还没有战绩" description="去大厅开一局，成绩会记在这里。"><UiButton variant="primary" @click="router.push('/games')">去游戏大厅</UiButton></EmptyState>
+    <EmptyState v-else-if="ready" mood="cheer" title="还没有战绩" description="去开桌玩一局，成绩会记在这里。"><UiButton variant="primary" @click="router.push('/games')">去开桌</UiButton></EmptyState>
 
     <BaseDialog :open="passwordOpen" title="修改密码" @close="passwordOpen = false">
       <form class="pw" @submit.prevent="submitPassword">
@@ -116,20 +132,25 @@ const when = (iso: string) => new Date(iso).toLocaleDateString('zh-CN', { year: 
 </template>
 
 <style scoped>
-.profile-page { max-width: 980px; }
-.profile { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 22px 28px; padding: 32px; }
-.avatar { position: relative; cursor: pointer; } .avatar > span { position: absolute; right: -2px; bottom: -2px; display: grid; place-items: center; width: 32px; height: 32px; border: 3px solid var(--surface); border-radius: 50%; background: var(--text-h); color: var(--surface); } .busy { opacity: .5; }
-h1 { display: flex; align-items: center; gap: 4px; font-size: clamp(22px, 3.4vw, 30px); overflow-wrap: anywhere; } .who p { margin-top: 3px; font-size: 14px; }
-.who form { display: flex; flex-wrap: wrap; gap: 8px; } .who .input { flex: 1 1 160px; min-height: 36px; }
-dl { display: flex; gap: 38px; margin: 0; text-align: center; } dt { font-size: 13px; } dd { margin: 0; font-size: 28px; font-weight: 700; line-height: 1.2; color: var(--text-h); } dd small { font-size: 15px; font-weight: 400; color: var(--text-faint); }
-.acts { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 11px; padding-top: 22px; border-top: 1px solid var(--border); }
-h2 { margin: 38px 0 17px; font-size: 19px; }
-.badges { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 16px; margin: 0; padding: 0; list-style: none; }
-.badges li { display: grid; justify-items: center; align-content: start; gap: 5px; min-height: 192px; padding: 25px 16px 20px; text-align: center; } .wait { border-radius: 20px; }
-.medal { display: grid; place-items: center; width: 60px; height: 60px; margin-bottom: 11px; border-radius: 50%; background: var(--surface-3); color: var(--text-faint); }
-.got .medal { background: conic-gradient(from 210deg, #f6d477, #d8981e, #fbe7a4, #c9820f, #f6d477); color: #5b3a05; box-shadow: inset 0 0 0 4px #ffffff55, 0 5px 14px #b8780f40; transition: transform .34s var(--ease-spring); } .got:hover .medal { transform: rotateY(180deg); }
-.badges b { font-size: 15px; color: var(--text-h); } .badges li:not(.got) b { color: var(--text); font-weight: 500; } .badges small { font-size: 12.5px; line-height: 1.6; } .badges em { margin-top: 5px; font-size: 12px; font-style: normal; color: var(--text-faint); }
-.stats { margin: 0; padding: 9px 28px; list-style: none; } .stats li { display: flex; align-items: center; gap: 20px; min-height: 57px; } .stats li + li { border-top: 1px solid var(--border); } .stats b { flex: 0 0 110px; color: var(--text-h); font-weight: 550; } .bar { flex: 1; height: 8px; overflow: hidden; border-radius: 9px; background: var(--surface-3); } .bar i { display: block; height: 100%; border-radius: 9px; background: var(--success); transform-origin: left; } .text { margin-left: auto; font-size: 14px; }
-.pw { display: grid; gap: 19px; } .error { font-size: 14px; color: var(--danger); }
-@media (max-width: 720px) { .profile { grid-template-columns: auto minmax(0, 1fr); padding: 23px 20px; } dl { grid-column: 1 / -1; justify-content: space-around; padding-top: 20px; border-top: 1px solid var(--border); } .badges { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 11px; } .badges li { min-height: 164px; padding: 18px 9px 15px; } .medal { width: 50px; height: 50px; } .badges b { font-size: 14px; } .badges small { font-size: 11.5px; } .stats { padding-inline: 19px; } .stats b { flex-basis: 84px; font-size: 14px; } .text { font-size: 13px; } }
+.profile-page { max-width: 900px; }
+.profile { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 16px 22px; padding: 20px 22px; background: linear-gradient(115deg, var(--sakura-soft), transparent 55%), var(--surface); }
+/* 手账本左侧的装订孔 */
+.profile::after { content: ''; position: absolute; left: 7px; top: 14px; bottom: 14px; width: 6px; background: radial-gradient(circle, var(--canvas-deep) 2.6px, transparent 3px) 0 0 / 6px 18px; pointer-events: none; }
+.portrait { position: relative; margin-left: 6px; border: 3px solid var(--sakura); border-radius: 50%; cursor: pointer; } .portrait > span { position: absolute; right: -5px; bottom: -5px; display: grid; place-items: center; width: 30px; height: 30px; border: 2.5px solid var(--surface); border-radius: 50%; background: var(--sakura); color: #fffdf7; } .busy { opacity: .5; }
+h1 { display: flex; align-items: center; gap: 4px; font-size: 20px; font-weight: 800; overflow-wrap: anywhere; } .who p { margin-top: 2px; font-size: 13px; }
+.who form { display: flex; flex-wrap: wrap; gap: 8px; } .who .input { flex: 1 1 160px; min-height: 38px; }
+dl { display: flex; gap: 10px; margin: 0; text-align: center; } dl > div { min-width: 74px; padding: 8px 12px; border: 1.5px solid var(--border); border-radius: 12px; background: var(--surface-2); } dt { font-size: 11.5px; } dd { margin: 0; color: var(--text-h); font-size: 21px; font-weight: 800; line-height: 1.25; } dd small { font-size: 12.5px; font-weight: 500; color: var(--text-faint); }
+.acts { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 9px; padding-top: 16px; border-top: 1.5px dashed var(--border-strong); }
+h2 { margin: 26px 0 13px; font-size: 16px; font-weight: 800; } h2 small { margin-left: 8px; color: var(--text-faint); font-size: 12px; font-weight: 500; }
+.badges { display: grid; grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; perspective: 900px; } .wait { height: 118px; border-radius: 14px; }
+/* 金属烤漆徽章：整块 3D 翻面 */
+.flip { position: relative; display: block; width: 100%; height: 118px; padding: 0; border: 0; background: none; transform-style: preserve-3d; transition: transform .55s var(--ease-spring); } .flipped { transform: rotateY(180deg); }
+.face { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px; padding: 10px 9px; border: 1.5px solid var(--border); border-radius: 14px; background: var(--surface-2); text-align: center; box-shadow: 0 2.5px 0 var(--edge-3d); backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.back { gap: 4px; transform: rotateY(180deg); } .got .back { border-color: var(--brass); background: linear-gradient(135deg, var(--brass-soft), var(--surface)); }
+.coin { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 50%; background: var(--surface-3); color: var(--text-faint); box-shadow: inset 0 0 0 3px rgba(255, 253, 247, .4); }
+.got .coin { background: conic-gradient(from 200deg, #f6d477, #d6941b, #fce8a8, #c47e0d, #f6d477); color: #5b3a05; box-shadow: inset 0 0 0 3px rgba(255, 255, 255, .45), 0 4px 10px rgba(180, 120, 15, .3); }
+.face b { color: var(--text-h); font-size: 13px; font-weight: 750; line-height: 1.3; } li:not(.got) .face b { color: var(--text); } .face small { font-size: 11px; line-height: 1.4; } .face em { color: var(--accent); font-size: 10.5px; font-style: normal; font-weight: 700; } li:not(.got) .face em { color: var(--text-faint); }
+.stats { margin: 0; padding: 5px 18px; list-style: none; } .stats li { display: flex; align-items: center; gap: 16px; min-height: 46px; font-size: 13.5px; } .stats li + li { border-top: 1px solid var(--border); } .stats b { flex: 0 0 104px; color: var(--text-h); font-weight: 700; } .bar { flex: 1; height: 7px; overflow: hidden; border-radius: 99px; background: var(--surface-3); } .bar i { display: block; height: 100%; border-radius: 99px; background: var(--pine); transform-origin: left; } .text { margin-left: auto; font-size: 12.5px; }
+.pw { display: grid; gap: 16px; } .error { font-size: 13.5px; color: var(--danger); }
+@media (max-width: 720px) { .profile { grid-template-columns: auto minmax(0, 1fr); padding: 16px 15px; } .portrait > :first-child { width: 68px !important; height: 68px !important; } dl { grid-column: 1 / -1; } dl > div { flex: 1; min-width: 0; } .acts { gap: 8px; } .badges { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; } .stats { padding-inline: 14px; } .stats b { flex-basis: 84px; } }
 </style>

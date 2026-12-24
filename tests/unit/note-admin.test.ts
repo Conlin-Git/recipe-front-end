@@ -86,7 +86,7 @@ describe('冰箱贴管理模式', () => {
   it('从首页点「贴一张」过来直接打开写便条，并去掉地址里的参数', async () => {
     nav.query = { compose: '1' }
     await open(false, wall())
-    expect(document.querySelector('[role="dialog"]')?.textContent).toContain('写张便条')
+    expect(document.querySelector('[role="dialog"]')?.textContent).toContain('贴一张新冰箱贴')
     expect(nav.replace).toHaveBeenCalledWith({ query: {} })
     nav.query = {}
   })

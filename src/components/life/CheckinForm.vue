@@ -69,5 +69,5 @@ async function submit() {
 .photo { position: relative; overflow: hidden; border: 1.5px dashed var(--border-strong); border-radius: 16px; background: var(--surface-2); } .filled { border-style: solid; }
 .photo label { display: grid; justify-items: center; gap: 7px; padding: 30px 20px; color: var(--text); text-align: center; cursor: pointer; } .photo b { color: var(--text-h); font-size: 15px; font-weight: 600; } .photo small { font-size: 12.5px; line-height: 1.6; }
 .photo img { width: 100%; max-height: 300px; object-fit: contain; background: var(--surface-3); }
-.drop { position: absolute; right: 10px; top: 10px; display: grid; place-items: center; width: 40px; height: 40px; border: 0; border-radius: 50%; background: #0f172ab3; color: #fff; }
+.drop { position: absolute; right: 10px; top: 10px; display: grid; place-items: center; width: 40px; height: 40px; border: 0; border-radius: 50%; background: #211b16b3; color: #fffdf7; }
 </style>

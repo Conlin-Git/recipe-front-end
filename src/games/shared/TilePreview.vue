@@ -28,8 +28,8 @@ function act(kind: 'rotate' | 'mirror') { play('tick'); if (kind === 'rotate') e
 .tile-preview { display: inline-flex; align-items: center; gap: 12px; }
 .shape { position: relative; flex: none; transition: width .24s var(--ease-spring), height .24s var(--ease-spring); }
 .unit { position: absolute; left: 0; top: 0; width: var(--unit); height: var(--unit); transition: transform .24s var(--ease-spring); }
-.unit > i { position: absolute; inset: 1px; border-radius: 22%; box-shadow: inset 0 1px 0 #ffffff59, inset 0 -2px 0 #0003; }
+.unit > i { position: absolute; inset: 1px; border-radius: 22%; border: 1.2px solid var(--ink); box-shadow: inset 0 1.5px 0 #fff8e459, inset 0 -2px 0 #211b1626; }
 .controls { display: flex; gap: 6px; }
-.controls .icon-button { border: 1px solid var(--border); background: var(--surface-2); color: var(--text-h); }
+.controls .icon-button { border: 1.5px solid var(--border-strong); background: var(--surface); color: var(--text-h); box-shadow: 0 2px 0 var(--edge-3d); }
 .controls .icon-button:disabled { opacity: .4; }
 </style>

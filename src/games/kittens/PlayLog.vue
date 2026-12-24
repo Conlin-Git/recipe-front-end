@@ -26,14 +26,14 @@ const rows = computed(() => props.log.filter((e) => e.type !== 'draw').slice(-16
 </template>
 
 <style scoped>
-.play-log { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 8px; width: min(420px, 100%); max-height: 100%; padding: 12px 16px 16px; border: 1px solid var(--border-strong); border-radius: 22px; background: var(--surface); box-shadow: var(--shadow-3); animation: up .3s var(--ease-spring); }
+.play-log { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 8px; width: min(420px, 100%); max-height: 100%; padding: 12px 16px 16px; border: 1.5px solid var(--border-strong); border-radius: 22px; background: var(--surface); box-shadow: var(--shadow-3); animation: up .3s var(--ease-spring); }
 @keyframes up { from { transform: translateY(22px) scale(.95); opacity: 0; } }
 header { display: flex; align-items: center; justify-content: space-between; } h3 { display: flex; align-items: baseline; gap: 10px; margin: 0; color: var(--text-h); font-size: 17px; font-weight: 700; } h3 small { color: var(--text); font-size: 12.5px; font-weight: 500; }
 header button { display: grid; place-items: center; width: 40px; height: 40px; border: 0; border-radius: 12px; background: var(--surface-2); color: var(--text-h); cursor: pointer; }
 ol { display: grid; align-content: start; gap: 6px; margin: 0; padding: 0; overflow-y: auto; list-style: none; }
-li { display: flex; align-items: center; gap: 12px; min-height: 54px; padding: 5px 12px 5px 8px; border-radius: 13px; background: var(--surface-2); }
+li { display: flex; align-items: center; gap: 12px; min-height: 54px; padding: 5px 12px 5px 8px; border: 1px solid var(--border); border-radius: 13px; background: var(--surface-2); }
 .pics { flex: none; display: flex; min-width: 34px; } .pics > span { width: 32px; } .pics > span + span { margin-left: -20px; }
 li p { color: var(--text); font-size: 14px; line-height: 1.45; } li b { margin-right: 3px; color: var(--text-h); font-weight: 650; } li small { display: block; color: var(--danger); font-size: 12px; }
-.void .pics { filter: grayscale(.8); opacity: .6; }
+.void .pics { filter: saturate(.25); opacity: .6; }
 .nothing { padding: 18px 0; color: var(--text); font-size: 14px; text-align: center; }
 </style>

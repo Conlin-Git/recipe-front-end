@@ -22,9 +22,10 @@ onBeforeUnmount(() => clearInterval(timer))
 
 <style scoped>
 .dice { display: flex; gap: calc(var(--d) * .24); }
-.die { display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); width: var(--d); height: var(--d); padding: calc(var(--d) * .13); border-radius: calc(var(--d) * .22); background: linear-gradient(150deg, #fff, #e9e5da); box-shadow: inset 0 -2px 3px #0002, 0 3px 7px #0004; }
+.die { display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); width: var(--d); height: var(--d); padding: calc(var(--d) * .1); border: max(1.5px, calc(var(--d) * .04)) solid var(--ink); border-radius: calc(var(--d) * .24); background: linear-gradient(150deg, var(--ivory), #f1e6d0); box-shadow: 0 calc(var(--d) * .07) 0 #c9b48f, 0 calc(var(--d) * .13) calc(var(--d) * .14) rgba(38, 28, 16, .28); }
+[data-theme='dark'] .die { filter: brightness(.9); }
 .die i { margin: 9%; border-radius: 50%; }
-.die .pip { background: radial-gradient(circle at 35% 30%, #56585f, #17181b); }
+.die .pip { background: var(--ink); }
 .blank { opacity: .45; }
 .rolling .die { animation: tumble .32s linear infinite; }
 .rolling .die:nth-child(2) { animation-direction: reverse; animation-duration: .27s; }

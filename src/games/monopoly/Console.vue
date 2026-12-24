@@ -103,14 +103,14 @@ const hint = computed(() => {
 .acts { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 .deal { max-width: 290px; animation: rise .34s var(--ease-spring); }
 @keyframes rise { from { transform: translateY(26px) scale(.86); opacity: 0; } }
-.offer { display: flex; align-items: center; gap: 10px; width: 100%; max-width: 400px; padding: 9px 13px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); color: var(--text-h); font-size: 14px; line-height: 1.5; }
+.offer { display: flex; align-items: center; gap: 10px; width: 100%; max-width: 400px; padding: 9px 13px; border: 1.5px solid var(--border-strong); border-radius: 14px; background: var(--surface); box-shadow: 0 2.5px 0 var(--edge-3d); color: var(--text-h); font-size: 14px; line-height: 1.5; }
 .offer p { flex: 1; min-width: 0; }
 .fees { font-size: 13px; line-height: 1.5; text-align: center; }
 .offer b { display: block; font-size: 12.5px; font-weight: 500; color: var(--text); }
 .log { display: grid; gap: 3px; width: 100%; max-width: 400px; margin: 0; padding: 0; list-style: none; font-size: 13px; line-height: 1.5; }
 .log b { margin-right: 5px; font-weight: 600; }
 .log li:not(:first-child) { opacity: .72; }
-/* 棋盘中央是绒布台面，字色跟着台面走 */
+/* 棋盘中央是地图台面，字色跟着台面走 */
 .roomy .hint { color: var(--mp-felt-ink); font-size: 17px; }
 .roomy .log { color: var(--mp-felt-ink-2); text-align: center; }
 .roomy .fees { color: var(--mp-felt-ink-2); }

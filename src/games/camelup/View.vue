@@ -415,35 +415,35 @@ const hold = computed(() => wallet.value.bets.length + myFinals.value.length)
 
 <style scoped>
 .cu {
-  --sand: #f3dfb2; --sand-2: #ecd29b; --sand-line: #cda561; --sand-ink: #7a5a22; --dune: #e2c283;
+  --sand: #fbedcb; --sand-2: #f2dba9; --sand-line: #b98d4e; --sand-ink: #7a5a22; --dune: #e8c98d;
   position: relative; container: cu / size; height: 100%; overflow: hidden;
 }
 /* 夜里的沙漠：格子压暗，骆驼的颜色仍然跳得出来 */
-[data-theme='dark'] .cu { --sand: #a5865a; --sand-2: #96784e; --sand-line: #5f482a; --sand-ink: #2f210d; --dune: #4b3a26; }
+[data-theme='dark'] .cu { --sand: #b89a6c; --sand-2: #a6875a; --sand-line: #5f482a; --sand-ink: #2f210d; --dune: #57432c; }
 .layout { display: grid; grid-template: "board" minmax(0, 1fr) "dock" auto "bar" auto / minmax(0, 1fr); gap: 8px; height: 100%; padding: 2px 8px max(8px, env(safe-area-inset-bottom)); }
 h3 { display: none; }
 small { font-size: 11.5px; }
 
-/* ---------------- 赛道 ---------------- */
-.board { grid-area: board; position: relative; min-width: 0; min-height: 0; border-radius: 18px; background: radial-gradient(80% 90% at 50% 45%, #ffffff40, transparent), var(--dune); box-shadow: inset 0 0 0 1.5px var(--sand-line); }
+/* ---------------- 赛道：沙丘底纹是一小张矢量图平铺，格子是一块块砂岩板 ---------------- */
+.board { grid-area: board; position: relative; min-width: 0; min-height: 0; border-radius: 18px; background: radial-gradient(80% 90% at 50% 45%, #fff6df4d, transparent), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='120'%3E%3Cg fill='none' stroke-linecap='round'%3E%3Cpath d='M0 26q34-22 68-4t66 2 62-8 64 10M20 70q30-16 62-2t58-2 74 8M-10 104q42-18 84-2t70-4 60-4 66 6' stroke='%23a87c42' stroke-opacity='.3' stroke-width='2.200'/%3E%3Cpath d='M0 32q34-22 68-4t66 2 62-8 64 10M20 76q30-16 62-2t58-2 74 8' stroke='%23fff6df' stroke-opacity='.32' stroke-width='2'/%3E%3C/g%3E%3C/svg%3E"), var(--dune); box-shadow: inset 0 0 0 1.5px var(--ink), 0 3px 0 var(--sand-line); }
 /* 顶上留出一截：第一排叠高时不会伸出棋盘。骆驼的层级只在赛道内部比较，不会盖住结算板 */
 .field { isolation: isolate; position: absolute; inset: 20px 5px 5px; container: field / size; }
 .spot { --x: var(--tx); --y: var(--ty); --f: var(--tf); --r: var(--tr); position: absolute; left: calc(var(--x) / 5 * 100%); top: calc(var(--y) / 5 * 100%); width: 20%; height: 20%; }
-.cell { padding: 0; border: 2px solid transparent; border-radius: 12px; background: linear-gradient(var(--sand), var(--sand-2)) padding-box, var(--dune) border-box; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--sand-line) 60%, transparent); cursor: default; transition: box-shadow .2s, filter .2s; }
+.cell { padding: 0; border: 2px solid transparent; border-radius: 12px; background: linear-gradient(var(--sand), var(--sand-2)) padding-box, var(--dune) border-box; box-shadow: inset 0 0 0 1.5px var(--sand-line), inset 0 -4px 0 color-mix(in srgb, var(--sand-line) 34%, transparent); cursor: default; transition: box-shadow .2s, filter .2s; }
 .cell b { position: absolute; left: 6px; top: 3px; color: var(--sand-ink); font-size: 11.5px; font-weight: 700; line-height: 1.2; }
 .way { position: absolute; inset: 0; display: grid; place-items: center; rotate: calc(var(--r) * 1deg); }
 .way::before { content: ''; width: 9px; height: 12px; background: var(--sand-ink); clip-path: polygon(0 0, 45% 0, 100% 50%, 45% 100%, 0 100%, 55% 50%); opacity: .2; }
 .can { cursor: pointer; box-shadow: inset 0 0 0 2.5px var(--accent), inset 0 0 14px var(--accent-border); filter: brightness(1.07); }
 .aim { box-shadow: inset 0 0 0 3px var(--accent); }
 .line { pointer-events: none; height: 0; margin-top: 20cqh; }
-.line i { position: absolute; z-index: 1; left: 3px; right: 3px; top: -5px; height: 10px; border: 1.2px solid #2b2118; border-radius: 2px; background: repeating-conic-gradient(#fffdf6 0 25%, #2b2118 0 50%) 0 0 / 9px 9px; }
-.line small { position: absolute; z-index: 1; left: 50%; top: 0; padding: 0 5px; border-radius: 5px; background: #2b2118; color: #fff6df; font-size: 11px; font-weight: 650; line-height: 15px; white-space: nowrap; translate: -50% -50%; }
+.line i { position: absolute; z-index: 1; left: 3px; right: 3px; top: -5px; height: 10px; border: 1.2px solid #211b16; border-radius: 2px; background: repeating-conic-gradient(#fffdf7 0 25%, #211b16 0 50%) 0 0 / 9px 9px; }
+.line small { position: absolute; z-index: 1; left: 50%; top: 0; padding: 0 5px; border-radius: 5px; background: #211b16; color: #fff6df; font-size: 11px; font-weight: 650; line-height: 15px; white-space: nowrap; translate: -50% -50%; }
 
 .plot { display: grid; place-items: center; pointer-events: none; }
 .slab { position: relative; display: block; width: min(80%, calc(20cqh * .98)); animation: drop .34s var(--ease-spring) backwards; }
 @keyframes drop { from { opacity: 0; transform: translateY(-30px) scale(1.2); } }
-.slab > small { position: absolute; left: 50%; bottom: -5px; max-width: 112%; overflow: hidden; padding: 0 6px; border-radius: 7px; background: #2b2118e6; color: #fff6df; font-size: 11px; font-weight: 600; line-height: 16px; text-overflow: ellipsis; white-space: nowrap; translate: -50% 0; }
-.slab > .own { background: var(--accent-solid); color: #fff; }
+.slab > small { position: absolute; left: 50%; bottom: -5px; max-width: 112%; overflow: hidden; padding: 0 6px; border-radius: 7px; background: #211b16e6; color: #fff6df; font-size: 11px; font-weight: 600; line-height: 16px; text-overflow: ellipsis; white-space: nowrap; translate: -50% 0; }
+.slab > .own { background: var(--accent-solid); color: var(--on-accent); }
 .toll { position: absolute; left: 38%; top: 28%; opacity: 0; }
 .draft { opacity: .86; }
 .leaving { opacity: .35; }
@@ -452,7 +452,7 @@ small { font-size: 11.5px; }
 .racer { z-index: calc(10 + var(--y) * 10 + var(--level)); --w: min(20cqw * .66, 20cqh * .86, 88px); pointer-events: none; transition: left var(--stride) ease-in-out, top var(--stride) ease-in-out; }
 .stand { --high: calc(var(--w) * .776); --gap: min(var(--high) * .54, 20cqh * .95 / max(var(--size) - 1, 1)); position: absolute; left: 50%; bottom: 7%; width: var(--w); margin-left: calc(var(--w) / -2); transform: translateY(calc(var(--level) * var(--gap) * -1)) scaleX(var(--f)); transition: transform var(--stride) ease-in-out; }
 .rogue .stand { transform: translateY(calc(var(--level) * var(--gap) * -1)) scaleX(calc(var(--f) * -1)); }
-.bounce { display: block; filter: drop-shadow(0 2px 1.5px #0004); }
+.bounce { display: block; filter: drop-shadow(0 2px 0 #211b1640); }
 
 /* ---------------- 棋盘中央 ---------------- */
 .hub { position: absolute; left: 20%; top: 20%; display: grid; grid-template: "race" auto "tomb" minmax(0, 1fr) "rolled" auto / minmax(0, 1fr); justify-items: center; gap: 4px; width: 60%; height: 60%; padding: 6px 8px; color: var(--hub-ink); --hub-ink: #5b4218; }
@@ -464,27 +464,31 @@ small { font-size: 11.5px; }
 .race ol { display: flex; gap: 3px; margin: 0; padding: 0; list-style: none; }
 .race li { position: relative; width: 32px; padding: 9px 2px 1px; border-radius: 8px; }
 .race li b { position: absolute; left: 3px; top: 0; font-size: 11px; line-height: 13px; }
-.lead { background: #fff6; box-shadow: inset 0 0 0 1.5px #d9a233; }
-[data-theme='dark'] .lead { background: #ffffff1f; }
+.lead { background: #fffdf799; box-shadow: inset 0 0 0 1.5px #c4821a; }
+[data-theme='dark'] .lead { background: #fff2de2e; }
 .swap-move { transition: transform .34s var(--ease-spring); }
 .tomb { grid-area: tomb; place-self: stretch; position: relative; display: grid; place-items: center; min-width: 0; min-height: 0; width: 100%; padding: 0; border: 0; border-radius: 14px; background: none; cursor: default; transition: transform .28s var(--ease-spring); }
 .tomb > .pyramid { position: absolute; inset: 0; height: min(100%, var(--tall, 100%)); margin: auto; }
 .live { cursor: pointer; }
-.live > .pyramid { filter: drop-shadow(0 0 7px #ffc95a); }
+.live > .pyramid { filter: drop-shadow(0 0 7px #f6d365); }
 @media (hover: hover) { .live:hover { transform: scale(1.04); } }
 .live:active { transform: scale(.96); }
-.fee { position: absolute; right: 2px; bottom: 2px; display: inline-flex; align-items: center; gap: 3px; padding: 1px 7px 1px 3px; border-radius: 99px; background: #2b2118e0; color: #ffe9ae; font-size: 12.5px; font-weight: 750; line-height: 18px; --gold: 16px; }
+.fee { position: absolute; right: 2px; bottom: 2px; display: inline-flex; align-items: center; gap: 3px; padding: 1px 7px 1px 3px; border-radius: 99px; background: #211b16e0; color: #fbe3a2; font-size: 12.5px; font-weight: 750; line-height: 18px; --coin: 16px; }
 .rolled { grid-area: rolled; display: flex; align-items: center; gap: 7px; }
 .dice { display: flex; gap: 4px; }
 .die-slot { display: block; width: var(--die, 24px); height: var(--die, 24px); }
 .die-slot > * { width: 100%; height: 100%; }
-.recap { z-index: 1; grid-area: tomb; place-self: center start; display: grid; justify-items: center; gap: 2px; width: 46px; min-height: 44px; padding: 4px 2px; border: 1px solid color-mix(in srgb, var(--hub-ink) 35%, transparent); border-radius: 10px; background: #ffffff24; color: inherit; font-size: 11px; font-weight: 600; line-height: 1.25; }
+.recap { z-index: 1; grid-area: tomb; place-self: center start; display: grid; justify-items: center; gap: 2px; width: 46px; min-height: 44px; padding: 4px 2px; border: 1.5px solid color-mix(in srgb, var(--hub-ink) 45%, transparent); border-radius: 10px; background: #fff6df59; box-shadow: 0 2px 0 var(--sand-line); color: inherit; font-size: 11px; font-weight: 600; line-height: 1.25; }
+
+.recap:active { transform: translateY(2px); box-shadow: 0 0 0 var(--sand-line); }
+[data-theme='dark'] .recap { background: #fff2de24; }
 
 /* ---------------- 押注区 ---------------- */
 .dock { grid-area: dock; display: flex; flex-direction: column; gap: 6px; min-width: 0; min-height: 0; }
 .tabs { flex: none; display: flex; gap: 6px; }
-.tabs button { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; padding: 0 4px; border: 1px solid var(--border); border-radius: 11px; background: var(--surface); color: var(--text); font-size: 13.5px; font-weight: 600; white-space: nowrap; }
-.tabs [aria-selected='true'] { border-color: var(--accent-border); background: var(--accent-bg); color: var(--accent); }
+.tabs button { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; padding: 0 4px; border: 1.5px solid var(--border); border-radius: 11px; background: var(--surface); box-shadow: 0 2px 0 var(--edge-3d); color: var(--text); font-size: 13.5px; font-weight: 600; white-space: nowrap; }
+.tabs [aria-selected='true'] { border-color: var(--accent-border); background: var(--accent-bg); box-shadow: 0 2px 0 var(--accent-border); color: var(--accent); }
+.tabs button:active { transform: translateY(2px); box-shadow: 0 0 0 var(--edge-3d); }
 .pane { display: none; height: 82px; }
 .on-bet .p-bet, .on-final .p-final, .on-tile .p-tile { display: block; }
 .slot { display: block; width: 100%; padding: 0; border: 0; background: none; }
@@ -504,7 +508,7 @@ small { font-size: 11.5px; }
 .takers span { display: block; width: 1.05em; margin: 0 auto; overflow: hidden; white-space: nowrap; }
 .takers .vacant { background: var(--surface-2); color: var(--text); font-weight: 500; }
 .takers .vacant b { display: inline; font-weight: 500; }
-.takers .own { background: var(--accent-solid); color: #fff; }
+.takers .own { background: var(--accent-solid); color: var(--on-accent); }
 /* 第二版每色四张票，占的地方和三张一样 */
 .four { grid-template-columns: repeat(4, 1fr); gap: 1px; }
 .four i { font-size: 11px; }
@@ -520,26 +524,26 @@ small { font-size: 11.5px; }
 .line-up { display: flex; align-items: center; gap: 3px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
 .line-up i { flex: none; display: flex; flex-direction: column; align-items: center; width: 24px; font-style: normal; }
 .line-up .bet-card { width: 20px; height: 20px; padding: 1px; }
-.line-up .bet-card :deep(.rider), .line-up .bet-card :deep(.seal) { margin: auto; }
+.line-up .bet-card :deep(.rider) { margin: auto; }
 .line-up small { max-width: 100%; overflow: hidden; color: var(--text-h); font-size: 11px; line-height: 14px; white-space: nowrap; }
 .line-up .own small { color: var(--accent); font-weight: 700; }
 .none { color: var(--text); white-space: nowrap; }
 
 .sides { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; height: 100%; }
-.side { display: flex; align-items: center; justify-content: center; gap: 12px; min-width: 0; padding: 6px 10px; border: 1.5px solid var(--border); border-radius: 14px; background: var(--surface); text-align: left; transition: border-color .2s, box-shadow .2s, transform .28s var(--ease-spring); }
-.side:active { transform: scale(.97); }
+.side { display: flex; align-items: center; justify-content: center; gap: 12px; min-width: 0; padding: 6px 10px; border: 1.5px solid var(--border); border-radius: 14px; background: var(--surface); box-shadow: 0 2.5px 0 var(--edge-3d); text-align: left; transition: border-color .2s, box-shadow .2s, transform .28s var(--ease-spring); }
+.side:active { transform: translateY(2.5px); box-shadow: 0 0 0 var(--edge-3d); }
 .side[aria-disabled='true'] { cursor: default; }
 .side > .terrain { flex: none; width: 66px; }
 .side b { display: block; color: var(--text-h); font-size: 14px; line-height: 1.35; }
 .side small { display: block; color: var(--text); line-height: 1.35; white-space: nowrap; }
-.side.picked { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-bg); }
+.side.picked { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-bg), 0 2.5px 0 2px var(--accent-border); }
 
 /* ---------------- 提示与按钮 ---------------- */
 .bar { grid-area: bar; display: grid; grid-template: "say say" minmax(38px, auto) "mine btns" 46px / minmax(0, 1fr) auto; align-items: center; gap: 4px 10px; }
 .say { grid-area: say; color: var(--text-h); font-size: 13.5px; line-height: 1.4; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .say.no { color: var(--rose); }
 .mine { grid-area: mine; display: flex; align-items: center; gap: 10px; min-width: 0; }
-.wallet { position: relative; flex: none; display: inline-flex; align-items: center; gap: 5px; color: var(--text-h); font-size: 20px; font-weight: 750; --gold: 24px; }
+.wallet { position: relative; flex: none; display: inline-flex; align-items: center; gap: 5px; color: var(--text-h); font-size: 20px; font-weight: 750; --coin: 24px; }
 .wallet small { max-width: 48px; overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .wallet .rise { left: calc(100% + 6px); top: 14px; }
 .holding { display: flex; align-items: center; gap: 4px; min-width: 40px; min-height: 40px; padding: 3px 2px; overflow-x: auto; scrollbar-width: none; }
@@ -619,11 +623,11 @@ small { font-size: 11.5px; }
   .rolled { flex-direction: row; gap: 14px; }
   .dice { gap: 7px; }
   .tomb { --tall: 190px; }
-  .fee { right: calc(50% - 158px); bottom: 8px; padding: 3px 11px 3px 5px; font-size: 15px; --gold: 20px; }
+  .fee { right: calc(50% - 158px); bottom: 8px; padding: 3px 11px 3px 5px; font-size: 15px; --coin: 20px; }
   .recap { gap: 4px; width: 62px; padding: 8px 4px; font-size: 12.5px; }
   .dock { gap: 14px; overflow-y: auto; scrollbar-width: none; }
   .tabs { display: none; }
-  .pane, .on-bet .p-bet, .on-final .p-final, .on-tile .p-tile { display: block; flex: none; height: auto; padding: 14px 14px 16px; border: 1px solid var(--border); border-radius: 18px; background: var(--surface); }
+  .pane, .on-bet .p-bet, .on-final .p-final, .on-tile .p-tile { display: block; flex: none; height: auto; padding: 14px 14px 16px; border: 1.5px solid var(--border); border-radius: 18px; background: var(--surface); box-shadow: 0 2.5px 0 var(--edge-3d); }
   h3 { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 11px; font-size: 14.5px; }
   h3 small { color: var(--text); font-size: 12px; font-weight: 450; }
   .tickets { gap: 7px; height: auto; }
@@ -653,8 +657,8 @@ small { font-size: 11.5px; }
   .bar { grid-template: "mine say btns" 52px / auto minmax(0, 1fr) auto; gap: 20px; padding: 0 4px; }
   .say { font-size: 15.5px; }
   .mine { gap: 16px; max-width: 420px; }
-  .wallet { font-size: 26px; --gold: 32px; }
-  .holding { padding-left: 14px; border-left: 1px solid var(--border-strong); }
+  .wallet { font-size: 26px; --coin: 32px; }
+  .holding { padding-left: 14px; border-left: 1.5px solid var(--border-strong); }
   .btns { gap: 10px; }
   .btns > .ui-button { min-height: 48px; padding: 0 24px; font-size: 15px; }
 }

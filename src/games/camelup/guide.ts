@@ -8,10 +8,10 @@ export const guide: GameGuide = {
     { title: '冲线', text: '有骆驼越过终点，结算冠军和垫底押注' },
   ],
   legend: { title: '押注收支', items: [
-    { color: '#d8402e', label: '赛段票', text: '第一名 5 / 3 / 2，第二名 1，其余扣 1' },
-    { color: '#6b3fb0', label: '终局押注', text: '按先后 8 / 5 / 3 / 2 / 1，押错扣 1' },
-    { color: '#3c9a4c', label: '绿洲', text: '骆驼踩到再走 1 格，你得 1 枚' },
-    { color: '#d99444', label: '沙漠', text: '骆驼踩到退 1 格，你得 1 枚' },
+    { color: '#d94a2b', label: '赛段票', text: '第一名 5 / 3 / 2，第二名 1，其余扣 1' },
+    { color: '#3f8580', label: '终局押注', text: '按先后 8 / 5 / 3 / 2 / 1，押错扣 1' },
+    { color: '#3f8f63', label: '绿洲', text: '骆驼踩到再走 1 格，你得 1 枚' },
+    { color: '#c98f4c', label: '沙漠', text: '骆驼踩到退 1 格，你得 1 枚' },
   ] },
   tour: [
     { title: '骆驼会叠罗汉', text: '下面的骆驼走，上面的跟着一起走。同一格里越靠上越领先。点金字塔摇骰子，稳拿 1 枚金币。' },

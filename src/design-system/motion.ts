@@ -10,7 +10,7 @@ export const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)'
 export async function celebrate(kind: 'burst' | 'rain' = 'burst') {
   if (reducedMotion()) return
   const { default: confetti } = await import('canvas-confetti')
-  const colors = ['#6366f1', '#06b6d4', '#34d399', '#fbbf24', '#fb7185']
+  const colors = ['#d94a2b', '#e66487', '#f6d365', '#2d7353', '#2d6699']
   if (kind === 'burst') {
     void confetti({ particleCount: 90, spread: 75, origin: { y: 0.7 }, colors, disableForReducedMotion: true })
     return

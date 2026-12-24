@@ -31,7 +31,7 @@ watch(() => props.open, (open) => {
 <template>
   <BaseDialog :open="open" title="关于与模型来源" @close="emit('close')">
     <div class="about-content">
-      <p class="about-intro">阿福是个人开发的问答应用，通过第三方大模型 API 提供 AI 生成的文字回答，并结合知识库检索辅助作答。</p>
+      <p class="about-intro">「方桌」是个人开发的亲友小站，桌灵「方糖」通过第三方大模型 API 提供 AI 生成的文字回答，并结合知识库检索辅助作答。</p>
       <section aria-labelledby="model-source-title">
         <h3 id="model-source-title">当前模型来源</h3>
         <p v-if="loading" class="source-status" role="status">正在读取模型来源…</p>

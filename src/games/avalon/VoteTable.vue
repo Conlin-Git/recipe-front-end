@@ -54,7 +54,7 @@ onMounted(() => nextTick(() => { if (box.value) box.value.scrollLeft = box.value
 <style scoped>
 .vote-table { display: grid; gap: 14px; min-width: 0; }
 .none { font-size: 14.5px; line-height: 1.7; }
-.scroll { max-height: min(100dvh - 236px, 600px); overflow: auto; border: 1px solid var(--border); border-radius: 14px; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+.scroll { max-height: min(100dvh - 236px, 600px); overflow: auto; border: 1.5px solid var(--border); border-radius: 14px; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
 table { border-collapse: separate; border-spacing: 0; font-size: 13px; }
 /* 人多时上下也要滚：表头和结果两行始终留在视野里 */
 thead { position: sticky; z-index: 3; top: 0; } tfoot { position: sticky; z-index: 3; bottom: 0; } tfoot tr:first-child > * { border-top: 1px solid var(--border-strong); }
@@ -66,12 +66,12 @@ td { position: relative; min-width: 50px; }
 .name { position: sticky; z-index: 2; left: 0; min-width: 92px; max-width: 128px; padding: 0 10px; border-right: 1px solid var(--border-strong); text-align: left; }
 tbody .name { font-weight: 600; } tbody .name i { display: inline-block; min-width: 17px; margin-right: 4px; color: var(--text-faint); font-style: normal; font-weight: 500; } tbody .name span { display: inline-block; max-width: 84px; overflow: hidden; vertical-align: middle; text-overflow: ellipsis; }
 .self .name { background: color-mix(in srgb, var(--accent) 10%, var(--surface)); }
-td.team { background: color-mix(in srgb, #d99a2b 24%, var(--surface)); }
-.mark { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; color: #fff; vertical-align: middle; } .mark.yes { background: #12906b; } .mark.no { background: #c93a4f; } .mark.wait { background: var(--surface-3); color: var(--text); }
-td .crown { position: absolute; top: 3px; right: 3px; } .crown { color: #c98a12; fill: #f2c14b; }
+td.team { background: color-mix(in srgb, var(--brass) 24%, var(--surface)); }
+.mark { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; color: var(--ivory); vertical-align: middle; } .mark.yes { background: #2d7353; } .mark.no { background: #c23f22; } .mark.wait { background: var(--surface-3); color: var(--text); }
+td .crown { position: absolute; top: 3px; right: 3px; } .crown { color: #8f5c0d; fill: #ecb94f; }
 tfoot td, tfoot th { background: var(--surface-2); } tfoot tr:last-child > * { border-bottom: 0; } tfoot b { display: block; font-size: 12px; line-height: 16px; } tfoot small { color: var(--text); font-size: 11px; line-height: 14px; } tfoot .name { color: var(--text); font-size: 12px; font-weight: 600; }
-b.yes { color: var(--emerald); } b.no, b.lost { color: var(--rose); } b.won { color: var(--sky); }
-.key { display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 12.5px; } .key span { display: inline-flex; align-items: center; gap: 6px; } .key .mark { width: 18px; height: 18px; } .swatch { width: 18px; height: 18px; border-radius: 5px; background: color-mix(in srgb, #d99a2b 34%, var(--surface)); }
+b.yes { color: var(--emerald); } b.no, b.lost { color: var(--accent); } b.won { color: var(--sky); }
+.key { display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 12.5px; } .key span { display: inline-flex; align-items: center; gap: 6px; } .key .mark { width: 18px; height: 18px; } .swatch { width: 18px; height: 18px; border-radius: 5px; background: color-mix(in srgb, var(--brass) 34%, var(--surface)); }
 /* 手机横屏：高度留给玩家行，结果跟着往下滚 */
 @media (max-height: 480px) { .vote-table { gap: 8px; } .scroll { max-height: calc(100dvh - 142px); } th, td { height: 32px; } thead th { height: 22px; } tfoot { position: static; } .mark { width: 22px; height: 22px; } }
 </style>

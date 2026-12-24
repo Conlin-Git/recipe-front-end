@@ -8,9 +8,9 @@ export const guide: GameGuide = {
     { title: '公布答案', text: '有人猜中，画手也得分' },
   ],
   legend: { title: '计分', items: [
-    { color: '#e11d48', label: '猜中', text: '4–10 分，越早越高' },
-    { color: '#d97706', label: '第一个猜中', text: '再加 2 分' },
-    { color: '#059669', label: '画手', text: '每有一人猜中得 4 分，最多 12 分' },
+    { color: '#d94a2b', label: '猜中', text: '4–10 分，越早越高' },
+    { color: '#c4821a', label: '第一个猜中', text: '再加 2 分' },
+    { color: '#2d7353', label: '画手', text: '每有一人猜中得 4 分，最多 12 分' },
   ] },
   tour: [
     { title: '这里看进度', text: '猜的人能看到字数，时间过三成公布类别，过七成翻开一个字。' },

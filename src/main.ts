@@ -1,12 +1,14 @@
 import { createPinia } from 'pinia'
 import { createApp } from 'vue'
 import App from './App.vue'
+import { installSeason } from './design-system/season'
 import { installSoundUnlock } from './design-system/sound'
-import './design-system/theme'
+import { theme } from './design-system/theme'
 import { installTouchGuard } from './design-system/touchGuard'
 import { router } from './router'
 import './style.css'
 
+installSeason(theme)
 installSoundUnlock()
 installTouchGuard()
 const app = createApp(App).use(createPinia()).use(router)

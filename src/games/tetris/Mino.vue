@@ -2,7 +2,7 @@
 /** 单个方块的小图：暂存和预览用。按同一比例画，长条和方块看起来大小一致。 */
 import { computed } from 'vue'
 import { NAMES, SHAPES } from './pieces'
-import { COLORS } from './render'
+import { COLORS, INK } from './render'
 
 const props = defineProps<{ type: number; dim?: boolean }>()
 const cells = computed(() => {
@@ -17,9 +17,11 @@ const cells = computed(() => {
 <template>
   <svg class="mino" :class="{ dim }" viewBox="-.1 -.1 4.2 2.2" role="img" :aria-label="NAMES[type] ? `${NAMES[type]} 块` : '空'">
     <g v-for="([x, y], i) in cells" :key="i" :transform="`translate(${x} ${y})`">
-      <rect x=".02" y=".02" width=".96" height=".96" rx=".12" :fill="COLORS[type]" />
-      <path d="M.06.06H.94L.8.2H.2z" fill="#fff" opacity=".5" /><path d="M.06.06.2.2V.8L.06.94z" fill="#fff" opacity=".2" />
-      <path d="M.94.06V.94L.8.8V.2z" opacity=".18" /><path d="M.06.94.2.8H.8L.94.94z" opacity=".36" />
+      <!-- 画法和 render.ts 的 tile() 一致 -->
+      <rect x=".04" y=".04" width=".92" height=".92" rx=".18" :fill="COLORS[type]" />
+      <path d="M.04.8H.96V.78a.18.18 0 0 1-.18.18H.22A.18.18 0 0 1 .04.78z" :fill="INK" opacity=".24" />
+      <rect x=".04" y=".04" width=".92" height=".92" rx=".18" fill="none" :stroke="INK" stroke-width=".08" />
+      <path d="M.25.56V.25H.56" fill="none" stroke="#fffdf7" stroke-width=".09" stroke-linecap="round" stroke-linejoin="round" opacity=".68" />
     </g>
   </svg>
 </template>

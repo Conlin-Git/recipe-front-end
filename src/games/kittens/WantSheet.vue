@@ -33,12 +33,13 @@ const label = computed(() => {
 </template>
 
 <style scoped>
-.want { display: grid; grid-template-rows: auto auto auto minmax(0, 1fr) auto; gap: 10px; width: min(440px, 100%); max-height: 100%; padding: 14px 16px 16px; border: 1px solid var(--border-strong); border-radius: 22px; background: var(--surface); box-shadow: var(--shadow-3); animation: up .3s var(--ease-spring); }
+.want { display: grid; grid-template-rows: auto auto auto minmax(0, 1fr) auto; gap: 10px; width: min(440px, 100%); max-height: 100%; padding: 14px 16px 16px; border: 1.5px solid var(--border-strong); border-radius: 22px; background: var(--surface); box-shadow: var(--shadow-3); animation: up .3s var(--ease-spring); }
 @keyframes up { from { transform: translateY(22px) scale(.95); opacity: 0; } }
 header { display: flex; align-items: center; justify-content: space-between; } h3 { margin: 0; color: var(--text-h); font-size: 17px; font-weight: 700; } p { color: var(--text); font-size: 13px; }
 .shut { display: grid; place-items: center; width: 40px; height: 40px; border: 0; border-radius: 12px; background: var(--surface-2); color: var(--text-h); cursor: pointer; }
 .foes { display: flex; gap: 8px; }
-.foes button { flex: 1 1 0; display: grid; justify-items: center; min-width: 0; min-height: 46px; padding: 4px 6px; border: 2px solid var(--border-strong); border-radius: 13px; background: var(--surface-2); color: var(--text); font: inherit; cursor: pointer; }
+.foes button { flex: 1 1 0; display: grid; justify-items: center; min-width: 0; min-height: 46px; padding: 4px 6px; border: 2px solid var(--border-strong); border-radius: 13px; background: var(--surface-2); box-shadow: 0 2px 0 var(--edge-3d); color: var(--text); font: inherit; cursor: pointer; }
+.foes button:active { transform: translateY(2px); box-shadow: none; }
 .foes b { max-width: 100%; overflow: hidden; color: var(--text-h); font-size: 14px; text-overflow: ellipsis; white-space: nowrap; } .foes small { flex: none; font-size: 12px; }
 .kinds { display: grid; grid-template-columns: repeat(auto-fill, minmax(68px, 1fr)); gap: 8px; min-height: 0; padding: 2px; overflow-y: auto; }
 .kinds button { display: grid; justify-items: center; gap: 4px; padding: 6px 2px; border: 2px solid transparent; border-radius: 13px; background: var(--surface-2); color: var(--text-h); font: inherit; font-size: 12.5px; line-height: 1.3; cursor: pointer; } .kinds span { width: 42px; }

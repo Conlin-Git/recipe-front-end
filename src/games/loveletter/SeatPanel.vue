@@ -53,14 +53,14 @@ const faces = () => (props.player.hand.length ? props.player.hand : Array.from({
 </template>
 
 <style scoped>
-.seat { --mini: 38px; --slot: 36px; position: relative; display: grid; grid-template: 'held who' auto 'held pile' minmax(0, 1fr) / auto minmax(0, 1fr); gap: 3px 9px; width: 100%; min-width: 0; padding: 6px 8px; border: 1.5px solid var(--border); border-radius: 14px; background: color-mix(in srgb, var(--surface) 88%, transparent); color: var(--text-h); font: inherit; text-align: left; cursor: default; container-type: inline-size; transition: border-color .2s, background-color .2s, box-shadow .25s, opacity .2s; }
-.on { border-color: var(--accent); background: var(--surface); box-shadow: 0 0 0 3px var(--accent-bg), var(--shadow-1); }
+.seat { --mini: 38px; --slot: 36px; position: relative; display: grid; grid-template: 'held who' auto 'held pile' minmax(0, 1fr) / auto minmax(0, 1fr); gap: 3px 9px; width: 100%; min-width: 0; padding: 6px 8px; border: 1.5px solid var(--border-strong); border-radius: 14px; background: color-mix(in srgb, var(--surface) 92%, transparent); color: var(--text-h); box-shadow: 0 2.5px 0 var(--edge-3d); font: inherit; text-align: left; cursor: default; container-type: inline-size; transition: border-color .2s, background-color .2s, box-shadow .25s, opacity .2s; }
+.on { border-color: var(--accent); background: var(--surface); box-shadow: 0 2.5px 0 var(--edge-3d), 0 0 0 4px var(--accent-bg); }
 .held { grid-area: held; position: relative; display: flex; align-items: center; justify-content: center; width: calc(var(--slot) + 4px); }
 .slot { width: var(--slot); } .slot + .slot { margin-left: calc(var(--slot) * -.75); transform: translateY(3px) rotate(7deg); }
 /* 复盘亮出两张时摊开，两个点数都看得见 */
 .spread { width: calc(var(--slot) * 1.75); } .spread .slot + .slot { margin-left: calc(var(--slot) * -.28); }
 .gone { display: grid; place-items: center; width: var(--slot); aspect-ratio: 360 / 520; border: 1.5px dashed var(--border-strong); border-radius: 5px; color: var(--text); font-size: 11.5px; font-weight: 600; }
-.saw { position: absolute; right: -3px; top: 0; display: grid; place-items: center; width: 20px; height: 20px; border: 2px solid var(--surface); border-radius: 50%; background: var(--cyan); color: #fff; }
+.saw { position: absolute; right: -3px; top: 0; display: grid; place-items: center; width: 20px; height: 20px; border: 2px solid var(--surface); border-radius: 50%; background: var(--sky); color: var(--surface); }
 .who { grid-area: who; display: flex; align-items: center; gap: 6px; min-width: 0; min-height: 20px; }
 .who b { overflow: hidden; font-size: 13.5px; font-weight: 650; line-height: 1.4; text-overflow: ellipsis; white-space: nowrap; }
 .flag { flex: none; display: inline-flex; align-items: center; gap: 3px; padding: 0 6px; border-radius: 7px; background: var(--emerald-bg); color: var(--emerald); font-size: 11px; font-style: normal; font-weight: 600; line-height: 18px; }
@@ -69,7 +69,7 @@ const faces = () => (props.player.hand.length ? props.player.hand : Array.from({
 .hearts .rise { top: 8px; }
 .pile { grid-area: pile; display: flex; gap: 3px; min-width: 0; min-height: calc(var(--mini) * 1.12); }
 .pile em { align-self: center; color: var(--text-faint); font-size: 11.5px; font-style: normal; }
-.fallen { border-style: dashed; background: transparent; } .fallen .who b { color: var(--text); text-decoration: line-through; text-decoration-color: var(--border-strong); } .fallen .tile { filter: saturate(.6); opacity: .78; }
+.fallen { border-style: dashed; background: transparent; box-shadow: none; } .fallen .who b { color: var(--text); text-decoration: line-through; text-decoration-color: var(--border-strong); } .fallen .tile { filter: saturate(.6); opacity: .78; }
 .can { cursor: pointer; border-color: var(--accent); background: var(--surface); }
 @media (prefers-reduced-motion: no-preference) { .can { animation: beckon 1.1s ease-in-out infinite alternate; } .tile { animation: drop-in .34s var(--ease-spring) backwards; } }
 @keyframes beckon { from { box-shadow: 0 0 0 0 var(--accent-border); } to { box-shadow: 0 0 0 5px var(--accent-bg), 0 0 18px var(--accent-border); } }
@@ -77,10 +77,10 @@ const faces = () => (props.player.hand.length ? props.player.hand : Array.from({
 @media (hover: hover) { .can:hover { background: var(--accent-bg); } }
 .can:active { transform: scale(.98); }
 .no { opacity: .55; }
-/* 侍女：绿光罩住座位 */
+/* 侍女：抹茶色护住座位；神父：烛光扫过 */
 .fx-shield::after, .fx-eye::after { content: ''; position: absolute; inset: -2px; border-radius: inherit; pointer-events: none; }
-.fx-shield::after { border: 3px solid #34d399; box-shadow: inset 0 0 22px #34d39988, 0 0 20px #34d39988; animation: halo .9s ease-out both; }
-.fx-eye::after { background: radial-gradient(circle at 30px 50%, #67e8f9aa, transparent 62%); animation: halo 1.1s ease-out both; }
+.fx-shield::after { border: 3px solid #52b386; box-shadow: inset 0 0 18px #7ec99b80; animation: halo .9s ease-out both; }
+.fx-eye::after { background: radial-gradient(circle at 30px 50%, #f6d365b3, transparent 62%); animation: halo 1.1s ease-out both; }
 .fx-out { animation: fall .55s var(--ease-out); }
 @keyframes halo { 0% { opacity: 0; transform: scale(.96); } 30% { opacity: 1; transform: scale(1.02); } 100% { opacity: 0; transform: scale(1.03); } }
 @keyframes fall { 20% { transform: translateX(-7px) rotate(-.8deg); } 45% { transform: translateX(6px) rotate(.7deg); } 70% { transform: translateX(-4px); } }
@@ -89,5 +89,5 @@ const faces = () => (props.player.hand.length ? props.player.hand : Array.from({
 .own { grid-template: 'who' auto 'pile' minmax(0, 1fr) / minmax(0, 1fr); } .own .pile { flex-wrap: wrap; align-content: flex-start; } .own .tile { flex-shrink: 0; }
 @container (max-width: 200px) { .guarded span { display: none; } }
 /* 很窄：名字优先，目标数省掉，保护标记叠到手牌上 */
-@container (max-width: 134px) { .hearts small { display: none; } .who { gap: 3px; } .who b { font-size: 12.5px; } .seat:not(.own) .guarded { position: absolute; left: 3px; bottom: 3px; z-index: 1; height: 19px; background: #0f766e; color: #fff; } }
+@container (max-width: 134px) { .hearts small { display: none; } .who { gap: 3px; } .who b { font-size: 12.5px; } .seat:not(.own) .guarded { position: absolute; left: 3px; bottom: 3px; z-index: 1; height: 19px; background: #2d7353; color: var(--ivory); } }
 </style>

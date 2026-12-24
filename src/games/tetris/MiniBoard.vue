@@ -25,6 +25,8 @@ onBeforeUnmount(() => observer?.disconnect())
 <template><div ref="box" class="mini"><canvas ref="canvas" role="img" :aria-label="label" /></div></template>
 
 <style scoped>
-.mini { position: relative; min-width: 0; min-height: 0; }
-canvas { position: absolute; top: 0; left: 50%; max-width: none; border-radius: 4px; transform: translateX(-50%); box-shadow: 0 0 0 1px var(--border-strong); }
+/* 留 4px 给木框：外层会裁切溢出，框画在外面会缺边 */
+.mini { position: relative; min-width: 0; min-height: 0; padding: 4px; }
+canvas { position: absolute; top: 4px; left: 50%; max-width: none; border-radius: 3px; transform: translateX(-50%); box-shadow: 0 0 0 1px var(--ink), 0 0 0 3px var(--wood-mid), 0 0 0 4px var(--ink); }
+[data-theme='dark'] canvas { box-shadow: 0 0 0 1px #0d0b09, 0 0 0 3px var(--wood-dark), 0 0 0 4px #0d0b09; }
 </style>

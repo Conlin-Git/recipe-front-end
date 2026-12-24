@@ -8,12 +8,12 @@ export const guide: GameGuide = {
     { title: '放进领地', text: '颜色和点数都对得上，触发效果和得分' },
   ],
   legend: { title: '六类板块', items: [
-    { color: '#a52f48', label: '城堡', text: '马上再做一个任意点数的动作' },
-    { color: '#687584', label: '矿场', text: '每个阶段结束给 1 银' },
-    { color: '#2a7fb0', label: '船', text: '搬走一个仓库的货物，下轮更早行动' },
-    { color: '#6d9f37', label: '牧场', text: '按动物数得分，同种动物连着再计' },
-    { color: '#c67a3d', label: '建筑', text: '八种即时效果' },
-    { color: '#7d58ad', label: '修道院', text: '二十六种长期能力或终局分' },
+    { color: '#b5413a', label: '城堡', text: '马上再做一个任意点数的动作' },
+    { color: '#8d837a', label: '矿场', text: '每个阶段结束给 1 银' },
+    { color: '#5b97b8', label: '船', text: '搬走一个仓库的货物，下轮更早行动' },
+    { color: '#8dba60', label: '牧场', text: '按动物数得分，同种动物连着再计' },
+    { color: '#d6914e', label: '建筑', text: '八种即时效果' },
+    { color: '#8f6396', label: '修道院', text: '二十六种长期能力或终局分' },
   ] },
   tour: [
     { title: '先看你的两颗骰子', text: '选一颗骰子，能做的事都会亮起来。加减号可以预览花工人调整后的点数。' },

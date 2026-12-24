@@ -27,14 +27,13 @@ const color = computed(() => GROUP_COLORS[lotAt(props.at).group])
 </template>
 
 <style scoped>
-.scene { position: relative; overflow: hidden; width: 100%; height: 100%; --far: color-mix(in srgb, var(--g) 38%, #f6efe2); --mid: color-mix(in srgb, var(--g) 66%, #cdbfae); --near: color-mix(in srgb, var(--g) 58%, #232a3d); --lite: #ffe3a3; }
+/* 地契横幅按手绘明信片上色：远景淡、近景深，近处的形体描墨线 */
+.scene { position: relative; overflow: hidden; width: 100%; height: 100%; --far: color-mix(in srgb, var(--g) 30%, #f3e6cd); --mid: color-mix(in srgb, var(--g) 58%, #ead9ba); --near: color-mix(in srgb, var(--g) 72%, #5c4632); --lite: #ffe9ae; }
 .scene > svg, .scene > :deep(img) { display: block; width: 100%; height: 100%; object-fit: cover; }
-.top { stop-color: color-mix(in srgb, var(--g) 34%, #cfe2f6); } .low { stop-color: #fff3dd; }
-.sun { fill: #ffd27a; } .cloud { fill: #ffffffb0; }
-.land { fill: var(--near); opacity: .16; }
-[data-theme='dark'] .scene { --far: color-mix(in srgb, var(--g) 34%, #1c2740); --mid: color-mix(in srgb, var(--g) 52%, #253250); --near: color-mix(in srgb, var(--g) 30%, #0a101e); --lite: #ffd884; }
-[data-theme='dark'] .top { stop-color: #0d1530; } [data-theme='dark'] .low { stop-color: color-mix(in srgb, var(--g) 48%, #2a2f55); }
-[data-theme='dark'] .sun { fill: #f4ecd2; } [data-theme='dark'] .cloud { fill: #ffffff1f; }
+.top { stop-color: color-mix(in srgb, var(--g) 26%, #dfe9e6); } .low { stop-color: #fff3dd; }
+.sun { fill: #f6d365; stroke: #211b16; stroke-width: 1.2; } .cloud { fill: #fffdf7d9; }
+.land { fill: #6b4e38; opacity: .16; }
 g :deep(.far) { fill: var(--far); } g :deep(.mid) { fill: var(--mid); } g :deep(.near) { fill: var(--near); } g :deep(.lite) { fill: var(--lite); } g :deep(.snow) { fill: #fffaf0; }
-g :deep(.stroke) { fill: none; stroke-linecap: round; stroke-linejoin: round; } g :deep(.stroke.far) { stroke: var(--far); } g :deep(.stroke.mid) { stroke: var(--mid); } g :deep(.stroke.near) { stroke: var(--near); } g :deep(.stroke.lite) { stroke: var(--lite); }
+g :deep(:is(.mid, .near, .snow)) { stroke: #211b16; stroke-width: .9; stroke-linejoin: round; }
+g :deep(.stroke) { fill: none; stroke-linecap: round; stroke-linejoin: round; } g :deep(.stroke.far) { stroke: var(--far); } g :deep(.stroke.mid) { stroke: var(--mid); } g :deep(.stroke.near) { stroke: color-mix(in srgb, var(--g) 45%, #211b16); } g :deep(.stroke.lite) { stroke: var(--lite); }
 </style>

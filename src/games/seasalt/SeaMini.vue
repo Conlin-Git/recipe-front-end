@@ -18,8 +18,8 @@ const color = computed(() => colorOf(props.card))
 </template>
 
 <style scoped>
-.sea-mini { --w0: #dff2f8; --w1: #a9d6e6; --w2: #7fbdd3; flex: none; display: flex; flex-direction: column; align-items: center; width: var(--mini, 30px); aspect-ratio: 8 / 11; overflow: hidden; border-radius: 4px; background: var(--c); box-shadow: inset 0 0 0 1px #0d1b3040, 0 1px 3px #0004; }
-.pic { width: calc(100% - 3px); height: 70%; margin-top: 1.500px; overflow: hidden; border-radius: 3px 3px 0 0; background: #eaf4f7; }
+.sea-mini { --w0: #e6eee7; --w1: #b4d0d4; --w2: #8db3bf; flex: none; display: flex; flex-direction: column; align-items: center; width: var(--mini, 30px); aspect-ratio: 8 / 11; overflow: hidden; border-radius: 4px; background: var(--c); border: 1px solid #211b16; box-shadow: 0 1.500px 0 var(--ivory-edge); }
+.pic { width: calc(100% - 1.500px); height: 71%; margin-top: .750px; overflow: hidden; border-radius: 3px 3px 0 0; background: #faf3e4; }
 .shot { display: block; width: 100%; height: 100%; object-fit: cover; }
-.mark { flex: 1; width: 36%; min-height: 0; padding: 1px 0; fill: var(--ink); }
+.mark { flex: 1; width: 36%; min-height: 0; padding: 1px 0; fill: var(--c-ink); }
 </style>

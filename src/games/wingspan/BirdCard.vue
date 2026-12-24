@@ -44,27 +44,31 @@ const eggs = computed(() => (props.perch?.eggs ?? 0) + (props.extra ?? 0))
 
 <style scoped>
 .bird-box { display: block; width: 100%; height: 100%; container-type: size; }
-.bird { --tone: #7c8794; position: relative; display: flex; flex-direction: column; width: 100%; height: 100%; overflow: hidden; border-radius: 9px; background: #fbf7ee; color: #33291c; box-shadow: 0 0 0 1px #0000001f, 0 2px 6px #00000026; text-align: left; transition: filter .2s; }
-.bird.brown { --tone: #9a6a3c; }
-.bird.pink { --tone: #c65f86; }
-.bird.dim { filter: saturate(.45) brightness(.86); }
+.bird { --tone: #8d8273; position: relative; display: flex; flex-direction: column; width: 100%; height: 100%; overflow: hidden; border-radius: 9px; background: linear-gradient(var(--ivory), #faf1dc); color: var(--ink); box-shadow: 0 2.5px 0 var(--ivory-edge), 0 4px 6px -3px #211b1659; text-align: left; transition: filter .2s; }
+/* 墨线外框浮在最上层，不占卡面空间：手机上一格只有六十几像素宽 */
+.bird::after { content: ''; position: absolute; z-index: 2; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1.5px var(--ink); pointer-events: none; }
+.bird.brown { --tone: #a8713a; }
+.bird.pink { --tone: #d65a7b; }
+[data-theme='dark'] .bird { filter: brightness(.88); }
+.bird.dim, [data-theme='dark'] .bird.dim { filter: saturate(.5) sepia(.15) brightness(.8); }
 .shot { position: relative; flex: 1 1 0; min-height: 0; overflow: hidden; }
-.pts { position: absolute; left: 4px; top: 4px; display: grid; place-items: center; min-width: 20px; height: 20px; padding: 0 4px; border-radius: 7px; background: #fffaf0; color: #2c2418; font-size: 13px; font-weight: 800; line-height: 1; box-shadow: 0 1px 3px #0005; }
-.nestbox { position: absolute; right: 4px; top: 4px; display: grid; place-items: center; width: 21px; height: 21px; border-radius: 7px; background: #fffaf0e6; --nest: 16px; }
+.pts { position: absolute; left: 4px; top: 4px; display: grid; place-items: center; min-width: 20px; height: 20px; padding: 0 4px; border-radius: 7px; background: var(--ivory); color: var(--ink); font-size: 13px; font-weight: 800; line-height: 1; box-shadow: 0 0 0 1.2px var(--ink); }
+.nestbox { position: absolute; right: 4px; top: 4px; display: grid; place-items: center; width: 21px; height: 21px; border-radius: 7px; background: #fffdf7e6; box-shadow: 0 0 0 1px #211b1666; --nest: 16px; }
 .text { flex: none; display: grid; gap: 2px; min-width: 0; padding: 4px 6px 5px; border-top: 3px solid var(--tone); }
 .name { overflow: hidden; font-size: 12.5px; font-weight: 700; line-height: 1.25; text-overflow: ellipsis; white-space: nowrap; }
-.power { display: flex; align-items: flex-start; gap: 3px; min-width: 0; color: color-mix(in srgb, var(--tone) 78%, #1d150a); }
+.power { display: flex; align-items: flex-start; gap: 3px; min-width: 0; color: color-mix(in srgb, var(--tone) 74%, #211b16); }
 .power svg { flex: none; margin-top: 2px; }
 .power em { display: -webkit-box; overflow: hidden; font-size: 11px; font-style: normal; line-height: 1.3; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .stats { display: flex; align-items: center; gap: 5px; min-height: 16px; font-size: 11.5px; font-weight: 700; line-height: 1; --food: 16px; --egg: 14px; }
 .stats i { display: inline-flex; align-items: center; gap: 2px; font-style: normal; white-space: nowrap; }
-.stat.full { color: #8a6a1c; }
-.stat.more { color: #0f7a53; }
+.stat.full { color: #8f5c0d; }
+.stat.more { color: #2d7353; }
 .homes { gap: 3px !important; margin-left: auto; }
 .homes u { width: 9px; height: 9px; border-radius: 3px; }
-.h0 { background: #4b7f55; } .h1 { background: #cfa63c; } .h2 { background: #3f8ba6; }
-.note { position: absolute; left: 50%; top: 32%; max-width: calc(100% - 8px); padding: 3px 7px; overflow: hidden; border-radius: 7px; background: #2b2218e0; color: #fff; font-size: 11px; font-weight: 600; line-height: 1.3; white-space: nowrap; text-overflow: ellipsis; translate: -50% -50%; }
-.note.off { background: #a3413be8; }
+.homes u { box-shadow: 0 0 0 1px #211b1680; }
+.h0 { background: #5a9a6a; } .h1 { background: #e6b84a; } .h2 { background: #5b9bb8; }
+.note { position: absolute; left: 50%; top: 32%; max-width: calc(100% - 8px); padding: 3px 7px; overflow: hidden; border-radius: 7px; background: #211b16e0; color: var(--ivory); font-size: 11px; font-weight: 600; line-height: 1.3; white-space: nowrap; text-overflow: ellipsis; translate: -50% -50%; }
+.note.off { background: #b53a1dee; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
 /* 扁长：左图右文 */

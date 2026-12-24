@@ -42,7 +42,7 @@ function toggle(b: Bundle, at: number) { b.lots = b.lots.includes(at) ? b.lots.f
 
 <style scoped>
 .who { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
-.who i { display: grid; place-items: center; width: 22px; height: 22px; margin-left: -6px; border-radius: 50%; color: #fff; }
+.who i { display: grid; place-items: center; width: 22px; height: 22px; margin-left: -6px; border: 1.5px solid var(--ink); border-radius: 50%; color: var(--ivory); }
 .sides { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; }
 section { display: grid; gap: 6px; align-content: start; }
 h3 { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 8px; font-size: 15px; }
@@ -50,13 +50,14 @@ h3 small { font-size: 12.5px; font-weight: 500; color: var(--text); }
 .cash { display: flex; align-items: center; gap: 8px; font-size: 14px; }
 .cash span { flex: none; }
 .cash .input { min-width: 0; padding-inline: 10px; }
-.row { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 44px; padding: 4px 10px; border: 1.5px solid var(--border); border-radius: 12px; background: var(--surface-2); color: var(--text-h); text-align: left; }
+.row { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 44px; padding: 4px 10px; border: 1.5px solid var(--border); border-radius: 12px; background: var(--surface-2); box-shadow: 0 2px 0 var(--edge-3d); color: var(--text-h); text-align: left; transition: transform .18s var(--ease-spring), box-shadow .14s; }
+.row:active:enabled { transform: translateY(2px); box-shadow: 0 0 0 var(--edge-3d); }
 .row b { flex: 1; min-width: 0; font-size: 14.5px; font-weight: 600; }
 .row small { flex: none; font-size: 12px; color: var(--text); }
 .row[aria-pressed='true'] { border-color: var(--accent); background: var(--accent-bg); }
 .row:disabled { opacity: .45; }
-.dot { flex: none; width: 12px; height: 12px; border-radius: 4px; }
-.free { background: #d9a319; border-radius: 50%; }
+.dot { flex: none; width: 13px; height: 13px; border: 1px solid var(--ink); border-radius: 4px; }
+.free { background: #f0c455; border-radius: 50%; }
 .none { font-size: 13px; color: var(--text-faint); }
 .foot { display: flex; align-items: center; gap: 14px; }
 .foot p { flex: 1; font-size: 13px; line-height: 1.5; }

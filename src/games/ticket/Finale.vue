@@ -44,7 +44,7 @@ const signed = (n: number) => (n > 0 ? `+${n}` : String(n))
     </header>
     <div v-show="!folded" class="rows">
       <article v-for="r in rows" :key="r.seat" :class="{ top: !running && r.total === best }">
-        <p class="line"><svg viewBox="-9 -9 18 18" aria-hidden="true"><rect x="-9" y="-9" width="18" height="18" rx="5" :fill="SEAT_COLOR[r.seat]" /><path :d="SEAT_MARK[r.seat]" fill="#fff" /></svg><b>{{ names[r.seat] }}</b><em class="num"><RollingNumber :value="r.total" /><small>分</small></em></p>
+        <p class="line"><svg viewBox="-9 -9 18 18" aria-hidden="true"><rect x="-9" y="-9" width="18" height="18" rx="5" :fill="SEAT_COLOR[r.seat]" /><path :d="SEAT_MARK[r.seat]" fill="#fffdf7" /></svg><b>{{ names[r.seat] }}</b><em class="num"><RollingNumber :value="r.total" /><small>分</small></em></p>
         <p class="sums num"><span>线路<b>{{ r.rail }}</b></span><span>完成<b class="plus">{{ signed(r.gained) }}</b></span><span>未完成<b class="minus">{{ r.lost }}</b></span>
           <button type="button" :class="{ on: looking === `trail-${r.seat}` }" :disabled="running" @click="emit('trail', r.seat)">最长 {{ trail ? r.longest : '…' }} 节<b :class="{ plus: r.bonus }">{{ trail ? signed(r.bonus) : '…' }}</b></button></p>
         <div class="fares"><button v-for="x in r.list" :key="x.id" type="button" class="flip" :class="{ shown: x.shown }" :disabled="running || !x.shown" @click="emit('ticket', r.seat, x.id)"><TicketCard v-if="x.shown" :ticket="x.id" :state="x.made ? 'made' : 'lost'" :picked="looking === `ticket-${x.id}`" /><span v-else class="veil">车票</span></button></div>
@@ -54,17 +54,17 @@ const signed = (n: number) => (n > 0 ? `+${n}` : String(n))
 </template>
 
 <style scoped>
-.finale { display: flex; flex-direction: column; gap: 8px; min-height: 0; padding: 10px 12px 12px; border: 1px solid var(--border-strong); border-radius: 16px; background: var(--surface); box-shadow: var(--shadow-3); }
+.finale { display: flex; flex-direction: column; gap: 8px; min-height: 0; padding: 10px 12px 12px; border: 1.5px solid var(--border-strong); border-radius: 16px; background: var(--surface); box-shadow: var(--shadow-3); }
 .folded { align-self: end; }
 header { display: flex; align-items: center; gap: 8px; color: var(--text-h); } header b { flex: none; font-size: 15px; } header small { flex: 1; min-width: 0; overflow: hidden; color: var(--text); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
-.skip { flex: none; display: inline-flex; align-items: center; gap: 5px; min-height: 40px; padding: 0 12px; border: 1px solid var(--border-strong); border-radius: 11px; background: var(--surface-2); color: var(--text-h); font-size: 13px; }
+.skip { flex: none; display: inline-flex; align-items: center; gap: 5px; min-height: 40px; padding: 0 12px; border: 1.5px solid var(--border-strong); border-radius: 11px; background: var(--surface-2); box-shadow: 0 2px 0 var(--edge-3d); color: var(--text-h); font-size: 13px; }
 .rows { display: grid; gap: 8px; min-height: 0; overflow-y: auto; }
-article { display: grid; gap: 5px; padding: 8px 10px; border-radius: 12px; background: var(--surface-2); } .top { box-shadow: inset 0 0 0 2px #e0a526; }
+article { display: grid; gap: 5px; padding: 8px 10px; border-radius: 12px; background: var(--surface-2); } .top { box-shadow: inset 0 0 0 2px var(--brass); }
 .line { display: flex; align-items: center; gap: 7px; color: var(--text-h); } .line svg { flex: none; width: 16px; height: 16px; } .line b { flex: 1; min-width: 0; overflow: hidden; font-size: 13.5px; text-overflow: ellipsis; white-space: nowrap; } .line em { font-size: 18px; font-style: normal; font-weight: 800; } .line small { margin-left: 2px; font-size: 11.5px; font-weight: 500; }
 .sums { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; color: var(--text); font-size: 12px; } .sums b { margin-left: 4px; color: var(--text-h); font-size: 13px; } .sums .plus { color: var(--emerald); } .sums .minus { color: var(--rose); }
-.sums button { min-height: 40px; padding: 0 9px; border: 1px solid var(--border-strong); border-radius: 9px; background: var(--surface); color: var(--text-h); font-size: 12px; } .sums .on { border-color: var(--accent); background: var(--accent-bg); }
+.sums button { min-height: 40px; padding: 0 9px; border: 1.5px solid var(--border-strong); border-radius: 9px; background: var(--surface); color: var(--text-h); font-size: 12px; } .sums .on { border-color: var(--accent); background: var(--accent-bg); }
 .fares { display: flex; flex-wrap: wrap; gap: 6px; } .flip { min-height: 40px; padding: 0; border: 0; border-radius: 9px; background: none; }
-.veil { display: grid; place-items: center; min-width: 118px; height: 40px; border-radius: 9px; background: repeating-linear-gradient(45deg, #2c4670 0 7px, #35527f 7px 14px); color: #e9d9ae; font-size: 12px; }
+.veil { display: grid; place-items: center; min-width: 118px; height: 40px; border-radius: 9px; background: repeating-linear-gradient(45deg, #b8502c 0 7px, #c4603c 7px 14px); box-shadow: inset 0 0 0 1.5px var(--ink); color: #fdeeb4; font-size: 12px; }
 /* 外壳的「查看结果」按钮浮在底部中间：末尾留一截，滚到底时最后一位不会被挡住 */
 @container ttr ((max-width: 859px) or (max-height: 519px)) { .rows { padding-bottom: 52px; } }
 @media (prefers-reduced-motion: no-preference) { .shown { animation: flip .34s var(--ease-out) backwards; } @keyframes flip { from { opacity: .2; transform: rotateX(80deg); } } }

@@ -7,6 +7,7 @@ import UiButton from '../../components/ui/UiButton.vue'
 import { flyTo } from '../../design-system/motion'
 import { play, vibrate } from '../../design-system/sound'
 import type { GameSession, Seat } from '../core/types'
+import CardBack from '../shared/CardBack.vue'
 import { cardOf, GEM_NAMES, GOLD, NOBLE_POINTS, nobleOf } from './cards'
 import DevCard from './DevCard.vue'
 import { engine } from './engine'
@@ -28,6 +29,8 @@ const my = computed(() => boards.value[me.value]!)
 /** 从自己的下家开始排，和出手顺序一致 */
 const rivals = computed(() => Array.from({ length: s.value.players.length - 1 }, (_, i) => boards.value[(me.value + 1 + i) % s.value.players.length]!))
 const ROWS = [2, 1, 0]
+/** 三级牌背的底色，对应 1、2、3 级 */
+const BACKS = ['#2d7353', '#c4821a', '#2d6699'] as const
 
 // ---- 选择 ----
 const picks = ref<number[]>([])
@@ -175,7 +178,7 @@ const onHover = (e: PointerEvent, id: string | null) => { if (e.pointerType === 
               <i class="coin num" :class="[`c${c}`, { zero: !n }]" :data-gem="`${b.seat}-${c}`"><span><GemIcon :color="c" /></span>{{ n }}</i>
             </span>
           </div>
-          <div class="holds"><span v-for="(r, i) in b.reserved" :key="i" class="hold"><DevCard v-if="r.id" :id="r.id" small /><i v-else class="back" :class="`l${r.level}`">{{ 'I'.repeat(r.level) }}</i></span></div>
+          <div class="holds"><span v-for="(r, i) in b.reserved" :key="i" class="hold"><DevCard v-if="r.id" :id="r.id" small /><i v-else class="back"><CardBack :seal="'I'.repeat(r.level)" :tone="BACKS[r.level - 1]" /></i></span></div>
         </article>
       </section>
 
@@ -188,7 +191,7 @@ const onHover = (e: PointerEvent, id: string | null) => { if (e.pointerType === 
 
       <section class="market" data-tour="step-2" aria-label="发展卡">
         <div v-for="level in ROWS" :key="level" class="row">
-          <button type="button" class="deck back" :class="[`l${level + 1}`, { focus: focus && 'level' in focus && focus.level === level, out: !s.left[level] }]" :data-deck="level" :disabled="!s.left[level]" :aria-label="`${level + 1} 级牌堆，剩 ${s.left[level]} 张`" @click="tapDeck(level)"><b>{{ 'I'.repeat(level + 1) }}</b><small class="num">{{ s.left[level] }}</small></button>
+          <button type="button" class="deck back" :class="{ focus: focus && 'level' in focus && focus.level === level, out: !s.left[level] }" :data-deck="level" :disabled="!s.left[level]" :aria-label="`${level + 1} 级牌堆，剩 ${s.left[level]} 张`" @click="tapDeck(level)"><CardBack :seal="'I'.repeat(level + 1)" :tone="BACKS[level]" /><small class="num">{{ s.left[level] }}</small></button>
           <template v-for="(id, i) in s.table[level]" :key="id ?? `e${i}`">
             <button v-if="id" type="button" class="slot" :class="{ up: focused === id }" :data-card="id" @click="tapCard(id)" @pointerenter="onHover($event, id)" @pointerleave="onHover($event, null)"><DevCard :id="id" :ok="affordable(id)" :focus="focused === id" :short="shortOf(id)" /></button>
             <span v-else class="slot empty" />
@@ -230,7 +233,7 @@ const onHover = (e: PointerEvent, id: string | null) => { if (e.pointerType === 
           <div class="stash" :data-hold="me">
             <template v-for="(r, i) in mine.reserved" :key="r.id ?? `x${i}`">
               <button v-if="r.id" type="button" class="keep" :class="{ up: focused === r.id }" :data-card="r.id" @click="tapCard(r.id)" @pointerenter="onHover($event, r.id)" @pointerleave="onHover($event, null)"><DevCard :id="r.id" :ok="affordable(r.id)" :focus="focused === r.id" :short="shortOf(r.id)" small /></button>
-              <span v-else class="keep"><i class="back" :class="`l${r.level}`">{{ 'I'.repeat(r.level) }}</i></span>
+              <span v-else class="keep"><i class="back"><CardBack :seal="'I'.repeat(r.level)" :tone="BACKS[r.level - 1]" /></i></span>
             </template>
             <span v-for="i in RESERVE_LIMIT - mine.reserved.length" :key="`f${i}`" class="keep free"><Bookmark :size="15" /></span>
           </div>
@@ -246,15 +249,17 @@ const onHover = (e: PointerEvent, id: string | null) => { if (e.pointerType === 
 </template>
 
 <style scoped>
-.sp { position: relative; height: 100%; overflow: hidden; container-type: size; }
+/* 深木托盘：外圈胡桃木，里面一层沙色绒布，六色筹码放上去都分得清 */
+.sp { --sp-wood: #7a5232; --sp-velvet: radial-gradient(90% 90% at 50% 40%, #ecd9b6, #d9bf93); --sp-rim: inset 0 0 0 1.5px var(--ink), inset 0 0 0 5px var(--sp-wood), inset 0 0 0 6px rgba(33, 27, 22, .55), inset 0 5px 8px rgba(38, 28, 16, .4); position: relative; height: 100%; overflow: hidden; container-type: size; }
+[data-theme='dark'] .sp { --sp-wood: #553722; --sp-velvet: radial-gradient(90% 90% at 50% 40%, #6b573d, #54432f); }
 /* 手机竖屏为默认：自上而下，三级卡一屏放完，底部固定自己的资源栏 */
 .grid { --gap: 5px; --cw: min(calc((100cqw - 66px) / 4), 118px); --ch: min(calc(var(--cw) * 1.38), calc((100cqh - 346px) / 3)); display: flex; flex-direction: column; gap: 7px; height: 100%; padding: 2px 8px max(6px, env(safe-area-inset-bottom)); }
 button { font: inherit; color: inherit; }
 i { font-style: normal; }
 
 .rivals { flex: none; display: flex; gap: 6px; }
-.rival { flex: 1; min-width: 0; padding: 4px 6px 5px; border: 1.5px solid var(--border); border-radius: 11px; background: var(--surface); transition: border-color .2s, box-shadow .2s; }
-.rival.on { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-bg); }
+.rival { flex: 1; min-width: 0; padding: 4px 6px 5px; border: 1.5px solid var(--border); border-radius: 11px; background: var(--surface); box-shadow: 0 2px 0 var(--edge-3d); transition: border-color .2s, box-shadow .2s; }
+.rival.on { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-bg), 0 3.5px 0 var(--edge-3d); }
 .rival header { display: flex; align-items: center; gap: 4px; height: 19px; }
 .rival header b { flex: 1; min-width: 0; overflow: hidden; font-size: 12px; font-weight: 600; color: var(--text-h); text-overflow: ellipsis; white-space: nowrap; }
 .rival strong { position: relative; min-width: 15px; font-size: 16px; line-height: 1; color: var(--text-h); text-align: right; }
@@ -265,25 +270,28 @@ i { font-style: normal; }
 .cell { display: grid; gap: 2px; justify-items: center; }
 .bonus, .sum { display: grid; place-items: center; width: 100%; max-width: 26px; height: 17px; border-radius: 4px; font-size: 12px; font-weight: 750; line-height: 1; }
 .sum { color: var(--text-faint); font-weight: 600; }
-.c0 { background: linear-gradient(#fffdf6, #dcd5c4); color: #2b2820; box-shadow: inset 0 0 0 1px #b9b19c; } .c1 { background: linear-gradient(#4f8be8, #2458ae); color: #fff; } .c2 { background: linear-gradient(#36ae76, #14734a); color: #fff; } .c3 { background: linear-gradient(#e35c58, #a92a2d); color: #fff; } .c4 { background: linear-gradient(#5d616e, #2b2d36); color: #fff; box-shadow: inset 0 0 0 1px #ffffff30; }
+.c0, .c1, .c2, .c3, .c4, .c5 { box-shadow: inset 0 0 0 1px rgba(33, 27, 22, .75); }
+.c0 { background: #fdf7e8; color: #211b16; } .c1 { background: #2f6ca2; color: #fffdf7; } .c2 { background: #2f8058; color: #fffdf7; } .c3 { background: #d0452a; color: #fffdf7; } .c4 { background: #40362e; color: #fffdf7; }
+[data-theme='dark'] .bonus.c4 { box-shadow: inset 0 0 0 1px #8f8273; }
 .zero { opacity: .3; }
-.c5 { background: linear-gradient(#fbd662, #d99f1c); color: #3d2a02; }
+.c5 { background: #f0c455; color: #3d2a02; }
 /* 窄屏：方块是折扣、圆点是筹码；宽屏再补上宝石图形 */
 .coin { display: grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; font-size: 11.5px; font-weight: 750; line-height: 1; }
 .coin span { display: none; }
 .holds { display: none; }
 
 .nobles { flex: none; display: flex; justify-content: center; gap: 5px; }
-.noble { cursor: default; flex: 1; display: flex; align-items: center; justify-content: space-between; gap: 3px; max-width: 128px; min-width: 0; height: 42px; padding: 3px 6px; border: 1px solid #7a5a9c; border-radius: 9px; background: linear-gradient(150deg, #6b4a8e, #382349); color: #f6e3b0; box-shadow: inset 0 1px 0 #fff3; }
-.face { position: relative; flex: none; align-self: stretch; width: 38px; margin: -3px 0 -3px -6px; overflow: hidden; border-radius: 8px 0 0 8px; }
+.noble { cursor: default; flex: 1; display: flex; align-items: center; justify-content: space-between; gap: 3px; max-width: 128px; min-width: 0; height: 42px; padding: 3px 6px; border: 1.5px solid var(--ink); border-radius: 9px; background: var(--ivory); color: var(--ink); box-shadow: inset 0 0 0 2px #e8c271, inset 0 0 0 3px #8f5c0d80, 0 2.5px 0 var(--ivory-edge); }
+[data-theme='dark'] :is(.noble, .guest) { filter: brightness(.88); }
+.face { position: relative; flex: none; align-self: stretch; width: 38px; margin: -3px 0 -3px -6px; overflow: hidden; border-right: 1.5px solid var(--ink); border-radius: 7px 0 0 7px; }
 .face :deep(svg), .face :deep(img) { width: 100%; height: 100%; object-fit: cover; }
-.face b { position: absolute; left: 3px; bottom: 2px; min-width: 15px; padding: 0 3px; border-radius: 5px; background: #1d1129d9; color: #ffe3a3; font-size: 12.5px; line-height: 16px; text-align: center; }
+.face b { position: absolute; left: 3px; bottom: 2px; min-width: 15px; padding: 0 3px; border-radius: 5px; background: #a63218; color: #fff3dd; font-size: 12.5px; line-height: 16px; text-align: center; }
 .needs { display: flex; gap: 2px; }
 .needs .bonus { width: 15px; height: 23px; border-radius: 3px; }
-.needs .met { box-shadow: 0 0 0 1.5px #45d991; }
+.needs .met { box-shadow: 0 0 0 2px #5fb27f; }
 @container (max-width: 480px) { .noble { gap: 1px; padding: 3px 3px; } .face { width: 24px; margin-left: -3px; } .needs { gap: 1px; } .needs .bonus { width: 11px; font-size: 11px; } }
-.noble.call { cursor: pointer; border-color: #ffd977; animation: beckon .8s ease-in-out infinite alternate; }
-@keyframes beckon { to { transform: translateY(-3px); box-shadow: 0 0 0 3px #ffd97799, 0 6px 16px #0005; } }
+.noble.call { cursor: pointer; border-color: var(--brass); animation: beckon .8s ease-in-out infinite alternate; }
+@keyframes beckon { to { transform: translateY(-3px); box-shadow: 0 0 0 3px #f0c455b3, 0 8px 16px rgba(38, 28, 16, .3); } }
 
 .market { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--gap); }
 .row { display: flex; gap: var(--gap); height: var(--ch); }
@@ -291,25 +299,24 @@ i { font-style: normal; }
 @keyframes deal { from { transform: translateX(-60px) rotateY(80deg); opacity: 0; } }
 .slot.up { z-index: 2; transform: translateY(-4px) scale(1.05); }
 .empty { border: 1.5px dashed var(--border); cursor: default; }
-.back { display: grid; place-content: center; justify-items: center; border: 1px solid #0004; border-radius: 9px; color: #fff; font-family: Georgia, serif; font-weight: 700; box-shadow: inset 0 0 0 3px #ffffff24, inset 0 0 0 4px #0002, 0 1px 3px #0004; }
-.l1 { background: repeating-linear-gradient(45deg, #2d7a50 0 5px, #297049 5px 10px); } .l2 { background: repeating-linear-gradient(45deg, #b8892b 0 5px, #ac7f26 5px 10px); } .l3 { background: repeating-linear-gradient(45deg, #2f5da3 0 5px, #2a5494 5px 10px); }
+.back { position: relative; display: block; overflow: hidden; border: 1.5px solid var(--ink); border-radius: 9px; background: var(--ivory); box-shadow: 0 2.5px 0 var(--ivory-edge); }
+.back .card-back { position: absolute; inset: 0; }
 .deck { width: 30px; height: 100%; padding: 0; transition: transform .2s var(--ease-spring); }
 .act .deck:enabled { cursor: pointer; }
-.deck b { font-size: 13px; }
-.deck small { font-size: 12px; font-family: var(--sans); opacity: .9; }
-.deck.focus { transform: translateY(-4px); box-shadow: 0 0 0 3px var(--accent), 0 8px 16px #0005; }
+.deck small { position: absolute; left: 50%; bottom: 4px; min-width: 20px; padding: 0 3px; border: 1px solid var(--ink); border-radius: 7px; background: var(--ivory); color: var(--ink); font-size: 12px; font-weight: 700; line-height: 16px; transform: translateX(-50%); }
+.deck.focus { transform: translateY(-4px); box-shadow: 0 0 0 3px var(--accent), 0 8px 16px rgba(38, 28, 16, .4); }
 .deck.out { opacity: .3; }
 
-.bank { flex: none; display: flex; justify-content: center; gap: 2px; }
+.bank { flex: none; display: flex; justify-content: center; gap: 2px; border-radius: 16px; background: var(--sp-velvet); box-shadow: var(--sp-rim), 0 2.5px 0 #4a3020; }
 .pile { position: relative; flex: 1; display: grid; justify-items: center; max-width: 76px; height: 62px; padding: 5px 0 0; border: 0; border-radius: 12px; background: none; transition: transform .2s var(--ease-spring); }
 .disc { display: block; width: 45px; transition: transform .2s var(--ease-spring); }
 .pile b { position: absolute; right: calc(50% - 28px); bottom: 1px; min-width: 19px; padding: 0 4px; border: 1.5px solid var(--surface); border-radius: 9px; background: var(--text-h); color: var(--surface); font-size: 12px; line-height: 17px; text-align: center; }
-.pile em, .own em { position: absolute; top: -3px; right: calc(50% - 30px); padding: 0 6px; border-radius: 9px; background: var(--accent); color: var(--on-accent); font-size: 13px; font-style: normal; font-weight: 700; line-height: 19px; animation: bump .24s var(--ease-spring); }
+.pile em, .own em { position: absolute; top: -3px; right: calc(50% - 30px); padding: 0 6px; border-radius: 9px; background: var(--accent-solid); color: var(--on-accent); font-size: 13px; font-style: normal; font-weight: 700; line-height: 19px; animation: bump .24s var(--ease-spring); }
 @keyframes bump { from { transform: scale(.4); } }
 /* 淡化写在外层：飞行动效复制的是 disc，拿走最后一颗时不会变淡 */
 .pile.out .disc, .own.out .disc { opacity: .22; filter: grayscale(.6); }
 .open { cursor: pointer; }
-.picked .disc { transform: translateY(-5px) scale(1.06); filter: drop-shadow(0 0 5px var(--accent)); }
+.picked .disc { transform: translateY(-5px) scale(1.06); filter: drop-shadow(0 0 6px #f0b53c); }
 
 .mine { flex: none; padding: 7px 8px 8px; border: 1.5px solid var(--border); border-radius: 16px; background: var(--surface); box-shadow: var(--shadow-2); transition: border-color .2s; }
 .mine.on { border-color: var(--accent); }
@@ -322,7 +329,8 @@ i { font-style: normal; }
 .sub { margin-left: 4px; font-weight: 500; color: var(--text); }
 .acts { flex: none; display: flex; align-items: center; gap: 6px; }
 .acts :deep(.ui-button) { min-height: 42px; padding: 0 13px; }
-.undo { display: grid; place-items: center; width: 40px; height: 40px; border: 0; border-radius: 12px; background: var(--surface-3); color: var(--text-h); cursor: pointer; }
+.undo { display: grid; place-items: center; width: 40px; height: 40px; border: 1.5px solid var(--border-strong); border-radius: 12px; background: var(--surface); box-shadow: 0 2.5px 0 var(--edge-3d); color: var(--text-h); cursor: pointer; }
+.undo:active { transform: translateY(2.5px); box-shadow: none; }
 .tray { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'purse purse' 'stash total'; align-items: center; gap: 6px 10px; margin-top: 4px; }
 .purse { grid-area: purse; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 3px; }
 .own { position: relative; display: flex; align-items: center; justify-content: center; gap: 4px; min-width: 0; height: 44px; padding: 0 2px; border: 1.5px solid transparent; border-radius: 11px; background: var(--surface-2); }
@@ -347,10 +355,10 @@ button.keep { cursor: pointer; }
 
 /* 贵族来访：从右侧滑入再离开，不挡操作 */
 .visit { position: absolute; inset: 0; z-index: 30; display: grid; place-items: center; pointer-events: none; overflow: hidden; }
-.guest { display: flex; align-items: center; gap: 14px; padding: 14px 20px; border: 1.5px solid #e4c274; border-radius: 18px; background: linear-gradient(150deg, #76529b, #34203f); color: #fbe8b6; box-shadow: 0 18px 50px #0009; animation: arrive 1.65s var(--ease-out) both; }
-.guest .face { align-self: center; width: 64px; height: 64px; margin: 0; border: 2px solid #e4c274; border-radius: 14px; }
-.guest p { display: grid; font-size: 13px; line-height: 1.35; color: #f1e3f7; }
-.guest p b { font-size: 18px; color: #fff; }
+.guest { display: flex; align-items: center; gap: 14px; padding: 14px 20px; border: 1.5px solid var(--ink); border-radius: 18px; background: var(--ivory); color: var(--ink); box-shadow: inset 0 0 0 4px #e8c271, inset 0 0 0 5px #8f5c0d80, 0 3px 0 var(--ivory-edge), 0 18px 50px rgba(38, 28, 16, .5); animation: arrive 1.65s var(--ease-out) both; }
+.guest .face { align-self: center; width: 64px; height: 64px; margin: 0; border: 1.5px solid var(--ink); border-radius: 14px; }
+.guest p { display: grid; font-size: 13px; line-height: 1.35; color: #63584c; }
+.guest p b { font-size: 18px; color: var(--ink); }
 @keyframes arrive { 0% { transform: translateX(70cqw) rotate(6deg); opacity: 0; } 26%, 74% { transform: none; opacity: 1; } 100% { transform: translateY(26cqh) scale(.5); opacity: 0; } }
 
 @media (hover: hover) {
@@ -380,9 +388,8 @@ button.keep { cursor: pointer; }
   .needs .bonus { width: 20px; height: 29px; }
   .market { grid-area: market; }
   .deck { width: calc(var(--cw) * .62); }
-  .deck b { font-size: 21px; }
-  .deck small { font-size: 14px; }
-  .bank { grid-area: bank; flex-direction: column; align-items: center; justify-content: center; gap: min(8px, 1cqh); }
+  .deck small { bottom: 8px; min-width: 28px; font-size: 14px; line-height: 19px; }
+  .bank { grid-area: bank; place-self: center; flex-direction: column; align-items: center; justify-content: center; gap: min(8px, 1cqh); padding: 8px 9px; }
   .pile { flex: none; width: 82px; height: min(84px, (100cqh - 210px) / 6); padding-top: 8px; }
   .pile .disc { width: min(62px, (100cqh - 260px) / 7); }
   .mine { grid-area: mine; display: grid; grid-template-columns: minmax(250px, 1fr) auto; align-items: center; gap: 18px; padding: 9px 16px; }

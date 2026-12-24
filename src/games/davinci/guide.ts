@@ -8,9 +8,9 @@ export const guide: GameGuide = {
     { title: '继续或停手', text: '猜中可以接着猜；停手把新牌藏好，猜错就得亮着插' },
   ],
   legend: { title: '看牌', items: [
-    { color: '#23262e', label: '黑曜石', text: '黑牌 0–11 各一块' },
-    { color: '#efe5cd', label: '象牙白', text: '白牌 0–11 各一块' },
-    { color: '#c8973f', label: '放倒的牌', text: '已经亮出，数字公开' },
+    { color: '#332b25', label: '黑曜石', text: '黑牌 0–11 各一块' },
+    { color: '#f3ecde', label: '象牙白', text: '白牌 0–11 各一块' },
+    { color: '#d99a35', label: '放倒的牌', text: '已经亮出，数字公开' },
     { label: '排列', text: '每人的牌从左到右由小到大，同数字黑在左、白在右' },
   ] },
   tour: [

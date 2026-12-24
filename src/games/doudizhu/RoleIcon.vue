@@ -1,22 +1,20 @@
 <script setup lang="ts">
-/** 身份小图标：地主戴缎面瓜皮帽，农民戴草帽。 */
+/** 身份小图标：地主戴小王冠，农民戴竹斗笠。 */
 defineProps<{ landlord: boolean }>()
 </script>
 
 <template>
-  <svg class="role-icon" viewBox="0 0 24 24" aria-hidden="true">
+  <svg class="role-icon" viewBox="0 0 24 24" stroke="#211b16" stroke-width="1.500" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
     <template v-if="landlord">
-      <path d="M3.8 16.5C3.8 9.6 7.2 5.6 12 5.6s8.2 4 8.2 10.9Z" fill="#4a2f7a" />
-      <path d="M12 5.6v10.9M12 5.6c-3 2.3-4.3 6-4.4 10.9M12 5.6c3 2.3 4.3 6 4.4 10.9" fill="none" stroke="#8b6cc9" stroke-width=".9" />
-      <rect x="2.8" y="15.4" width="18.4" height="4.6" rx="2.3" fill="#e0a91b" /><rect x="2.8" y="15.4" width="18.4" height="1.6" rx=".8" fill="#f8d768" />
-      <circle cx="12" cy="4.4" r="2.3" fill="#dc2f2f" /><circle cx="11.3" cy="3.7" r=".7" fill="#ffb4a8" />
-      <rect x="10.2" y="15.7" width="3.6" height="4" rx="1.3" fill="#2fbf8f" stroke="#fff6d5" stroke-width=".7" />
+      <path d="M4.900 19.600 2.900 8.300l5.300 3.900L12 4.900l3.800 7.300 5.300-3.900-2 11.300c-4.600 1.300-9.600 1.300-14.200 0Z" fill="#f6d365" />
+      <path d="M4.200 15.600c5 1.500 10.600 1.500 15.600 0l-.700 4c-4.600 1.300-9.600 1.300-14.200 0Z" fill="#d99b2f" />
+      <g fill="#d94a2b" stroke-width="1.200"><circle cx="2.900" cy="7.700" r="1.500" /><circle cx="12" cy="4.200" r="1.700" /><circle cx="21.100" cy="7.700" r="1.500" /><path d="M12 15.900l1.500 1.700-1.500 1.700-1.500-1.700Z" fill="#2d7353" stroke-width=".900" /></g>
     </template>
     <template v-else>
-      <ellipse cx="12" cy="16.6" rx="10.4" ry="4" fill="#c98f35" /><ellipse cx="12" cy="15.9" rx="10.4" ry="3.7" fill="#e9bd62" />
-      <path d="M5.7 15.6C5.7 9.2 8 5.2 12 5.2s6.3 4 6.3 10.4c-3.2 1.7-9.4 1.7-12.6 0Z" fill="#f4d487" />
-      <path d="M12 5.2v11.6M8.7 6.9c-.9 2.6-1.2 5.8-1.1 9.3M15.3 6.9c.9 2.6 1.2 5.8 1.1 9.3M6.7 10h10.6" fill="none" stroke="#d2a24a" stroke-width=".7" />
-      <path d="M5.9 13c3.2 1.6 9 1.6 12.2 0l.2 2.6c-3.2 1.7-9.4 1.7-12.6 0Z" fill="#3b8f53" />
+      <path d="M7.300 18.200c.700 2.700 2.400 4.100 4.700 4.100s4-1.400 4.700-4.100" fill="none" stroke="#2d7353" stroke-width="1.700" />
+      <path d="M1.300 16.700C5.800 13.600 9.400 8.700 11.200 4.300c.400-.800 1.200-.800 1.600 0 1.800 4.400 5.400 9.300 9.900 12.400-3.600 3.300-17.800 3.300-21.400 0Z" fill="#ecc27f" />
+      <path d="M12 4.800C10.800 10 9.300 14.700 7.600 18.500M12 4.800c1.200 5.200 2.700 9.900 4.400 13.700M8.200 10.300c2.500 1.100 5.100 1.100 7.600 0M4.900 14.200c4.600 1.900 9.600 1.900 14.200 0" fill="none" stroke="#8c6239" stroke-width=".900" />
+      <path d="M1.300 16.700C5.800 13.600 9.400 8.700 11.200 4.300c.400-.800 1.200-.800 1.600 0 1.800 4.400 5.400 9.300 9.900 12.400-3.600 3.300-17.800 3.300-21.400 0Z" fill="none" />
     </template>
   </svg>
 </template>

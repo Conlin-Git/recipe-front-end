@@ -42,7 +42,7 @@ async function load() {
     if (own !== version) return
     detail.value = data
     year.value = data.groups[0]?.year ?? 0
-    document.title = `${data.profile.name} · 阿福`
+    document.title = `${data.profile.name} · 方桌`
   } catch (e) { if (own === version) error.value = e instanceof Error ? e.message : '院校信息加载失败' } finally { if (own === version) loading.value = false }
 }
 watch(() => [route.params.code, province.value, track.value], () => { if (route.name === 'gaokao-school') void load() }, { immediate: true })
@@ -66,7 +66,7 @@ function ask() {
           <small>主管部门：{{ detail.profile.department || '未标注' }}</small>
         </div>
         <div class="acts">
-          <UiButton size="sm" @click="ask"><Sparkles :size="14" />问阿福</UiButton>
+          <UiButton size="sm" @click="ask"><Sparkles :size="14" />问方糖</UiButton>
           <UiButton size="sm" @click="router.push(`/gaokao/compare?codes=${detail.profile.code}&province=${province}&track=${detail.track}`)"><ArrowLeftRight :size="14" />加入对比</UiButton>
           <a class="chip" :href="safeUrl(detail.official_url)" target="_blank" rel="noopener noreferrer">阳光高考官方页<ExternalLink :size="14" /></a>
         </div>
@@ -96,22 +96,22 @@ function ask() {
 </template>
 
 <style scoped>
-.info { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 18px 28px; padding: 26px 28px; }
+.info { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 24px; padding: 18px 20px; }
 .facts p { margin-top: 11px; color: var(--text-h); font-size: 15px; }
 .acts { display: flex; flex-wrap: wrap; gap: 11px; }
 .acts .chip { text-decoration: none; border-radius: 10px; font-weight: 550; }
-.picks { display: flex; flex-wrap: wrap; gap: 13px; margin: 20px 0; }
+.picks { display: flex; flex-wrap: wrap; gap: 10px; margin: 14px 0; }
 .picks .input { width: auto; min-width: 120px; }
-.block { margin-bottom: 20px; padding: 28px; }
+.block { margin-bottom: 14px; padding: 18px 20px; }
 .block > p { margin: 5px 0 16px; font-size: 14px; }
-h2 { font-size: 18px; }
+h2 { font-size: 15.5px; font-weight: 800; }
 .bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
 .groups { margin: 0; padding: 0; list-style: none; }
 .stale { opacity: .5; }
-.groups li { display: grid; grid-template-columns: minmax(0, 1fr) 80px 100px 60px; align-items: center; gap: 17px; padding: 17px 0; border-top: 1px solid var(--border); }
+.groups li { display: grid; grid-template-columns: minmax(0, 1fr) 80px 100px 60px; align-items: center; gap: 14px; padding: 13px 0; border-top: 1px dashed var(--border-strong); }
 .groups b { display: block; color: var(--text-h); font-size: 15px; font-weight: 600; }
 .groups span { text-align: right; }
 small { font-size: 12.5px; color: var(--text); }
 .note { margin-top: 8px; font-size: 12.5px; color: var(--text-faint); }
-@media (max-width: 640px) { .block { padding: 20px 18px; } .groups li { grid-template-columns: repeat(3, 1fr); } .groups li > div { grid-column: 1 / -1; } .groups span { text-align: left; } }
+@media (max-width: 640px) { .block { padding: 15px; } .groups li { grid-template-columns: repeat(3, 1fr); } .groups li > div { grid-column: 1 / -1; } .groups span { text-align: left; } }
 </style>

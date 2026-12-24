@@ -5,11 +5,11 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content" />
-    <meta name="theme-color" content="#f8fafc" />
+    <meta name="theme-color" content="#f5efe4" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-title" content="阿福空间" />
-    <meta name="description" content="阿福，个人开发的问答与亲友小站：智能问答、高考志愿参考、联机小游戏。回答由 AI 生成，请核实重要信息。" />
-    <title>阿福</title>
+    <meta name="apple-mobile-web-app-title" content="方桌" />
+    <meta name="description" content="方桌，个人开发的亲友小站：围着一张桌子玩桌游、选菜谱、查高考志愿，还有桌灵方糖陪聊。回答由 AI 生成，请核实重要信息。" />
+    <title>方桌</title>
     <script>
       // 首帧前定好主题，避免深色用户看到白屏闪烁
       try {
@@ -17,14 +17,14 @@
         var next = t === 'dark' || t === 'light' ? t : matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
         document.documentElement.dataset.theme = next
         // 状态栏颜色跟主题走，和页面融为一体
-        if (next === 'dark') document.querySelector('meta[name="theme-color"]').content = '#090d16'
+        if (next === 'dark') document.querySelector('meta[name="theme-color"]').content = '#171412'
       } catch (e) {
         document.documentElement.dataset.theme = 'light'
       }
     </script>
     <style>
-      html { background: #f8fafc; }
-      html[data-theme='dark'] { background: #090d16; }
+      html { background: #f5efe4; }
+      html[data-theme='dark'] { background: #171412; }
     </style>
   </head>
   <body>

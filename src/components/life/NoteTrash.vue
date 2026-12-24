@@ -7,6 +7,7 @@ import { play } from '../../design-system/sound'
 import BaseDialog from '../common/BaseDialog.vue'
 import EmptyState from '../ui/EmptyState.vue'
 import UiButton from '../ui/UiButton.vue'
+import { noteWords } from './noteColors'
 import { hasAll, toggleAll } from './NotePicker.vue'
 
 const props = defineProps<{ open: boolean; colors: Record<NoteColor, string> }>()
@@ -67,17 +68,17 @@ const when = (iso: string) => new Date(iso).toLocaleString('zh-CN', { month: 'nu
 <template>
   <BaseDialog :open="open" title="回收站" wide :persistent="!!busy" @close="emit('close')">
     <div ref="box">
-      <EmptyState v-if="failed" title="回收站没有打开" :description="failed"><UiButton @click="load">重试</UiButton></EmptyState>
+      <EmptyState v-if="failed" mood="mend" title="回收站没有打开" :description="failed"><UiButton @click="load">重试</UiButton></EmptyState>
       <p v-else-if="loading && !items.length" class="lead" role="status">正在打开回收站</p>
-      <EmptyState v-else-if="!items.length" title="回收站是空的" :description="`管理员揭掉的便条会在这里放 ${days} 天，之后自动清除。`" />
+      <EmptyState v-else-if="!items.length" mood="sleepy" title="回收站是空的" :description="`管理员揭掉的便条会在这里放 ${days} 天，之后自动清除。`" />
       <template v-else>
         <p class="lead">揭掉的便条在这里放 {{ days }} 天，之后自动清除。<template v-if="total > items.length">共 {{ total }} 张，先显示最近的 {{ items.length }} 张。</template></p>
         <ul>
           <li v-for="n in items" :key="n.id">
             <label :class="{ picked: picked.has(n.id) }">
-              <input type="checkbox" :checked="picked.has(n.id)" :disabled="!!busy" :aria-label="`选择 ${n.author} 的便条：${n.text}`" @change="pick(n.id)" />
+              <input type="checkbox" :checked="picked.has(n.id)" :disabled="!!busy" :aria-label="`选择 ${n.author} 的便条：${noteWords(n)}`" @change="pick(n.id)" />
               <i :style="{ background: colors[n.color] ?? colors.yellow }" aria-hidden="true">{{ n.emoji }}</i>
-              <span class="words"><b>{{ n.text }}</b><small>{{ n.author }} 贴的，{{ n.deleted_by || '已注销的管理员' }} {{ when(n.deleted_at) }} 揭掉</small></span>
+              <span class="words"><b>{{ noteWords(n) }}</b><small>{{ n.author }} 贴的，{{ n.deleted_by || '已注销的管理员' }} {{ when(n.deleted_at) }} 揭掉</small></span>
             </label>
           </li>
         </ul>

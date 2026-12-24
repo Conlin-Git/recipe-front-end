@@ -73,8 +73,9 @@ function submit() { if (!problem.value && row.value !== null) emit('play', { typ
 h3 { display: flex; align-items: baseline; gap: 10px; margin: 0 0 9px; font-size: 14.5px; font-weight: 650; color: var(--text-h); }
 h3 small { font-size: 12.5px; font-weight: 400; color: var(--text); }
 .rows { display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 9px; }
-.place { --tone: #4b7f55; display: grid; gap: 2px; min-height: 54px; padding: 8px 13px; border: 2px solid var(--border-strong); border-radius: 12px; background: var(--surface-2); color: var(--text-h); text-align: left; transition: border-color .2s, background-color .2s; }
-.p1 { --tone: #b98f27; } .p2 { --tone: #3f8ba6; }
+.place { --tone: #2d7353; display: grid; gap: 2px; min-height: 54px; padding: 8px 13px; border: 2px solid var(--border-strong); border-radius: 12px; background: var(--surface-2); box-shadow: 0 2.5px 0 var(--edge-3d); color: var(--text-h); text-align: left; transition: border-color .2s, background-color .2s, transform .18s var(--ease-spring), box-shadow .14s; }
+.place:active:enabled { transform: translateY(2.5px); box-shadow: 0 0 0 var(--edge-3d); }
+.p1 { --tone: #c4821a; } .p2 { --tone: #3a7690; }
 .place.on { border-color: var(--tone); background: color-mix(in srgb, var(--tone) 18%, var(--surface)); }
 .place:disabled { opacity: .62; }
 .place b { font-size: 14.5px; } .place small { font-size: 12px; color: var(--text); }
@@ -84,7 +85,8 @@ h3 small { font-size: 12.5px; font-weight: 400; color: var(--text); }
 .pay > span { font-size: 17px; font-weight: 750; color: var(--text-h); } .pay small { font-size: 12.5px; font-weight: 500; color: var(--text); }
 .pay .keys { grid-column: 1 / -1; }
 .keys { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
-.keys button { flex: 1; display: grid; place-items: center; min-width: 40px; height: 40px; padding: 0; border: 1px solid var(--border-strong); border-radius: 10px; background: var(--surface); color: var(--text-h); }
+.keys button { flex: 1; display: grid; place-items: center; min-width: 40px; height: 40px; padding: 0; border: 1.5px solid var(--border-strong); border-radius: 10px; background: var(--surface); box-shadow: 0 2px 0 var(--edge-3d); color: var(--text-h); }
+.keys button:active:enabled { transform: translateY(2px); box-shadow: 0 0 0 var(--edge-3d); }
 .keys button:disabled { opacity: .35; }
 .keys i { min-width: 18px; font-style: normal; font-weight: 700; text-align: center; color: var(--text-h); }
 .nests { display: grid; gap: 6px; }

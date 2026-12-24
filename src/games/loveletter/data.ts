@@ -13,14 +13,14 @@ export interface Role {
   tone: string
 }
 export const ROLES: readonly Role[] = [
-  { id: GUARD, name: '卫兵', copies: 5, tone: '#51647a', text: '猜对手的牌，猜中他就出局', detail: '指定一名对手，猜他手里是哪种牌，不能猜卫兵。猜中则对方出局。' },
-  { id: PRIEST, name: '神父', copies: 2, tone: '#8a5a33', text: '偷看一名对手的手牌', detail: '看一名对手的手牌，只有你自己看得到。' },
-  { id: BARON, name: '男爵', copies: 2, tone: '#96303a', text: '和对手比大小，点数小的出局', detail: '和一名对手比剩下的那张手牌，点数小的出局，相同则无事发生。双方会互相知道对方的牌。' },
-  { id: MAID, name: '侍女', copies: 2, tone: '#23806f', text: '下回合前，别人不能选你', detail: '到你下个回合开始前，别人的牌不能选你当目标。' },
-  { id: PRINCE, name: '王子', copies: 2, tone: '#2767b5', text: '让一人弃掉手牌再摸一张', detail: '指定任意一名玩家（可以是自己）弃掉手牌再摸 1 张。弃掉的是公主就出局；牌堆空了就摸开局暗弃的那张。' },
-  { id: KING, name: '国王', copies: 1, tone: '#b0720c', text: '和一名对手交换手牌', detail: '和一名对手交换手牌。' },
-  { id: COUNTESS, name: '女伯爵', copies: 1, tone: '#75419c', text: '和国王或王子同手时必须打出', detail: '手里同时有国王或王子时，必须打出女伯爵。打出没有效果，也可以主动打出来迷惑别人。' },
-  { id: PRINCESS, name: '公主', copies: 1, tone: '#cc3d74', text: '打出或被弃掉，立刻出局', detail: '无论什么原因，只要打出或弃掉公主就立刻出局。' },
+  { id: GUARD, name: '卫兵', copies: 5, tone: '#6a655c', text: '猜对手的牌，猜中他就出局', detail: '指定一名对手，猜他手里是哪种牌，不能猜卫兵。猜中则对方出局。' },
+  { id: PRIEST, name: '神父', copies: 2, tone: '#955f30', text: '偷看一名对手的手牌', detail: '看一名对手的手牌，只有你自己看得到。' },
+  { id: BARON, name: '男爵', copies: 2, tone: '#a63a24', text: '和对手比大小，点数小的出局', detail: '和一名对手比剩下的那张手牌，点数小的出局，相同则无事发生。双方会互相知道对方的牌。' },
+  { id: MAID, name: '侍女', copies: 2, tone: '#2d7353', text: '下回合前，别人不能选你', detail: '到你下个回合开始前，别人的牌不能选你当目标。' },
+  { id: PRINCE, name: '王子', copies: 2, tone: '#2d6699', text: '让一人弃掉手牌再摸一张', detail: '指定任意一名玩家（可以是自己）弃掉手牌再摸 1 张。弃掉的是公主就出局；牌堆空了就摸开局暗弃的那张。' },
+  { id: KING, name: '国王', copies: 1, tone: '#b06f10', text: '和一名对手交换手牌', detail: '和一名对手交换手牌。' },
+  { id: COUNTESS, name: '女伯爵', copies: 1, tone: '#815073', text: '和国王或王子同手时必须打出', detail: '手里同时有国王或王子时，必须打出女伯爵。打出没有效果，也可以主动打出来迷惑别人。' },
+  { id: PRINCESS, name: '公主', copies: 1, tone: '#d2507a', text: '打出或被弃掉，立刻出局', detail: '无论什么原因，只要打出或弃掉公主就立刻出局。' },
 ]
 export const roleOf = (card: number) => ROLES[card - 1]!
 export const nameOfCard = (card: number) => roleOf(card).name

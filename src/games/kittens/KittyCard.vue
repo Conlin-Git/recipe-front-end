@@ -3,6 +3,7 @@
 import { Bomb, Cat, ChevronsRight, Eye, Gift, OctagonX, Scissors, Shuffle, Swords } from 'lucide-vue-next'
 import { computed, type Component } from 'vue'
 import AssetImage from '../../components/games/AssetImage.vue'
+import CardBack from '../shared/CardBack.vue'
 import { INFO, isCat, type Kind } from './data'
 import KittyArt from './KittyArt.vue'
 
@@ -18,24 +19,19 @@ const icon = computed(() => (props.kind ? (isCat(props.kind) ? Cat : ICONS[props
       <AssetImage :src="`kittens/${kind}`" class="kc-art"><template #fallback><KittyArt :kind="kind" class="kc-art" /></template></AssetImage>
       <span class="kc-tab"><component :is="icon" class="kc-icon" aria-hidden="true" /><b v-if="!mini">{{ info.name }}</b></span>
     </template>
-    <svg v-else viewBox="0 0 100 144" preserveAspectRatio="none" aria-hidden="true">
-      <rect width="100" height="144" fill="#2c2350" /><g stroke="#43367a" stroke-width="5"><path v-for="i in 14" :key="i" :d="`M${i * 20 - 150} 150 ${i * 20} -6`" /></g>
-      <rect x="7" y="7" width="86" height="130" rx="7" fill="none" stroke="#f0b35a" stroke-width="2" />
-      <circle cx="50" cy="72" r="30" fill="#f0b35a" /><circle cx="50" cy="72" r="26" fill="#2c2350" />
-      <g fill="#ff8a6b"><path d="M50 72c10 0 16 7 16 13s-7 7-16 7-16-1-16-7 6-13 16-13Z" /><ellipse cx="33" cy="68" rx="5" ry="6.500" transform="rotate(-24 33 68)" /><ellipse cx="44" cy="59" rx="5" ry="7" transform="rotate(-8 44 59)" /><ellipse cx="56" cy="59" rx="5" ry="7" transform="rotate(8 56 59)" /><ellipse cx="67" cy="68" rx="5" ry="6.500" transform="rotate(24 67 68)" /></g>
-      <path d="M50 42q0-14 10-16t12-10" fill="none" stroke="#f0b35a" stroke-width="2.600" stroke-linecap="round" /><path d="m73 9 1.800 4.600 4.800.6-3.500 3.200 1 4.800-4.100-2.500-4.200 2.500 1.100-4.800-3.500-3.200 4.800-.6Z" fill="#ffe14a" />
-    </svg>
+    <CardBack v-else class="kc-back" seal="猫" />
   </span>
 </template>
 
 <style scoped>
-.kitty-card { position: relative; display: block; width: 100%; aspect-ratio: 1 / 1.4; overflow: hidden; container-type: inline-size; border-radius: 9% / 6.4%; background: #fff; box-shadow: 0 0 0 1px #0000002e, 0 2px 5px #0004, var(--lift-shadow, 0 0 #0000); }
-/* 牌边：一圈米白，像真的卡纸 */
-.kitty-card::before { content: ''; position: absolute; z-index: 2; inset: 0; border: max(1.5px, 3.2cqw) solid #fffaf0; border-radius: inherit; pointer-events: none; }
-.kitty-card > svg, .kc-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.kc-tab { position: absolute; z-index: 3; top: 0; left: 0; display: flex; flex-direction: column; align-items: center; gap: 2cqw; width: max(17px, 24cqw); padding: 6cqw 0 6cqw; border-radius: 0 0 9cqw 0; background: var(--tone); color: #fff; box-shadow: 0 1px 4px #0005; }
+.kitty-card { position: relative; display: block; width: 100%; aspect-ratio: 1 / 1.4; overflow: hidden; container-type: inline-size; border-radius: 9% / 6.4%; background: var(--ivory); box-shadow: 0 2.5px 0 var(--ivory-edge), 0 4px 7px -2px #21181059, var(--lift-shadow, 0 0 #0000); }
+/* 牌边：外圈墨线，里面一圈象牙白，像真的卡纸 */
+.kitty-card::before { content: ''; position: absolute; z-index: 2; inset: 0; border: max(2px, 4.6cqw) solid var(--ivory); border-radius: inherit; outline: clamp(1px, 2.2cqw, 2px) solid var(--ink); outline-offset: calc(-1 * clamp(1px, 2.2cqw, 2px)); pointer-events: none; }
+.kc-back, .kc-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.kc-tab { position: absolute; z-index: 3; top: 0; left: 0; display: flex; flex-direction: column; align-items: center; gap: 2cqw; width: max(17px, 24cqw); padding: 6cqw 0 6cqw; border: solid var(--ink); border-width: clamp(1px, 2.2cqw, 2px); border-radius: 0 0 9cqw 0; background: var(--tone); color: var(--ivory); }
 .kc-tab b { font-size: max(11px, 15.5cqw); font-weight: 750; line-height: 1.08; writing-mode: vertical-rl; }
 .kc-icon { width: max(12px, 16cqw); height: max(12px, 16cqw); stroke-width: 2.5; }
-.mini .kc-tab { width: 46cqw; padding: 5cqw 0; border-radius: 0 0 14cqw 0; } .mini .kc-icon { width: 34cqw; height: 34cqw; }
-.back { background: #2c2350; } .back::before { border-color: #f6ead2; }
+.mini { box-shadow: 0 1.5px 0 var(--ivory-edge); } .mini .kc-tab { width: 46cqw; padding: 5cqw 0; border-radius: 0 0 14cqw 0; } .mini .kc-icon { width: 34cqw; height: 34cqw; }
+.back::before { border-color: transparent; }
+[data-theme='dark'] .kitty-card { filter: brightness(.88); } [data-theme='dark'] .kc-back { filter: none; }
 </style>

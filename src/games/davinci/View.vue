@@ -333,7 +333,7 @@ i { font-style: normal; }
 .pile small b { color: var(--text-h); font-size: 13.5px; }
 .pile .stone { --lift: 0px; }
 .call { cursor: pointer; }
-.call .heap { box-shadow: 0 0 0 4px var(--accent), 0 0 18px var(--accent); animation: beckon .75s ease-in-out infinite alternate; }
+.call .heap { box-shadow: 0 0 0 4px var(--accent), 0 0 18px #f6d365; animation: beckon .75s ease-in-out infinite alternate; }
 @keyframes beckon { to { transform: translateY(-4px); } }
 .stand { flex: none; display: grid; justify-items: center; gap: 7px; min-width: 62px; padding-top: 4px; }
 .plinth { position: relative; min-width: var(--w); height: calc(var(--w) * 1.36); border-radius: 8px; }
@@ -342,11 +342,11 @@ i { font-style: normal; }
 /* 从牌堆飞到后竖起来 */
 .fresh { animation: erect .34s var(--ease-spring) backwards; }
 .held.fall { animation: tip .17s ease-in forwards; } .held.rise { animation: erect .4s var(--ease-spring) backwards; }
-.held.bad :deep(.stone) { filter: drop-shadow(0 0 10px #fb4f6b); }
+.held.bad :deep(.stone) { filter: drop-shadow(0 0 10px #ef6a46); }
 @keyframes erect { from { transform: perspective(260px) rotateX(80deg); } }
 @keyframes tip { to { transform: perspective(260px) rotateX(-88deg); } }
 
-.log { flex: 1; align-self: stretch; min-width: 0; max-width: 340px; padding: 5px 9px 5px 10px; overflow: hidden auto; overscroll-behavior: contain; border: 1px solid var(--border); border-radius: 13px; background: color-mix(in srgb, var(--surface) 78%, transparent); }
+.log { flex: 1; align-self: stretch; min-width: 0; max-width: 340px; padding: 5px 9px 5px 10px; overflow: hidden auto; overscroll-behavior: contain; border: 1.5px solid var(--border); border-radius: 13px; background: color-mix(in srgb, var(--surface) 82%, transparent); }
 .log p { display: grid; place-items: center; height: 100%; font-size: 12px; line-height: 1.5; text-align: center; color: var(--text); }
 .log ol { display: grid; gap: 1px; margin: 0; padding: 0; list-style: none; }
 .log li { display: flex; align-items: center; gap: 5px; min-height: 25px; font-size: 12.5px; color: var(--text-h); }
@@ -356,9 +356,9 @@ i { font-style: normal; }
 .log li svg { flex: none; color: var(--text-faint); }
 .log .yes > svg:last-child { color: var(--success); } .log .no > svg:last-child { color: var(--danger); }
 .chip-tile { flex: none; min-width: 22px; margin-left: auto; padding: 0 4px; border-radius: 5px; font-family: Palatino, 'Palatino Linotype', 'Times New Roman', serif; font-size: 13px; font-weight: 700; line-height: 20px; text-align: center; }
-.dark { background: #2b2f39; color: #f4e7c8; box-shadow: inset 0 0 0 1px #6d7484; } .pale { background: #f5ecd8; color: #2d2413; box-shadow: inset 0 0 0 1px #b9a77f; }
+.dark { background: #332b25; color: #fdf0d2; box-shadow: inset 0 0 0 1px #8c7d6c; } .pale { background: #f8f0e0; color: #211b16; box-shadow: inset 0 0 0 1.2px #211b16; }
 .combo { position: absolute; z-index: 8; inset: -18px 0 auto; display: grid; place-items: center; pointer-events: none; }
-.combo b { padding: 5px 22px; border-radius: 99px; background: linear-gradient(135deg, #059669, #10b981); color: #fff; font-size: 24px; font-weight: 800; line-height: 1.5; box-shadow: 0 0 0 4px #34d39944, 0 8px 26px #059669aa; animation: combo 1.08s var(--ease-out) both; }
+.combo b { padding: 5px 22px; border-radius: 99px; background: #2d7353; color: var(--ivory); font-size: 24px; font-weight: 800; line-height: 1.5; box-shadow: 0 0 0 2px var(--ink), 0 4px 0 2px #1c4f38, 0 0 0 7px #f6d36555; animation: combo 1.08s var(--ease-out) both; }
 @keyframes combo { 0% { transform: scale(.4); opacity: 0; } 18% { transform: scale(1.14); opacity: 1; } 32%, 74% { transform: scale(1); opacity: 1; } 100% { transform: translateY(-16px); opacity: 0; } }
 
 .bar { grid-area: bar; display: flex; align-items: center; justify-content: center; gap: 12px; min-height: 48px; }
@@ -368,7 +368,7 @@ i { font-style: normal; }
 
 .dial { z-index: 12; grid-column: 1 / -1; grid-row: middle-start / mine-end; align-self: end; justify-self: center; width: min(100%, 430px); }
 .glow { position: absolute; z-index: 9; inset: 0; pointer-events: none; animation: glow .74s ease-out both; }
-.glow.hit { box-shadow: inset 0 0 70px 6px #10b981aa; } .glow.miss { box-shadow: inset 0 0 70px 6px #ef4444aa; }
+.glow.hit { box-shadow: inset 0 0 70px 6px #7ec99baa; } .glow.miss { box-shadow: inset 0 0 70px 6px #d94a2b99; }
 @keyframes glow { 0% { opacity: 0; } 22% { opacity: 1; } 100% { opacity: 0; } }
 
 /* 平板与桌面：对手横排，中间是牌堆与记录 */

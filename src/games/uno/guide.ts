@@ -8,11 +8,11 @@ export const guide: GameGuide = {
     { title: '剩一张喊 UNO', text: '忘了喊被抓到要罚摸 2 张' },
   ],
   legend: { title: '功能牌', items: [
-    { color: '#d8342c', label: '跳过', text: '下一位停一回合' },
-    { color: '#f0b000', label: '反转', text: '改变出牌方向，两人时等于跳过' },
-    { color: '#2d9848', label: '+2', text: '下一位摸 2 张并停一回合' },
-    { color: '#1c6dcf', label: '变色', text: '随时能出，指定接下来的颜色' },
-    { color: '#3b3d46', label: '变色 +4', text: '指定颜色，下一位摸 4 张' },
+    { color: '#d94a2b', label: '跳过', text: '下一位停一回合' },
+    { color: '#dd9f2c', label: '反转', text: '改变出牌方向，两人时等于跳过' },
+    { color: '#3b8a5c', label: '+2', text: '下一位摸 2 张并停一回合' },
+    { color: '#2d6699', label: '变色', text: '随时能出，指定接下来的颜色' },
+    { color: '#362d26', label: '变色 +4', text: '指定颜色，下一位摸 4 张' },
   ] },
   tour: [
     { title: '这是你的手牌', text: '抬起来的牌现在能出。手机上先点一下选中，再点一下打出。' },

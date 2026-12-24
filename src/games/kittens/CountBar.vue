@@ -18,8 +18,8 @@ const left = computed(() => Math.max(0, Math.min(props.total, props.until - time
 </template>
 
 <style scoped>
-.count-bar { --bar: var(--accent); display: flex; align-items: center; gap: 10px; width: 100%; }
-.track { flex: 1; height: 10px; overflow: hidden; border-radius: 5px; background: var(--surface-3); }
+.count-bar { --bar: var(--brass); display: flex; align-items: center; gap: 10px; width: 100%; }
+.track { flex: 1; height: 10px; overflow: hidden; border: 1.5px solid var(--border-strong); border-radius: 6px; background: var(--surface-3); }
 .track i { display: block; height: 100%; border-radius: inherit; background: var(--bar); transform-origin: 0 50%; transition: transform .1s linear, background-color .2s; }
 .count-bar b { flex: none; min-width: 46px; color: var(--text-h); font-size: 13px; font-weight: 700; text-align: right; white-space: nowrap; }
 .hurry { --bar: var(--danger); }

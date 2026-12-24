@@ -40,7 +40,7 @@ onBeforeUnmount(() => clearInterval(timer))
 
 <style scoped>
 .veil { position: absolute; z-index: 18; inset: 0; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; padding: 10px; background: color-mix(in srgb, var(--canvas) 55%, transparent); }
-.recap { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 10px; width: min(420px, 100%); max-height: 100%; padding: 16px 18px; border: 1px solid var(--border-strong); border-radius: 20px; background: var(--surface); box-shadow: var(--shadow-3); }
+.recap { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 10px; width: min(420px, 100%); max-height: 100%; padding: 16px 18px; border: 1.5px solid var(--border-strong); border-radius: 20px; background: var(--surface); box-shadow: var(--shadow-3); }
 @media (prefers-reduced-motion: no-preference) { .veil { animation: veil .2s backwards; } .recap { animation: arrive .36s var(--ease-spring) backwards; } }
 @keyframes veil { from { opacity: 0; } }
 @keyframes arrive { from { opacity: 0; transform: scale(.92) translateY(18px); } }
@@ -51,7 +51,7 @@ table { width: 100%; border-collapse: collapse; font-size: 14px; line-height: 1.
 th, td { padding: 6px 8px; border-top: 1px solid var(--border); text-align: right; white-space: nowrap; } tr > :first-child { padding-left: 2px; text-align: left; } thead th { max-width: 110px; overflow: hidden; border: 0; font-size: 12.5px; font-weight: 500; text-overflow: ellipsis; }
 tbody th { font-weight: 500; color: var(--text-h); } td { color: var(--success); font-weight: 700; } td.owing { color: var(--danger); } td.idle { color: var(--text); font-weight: 400; font-size: 13px; }
 tfoot th, tfoot td { color: var(--text-h); font-weight: 750; } tfoot tr:first-child > * { border-top: 2px solid var(--border-strong); }
-th i { display: inline-grid; place-items: center; width: 21px; height: 21px; margin-right: 8px; border-radius: 6px; background: var(--tone); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .25); color: var(--ink); font-size: 13px; vertical-align: middle; translate: 0 -1px; }
+th i { display: inline-grid; place-items: center; width: 21px; height: 21px; margin-right: 8px; border-radius: 6px; background: var(--tone); box-shadow: inset 0 0 0 1.200px var(--ink); color: var(--tone-ink); font-size: 13px; vertical-align: middle; translate: 0 -1px; }
 footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 14px; min-height: 44px; } footer p { color: var(--text-h); font-size: 14px; } footer small { font-size: 12.5px; }
 /* 手机横屏：按钮挪到标题旁边，把高度都留给表格 */
 @container lostcities (max-height: 430px) {

@@ -26,13 +26,13 @@ const label = (red: boolean, x: number) => { const col = props.flipped ? 8 - x :
     <defs>
       <linearGradient id="xq-plank" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--xq-a)" /><stop offset=".5" stop-color="var(--xq-b)" /><stop offset="1" stop-color="var(--xq-c)" /></linearGradient>
       <linearGradient id="xq-frame" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--xq-rim-a)" /><stop offset="1" stop-color="var(--xq-rim-b)" /></linearGradient>
-      <filter id="xq-grain" x="0" y="0" width="1" height="1"><feTurbulence type="fractalNoise" baseFrequency=".14 .006" numOctaves="3" seed="11" /><feColorMatrix values="0 0 0 0 .28  0 0 0 0 .15  0 0 0 0 .05  0 0 0 .34 0" /></filter>
+      <filter id="xq-grain" x="0" y="0" width="1" height="1"><feTurbulence type="fractalNoise" baseFrequency=".14 .006" numOctaves="3" seed="11" /><feColorMatrix values="0 0 0 0 .4  0 0 0 0 .25  0 0 0 0 .1  0 0 0 .3 0" /></filter>
       <clipPath id="xq-clip"><rect x="10" y="10" :width="width - 20" :height="height - 20" rx="16" /></clipPath>
     </defs>
-    <rect :width="width" :height="height" rx="26" fill="url(#xq-frame)" />
+    <rect x="2.5" y="2.5" :width="width - 5" :height="height - 5" rx="24" fill="url(#xq-frame)" stroke="#211b16" stroke-width="5" />
     <rect x="10" y="10" :width="width - 20" :height="height - 20" rx="16" fill="url(#xq-plank)" />
     <g clip-path="url(#xq-clip)"><rect :width="width" :height="height" filter="url(#xq-grain)" /></g>
-    <rect x="11" y="11" :width="width - 22" :height="height - 22" rx="15" fill="none" stroke="#fff" stroke-opacity=".16" stroke-width="2" />
+    <rect x="11" y="11" :width="width - 22" :height="height - 22" rx="15" fill="none" stroke="#fff4d8" stroke-opacity=".3" stroke-width="2.5" />
     <g fill="none" stroke="var(--xq-line)">
       <rect :x="X(0) - 11" :y="Y(0) - 11" width="822" height="922" stroke-width="6" />
       <rect :x="X(0)" :y="Y(0)" width="800" height="900" stroke-width="3" />
@@ -43,7 +43,7 @@ const label = (red: boolean, x: number) => { const col = props.flipped ? 8 - x :
       <text v-for="([word, x], i) in [['楚', 1.35], ['河', 2.5], ['汉', 5.5], ['界', 6.65]] as const" :key="i" :x="X(x)" :y="Y(4.5) + 21" text-anchor="middle">{{ word }}</text>
     </g>
     <g v-if="numbered" class="files" fill="var(--xq-ink)">
-      <template v-for="x in 9" :key="x"><text :x="X(x - 1)" y="39" text-anchor="middle">{{ label(flipped, x - 1) }}</text><text :x="X(x - 1)" :y="height - 19" text-anchor="middle">{{ label(!flipped, x - 1) }}</text></template>
+      <template v-for="x in 9" :key="x"><text :x="X(x - 1)" y="39" text-anchor="middle">{{ label(flipped, x - 1) }}</text><text :x="X(x - 1)" :y="height - 15" text-anchor="middle">{{ label(!flipped, x - 1) }}</text></template>
     </g>
   </svg>
 </template>

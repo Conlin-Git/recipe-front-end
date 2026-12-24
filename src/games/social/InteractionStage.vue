@@ -1,6 +1,7 @@
 <script setup lang="ts">
 /** 全屏互动舞台：道具在画布上飞，表情和话术气泡贴着头像冒出来，连击出徽章和横幅。完全不接收点击，也不触发页面排版。 */
 import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { comicPop } from '../../design-system/comicPop'
 import { reducedMotion } from '../../design-system/motion'
 import { play, playAt, vibrate } from '../../design-system/sound'
 import { playPhrase, releasePacks, stopPhrases, voicePref } from '../../design-system/voicePack'
@@ -70,6 +71,7 @@ function land(e: Interaction, def: PropDef, image: HTMLImageElement, at: Point, 
   stage?.hit(def.hit, at, def.colors, size, e.combo > 1 ? 1.5 : 1)
   if (def.hit === 'bonk') stage?.bounce(image, at, size)
   playAt(panOf(at.x), def.sfx, level)
+  comicPop({ x: at.x, y: at.y - size * 0.55 }, def.word, def.kind ? '#c4821a' : '#d94a2b')
   if (e.to === props.social.me) vibrate(def.vibrate)
   // 受击：衰减的来回晃；善意的道具只轻轻一弹。叠加在原有位移上，不影响排版
   if (el) {
@@ -128,14 +130,14 @@ defineExpose({ bubble })
 .social-stage { position: fixed; z-index: 950; inset: 0; overflow: hidden; pointer-events: none; contain: strict; }
 canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .bub { position: absolute; display: inline-flex; align-items: center; gap: 6px; translate: -50% -100%; } .below { translate: -50% 0; }
-.say { width: max-content; max-width: min(280px, calc(100vw - 20px)); padding: 9px 15px; border: 1px solid var(--border-strong); border-radius: 16px; background: var(--surface); color: var(--text-h); font-size: 14px; font-weight: 600; line-height: 1.5; box-shadow: var(--shadow-2); }
-.prop { padding: 7px 13px; border: 1px solid var(--border-strong); border-radius: 14px; background: var(--surface); color: var(--text-h); font-size: 15px; font-weight: 700; box-shadow: var(--shadow-2); } .prop img { width: 34px; height: 34px; }
+.say { width: max-content; max-width: min(280px, calc(100vw - 20px)); padding: 9px 15px; border: 2px solid var(--ink); border-radius: 16px; background: #fffdf7; color: #211b16; font-size: 14px; font-weight: 700; line-height: 1.5; box-shadow: 0 3px 0 rgba(33, 27, 22, .28); }
+.prop { padding: 7px 13px; border: 2px solid var(--ink); border-radius: 14px; background: #fffdf7; color: #211b16; font-size: 15px; font-weight: 700; box-shadow: var(--shadow-2); } .prop img { width: 34px; height: 34px; }
 .emote { filter: drop-shadow(0 6px 10px #0005); }
 .bub-enter-active { transition: transform .34s var(--ease-spring), opacity .15s; } .bub-leave-active { transition: transform .4s ease-in, opacity .4s; }
 .bub-enter-from { opacity: 0; transform: translateY(18px) scale(.4); } .bub-leave-to { opacity: 0; transform: translateY(-26px) scale(.9); }
-.combo { position: absolute; translate: -50% -50%; color: #ffd84a; font-size: 25px; font-style: italic; font-weight: 900; -webkit-text-stroke: 5px #7c1d12; paint-order: stroke fill; animation: combo 1.1s var(--ease-spring) both; } .hot { color: #fff; font-size: 34px; -webkit-text-stroke-color: #dc2626; }
+.combo { position: absolute; translate: -50% -50%; color: #f6d365; font-size: 25px; font-style: italic; font-weight: 900; -webkit-text-stroke: 5px #7c1d12; paint-order: stroke fill; animation: combo 1.1s var(--ease-spring) both; } .hot { color: #fff; font-size: 34px; -webkit-text-stroke-color: #d94a2b; }
 @keyframes combo { 0% { opacity: 0; transform: scale(2.4) rotate(-14deg); } 22%, 70% { opacity: 1; transform: scale(1) rotate(-6deg); } 100% { opacity: 0; transform: translateY(-18px) scale(.9) rotate(-6deg); } }
-.banner { position: absolute; left: 50%; width: max-content; top: calc(var(--nav-h) + var(--safe-t) + 18px); max-width: calc(100vw - 28px); padding: 11px 24px; border-radius: 99px; background: linear-gradient(100deg, #dc2626, #ea580c 55%, #d97706); color: #fff; font-size: clamp(14px, 3.6vw, 18px); font-weight: 750; text-align: center; box-shadow: 0 12px 32px -8px #dc2626b3; translate: -50% 0; }
+.banner { position: absolute; left: 50%; width: max-content; top: calc(var(--nav-h) + var(--safe-t) + 18px); max-width: calc(100vw - 28px); padding: 11px 24px; border-radius: 99px; border: 2px solid var(--ink); background: linear-gradient(100deg, #d94a2b, #e07a35 55%, #c4821a); color: #fffdf7; font-size: clamp(14px, 3.6vw, 18px); font-weight: 750; text-align: center; box-shadow: 0 3.5px 0 #7c2412; translate: -50% 0; }
 .banner-enter-active { transition: transform .4s var(--ease-spring), opacity .2s; } .banner-leave-active { transition: transform .3s ease-in, opacity .3s; } .banner-enter-from { opacity: 0; transform: translateX(60vw) skewX(-12deg); } .banner-leave-to { opacity: 0; transform: translateX(-50vw); }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 </style>

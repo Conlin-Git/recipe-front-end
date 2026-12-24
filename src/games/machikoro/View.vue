@@ -319,13 +319,12 @@ const tip = computed(() => {
 </template>
 
 <style scoped>
-.mk { --mk-card: linear-gradient(#ffffff, #f2f6fb); --mk-ink: #1e293b; --mk-ink-2: #64748b; height: 100%; container-type: size; overflow: hidden; }
-[data-theme='dark'] .mk { --mk-card: linear-gradient(#172033, #111827); --mk-ink: #eef2f9; --mk-ink-2: #94a3b8; }
+.mk { --mk-ink: #211b16; --mk-ink-2: #7a6b5a; height: 100%; container-type: size; overflow: hidden; }
 .layout { display: grid; grid-template: "foes" auto "mid" auto "shop" minmax(0, 1fr) "mine" auto "act" auto / minmax(0, 1fr); gap: 7px; height: 100%; padding: 4px 8px max(6px, env(safe-area-inset-bottom)); }
-.red { --tone: #c0432f; }
-.blue { --tone: #3a78bd; }
-.green { --tone: #43874a; }
-.purple { --tone: #7a50a8; }
+.red { --tone: #d0452a; }
+.blue { --tone: #2d6699; }
+.green { --tone: #2d7353; }
+.purple { --tone: #8a5a7c; }
 
 .wallet { position: relative; display: inline-flex; align-items: center; gap: 4px; font-size: 15px; font-weight: 750; color: var(--text-h); }
 .big { --coin: 24px; font-size: 22px; }
@@ -333,23 +332,27 @@ const tip = computed(() => {
 .foe .gain { left: -16px; top: 24px; }
 .mine .gain { left: calc(100% + 20px); top: 24px; }
 .foes { grid-area: foes; display: flex; gap: 6px; min-width: 0; }
-.foe { flex: 1 1 0; display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 5px 7px 6px; border: 1.5px solid var(--border); border-radius: 12px; background: var(--surface); text-align: left; }
+.foe { flex: 1 1 0; display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 5px 7px 6px; border: 1.5px solid var(--border); border-radius: 12px; background: var(--surface); box-shadow: 0 2px 0 var(--edge-3d); text-align: left; transition: transform .18s var(--ease-spring), box-shadow .14s, border-color .2s; }
+.foe:active { transform: translateY(2px); box-shadow: 0 0 0 var(--edge-3d); }
 .foe.on { border-color: var(--accent); }
 .who { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
 .who > b { overflow: hidden; font-size: 13px; font-weight: 600; line-height: 1.4; color: var(--text-h); text-overflow: ellipsis; white-space: nowrap; }
 .flags { display: flex; gap: 2px; }
 .flag { flex: 0 1 26px; padding: 1px; border-radius: 5px; background: var(--surface-3); filter: grayscale(1); opacity: .4; }
-.flag.up { background: #f6d98b; filter: none; opacity: 1; }
-[data-theme='dark'] .flag.up { background: #d977064d; box-shadow: inset 0 0 0 1px #d9770699; }
+.flag.up { background: #f6e0a4; box-shadow: inset 0 0 0 1px #c4821a; filter: none; opacity: 1; }
+[data-theme='dark'] .flag.up { filter: brightness(.86); }
 .chips { display: flex; flex-wrap: wrap; align-content: flex-start; gap: 3px; }
-.chip-card { display: inline-flex; align-items: center; border-radius: 6px; background: var(--tone); color: #fff; font-size: 11px; line-height: 17px; }
+.chip-card { display: inline-flex; align-items: center; border-radius: 6px; background: var(--tone); color: var(--ivory); font-size: 11px; line-height: 17px; }
 .chip-card b { padding: 0 4px; font-weight: 750; }
 .chip-card em { display: none; font-style: normal; }
 .chip-card small { padding-right: 4px; font-size: 11px; }
 .chip-card.pulse { animation: glow .5s var(--ease-out); }
 @keyframes glow { 0% { box-shadow: 0 0 0 0 var(--tone); } 35% { transform: scale(1.3); box-shadow: 0 0 0 4px color-mix(in srgb, var(--tone) 55%, transparent), 0 0 16px var(--tone); } }
 
-.mid { grid-area: mid; display: flex; align-items: center; gap: 12px; min-height: 66px; padding: 6px 12px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface-2); --d: 40px; }
+.mid { grid-area: mid; position: relative; display: flex; align-items: center; gap: 12px; min-height: 66px; padding: 6px 12px; border: 1.5px solid var(--border-strong); border-radius: 14px; background: var(--surface-2); --d: 40px; }
+/* 小城的铅笔草图垫在骰子台后面 */
+.mid::before { content: ''; position: absolute; inset: auto 8px 0; height: 44px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='44' fill='none' stroke='%238f7f69' stroke-width='1.500' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M0 43h260M8 43V27l11-9 11 9v16M16 43v-8h6v8M40 43V13h20v30M45 19h3M52 19h3M45 26h3M52 26h3M45 33h3M52 33h3M70 43V29h28v14M66 29l6-9h24l6 9ZM112 43V33M112 33c-9 0-9-13 0-15 9 2 9 15 0 15M126 43V24h16v19M126 24l8-8 8 8M150 43V8l7-5 7 5v35M154 14h6M154 21h6M154 28h6M174 43V31l10-8 10 8v12M206 43V33M206 33c-8 0-8-12 0-14 8 2 8 14 0 14M220 43V20h26v23M225 26h4M236 26h4M225 34h4M236 34h4'/%3E%3C/svg%3E") center bottom / auto 100% repeat-x; opacity: .26; pointer-events: none; }
+.mid > * { position: relative; }
 .bank { position: relative; display: grid; grid-template-columns: repeat(3, 9px); justify-items: center; padding-right: 9px; --coin: 20px; }
 .bank small { grid-column: 1 / -1; margin: 1px -9px 0 0; font-size: 11.5px; color: var(--text); white-space: nowrap; }
 .dice { display: flex; gap: 20px; padding: 0 6px; }
@@ -359,8 +362,8 @@ const tip = computed(() => {
 .track { flex: 1; display: grid; gap: 5px; justify-items: end; min-width: 0; margin-left: auto; text-align: right; }
 .track small { font-size: 12px; line-height: 1.35; color: var(--text); }
 .lights { display: flex; gap: 4px; }
-.lights i { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: color-mix(in srgb, var(--tone) 24%, var(--surface)); color: var(--text-h); font-size: 11.5px; font-style: normal; transition: transform .34s var(--ease-spring), background-color .2s; }
-.lights .on { background: var(--tone); color: #fff; transform: scale(1.28); }
+.lights i { display: grid; place-items: center; width: 22px; height: 22px; border: 1.5px solid var(--tone); border-radius: 50%; background: color-mix(in srgb, var(--tone) 24%, var(--surface)); color: var(--text-h); font-size: 11.5px; font-style: normal; transition: transform .34s var(--ease-spring), background-color .2s; }
+.lights .on { background: var(--tone); color: var(--ivory); transform: scale(1.28); }
 
 /* 顶部往上借 6px 行距：第一排悬停抬起时不被滚动区裁掉，排版不变 */
 .shop { grid-area: shop; display: flex; flex-direction: column; min-width: 0; min-height: 0; margin-top: -6px; padding-top: 6px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
@@ -373,26 +376,29 @@ const tip = computed(() => {
 .pile-move { transition: transform .4s var(--ease-out); }
 .pile-leave-active { display: none; }
 .panel { display: flex; flex-direction: column; justify-content: center; gap: 10px; flex: 1 0 auto; }
-.target { display: flex; align-items: center; gap: 14px; min-height: 58px; padding: 8px 16px; border: 1.5px solid var(--accent-border); border-radius: 14px; background: var(--surface); color: var(--text-h); }
+.target { display: flex; align-items: center; gap: 14px; min-height: 58px; padding: 8px 16px; border: 1.5px solid var(--accent-border); border-radius: 14px; background: var(--surface); box-shadow: 0 2.5px 0 var(--edge-3d); color: var(--text-h); }
+.target:active:enabled { box-shadow: none; }
 .target:disabled { opacity: .45; }
-.target em { margin-left: auto; padding: 5px 12px; border-radius: 9px; background: var(--accent); color: var(--on-accent); font-size: 14px; font-style: normal; font-weight: 600; }
+.target em { margin-left: auto; padding: 5px 12px; border-radius: 9px; background: var(--accent-solid); color: var(--on-accent); font-size: 14px; font-style: normal; font-weight: 600; }
 .swap { justify-content: flex-start; gap: 4px; padding: 2px; }
 .swap h4 { font-size: 13px; }
 .line { display: flex; gap: 6px; padding: 4px 3px; overflow-x: auto; scrollbar-width: none; }
 .line button { flex: 0 0 52px; height: 62px; }
 
-.mine { grid-area: mine; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 5px 8px; min-width: 0; padding: 6px 8px; border: 1.5px solid var(--border); border-radius: 14px; background: var(--surface); }
+.mine { grid-area: mine; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 5px 8px; min-width: 0; padding: 6px 8px; border: 1.5px solid var(--border); border-radius: 14px; background: var(--surface); box-shadow: 0 2.5px 0 var(--edge-3d); }
 .mine.on { border-color: var(--accent-border); }
 .mine header { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; min-width: 50px; font-size: 13px; color: var(--text-h); }
 .mine header > b { max-width: 76px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.back { padding: 2px 8px; border: 1px solid var(--border-strong); border-radius: 99px; background: var(--surface); font-size: 12.5px; color: var(--text-h); }
+.back { padding: 2px 8px; border: 1.5px solid var(--border-strong); border-radius: 99px; background: var(--surface); box-shadow: 0 2px 0 var(--edge-3d); font-size: 12.5px; color: var(--text-h); }
+.back:active { transform: translateY(2px); box-shadow: none; }
 .marks { display: flex; align-items: center; gap: 5px; }
 .mark { flex: 1 1 0; display: grid; justify-items: center; min-width: 0; padding: 2px 1px 3px; border: 1.5px dashed var(--border-strong); border-radius: 10px; background: var(--surface-2); color: var(--text-h); --coin: 12px; transition: transform .34s var(--ease-spring), border-color .2s; }
 .mark :deep(.shot) { width: min(100%, 36px); aspect-ratio: 4 / 3; border-radius: 6px; object-fit: cover; opacity: .6; filter: grayscale(.9); transition: filter .4s, opacity .4s; }
 .mark b { max-width: 100%; overflow: hidden; font-size: 11.5px; font-weight: 600; line-height: 1.3; white-space: nowrap; }
 .mark small { display: flex; align-items: center; gap: 2px; min-height: 16px; font-size: 12px; font-weight: 700; line-height: 1.3; }
-.mark.up { border-style: solid; border-color: #d9a233; background: linear-gradient(#fdf0cb, #f5d88c); color: #4a3510; animation: raise .34s var(--ease-spring); }
-[data-theme='dark'] .mark.up { border-color: #d9770680; background: radial-gradient(90% 90% at 50% 0, #d9770642, transparent), #1a2133; color: #fbe3b4; box-shadow: 0 0 14px -4px #d9770699; }
+/* 建成的地标是一枚黄铜底的小牌 */
+.mark.up { border-style: solid; border-color: var(--ink); background: linear-gradient(#fbeec6, #f3d58a); box-shadow: 0 2px 0 #a8741a; color: #4a3510; animation: raise .34s var(--ease-spring); }
+[data-theme='dark'] .mark.up { filter: brightness(.86); }
 .mark.up :deep(.shot) { opacity: 1; filter: none; }
 @keyframes raise { from { transform: translateY(12px) scale(.8); } }
 .mark.can { border-style: solid; border-color: var(--success); }
@@ -409,8 +415,8 @@ const tip = computed(() => {
 .say p { font-size: 14.5px; line-height: 1.4; color: var(--text-h); }
 .info b { margin-right: 6px; }
 .info span { color: var(--text); font-size: 13px; }
-.info i { --tone: #a8741a; display: inline-block; margin-right: 6px; padding: 0 6px; border-radius: 6px; background: var(--tone); color: #fff; font-size: 12px; font-style: normal; font-weight: 650; line-height: 19px; }
-.info i.red { --tone: #c0432f; } .info i.blue { --tone: #3a78bd; } .info i.green { --tone: #43874a; } .info i.purple { --tone: #7a50a8; }
+.info i { --tone: #a8741a; display: inline-block; margin-right: 6px; padding: 0 6px; border-radius: 6px; background: var(--tone); color: var(--ivory); font-size: 12px; font-style: normal; font-weight: 650; line-height: 19px; }
+.info i.red { --tone: #d0452a; } .info i.blue { --tone: #2d6699; } .info i.green { --tone: #2d7353; } .info i.purple { --tone: #8a5a7c; }
 .btns { flex: none; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; max-width: 64%; }
 .btns small { font-size: 12.5px; opacity: .85; }
 .stack { flex-direction: column; align-items: stretch; gap: 4px; }
@@ -431,7 +437,7 @@ const tip = computed(() => {
   .chips { gap: 4px; }
   .chip-card { font-size: 12.5px; line-height: 21px; }
   .chip-card em { display: inline; padding-right: 5px; }
-  .chip-card b { padding: 0 5px; background: #0002; border-radius: 6px 0 0 6px; margin-right: 5px; }
+  .chip-card b { padding: 0 5px; background: rgba(33, 27, 22, .22); border-radius: 6px 0 0 6px; margin-right: 5px; }
   .mid { gap: 22px; min-height: 92px; padding: 10px 22px; --d: 54px; }
   .bank { --coin: 28px; grid-template-columns: repeat(3, 13px); padding-right: 13px; }
   .bank small { margin-right: -13px; }

@@ -8,10 +8,10 @@ export const guide: GameGuide = {
     { title: '说出真相', text: '想通了就切换过去，把经过讲完整' },
   ],
   legend: { title: '主持人的回答', items: [
-    { color: '#059669', label: '是', text: '方向对了，继续往下问' },
-    { color: '#dc2626', label: '不是', text: '排除一种可能' },
-    { color: '#d97706', label: '是也不是', text: '问题里有一部分对，拆开再问' },
-    { color: '#94a3b8', label: '与此无关', text: '这条线不用再追' },
+    { color: '#2d7353', label: '是', text: '方向对了，继续往下问' },
+    { color: '#d94a2b', label: '不是', text: '排除一种可能' },
+    { color: '#c4821a', label: '是也不是', text: '问题里有一部分对，拆开再问' },
+    { color: '#988c7d', label: '与此无关', text: '这条线不用再追' },
   ] },
   tour: [
     { title: '先选一碗汤', text: '挑一个故事，或者写个主题让 AI 现编一个。' },

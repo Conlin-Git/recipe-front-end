@@ -44,7 +44,7 @@ async function destroy() {
     <GaokaoNav title="志愿草稿表" lead="拖动排序，自动体检梯度，云端保存。" />
     <div v-if="loading" class="skeleton" style="height: 320px" />
     <EmptyState v-else-if="error" :icon="ListOrdered" title="加载失败" :description="error"><UiButton variant="primary" @click="init">重试</UiButton></EmptyState>
-    <EmptyState v-else-if="!store.current" :icon="ListOrdered" title="还没有志愿表" description="先查一次志愿，在结果里点「加入」就会自动建表。"><UiButton variant="primary" @click="router.push('/gaokao')">去查志愿</UiButton></EmptyState>
+    <EmptyState v-else-if="!store.current" :icon="ListOrdered" mood="cheer" title="还没有志愿表" description="先查一次志愿，在结果里点「加入」就会自动建表。"><UiButton variant="primary" @click="router.push('/gaokao')">去查志愿</UiButton></EmptyState>
     <div v-else class="layout">
       <section class="card main">
         <div class="lists">
@@ -56,7 +56,7 @@ async function destroy() {
         <VolunteerPanel detailed />
       </section>
       <aside class="card tools">
-        <UiButton variant="primary" block :disabled="!store.items.length" @click="askAi"><Sparkles :size="16" />让阿福诊断整张表</UiButton>
+        <UiButton variant="primary" block :disabled="!store.items.length" @click="askAi"><Sparkles :size="16" />让方糖诊断整张表</UiButton>
         <UiButton block :loading="busy === 'excel'" :done="done === 'excel'" :disabled="!store.items.length" @click="run('excel')"><FileSpreadsheet v-if="!done && !busy" :size="16" />{{ done === 'excel' ? '已导出' : '导出 Excel' }}</UiButton>
         <UiButton block :loading="busy === 'image'" :done="done === 'image'" :disabled="!store.items.length" @click="run('image')"><Image v-if="!done && !busy" :size="16" />{{ done === 'image' ? '已保存' : '保存分享长图' }}</UiButton>
         <UiButton block variant="danger" @click="confirming = true"><Trash2 :size="16" />删除这张表</UiButton>
@@ -71,16 +71,16 @@ async function destroy() {
 </template>
 
 <style scoped>
-.layout { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 22px; align-items: start; }
-.main { padding: 28px; min-width: 0; }
-.tools { position: sticky; top: calc(var(--nav-h) + var(--safe-t) + 16px); display: grid; gap: 13px; padding: 23px; }
+.layout { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 14px; align-items: start; }
+.main { padding: 20px; min-width: 0; }
+.tools { position: sticky; top: calc(var(--nav-h) + var(--safe-t) + 16px); display: grid; gap: 10px; padding: 16px; }
 .tools p { font-size: 13px; }
-.lists { display: flex; gap: 10px; margin-bottom: 22px; overflow-x: auto; scrollbar-width: none; }
+.lists { display: flex; gap: 10px; margin-bottom: 14px; padding-bottom: 3px; overflow-x: auto; scrollbar-width: none; }
 .lists .chip { flex: none; max-width: 180px; }
-.name { width: 100%; padding: 4px 0; border: 0; border-bottom: 2px solid transparent; outline: 0; background: none; color: var(--text-h); font-size: 21px; font-weight: 700; letter-spacing: -.02em; }
+.name { width: 100%; padding: 4px 0; border: 0; border-bottom: 2px solid transparent; outline: 0; background: none; color: var(--text-h); font-size: 18px; font-weight: 800; letter-spacing: -.02em; }
 .name:hover { border-color: var(--border); }
 .name:focus { border-color: var(--accent); }
-.meta { margin: 5px 0 24px; font-size: 14px; }
+.meta { margin: 3px 0 16px; font-size: 13px; }
 .confirm { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; }
-@media (max-width: 860px) { .layout { grid-template-columns: minmax(0, 1fr); } .main { padding: 20px 18px; } .tools { position: static; } }
+@media (max-width: 860px) { .layout { grid-template-columns: minmax(0, 1fr); } .main { padding: 15px; } .tools { position: static; } }
 </style>

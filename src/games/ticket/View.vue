@@ -6,6 +6,7 @@ import UiButton from '../../components/ui/UiButton.vue'
 import { flyTo } from '../../design-system/motion'
 import { play, vibrate } from '../../design-system/sound'
 import type { GameEvent, GameSession, Seat } from '../core/types'
+import CardBack from '../shared/CardBack.vue'
 import { vAnchor } from '../social/anchor'
 import { railCost } from './ai'
 import CarCard from './CarCard.vue'
@@ -134,7 +135,7 @@ async function perform(e: GameEvent, next: RailState) {
     case 'made': {
       const way = routeOf(shown.value, e.seat, e.ticket)
       news.value = `完成车票 ${ticketLabel(e.ticket)}，终局加 ${TICKETS[e.ticket]!.points} 分`
-      flow.value = { tracks: way, color: '#2bb673' }
+      flow.value = { tracks: way, color: '#2d7353' }
       play('success')
       if (mine) vibrate([12, 40, 12])
       await wait(FLOW)
@@ -190,7 +191,7 @@ async function closing(next: RailState) {
   const top = tally.flatMap((t, seat) => (t.bonus ? [seat] : []))
   if (top.length) {
     news.value = `最长铁路：${top.map(nameOf).join('、')}，连续 ${tally[top[0]!]!.longest} 节，+10`
-    flow.value = { tracks: top.flatMap((seat) => tally[seat]!.trail), color: '#f5b52e' }
+    flow.value = { tracks: top.flatMap((seat) => tally[seat]!.trail), color: '#e6ae47' }
     play('combo', 6)
   }
   finale.value = { open: all.length, trail: true, running: true }
@@ -299,7 +300,7 @@ function review(key: string, tracks: number[], color: string, seat: Seat, ticket
   play('tick')
 }
 function reviewTicket(seat: Seat, ticket: number) { review(`ticket-${ticket}`, routeOf(shown.value, seat, ticket), SEAT_COLOR[seat]!, seat, ticket) }
-function reviewTrail(seat: Seat) { review(`trail-${seat}`, shown.value.tally![seat]!.trail, '#f5b52e', seat, null) }
+function reviewTrail(seat: Seat) { review(`trail-${seat}`, shown.value.tally![seat]!.trail, '#e6ae47', seat, null) }
 watch(over, (now) => { if (!now) { looking.value = null; flow.value = null; focus.value = null } })
 
 // ---------------- 手牌与提示 ----------------
@@ -345,7 +346,7 @@ const tip = computed(() => {
         <CarCard v-if="card !== null" :key="`${slot}-${card}-${shown.turns}`" class="dealt" :kind="card" :dim="playable && !!takeReason(shown, slot)" /><span v-else class="gap">空</span>
       </button>
       <button type="button" class="spot heap" :class="{ hot: playable && canDeck(shown) }" data-deck :aria-disabled="!playable || !canDeck(shown)" :aria-label="`从牌堆摸一张，剩 ${shown.deckLeft} 张`" :data-tip="`牌堆|剩 ${shown.deckLeft} 张，弃牌 ${shown.discard.reduce((a, b) => a + b, 0)} 张。摸完会把弃牌洗回去`" @click="draw"><CarCard :kind="null" /><b class="left num">{{ shown.deckLeft }}</b></button>
-      <button type="button" class="spot heap" :class="{ hot: playable && phase === 'turn' && shown.pileLeft > 0, on: asking }" data-pile :aria-disabled="!playable || phase !== 'turn' || !shown.pileLeft" :aria-label="`抽车票，剩 ${shown.pileLeft} 张`" :data-tip="`车票|抽 ${OFFER} 张，至少留 1 张。剩 ${shown.pileLeft} 张`" @click="ask"><span class="stub"><Ticket :size="21" /><small>车票</small></span><b class="left num">{{ shown.pileLeft }}</b></button>
+      <button type="button" class="spot heap" :class="{ hot: playable && phase === 'turn' && shown.pileLeft > 0, on: asking }" data-pile :aria-disabled="!playable || phase !== 'turn' || !shown.pileLeft" :aria-label="`抽车票，剩 ${shown.pileLeft} 张`" :data-tip="`车票|抽 ${OFFER} 张，至少留 1 张。剩 ${shown.pileLeft} 张`" @click="ask"><span class="stub"><CardBack class="reverse" seal="票" /><small><Ticket :size="11" />车票</small></span><b class="left num">{{ shown.pileLeft }}</b></button>
     </section>
 
     <section class="hand" aria-label="手牌">
@@ -381,8 +382,8 @@ const tip = computed(() => {
 .seats { grid-area: seats; display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 5px; min-width: 0; }
 .board { grid-area: board; container: board / size; position: relative; min-width: 0; min-height: 0; }
 .points { display: none; }
-.last { position: absolute; left: 50%; top: 5px; padding: 4px 13px; border-radius: 99px; background: #b3261e; color: #fff; font-size: 12.5px; line-height: 19px; white-space: nowrap; box-shadow: 0 3px 12px #0006; pointer-events: none; translate: -50% 0; } .last b { margin-right: 6px; }
-.alert { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 2px; border-radius: 16px; background: #7a120cc9; color: #fff; pointer-events: none; } .alert b { font-size: clamp(26px, 8cqw, 46px); line-height: 1.25; letter-spacing: .08em; } .alert span { font-size: 15px; }
+.last { position: absolute; left: 50%; top: 5px; padding: 4px 13px; border-radius: 99px; border: 1.5px solid var(--ink); background: #b3401f; color: var(--ivory); font-size: 12.5px; line-height: 19px; white-space: nowrap; box-shadow: 0 2.5px 0 var(--ink); pointer-events: none; translate: -50% 0; } .last b { margin-right: 6px; }
+.alert { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 2px; border-radius: 16px; background: rgba(122, 36, 16, .82); color: var(--ivory); pointer-events: none; } .alert b { font-size: clamp(26px, 8cqw, 46px); line-height: 1.25; letter-spacing: .08em; } .alert span { font-size: 15px; }
 .alert-enter-active, .alert-leave-active { transition: opacity .28s; } .alert-enter-from, .alert-leave-to { opacity: 0; }
 
 .supply { grid-area: supply; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)) 8px repeat(2, minmax(0, 1fr)); gap: 5px; height: 54px; }
@@ -391,17 +392,19 @@ const tip = computed(() => {
 .hot { cursor: pointer; } .hot :deep(.car-card), .hot .stub { outline: 2.500px solid var(--accent); outline-offset: -1px; } .no { cursor: not-allowed; }
 .gap { display: grid; place-items: center; height: 100%; border: 1.500px dashed var(--border-strong); border-radius: 9px; color: var(--text); font-size: 12px; }
 .left { position: absolute; right: -3px; top: -4px; min-width: 21px; padding: 0 5px; border-radius: 9px; background: var(--text-h); color: var(--surface); font-size: 11.5px; line-height: 18px; text-align: center; }
-.stub { display: grid; place-content: center; justify-items: center; gap: 1px; height: 100%; border: 2px solid #fffaf0; border-radius: 9px; background: linear-gradient(160deg, #c9683f, #a54826); color: #fff6e2; box-shadow: 0 1px 3px #0005; } .stub small { font-size: 11.5px; font-weight: 700; line-height: 14px; } .on .stub { box-shadow: 0 0 0 3px var(--accent); }
+.stub { position: relative; display: grid; align-items: end; height: 100%; overflow: hidden; border: 1.5px solid var(--ink); border-radius: 9px; background: var(--ivory); } .stub .reverse { position: absolute; inset: 0; }
+/* 牌背下沿压一条票签，和车厢牌堆一眼分开 */
+.stub small { position: relative; display: flex; align-items: center; justify-content: center; gap: 3px; border-top: 1.5px solid var(--ink); background: #fbf0d3; color: var(--ink); font-size: 11px; font-weight: 800; line-height: 15px; } [data-pile] { filter: drop-shadow(0 2.5px 0 var(--ivory-edge)) drop-shadow(0 1px 0 var(--ink)); } .on .stub { box-shadow: 0 0 0 3px var(--accent); }
 
 .cap { flex: none; color: var(--text); font-size: 12px; line-height: 16px; } .cap b { margin-left: 5px; color: var(--text-h); font-size: 13px; }
 .whose { display: none; }
 .hidden { flex: 1; align-self: center; color: var(--text); font-size: 12.5px; }
 .hand { grid-area: hand; display: flex; align-items: center; gap: 5px; min-width: 0; height: 43px; padding-top: 3px; } .hand .cap { width: 30px; } .hand .cap b { display: block; margin: 0; }
-.group { position: relative; flex: 1; min-width: 0; max-width: 78px; height: 100%; } .group > b { position: absolute; right: -2px; top: -4px; min-width: 20px; padding: 0 5px; border: 1.500px solid var(--surface); border-radius: 10px; background: var(--accent-solid); color: #fff; font-size: 12.5px; line-height: 17px; text-align: center; }
+.group { position: relative; flex: 1; min-width: 0; max-width: 78px; height: 100%; } .group > b { position: absolute; right: -2px; top: -4px; min-width: 20px; padding: 0 5px; border: 1.500px solid var(--surface); border-radius: 10px; background: var(--accent-solid); color: var(--on-accent); font-size: 12.5px; line-height: 17px; text-align: center; }
 .none { opacity: .36; } .none > b { background: var(--text); }
 .goals { grid-area: goals; display: flex; align-items: center; gap: 7px; min-width: 0; min-height: 44px; } .goals .cap { width: 30px; } .goals .cap b { display: block; margin: 0; }
 .fares { display: flex; flex: 1; gap: 7px; min-width: 0; padding: 2px 3px; overflow-x: auto; } .fare-btn { flex: none; min-height: 40px; padding: 0; border: 0; border-radius: 9px; background: none; }
-.say { grid-area: say; display: flex; align-items: center; gap: 8px; min-height: 42px; padding: 0 3px 0 13px; border: 1px solid var(--border); border-radius: 13px; background: var(--surface); } .say p { flex: 1; min-width: 0; color: var(--text-h); font-size: 13px; line-height: 17px; display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; } .say .warn { color: var(--amber); font-weight: 600; }
+.say { grid-area: say; display: flex; align-items: center; gap: 8px; min-height: 42px; padding: 0 3px 0 13px; border: 1.5px solid var(--border); border-radius: 13px; background: var(--surface); box-shadow: 0 2px 0 var(--edge-3d); } .say p { flex: 1; min-width: 0; color: var(--text-h); font-size: 13px; line-height: 17px; display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; } .say .warn { color: var(--amber); font-weight: 600; }
 
 .sheet { z-index: 6; grid-column: 1; grid-row: 3 / 7; align-self: end; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); min-width: 0; min-height: 0; max-height: 54cqh; animation: sheet .26s var(--ease-out) backwards; }
 @keyframes sheet { from { opacity: 0; transform: translateY(18px); } }
@@ -429,9 +432,9 @@ const tip = computed(() => {
   /* 四五个人排成两列，把高度让给车票；五人时自己单独一行 */
   .seats.crowd { grid-template-columns: repeat(2, minmax(0, 1fr)); } .seats.odd > :first-child { grid-column: 1 / -1; }
   /* 得分表贴着地图左下角的空地：地图居中，左边缘按宽高比算出来 */
-  .points { position: absolute; left: calc(50cqw - min(50cqw, 60cqh) + 13px); bottom: 13px; display: table; border-collapse: collapse; color: var(--text-h); font-size: 12px; line-height: 16px; pointer-events: none; } .points th { padding: 0 9px 2px; color: var(--text); font-weight: 500; } .points td { padding: 1px 9px; text-align: center; } .points td + td { font-weight: 800; } .points tbody tr { border-top: 1px solid var(--border-strong); }
+  .points { position: absolute; left: calc(50cqw - min(50cqw, 60cqh) + 13px); bottom: 13px; display: table; border-collapse: collapse; color: var(--ink); font-size: 12px; line-height: 16px; pointer-events: none; } .points th { padding: 0 9px 2px; color: #6b5636; font-weight: 600; } .points td { padding: 1px 9px; text-align: center; } .points td + td { font-weight: 800; } .points tbody tr { border-top: 1px solid rgba(33, 27, 22, .3); }
   .last { top: 12px; padding: 7px 20px; font-size: 15px; }
-  .goals { flex-direction: column; align-items: stretch; gap: 8px; min-height: 0; padding: 12px 14px; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); } .goals .cap { width: auto; font-size: 13.5px; } .goals .cap b { display: inline; margin-left: 6px; }
+  .goals { flex-direction: column; align-items: stretch; gap: 8px; min-height: 0; padding: 12px 14px; border: 1.5px solid var(--border); border-radius: 16px; background: var(--surface); box-shadow: 0 2.5px 0 var(--edge-3d); } .goals .cap { width: auto; font-size: 13.5px; } .goals .cap b { display: inline; margin-left: 6px; }
   .whose { display: inline; }
   .fares { flex-direction: column; min-height: 0; overflow: hidden auto; } .fare-btn { width: 100%; } .goals .hidden { flex: none; align-self: start; }
   .supply { height: 108px; gap: 10px; } .stub small { font-size: 13px; }

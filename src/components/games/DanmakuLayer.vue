@@ -34,7 +34,7 @@ onBeforeUnmount(() => layer.value?.replaceChildren())
 
 <style scoped>
 .danmaku { position: absolute; z-index: 3; inset: 0; overflow: hidden; pointer-events: none; }
-.danmaku :deep(.bullet) { position: absolute; left: 0; padding: 2px 10px; border-radius: 99px; background: #17181bb0; color: #fff; font-size: 15px; line-height: 1.6; white-space: nowrap; will-change: transform; }
+.danmaku :deep(.bullet) { position: absolute; left: 0; padding: 2px 10px; border-radius: 99px; background: #211b16b0; color: #fff; font-size: 15px; line-height: 1.6; white-space: nowrap; will-change: transform; }
 .danmaku :deep(.mine) { outline: 1.5px solid #ffffff90; }
-.danmaku :deep(.hot) { background: #18794e; font-weight: 650; }
+.danmaku :deep(.hot) { background: #2d7353; font-weight: 650; }
 </style>

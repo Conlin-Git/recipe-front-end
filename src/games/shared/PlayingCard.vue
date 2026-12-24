@@ -4,6 +4,7 @@
  * 尺寸由外层宽度决定，牌面里的字号用 cqw。lift：桌面悬停抬起并扫光。
  */
 import { computed } from 'vue'
+import CardBack from './CardBack.vue'
 import { cardName, faceOf, isJoker, isRed } from './cards'
 
 const props = defineProps<{ card?: string | null; lift?: boolean; dim?: boolean; label?: string }>()
@@ -28,17 +29,17 @@ const aria = computed(() => props.label ?? (props.card ? cardName(props.card) : 
         <svg v-else class="center" viewBox="0 0 24 24" aria-hidden="true"><path :d="suit" /></svg>
         <span class="corner turned" aria-hidden="true"><b>{{ faceOf(card) }}</b><svg viewBox="0 0 24 24"><path :d="suit" /></svg></span>
       </template>
+      <CardBack v-else />
     </slot>
   </span>
 </template>
 
 <style scoped>
-.playing-card { --ink: #1b1c21; position: relative; display: block; width: 100%; aspect-ratio: 5 / 7; overflow: hidden; border: 1px solid #0f172a2e; border-radius: 9% / 6.500%; background: linear-gradient(160deg, #ffffff, #eef1f6); color: var(--ink); container-type: inline-size; }
-.playing-card { box-shadow: 0 1px 2px #0003, 0 3px 8px #0002, var(--lift-shadow, 0 0 #0000); }
-.red { --ink: #d02f2a; }
+.playing-card { --ink: #211b16; position: relative; display: block; width: 100%; aspect-ratio: 5 / 7; overflow: hidden; border: 1.5px solid #211b16; border-radius: 9% / 6.500%; background: linear-gradient(160deg, var(--ivory), #f8f0df); color: var(--ink); container-type: inline-size; }
+.playing-card { box-shadow: 0 2.5px 0 var(--ivory-edge), 0 5px 9px -3px rgba(38, 28, 16, .3), var(--lift-shadow, 0 0 #0000); }
+.red { --ink: #cf3f22; }
+[data-theme='dark'] .playing-card { background: linear-gradient(160deg, #f1e9d9, #e4dac6); }
 .dim { filter: brightness(.68) saturate(.75); }
-.back { border-color: #ffffff40; background: repeating-linear-gradient(45deg, #ffffff14 0 5cqw, transparent 5cqw 10cqw), linear-gradient(160deg, #4f46e5, #312e81); }
-.back::before { content: ''; position: absolute; inset: 6%; border: 1.500px solid #ffffff59; border-radius: inherit; }
 svg { fill: var(--ink); }
 .corner { position: absolute; left: 7%; top: 4.500%; display: grid; justify-items: center; line-height: 1; }
 .corner b { font-size: 27cqw; font-weight: 800; letter-spacing: -.060em; }

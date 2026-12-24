@@ -9,8 +9,8 @@ const PIPS: Record<number, Array<[number, number]>> = { 1: [[20, 20]], 2: [[12.5
 <template>
   <svg class="pip-die" viewBox="0 0 40 40" role="img" :aria-label="value === null ? '未掷出' : `${value} 点`">
     <template v-if="value !== null">
-      <rect x="2" y="4" width="36" height="35" rx="9" :fill="COATS[camel]!.shade" :stroke="COATS[camel]!.line" stroke-width="1.6" />
-      <rect x="2" y="1.6" width="36" height="34" rx="9" :fill="COATS[camel]!.body" :stroke="COATS[camel]!.line" stroke-width="1.6" />
+      <rect x="2" y="4" width="36" height="35" rx="9" :fill="COATS[camel]!.shade" :stroke="COATS[camel]!.line" stroke-width="2" />
+      <rect x="2" y="1.6" width="36" height="34" rx="9" :fill="COATS[camel]!.body" :stroke="COATS[camel]!.line" stroke-width="2" />
       <path d="M8 6.4C14 4.4 26 4.4 32 6.4" fill="none" :stroke="COATS[camel]!.light" stroke-width="2.4" stroke-linecap="round" />
       <circle v-for="[x, y] in PIPS[value]" :key="x" :cx="x" :cy="y - 1.4" r="4" :fill="COATS[camel]!.ink" />
     </template>

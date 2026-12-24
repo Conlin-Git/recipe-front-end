@@ -3,10 +3,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp, h, nextTick, reactive } from 'vue'
 
-const m = vi.hoisted(() => ({ get: vi.fn(), like: vi.fn(), push: vi.fn(), login: vi.fn(), error: vi.fn(), calm: false, auth: { token: 't', isLoggedIn: true } }))
-vi.mock('../../src/api/life', () => ({ getFeaturedNotes: m.get, likeNote: m.like }))
-vi.mock('../../src/design-system/sound', () => ({ play: () => {} }))
-vi.mock('../../src/composables/useToast', () => ({ toast: { error: m.error } }))
+const m = vi.hoisted(() => ({ get: vi.fn(), like: vi.fn(), push: vi.fn(), login: vi.fn(), error: vi.fn(), create: vi.fn(), calm: false, auth: { token: 't', isLoggedIn: true } }))
+vi.mock('../../src/api/life', () => ({ getFeaturedNotes: m.get, likeNote: m.like, createNote: m.create, createVoiceNote: vi.fn() }))
+vi.mock('../../src/design-system/sound', () => ({ play: () => {}, vibrate: () => {}, audioContext: () => ({}), duck: () => {} }))
+vi.mock('../../src/composables/useToast', () => ({ toast: { error: m.error, success: () => {} } }))
+vi.mock('../../src/composables/useAchievements', () => ({ announceUnlocked: () => {}, trackAct: () => {} }))
 vi.mock('../../src/stores/ui', () => ({ useUiStore: () => ({ requireLogin: m.login }) }))
 vi.mock('../../src/stores/auth', () => ({ useAuthStore: () => m.auth }))
 vi.mock('vue-router', () => ({ useRouter: () => ({ push: m.push }) }))
@@ -24,7 +25,7 @@ async function mount(count: number) {
 }
 const lanes = () => [...document.querySelectorAll('.track ul')].map((ul) => ul.querySelectorAll('.note').length)
 const find = (label: string) => [...document.querySelectorAll('button')].find((b) => (b.textContent + (b.ariaLabel ?? b.getAttribute('aria-label') ?? '')).includes(label))
-beforeEach(() => { m.auth = reactive({ token: 't', isLoggedIn: true }); m.calm = false; for (const f of [m.get, m.like, m.push, m.login, m.error]) f.mockReset() })
+beforeEach(() => { m.auth = reactive({ token: 't', isLoggedIn: true }); m.calm = false; for (const f of [m.get, m.like, m.push, m.login, m.error, m.create]) f.mockReset() })
 afterEach(() => { app?.unmount(); app = null; document.body.replaceChildren(); vi.useRealTimers() })
 
 describe('排布', () => {
@@ -72,8 +73,24 @@ describe('排布', () => {
     app = createApp({ render: () => h(FridgeStrip) }); app.mount(document.body.appendChild(document.createElement('div')))
     await settle()
     expect(lanes()).toEqual([0])
-    find('来贴一张')!.click()
-    expect(m.push).toHaveBeenCalledWith('/life/wall?compose=1')
+    expect(find('来贴一张')).toBeDefined()
+  })
+})
+
+describe('现场贴便条', () => {
+  it('登录后点「贴一张」就地打开编辑器，不离开首页；贴完排到最前面', async () => {
+    await mount(6)
+    find('+ 贴一张')!.click()
+    await vi.waitFor(() => expect(document.querySelector('.compose')).not.toBeNull())
+    expect(m.push).not.toHaveBeenCalled()
+    expect(document.querySelectorAll('.swatches button')).toHaveLength(4)
+    const area = document.querySelector('textarea')!
+    area.value = '晚上带杯奶茶'; area.dispatchEvent(new Event('input')); await nextTick()
+    m.create.mockResolvedValue({ id: 5, unlocked: [] })
+    document.querySelector('.compose')!.dispatchEvent(new Event('submit', { cancelable: true }))
+    await settle()
+    expect(m.create).toHaveBeenCalledWith(expect.objectContaining({ text: '晚上带杯奶茶', color: 'yellow' }))
+    expect(document.querySelector('.note p')!.textContent).toBe('便条5')
   })
 })
 

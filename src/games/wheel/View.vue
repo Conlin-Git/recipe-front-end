@@ -9,7 +9,7 @@ import type { GameSession } from '../core/types'
 import { quota, type WheelAction, type WheelItem, type WheelState } from './engine'
 
 const props = defineProps<{ session: GameSession<WheelState, WheelAction>; conn: RoomConnection | null }>()
-const COLORS = ['#c4622d', '#e3b23c', '#3f8f5a', '#2b62b5', '#8a4fb0', '#cf3a62', '#2f8f9a', '#a0703a']
+const COLORS = ['#d94a2b', '#e0a83f', '#2d7353', '#2d6699', '#e66487', '#8c6239', '#4a9a94', '#8a5a7c']
 const IDEAS = ['火锅', '烧烤', '日料', '湘菜', '披萨', '麻辣烫', '在家做饭', '看电影', '桌游吧', 'KTV', '逛公园', '打羽毛球']
 const s = computed(() => props.session.state)
 const seated = computed(() => props.session.mySeat !== null && props.session.mode !== 'replay')
@@ -107,7 +107,7 @@ function add(value: string) { const v = value.trim(); if (!v || full.value) retu
         <circle cx="100" cy="100" r="99" fill="var(--text-h)" />
         <g :style="{ transform: `rotate(${angle}deg)` }" class="turn">
           <circle v-if="!s.items.length" cx="100" cy="100" r="96" fill="var(--surface-3)" />
-          <g v-for="p in paths" :key="p.item.id"><path :d="p.d" :fill="p.color" stroke="#fff" stroke-width="1" :opacity="winner && !spinning && winner.id !== p.item.id ? .42 : 1" /><text :transform="`rotate(${p.mid} 100 100) translate(100 ${disc.length > 12 ? 9 : 13}) rotate(90)`" :font-size="fontSize" dominant-baseline="central" fill="#fff">{{ p.item.text.length > 8 ? `${p.item.text.slice(0, 7)}…` : p.item.text }}</text></g>
+          <g v-for="p in paths" :key="p.item.id"><path :d="p.d" :fill="p.color" stroke="#211b16" stroke-width="1" :opacity="winner && !spinning && winner.id !== p.item.id ? .42 : 1" /><text :transform="`rotate(${p.mid} 100 100) translate(100 ${disc.length > 12 ? 9 : 13}) rotate(90)`" :font-size="fontSize" dominant-baseline="central" fill="#fff">{{ p.item.text.length > 8 ? `${p.item.text.slice(0, 7)}…` : p.item.text }}</text></g>
         </g>
       </svg>
       <button type="button" class="go press" :disabled="spinning || s.items.length < 2 || !seated || session.busy" @click="session.dispatch({ type: 'spin' })">{{ spinning ? '…' : winner ? '再转' : '转' }}</button>

@@ -8,12 +8,12 @@ export const guide: GameGuide = {
     { title: '建造', text: '修路、建村、升城、买发展卡' },
   ],
   legend: { title: '建造速查', items: [
-    { label: '路', chips: [{ color: '#c05a33', text: '砖' }, { color: '#7a5230', text: '木' }] },
-    { label: '村庄 1 分', chips: [{ color: '#c05a33', text: '砖' }, { color: '#7a5230', text: '木' }, { color: '#7fa94a', text: '羊' }, { color: '#d79a1c', text: '麦' }] },
-    { label: '城市 2 分', chips: [{ color: '#d79a1c', text: '麦' }, { color: '#d79a1c', text: '麦' }, { color: '#6b7787', text: '矿' }, { color: '#6b7787', text: '矿' }, { color: '#6b7787', text: '矿' }] },
-    { label: '发展卡', chips: [{ color: '#7fa94a', text: '羊' }, { color: '#d79a1c', text: '麦' }, { color: '#6b7787', text: '矿' }] },
-    { color: '#e7ad2f', label: '最长道路 2 分', text: '连续 5 条以上且最长' },
-    { color: '#e7ad2f', label: '最大骑士 2 分', text: '打出 3 张以上且最多' },
+    { label: '路', chips: [{ color: '#cf7348', text: '砖' }, { color: '#8c6239', text: '木' }] },
+    { label: '村庄 1 分', chips: [{ color: '#cf7348', text: '砖' }, { color: '#8c6239', text: '木' }, { color: '#8fb35c', text: '羊' }, { color: '#dca32f', text: '麦' }] },
+    { label: '城市 2 分', chips: [{ color: '#dca32f', text: '麦' }, { color: '#dca32f', text: '麦' }, { color: '#8a817a', text: '矿' }, { color: '#8a817a', text: '矿' }, { color: '#8a817a', text: '矿' }] },
+    { label: '发展卡', chips: [{ color: '#8fb35c', text: '羊' }, { color: '#dca32f', text: '麦' }, { color: '#8a817a', text: '矿' }] },
+    { color: '#c4821a', label: '最长道路 2 分', text: '连续 5 条以上且最长' },
+    { color: '#c4821a', label: '最大骑士 2 分', text: '打出 3 张以上且最多' },
   ] },
   tour: [
     { title: '选个好路口', text: '数字下面的点越多，掷出来的机会越大。开局先放两个村庄和两条路。' },

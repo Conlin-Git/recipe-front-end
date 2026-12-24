@@ -53,14 +53,14 @@ onBeforeUnmount(() => clearInterval(timer))
 
 <style scoped>
 .veil { position: absolute; z-index: 18; inset: 0; display: grid; place-items: center; padding: 10px; background: color-mix(in srgb, var(--canvas) 55%, transparent); }
-.recap { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 12px; width: min(470px, 100%); max-height: 100%; padding: 16px 18px; border: 1px solid var(--border-strong); border-radius: 20px; background: var(--surface); box-shadow: var(--shadow-3); }
+.recap { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 12px; width: min(470px, 100%); max-height: 100%; padding: 16px 18px; border: 1.5px solid var(--border-strong); border-radius: 20px; background: var(--surface); box-shadow: var(--shadow-3); }
 @media (prefers-reduced-motion: no-preference) { .veil { animation: veil .2s backwards; } .recap { animation: arrive .36s var(--ease-spring) backwards; } }
 @keyframes veil { from { opacity: 0; } }
 @keyframes arrive { from { opacity: 0; transform: scale(.92) translateY(18px); } }
 header { display: flex; align-items: center; gap: 12px; } header > div { flex: 1; min-width: 0; }
 .seal { font-size: 42px; }
 h3 { display: flex; align-items: baseline; gap: 10px; font-size: 18px; line-height: 1.4; } h3 b { color: var(--amber); font-size: 16px; } header p { font-size: 13px; line-height: 1.55; }
-.fold { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border: 0; border-radius: 12px; background: var(--surface-2); color: var(--text); }
+.fold { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border: 1.5px solid var(--border-strong); border-radius: 12px; background: var(--surface); color: var(--text-h); box-shadow: 0 2px 0 var(--edge-3d); } .fold:active { transform: translateY(2px); box-shadow: 0 0 0 var(--edge-3d); }
 ul { display: grid; gap: 8px; margin: 0; padding: 0; overflow-y: auto; list-style: none; }
 li { display: grid; grid-template: 'face name gain total' auto 'face rest rest rest' auto / auto minmax(0, 1fr) auto auto; align-items: center; gap: 3px 10px; padding: 8px 14px 9px 10px; border: 1.5px solid transparent; border-radius: 14px; background: var(--surface-2); }
 .win { background: var(--emerald-bg); } .self { border-color: var(--accent-border); }

@@ -8,10 +8,10 @@ export const guide: GameGuide = {
     { title: '贵族上门', text: '折扣凑够条件，贵族自动来访，得 3 分' },
   ],
   legend: { title: '拿宝石的规矩', items: [
-    { color: '#2f73d9', label: '三颗不同色', text: '最常用的拿法' },
-    { color: '#1f9d62', label: '两颗同色', text: '这种颜色至少还剩 4 颗才行' },
-    { color: '#f0bd3a', label: '黄金', text: '保留卡时顺带得一枚，当任意颜色用' },
-    { color: '#6b4a8e', label: '上限 10 个', text: '回合结束时超出的要放回' },
+    { color: '#2d6699', label: '三颗不同色', text: '最常用的拿法' },
+    { color: '#2d7353', label: '两颗同色', text: '这种颜色至少还剩 4 颗才行' },
+    { color: '#c4821a', label: '黄金', text: '保留卡时顺带得一枚，当任意颜色用' },
+    { color: '#8a5a7c', label: '上限 10 个', text: '回合结束时超出的要放回' },
   ] },
   tour: [
     { title: '在这里拿宝石', text: '点三颗不同颜色的，或者同一颗点两下拿两颗，再点「拿取」。' },

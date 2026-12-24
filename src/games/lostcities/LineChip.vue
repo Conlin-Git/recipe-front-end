@@ -29,16 +29,16 @@ const tip = computed(() => {
 </template>
 
 <style scoped>
-.line-chip { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 0; height: var(--chip-h); padding: 0 2px; border-radius: 9px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--border-strong); color: var(--text); line-height: 1.2; white-space: nowrap; transition: background-color .3s, box-shadow .3s; }
+.line-chip { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 0; height: var(--chip-h); padding: 0 2px; border-radius: 9px; background: var(--surface); box-shadow: inset 0 0 0 1.500px var(--border-strong); color: var(--text); line-height: 1.2; white-space: nowrap; transition: background-color .3s, box-shadow .3s; }
 .net { display: flex; align-items: center; justify-content: center; gap: 3px; font-size: var(--net); letter-spacing: -.02em; font-weight: 800; }
-.times { padding: 1px 3px; border-radius: 6px; background: #e8b73a; color: #3a2603; font-size: max(11px, .72em); font-weight: 800; }
+.times { padding: 1px 3px; border-radius: 6px; background: #e9b13c; color: #3a2603; font-size: max(11px, .72em); font-weight: 800; }
 small { font-size: var(--note); }
 .closed { flex-direction: row; gap: 5px; background: transparent; box-shadow: none; }
 .glyph { color: color-mix(in srgb, var(--deep) 72%, var(--text-h)); font-size: 15px; }
-.owing { background: color-mix(in srgb, var(--danger) 9%, var(--surface)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--danger) 42%, transparent); } .owing .net { color: var(--danger); }
-.earning { background: color-mix(in srgb, var(--success) 11%, var(--surface)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--success) 48%, transparent); } .earning .net { color: var(--success); }
-.long { box-shadow: inset 0 0 0 1.500px #e0a92e; } .long small { color: var(--warning); font-weight: 700; }
+.owing { background: color-mix(in srgb, var(--danger) 9%, var(--surface)); box-shadow: inset 0 0 0 1.500px color-mix(in srgb, var(--danger) 42%, transparent); } .owing .net { color: var(--danger); }
+.earning { background: color-mix(in srgb, var(--success) 11%, var(--surface)); box-shadow: inset 0 0 0 1.500px color-mix(in srgb, var(--success) 48%, transparent); } .earning .net { color: var(--success); }
+.long { box-shadow: inset 0 0 0 1.500px #d99c26; } .long small { color: var(--warning); font-weight: 700; }
 @media (prefers-reduced-motion: no-preference) { .turned { animation: turn .9s var(--ease-out) backwards; } }
-@keyframes turn { 0% { background: var(--danger); transform: rotateX(80deg); } 45% { background: #7cf0b8; box-shadow: 0 0 0 6px color-mix(in srgb, var(--success) 45%, transparent), 0 0 26px var(--success); transform: rotateX(0) scale(1.1); } }
+@keyframes turn { 0% { background: var(--danger); transform: rotateX(80deg); } 45% { background: #a9d39a; box-shadow: 0 0 0 6px color-mix(in srgb, var(--success) 45%, transparent), 0 0 26px var(--success); transform: rotateX(0) scale(1.1); } }
 @container lostcities (max-height: 200px) { small, .glyph { display: none; } .closed small { display: inline; } .line-chip { border-radius: 6px; } }
 </style>

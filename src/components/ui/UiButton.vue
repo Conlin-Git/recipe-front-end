@@ -1,5 +1,5 @@
 <script setup lang="ts">
-/** 按钮：悬停微浮 1px，按压缩到 0.955 后弹回。loading 时保留宽度，成功态可原地变绿勾。 */
+/** 按钮：带实体底座，按下真的沉下去、底座收平。loading 时保留宽度，成功态可原地变绿勾。 */
 import { Check, LoaderCircle } from 'lucide-vue-next'
 import { computed } from 'vue'
 
@@ -24,22 +24,18 @@ const inactive = computed(() => props.disabled || props.loading)
 </template>
 
 <style scoped>
-.ui-button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 20px; border: 1px solid transparent; border-radius: 12px; font-size: 14px; font-weight: 550; white-space: nowrap; user-select: none; transition: transform .28s var(--ease-spring), background-color .2s ease, border-color .2s ease, color .2s ease, box-shadow .25s ease, opacity .2s; }
-.sm { min-height: 36px; padding: 0 14px; font-size: 13px; border-radius: 10px; }
-.lg { min-height: 50px; padding: 0 26px; font-size: 15px; }
+.ui-button { --base: var(--edge-3d); --lift: 2.5px; display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 44px; padding: 0 18px; border: 1.5px solid transparent; border-radius: 13px; font-size: 14px; font-weight: 700; line-height: 1.2; white-space: nowrap; user-select: none; box-shadow: 0 var(--lift) 0 var(--base); transition: transform .18s var(--ease-spring), box-shadow .14s, background-color .2s ease, border-color .2s ease, color .2s ease, opacity .2s; }
+.sm { --lift: 2px; min-height: 36px; padding: 0 13px; font-size: 13px; border-radius: 10px; }
+.lg { --lift: 3px; min-height: 50px; padding: 0 24px; font-size: 15px; font-weight: 800; }
 .block { width: 100%; }
-@media (hover: hover) { .ui-button:hover:enabled { transform: translateY(-1px); } }
-.ui-button:active:enabled { transform: scale(.955); }
-.primary { background: var(--accent-solid); color: var(--on-accent); box-shadow: 0 6px 16px -8px var(--accent-solid); }
-.primary:hover:enabled { box-shadow: 0 10px 22px -8px var(--accent-solid); }
+.ui-button:active:enabled { transform: translateY(var(--lift)); box-shadow: 0 0 0 var(--base); }
+.primary { --base: var(--accent-dark); background: var(--accent-solid); color: var(--on-accent); }
+@media (hover: hover) { .ui-button:hover:enabled:not(:active) { transform: translateY(-1px); } .primary:hover:enabled { filter: brightness(1.05); } .secondary:hover:enabled { background: var(--surface-2); } .ghost:hover:enabled { background: var(--surface-2); color: var(--text-h); } .danger:hover:enabled { background: color-mix(in srgb, var(--danger) 9%, var(--surface)); } }
 .secondary { background: var(--surface); border-color: var(--border-strong); color: var(--text-h); }
-.secondary:hover:enabled { background: var(--surface-2); }
-.ghost { background: transparent; color: var(--text); }
-.ghost:hover:enabled { background: var(--surface-2); color: var(--text-h); }
-.danger { background: transparent; border-color: color-mix(in srgb, var(--danger) 40%, transparent); color: var(--danger); }
-.danger:hover:enabled { background: color-mix(in srgb, var(--danger) 10%, transparent); }
-.done { background: var(--emerald-bg); color: var(--emerald); border-color: transparent; box-shadow: none; }
-.ui-button:disabled:not(.done) { opacity: .5; box-shadow: none; }
+.ghost { background: transparent; color: var(--text); box-shadow: none; }
+.danger { --base: color-mix(in srgb, var(--danger) 45%, var(--edge-3d)); background: var(--surface); border-color: color-mix(in srgb, var(--danger) 45%, transparent); color: var(--danger); }
+.done { --base: color-mix(in srgb, var(--pine) 40%, var(--edge-3d)); background: var(--pine-soft); color: var(--pine); border-color: transparent; }
+.ui-button:disabled:not(.done) { opacity: .5; }
 .spin { animation: spin .8s linear infinite; }
 @keyframes spin { to { transform: rotate(1turn); } }
 @media (pointer: coarse) { .ui-button { min-height: 46px; } .sm { min-height: 40px; } }

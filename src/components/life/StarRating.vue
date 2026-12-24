@@ -14,7 +14,7 @@ const WORDS = ['', '翻车了', '还能吃', '不错', '很好吃', '绝了']
 
 <style scoped>
 .stars { display: inline-flex; align-items: center; gap: 2px; color: var(--border-strong); }
-.on { color: #f5a524; fill: #f5a524; }
+.on { color: #e0a035; fill: #e0a035; }
 .pick { gap: 0; } .pick button { display: grid; place-items: center; width: 42px; height: 42px; border: 0; background: none; color: inherit; transition: transform .28s var(--ease-spring); } .pick button:active { transform: scale(.85); }
 em { margin-left: 10px; color: var(--text); font-size: 14px; font-style: normal; }
 </style>

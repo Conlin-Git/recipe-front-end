@@ -61,15 +61,15 @@ onBeforeUnmount(() => clearInterval(timer))
 
 <style scoped>
 .cover { position: absolute; z-index: 18; inset: 0; display: grid; place-items: center; padding: 10px; background: color-mix(in srgb, var(--canvas) 52%, transparent); }
-.recap { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 10px; width: min(430px, 100%); max-height: 100%; padding: 14px 16px; border: 1px solid var(--border-strong); border-radius: 20px; background: var(--surface); box-shadow: var(--shadow-3); }
+.recap { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 10px; width: min(430px, 100%); max-height: 100%; padding: 14px 16px; border: 1.5px solid var(--border-strong); border-radius: 20px; background: var(--surface); box-shadow: var(--shadow-3); }
 @media (prefers-reduced-motion: no-preference) { .cover { animation: veil .2s backwards; } .recap { animation: arrive .36s var(--ease-spring) backwards; } .fresh { animation: beat .6s .35s var(--ease-spring) backwards; } }
 @keyframes veil { from { opacity: 0; } }
 @keyframes arrive { from { opacity: 0; transform: scale(.9) translateY(18px); } }
 @keyframes beat { from { opacity: 0; transform: scale(3) rotate(-24deg); } }
 header { display: flex; align-items: center; gap: 12px; } header > div { flex: 1; min-width: 0; }
-.seal { flex: none; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 50%; background: #c92f55; color: #ffdbe5; box-shadow: inset 0 0 0 3px #9d1f40; }
+.seal { flex: none; display: grid; place-items: center; width: 42px; height: 42px; border: 1.5px solid var(--ink); border-radius: 50%; background: var(--paint-red); color: #ffd9d0; box-shadow: inset 0 0 0 3px #a63218, 0 2px 0 #7d2311; }
 h3 { font-size: 16.5px; line-height: 1.4; } header p { font-size: 13px; line-height: 1.5; }
-.fold { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border: 0; border-radius: 12px; background: var(--surface-2); color: var(--text); }
+.fold { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border: 1.5px solid var(--border-strong); border-radius: 12px; background: var(--surface); color: var(--text-h); box-shadow: 0 2px 0 var(--edge-3d); } .fold:active { transform: translateY(2px); box-shadow: 0 0 0 var(--edge-3d); }
 ul { display: grid; gap: 6px; margin: 0; padding: 0; overflow-y: auto; list-style: none; }
 li { --mini: 34px; display: flex; align-items: center; gap: 10px; min-width: 0; padding: 4px 12px 4px 6px; border-radius: 12px; background: var(--surface-2); }
 .win { background: var(--rose-bg); }

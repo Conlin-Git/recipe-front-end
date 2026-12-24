@@ -13,7 +13,7 @@ const seen = () => props.player.seen.flatMap((n, c) => (n ? [`${COLOR_NAME[c]} $
 
 <template>
   <div class="panel" :class="{ turn, me, tight }" :style="{ '--seat': SEAT_COLOR[seat] }" :data-seat="seat" :data-tip="`${name}|车厢剩 ${player.trains} 节，手牌 ${player.cards} 张，车票 ${player.ticketCount} 张。大家看见拿走、还没打出的牌：${seen()}`" data-tip-tap>
-    <p class="who"><svg viewBox="-9 -9 18 18" aria-hidden="true"><rect x="-9" y="-9" width="18" height="18" rx="5" :fill="SEAT_COLOR[seat]" /><path :d="SEAT_MARK[seat]" fill="#fff" /></svg><b>{{ name }}</b></p>
+    <p class="who"><svg viewBox="-9 -9 18 18" aria-hidden="true"><rect x="-9" y="-9" width="18" height="18" rx="5" :fill="SEAT_COLOR[seat]" /><path :d="SEAT_MARK[seat]" fill="#fffdf7" /></svg><b>{{ name }}</b></p>
     <p class="score num" :aria-label="`${player.score} 分`"><RollingNumber :value="player.score" /><small>分</small><FloatingDelta v-if="!still" class="rise" :value="player.score" /></p>
     <p class="bits num">
       <span class="wagons" :class="{ low: player.trains <= LOW + 4 }" :aria-label="`车厢剩 ${player.trains} 节`"><TrainFront :size="13" /><RollingNumber :value="player.trains" /></span>
@@ -24,7 +24,7 @@ const seen = () => props.player.seen.flatMap((n, c) => (n ? [`${COLOR_NAME[c]} $
 </template>
 
 <style scoped>
-.panel { position: relative; display: grid; grid-template: "who score" auto "bits bits" auto / minmax(0, 1fr) auto; align-content: center; gap: 1px 4px; min-width: 0; padding: 4px 6px; border: 1.500px solid var(--border); border-radius: 12px; background: var(--surface); color: var(--text-h); transition: border-color .2s, box-shadow .2s; }
+.panel { position: relative; display: grid; grid-template: "who score" auto "bits bits" auto / minmax(0, 1fr) auto; align-content: center; gap: 1px 4px; min-width: 0; padding: 4px 6px; border: 1.500px solid var(--border); border-radius: 12px; background: var(--surface); box-shadow: 0 2px 0 var(--edge-3d); color: var(--text-h); transition: border-color .2s, box-shadow .2s; }
 .turn { border-color: var(--seat); box-shadow: 0 0 0 2px color-mix(in srgb, var(--seat) 38%, transparent); }
 .who { grid-area: who; display: flex; align-items: center; gap: 4px; min-width: 0; } .who svg { flex: none; width: 14px; height: 14px; }
 .who b { overflow: hidden; font-size: 12px; font-weight: 650; line-height: 17px; text-overflow: ellipsis; white-space: nowrap; }

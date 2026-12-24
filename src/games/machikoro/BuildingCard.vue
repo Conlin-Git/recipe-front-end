@@ -22,22 +22,24 @@ defineProps<{ card: CardId; count?: number; left?: number; note?: string; dim?: 
 </template>
 
 <style scoped>
-.bc { --tone: #3a78bd; --coin: 14px; position: relative; display: flex; flex-direction: column; align-items: center; width: 100%; height: 100%; min-width: 0; overflow: hidden; border: 1.5px solid var(--tone); border-radius: 10px; background: var(--mk-card); color: var(--mk-ink); line-height: 1.2; box-shadow: 0 1px 3px #0002, var(--lift-shadow); transition: transform .34s var(--ease-spring), filter .2s, box-shadow .2s; }
-.red { --tone: #c0432f; }
-.green { --tone: #43874a; }
-.purple { --tone: #7a50a8; }
-.top { align-self: stretch; background: var(--tone); color: #fff; font-size: 13px; font-weight: 750; line-height: 19px; text-align: center; }
+.bc { --tone: #2d6699; --coin: 14px; position: relative; display: flex; flex-direction: column; align-items: center; width: 100%; height: 100%; min-width: 0; overflow: hidden; border: 1.5px solid var(--ink); border-radius: 10px; background: linear-gradient(var(--ivory), #faf3e4); color: var(--mk-ink); line-height: 1.2; box-shadow: inset 0 0 0 2px var(--tone), 0 2.5px 0 var(--ivory-edge), var(--lift-shadow); transition: transform .34s var(--ease-spring), filter .2s, box-shadow .2s; }
+.red { --tone: #d0452a; }
+.green { --tone: #2d7353; }
+.purple { --tone: #8a5a7c; }
+.top { align-self: stretch; border-bottom: 1.5px solid var(--ink); background: var(--tone); color: var(--ivory); font-size: 13px; font-weight: 800; line-height: 19px; text-align: center; }
 .pic { flex: 1 1 0; width: 86%; min-height: 0; margin: 2px 0 0; }
 img.photo { width: 100%; margin: 0; object-fit: cover; }
-[data-theme='dark'] .bc:not(.picked) { border-color: color-mix(in srgb, var(--tone) 70%, transparent); box-shadow: 0 1px 3px #0006, inset 0 26px 26px -18px color-mix(in srgb, var(--tone) 55%, transparent), var(--lift-shadow); }
+/* 深色下象牙卡纸保持本色，只是灯光暗一点 */
+[data-theme='dark'] .bc { filter: brightness(.86); }
 b { max-width: 100%; padding: 0 2px; font-size: 12px; font-weight: 650; white-space: nowrap; }
-.foot { display: flex; align-items: center; justify-content: space-between; gap: 3px; align-self: stretch; padding: 1px 5px 3px; font-size: 11.5px; }
+.foot { display: flex; align-items: center; justify-content: space-between; gap: 3px; align-self: stretch; padding: 1px 6px 4px; font-size: 11.5px; }
 .cost { display: inline-flex; align-items: center; gap: 2px; font-size: 13px; font-style: normal; font-weight: 750; }
-.note { padding: 0 4px; border-radius: 5px; background: #a3281c; color: #fff; font-size: 11px; font-style: normal; font-weight: 600; line-height: 16px; white-space: nowrap; }
+.note { padding: 0 4px; border-radius: 5px; background: #a63218; color: var(--ivory); font-size: 11px; font-style: normal; font-weight: 600; line-height: 16px; white-space: nowrap; }
 small { color: var(--mk-ink-2); font-size: 11px; white-space: nowrap; }
-.count { position: absolute; right: 3px; top: 21px; padding: 0 5px; border-radius: 8px; background: #2c251c; color: #fff; font-size: 12px; font-weight: 700; line-height: 17px; }
-.dim { filter: saturate(.45) brightness(.9); }
-.picked { transform: translateY(-3px); box-shadow: 0 0 0 3px var(--accent), 0 6px 14px #0004; }
+.count { position: absolute; right: 3px; top: 21px; padding: 0 5px; border-radius: 8px; background: var(--ink); color: var(--ivory); font-size: 12px; font-weight: 700; line-height: 17px; }
+.dim { filter: saturate(.55) sepia(.16) brightness(.93); }
+[data-theme='dark'] .dim { filter: saturate(.55) sepia(.16) brightness(.66); }
+.picked { transform: translateY(-3px); box-shadow: inset 0 0 0 2px var(--tone), 0 0 0 3px var(--accent), 0 8px 16px rgba(196, 130, 26, .5); }
 .pulse { animation: pulse .5s var(--ease-out); z-index: 2; }
 @keyframes pulse { 0% { box-shadow: 0 0 0 0 var(--tone); } 35% { transform: scale(1.16); box-shadow: 0 0 0 5px color-mix(in srgb, var(--tone) 60%, transparent), 0 0 22px var(--tone); } 100% { box-shadow: 0 0 0 9px transparent; } }
 /* 小卡排在贴边的横滑列表里，抬高一点就会被裁掉 */

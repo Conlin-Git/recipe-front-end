@@ -2,6 +2,7 @@
 /**
  * 对话页：会话栏桌面可收起（记住选择），手机为抽屉。会话 id 与地址栏同步，刷新和后退都能回到原会话。
  * 登录校验由路由守卫负责；首页带来的问题存在 ui.draft，登录后进入这里自动发出。
+ * embedded：嵌在书房里的单栏版，不带会话栏；会话 id 放在地址的 c 参数里，刷新和返回同样能接上。
  */
 import { ChefHat, Code2, GraduationCap, PanelLeft, SmilePlus } from 'lucide-vue-next'
 import { storeToRefs } from 'pinia'
@@ -10,7 +11,8 @@ import { useRoute, useRouter } from 'vue-router'
 import ChatInput from '../../components/chat/ChatInput.vue'
 import ConversationList from '../../components/chat/ConversationList.vue'
 import MessageList from '../../components/chat/MessageList.vue'
-import BrandMark from '../../components/shell/BrandMark.vue'
+import MascotFigure from '../../components/mascot/MascotFigure.vue'
+import SeasonInputCap from '../../components/season/SeasonInputCap.vue'
 import { useChatStream } from '../../composables/useChatStream'
 import { toast } from '../../composables/useToast'
 import { play } from '../../design-system/sound'
@@ -18,6 +20,7 @@ import { useAuthStore } from '../../stores/auth'
 import { useChatStore } from '../../stores/chat'
 import { useUiStore } from '../../stores/ui'
 
+const props = defineProps<{ embedded?: boolean }>()
 const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
@@ -65,8 +68,12 @@ function ask(question: string) {
 function create() {
   drawer.value = false
   flow.startNewConversation()
-  if (route.params.id) void router.push('/chat')
+  if (props.embedded) pin(null)
+  else if (route.params.id) void router.push('/chat')
 }
+/** 书房地址里的会话编号 */
+const pinned = () => Number(route.query.c) || 0
+function pin(id: number | null) { if (route.name === 'study') void router.replace({ query: { ...route.query, c: id ? String(id) : undefined } }) }
 async function open(id: number) {
   drawer.value = false
   if (id !== Number(route.params.id)) await router.push(`/chat/${id}`)
@@ -77,7 +84,8 @@ async function load(id: number, ready?: Promise<unknown>) {
     await flow.selectConversation(id, ready)
   } catch (e) {
     toast.error(e instanceof Error ? e.message : '会话加载失败')
-    void router.replace('/chat')
+    if (props.embedded) { flow.startNewConversation(); pin(null) }
+    else void router.replace('/chat')
   }
 }
 async function remove(id: number) {
@@ -87,7 +95,16 @@ async function remove(id: number) {
 
 // 新会话拿到 id 后同步到地址栏
 watch(currentConversationId, (id) => {
-  if (id && id !== Number(route.params.id)) void router.replace(`/chat/${id}`)
+  if (!id) return
+  if (props.embedded) { if (id !== pinned()) pin(id) }
+  else if (id !== Number(route.params.id)) void router.replace(`/chat/${id}`)
+})
+watch(() => route.query.c, () => {
+  if (!props.embedded || route.name !== 'study') return
+  const id = pinned()
+  if (id && id !== currentConversationId.value) void load(id)
+  // 点底栏「书房」会把参数带没，正在聊的会话补回去
+  else if (!id && currentConversationId.value) pin(currentConversationId.value)
 })
 watch(() => route.params.id, (id) => {
   if (route.name !== 'chat') return
@@ -99,12 +116,13 @@ onMounted(async () => {
   if (!auth.isLoggedIn) return
   flow.startPolling()
   const question = ui.draft.trim()
-  const id = Number(route.params.id)
+  const id = props.embedded ? pinned() : Number(route.params.id)
   // 从其他页面回来时 store 里还留着上一个会话，先清掉再按地址加载
   flow.startNewConversation()
   ui.draft = ''
   // 点进某个会话时只看会话，不替用户发东西
   if (question && !id) ask(question)
+  if (props.embedded) { if (id) await load(id); return }
   loadingList.value = true
   const list = flow.loadConversations()
     .catch((e) => { toast.error(e instanceof Error ? e.message : '会话列表加载失败') })
@@ -113,22 +131,22 @@ onMounted(async () => {
   if (id) await load(id, list)
 })
 onBeforeUnmount(() => { flow.stopPolling(); flow.stopWatching() })
+/** 书房右侧的志愿台可以把问题递过来 */
+defineExpose({ ask: (question: string) => { if (busy.value) toast.error('方糖还在写上一个回答，等它写完'); else ask(question) } })
 </script>
 
 <template>
-  <div class="chat">
-    <ConversationList :open="drawer" :collapsed="collapsed && !isNarrow" :loading="loadingList" :remove="remove" @close="toggleSidebar" @more="flow.loadMoreConversations" @select="open" @create="create" />
+  <div class="chat" :class="{ embedded }">
+    <ConversationList v-if="!embedded" :open="drawer" :collapsed="collapsed && !isNarrow" :loading="loadingList" :remove="remove" @close="toggleSidebar" @more="flow.loadMoreConversations" @select="open" @create="create" />
     <section class="panel" aria-label="对话">
       <header class="head">
-        <button class="toggle" type="button" data-silent :aria-expanded="isNarrow ? drawer : !collapsed" @click="toggleSidebar"><PanelLeft :size="15" />{{ sidebarLabel }}</button>
-        <i class="pulse" /><h1>{{ title }}</h1><span v-if="source" class="source">{{ source }}</span>
+        <button v-if="embedded" class="toggle" type="button" @click="router.push(currentConversationId ? `/chat/${currentConversationId}` : '/chat')"><PanelLeft :size="15" />全部会话</button><button v-else class="toggle" type="button" data-silent :aria-expanded="isNarrow ? drawer : !collapsed" @click="toggleSidebar"><PanelLeft :size="15" />{{ sidebarLabel }}</button>
+        <h1>{{ title }}</h1><span v-if="source" class="source">{{ source }}</span><i class="pulse" title="桌灵在线中" /><button v-if="embedded && messages.length" class="toggle" type="button" @click="create">新对话</button>
       </header>
       <MessageList ref="messageList" :avatar-url="auth.user?.avatar_url" :load-more="flow.loadOlderMessages" @resume="flow.resume" @retry="ask">
         <template #empty>
           <div class="welcome">
-            <BrandMark :size="52" />
-            <h2>想问什么，尽管说</h2>
-            <p>菜谱、编程、高考志愿，或者只是聊聊天。</p>
+            <div class="hello"><MascotFigure :size="58" /><p>喵～我是方桌的桌灵「方糖」！冰箱剩菜、代码架构，或者高考冲稳保，都可以直接问我哦。</p></div>
             <ul>
               <li v-for="item in starters" :key="item.text"><button type="button" class="press" @click="ask(item.text)"><component :is="item.icon" :size="18" />{{ item.text }}</button></li>
             </ul>
@@ -136,37 +154,38 @@ onBeforeUnmount(() => { flow.stopPolling(); flow.stopWatching() })
         </template>
       </MessageList>
       <div class="foot">
-        <ChatInput v-model="text" :busy="busy" :stoppable="streaming || pending" @send="ask" @stop="flow.stop" />
-        <p>{{ messages.length ? '回答由 AI 生成，请核实重要信息' : '阿福会记住同一会话里的上下文' }}</p>
+        <SeasonInputCap><ChatInput v-model="text" :busy="busy" :stoppable="streaming || pending" @send="ask" @stop="flow.stop" /></SeasonInputCap>
+        <p>{{ messages.length ? '回答由 AI 生成，请核实重要信息' : '方糖会记住同一会话里的上下文' }}</p>
       </div>
     </section>
   </div>
 </template>
 
 <style scoped>
-.chat { display: flex; width: 100%; max-width: 1152px; min-height: 0; height: 100%; margin: 0 auto; padding: 20px 16px; }
-.panel { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); box-shadow: var(--shadow-card); }
-.head { flex: none; display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 0 22px; border-bottom: 1px solid var(--border); }
-.toggle { flex: none; display: inline-flex; align-items: center; gap: 8px; min-height: 34px; padding: 0 13px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2); color: var(--text-h); font-size: 12.5px; white-space: nowrap; transition: transform .28s var(--ease-spring), border-color .2s; } .toggle:hover { border-color: var(--border-strong); } .toggle:active { transform: scale(.955); }
-.head h1 { flex: 1; min-width: 0; overflow: hidden; font-size: 14.5px; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
+.chat { display: flex; width: 100%; max-width: 1020px; min-height: 0; height: 100%; margin: 0 auto; padding: 16px 24px; }
+.panel { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; overflow: hidden; border: 1.5px solid var(--season-border); border-radius: 18px; background: var(--surface); box-shadow: var(--shadow-card); }
+.head { flex: none; display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 0 16px; border-bottom: 1px solid var(--border); }
+.toggle { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 11px; border: 1.5px solid var(--border-strong); border-radius: 10px; background: var(--surface-2); color: var(--text-h); font-size: 12px; font-weight: 700; white-space: nowrap; box-shadow: 0 2px 0 var(--edge-3d); transition: transform .18s var(--ease-spring), box-shadow .14s; } .toggle:active { transform: translateY(2px); box-shadow: 0 0 0 var(--edge-3d); }
+.head h1 { flex: 1; min-width: 0; overflow: hidden; font-size: 14.5px; font-weight: 800; text-overflow: ellipsis; white-space: nowrap; }
 .pulse { width: 8px; height: 8px; }
-.source { flex: none; padding: 3px 11px; border-radius: 6px; background: var(--surface-2); font-size: 12px; }
-.foot { flex: none; width: 100%; max-width: 820px; margin: 0 auto; padding: 0 22px 16px; }
-.foot p { padding-top: 10px; text-align: center; font-size: 12px; color: var(--text); }
-.welcome { margin: auto 0; padding: 24px 0; }
-.welcome h2 { margin-top: 22px; font-size: clamp(22px, 3.4vw, 28px); letter-spacing: -.02em; }
-.welcome p { margin-top: 8px; font-size: 14.5px; }
-.welcome ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin: 32px 0 0; padding: 0; list-style: none; }
-.welcome li button { display: flex; align-items: flex-start; gap: 13px; width: 100%; height: 100%; min-height: 64px; padding: 17px 19px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2); color: var(--text-h); font-size: 13.5px; line-height: 1.65; text-align: left; }
-@media (hover: hover) { .welcome li button:hover { border-color: var(--accent-border); transform: translateY(-1px); } }
-.welcome li svg { flex: none; margin-top: 2px; color: var(--accent); }
+.source { flex: none; padding: 3px 9px; border-radius: 8px; background: var(--pine-soft); color: var(--pine); font-size: 11.5px; font-weight: 700; }
+.foot { flex: none; width: 100%; max-width: 820px; margin: 0 auto; padding: 0 18px 12px; }
+.foot p { padding-top: 8px; text-align: center; font-size: 11.5px; color: var(--text-faint); }
+.welcome { margin: auto 0; padding: 16px 0; }
+.hello { display: flex; align-items: flex-end; gap: 12px; } .hello p { position: relative; max-width: 460px; padding: 12px 16px; border: 1.5px solid var(--border); border-radius: 16px 16px 16px 4px; background: var(--surface-2); color: var(--text-h); font-size: 14px; line-height: 1.6; }
+.welcome ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 11px; margin: 20px 0 3px; padding: 0; list-style: none; }
+.welcome li button { display: flex; align-items: center; gap: 10px; width: 100%; height: 100%; min-height: 54px; padding: 10px 14px; border: 1.5px solid var(--border); border-radius: 14px; background: var(--surface); color: var(--text-h); font-size: 13px; font-weight: 600; line-height: 1.5; text-align: left; box-shadow: 0 2.5px 0 var(--edge-3d); transition: transform .2s var(--ease-spring), box-shadow .14s, border-color .2s; } .welcome li button:active { transform: translateY(2.5px); box-shadow: 0 0 0 var(--edge-3d); }
+@media (hover: hover) { .welcome li button:hover:not(:active) { border-color: var(--accent-border); transform: translateY(-1px); } }
+.welcome li svg { flex: none; color: var(--accent); }
+.embedded { max-width: none; padding: 0; } .embedded .head { min-height: 46px; padding: 0 12px; } .embedded .foot { padding: 0 12px 9px; } .embedded .foot p { padding-top: 6px; font-size: 11px; } .embedded .welcome ul { gap: 9px; margin-top: 14px; }
+.embedded :deep(.column) { gap: 14px; padding: 14px 13px 18px; } .embedded :deep(.message-bubble) { font-size: 13.5px; line-height: 1.7; } .embedded :deep(.face) { display: none; }
 @media (max-width: 767px) {
-  .chat { padding: 0; }
-  .panel { border: 0; border-radius: 0; background: none; box-shadow: none; }
-  .head { min-height: 58px; padding: 0 14px; } .toggle { min-height: 40px; }
+  .chat:not(.embedded) { padding: 0; }
+  .chat:not(.embedded) .panel { border: 0; border-radius: 0; background: none; box-shadow: none; }
+  .head { padding: 0 12px; } .chat:not(.embedded) .toggle { min-height: 38px; }
 }
 @media (max-width: 640px) {
-  .foot { padding: 0 14px 10px; }
-  .welcome ul { grid-template-columns: 1fr; margin-top: 20px; }
+  .foot { padding: 0 12px 9px; }
+  .welcome ul { grid-template-columns: 1fr; margin-top: 14px; } .welcome li button { min-height: 48px; } .hello p { font-size: 13.5px; }
 }
 </style>

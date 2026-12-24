@@ -10,7 +10,7 @@ defineProps<{ face: number; roll?: number; index?: number }>()
 </template>
 
 <style scoped>
-.die { display: grid; place-items: center; width: var(--die, 38px); height: var(--die, 38px); border-radius: 24%; background: linear-gradient(145deg, #fffdf7, #ece2cd); box-shadow: inset 0 -3px 0 #cdbd9b, inset 0 0 0 1px #d8caab, 0 2px 5px #0003; --food: calc(var(--die, 38px) * .68); }
+.die { display: grid; place-items: center; width: var(--die, 38px); height: var(--die, 38px); border-radius: 24%; background: linear-gradient(145deg, #fffdf7, #f8ebcd); box-shadow: inset 0 0 0 1.5px var(--ink), inset 0 -4px 0 1px #e2c48c, 0 2px 0 #6b4e38; --food: calc(var(--die, 38px) * .68); }
 @media (prefers-reduced-motion: no-preference) {
   .fall { animation: fall .62s cubic-bezier(.3, .7, .4, 1) backwards; animation-delay: calc(var(--i) * 55ms); }
 }

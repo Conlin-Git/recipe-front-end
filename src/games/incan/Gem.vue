@@ -4,12 +4,12 @@
 
 <template>
   <svg class="gem-bit" viewBox="0 0 24 24" aria-hidden="true">
-    <path d="M6.5 3h11L22 9 12 22 2 9Z" fill="#17907a" />
-    <path d="M6.5 3h11l-2.2 6H8.7Z" fill="#7fe3cb" />
-    <path d="M6.5 3 2 9h6.7Z" fill="#46c7ab" /><path d="M17.5 3 22 9h-6.7Z" fill="#35b498" />
-    <path d="M8.7 9h6.6L12 22Z" fill="#26a68c" /><path d="M8.7 9 12 22 2 9Z" fill="#1d9880" />
-    <path d="M8 4.4h4.4L11 7.6H7.6Z" fill="#fff" opacity=".65" />
-    <path d="M6.5 3h11L22 9 12 22 2 9Z" fill="none" stroke="#0b5c4e" stroke-width="1.3" stroke-linejoin="round" />
+    <path d="M6.5 3h11L22 9 12 22 2 9Z" fill="#2f8a6c" />
+    <path d="M6.5 3h11l-2.2 6H8.7Z" fill="#bfe3d0" />
+    <path d="M6.5 3 2 9h6.7Z" fill="#7cc4a5" /><path d="M17.5 3 22 9h-6.7Z" fill="#5fb08f" />
+    <path d="M8.7 9h6.6L12 22Z" fill="#4fa584" /><path d="M8.7 9 12 22 2 9Z" fill="#3b8d6e" />
+    <path d="M8 4.4h4.4L11 7.6H7.6Z" fill="#fffdf7" opacity=".65" />
+    <path d="M6.5 3h11L22 9 12 22 2 9Z" fill="none" stroke="#211b16" stroke-width="1.7" stroke-linejoin="round" />
   </svg>
 </template>
 

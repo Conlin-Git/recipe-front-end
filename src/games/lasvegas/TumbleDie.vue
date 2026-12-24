@@ -15,6 +15,7 @@ const rest = `rotateX(${x}deg) rotateY(${y}deg)`
 const dots = (face: number) => PIPS[face]!.map((i) => `radial-gradient(circle at ${22 + (i % 3) * 28}% ${22 + Math.floor(i / 3) * 28}%, var(--pip) 0 .088em, transparent .1em)`).join(',')
 const box = ref<HTMLElement | null>(null)
 const cube = ref<HTMLElement | null>(null)
+const shade = ref<HTMLElement | null>(null)
 onMounted(() => {
   if (!props.spin || document.hidden || reducedMotion()) return
   // 落点固定，起点、圈数和弹跳按序号错开，看起来是一把撒出去的
@@ -33,19 +34,31 @@ onMounted(() => {
     { transform: 'translate(0, -.12em)', offset: 0.92 },
     { transform: 'none', opacity: 1 },
   ], { duration, fill: 'backwards' })
+  // 影子留在桌面上：骰子离得越高越淡越散，跟着弹跳的那几下收紧
+  shade.value?.animate([
+    { transform: 'scale(1.9)', opacity: 0 },
+    { transform: 'scale(1)', opacity: 1, offset: 0.45 },
+    { transform: 'scale(1.35)', opacity: 0.45, offset: 0.65 },
+    { transform: 'scale(1)', opacity: 1, offset: 0.84 },
+    { transform: 'scale(1.08)', opacity: 0.85, offset: 0.92 },
+    { transform: 'none', opacity: 1 },
+  ], { duration, fill: 'backwards' })
 })
 </script>
 
 <template>
-  <span ref="box" class="tumble"><span class="lean"><span ref="cube" class="cube" :style="{ transform: rest }"><i v-for="f in 6" :key="f" :class="`s${f}`" :style="{ backgroundImage: dots(f) }" /></span></span></span>
+  <span class="tumble"><span ref="shade" class="shade" /><span ref="box" class="hop"><span class="lean"><span ref="cube" class="cube" :style="{ transform: rest }"><i v-for="f in 6" :key="f" :class="`s${f}`" :style="{ backgroundImage: dots(f) }" /></span></span></span></span>
 </template>
 
 <style scoped>
-.tumble { display: inline-block; flex: none; width: 1em; height: 1em; perspective: 9em; filter: drop-shadow(0 .12em .09em #0006); }
+.tumble { position: relative; display: inline-block; flex: none; width: 1em; height: 1em; }
+.shade { position: absolute; left: -.02em; right: -.1em; bottom: -.16em; height: .42em; border-radius: 50%; background: radial-gradient(closest-side, #1a120a80, #1a120a40 60%, transparent); }
+.hop { display: block; width: 100%; height: 100%; perspective: 9em; }
 .lean, .cube { display: block; width: 100%; height: 100%; transform-style: preserve-3d; }
 .lean { transform: rotateX(-13deg) rotateY(14deg); }
 .cube { position: relative; }
-i { position: absolute; inset: 0; border-radius: .2em; background-color: var(--fill); box-shadow: inset 0 0 0 .045em var(--edge), inset 0 .1em .16em #ffffff59, inset 0 -.1em .2em #0003; backface-visibility: hidden; }
+/* 手绘感：墨线棱边、一道暖白釉光，不打塑料高光 */
+i { position: absolute; inset: 0; border-radius: .2em; background-color: var(--fill); box-shadow: inset 0 0 0 .05em #211b16, inset 0 .11em .05em #fffaf047, inset 0 -.12em .06em color-mix(in srgb, var(--edge) 55%, transparent); backface-visibility: hidden; }
 .s1 { transform: translateZ(.5em); }
 .s2 { transform: rotateX(90deg) translateZ(.5em); }
 .s3 { transform: rotateY(90deg) translateZ(.5em); }

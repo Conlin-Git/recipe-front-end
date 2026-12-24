@@ -8,11 +8,11 @@ export const guide: GameGuide = {
     { title: '盖房加价', text: '集齐同色盖房，再结束回合' },
   ],
   legend: { title: '租金怎么涨', items: [
-    { color: '#8a5a3b', label: '集齐同色', text: '空地租金翻倍，还能盖房' },
-    { color: '#1f9a57', label: '1–4 栋房', text: '一栋一栋均衡地盖，租金飞涨' },
-    { color: '#c9372c', label: '酒店', text: '第五级，租金最高' },
-    { color: '#3c414c', label: '车站', text: '持有越多越贵：25、50、100、200' },
-    { color: '#7e8a9b', label: '公用事业', text: '按骰子点数的 4 倍或 10 倍收' },
+    { color: '#8a5f3f', label: '集齐同色', text: '空地租金翻倍，还能盖房' },
+    { color: '#2d7353', label: '1–4 栋房', text: '一栋一栋均衡地盖，租金飞涨' },
+    { color: '#d94a2b', label: '酒店', text: '第五级，租金最高' },
+    { color: '#40362e', label: '车站', text: '持有越多越贵：25、50、100、200' },
+    { color: '#a3917a', label: '公用事业', text: '按骰子点数的 4 倍或 10 倍收' },
   ] },
   tour: [
     { title: '从掷骰子开始', text: '轮到你时按钮出现在这里，买地、拍卖、出狱也都在这里选。' },

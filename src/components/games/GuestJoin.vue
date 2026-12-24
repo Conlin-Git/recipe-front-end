@@ -48,7 +48,8 @@ async function join() {
 
 <style scoped>
 .invite { display: grid; place-items: center; min-height: 100%; padding: 20px; overflow: auto; }
-form { display: grid; gap: 19px; width: 100%; max-width: 440px; padding: 36px 34px; }
-h1 { font-size: 25px; letter-spacing: -.02em; }
+form { display: grid; gap: 15px; width: 100%; max-width: 420px; padding: 22px; }
+form :deep(.art) { justify-self: center; width: 230px; border: 2px solid var(--ink); border-radius: 14px; box-shadow: 0 4px 0 var(--edge-3d); }
+h1 { font-size: 20px; font-weight: 800; letter-spacing: -.02em; text-align: center; } form > p:not(.error) { text-align: center; font-size: 13.5px; }
 .error { color: var(--danger); font-size: 14px; }
 </style>

@@ -3,10 +3,10 @@ import { ArrowLeftRight, Calculator } from 'lucide-vue-next'
 import { computed, onMounted, ref, watch } from 'vue'
 import { getBands, getOptions, type BandTable, type Options } from '../../api/gaokao'
 import GaokaoNav from '../../components/gaokao/GaokaoNav.vue'
+import WoodSlider from '../../components/gaokao/WoodSlider.vue'
 import EmptyState from '../../components/ui/EmptyState.vue'
 import RollingNumber from '../../components/ui/RollingNumber.vue'
 import UiButton from '../../components/ui/UiButton.vue'
-import { play } from '../../design-system/sound'
 import { fmt, rankAt, scoreAt } from '../../utils/gaokao'
 
 const options = ref<Options | null>(null)
@@ -25,6 +25,8 @@ const range = computed(() => ({ max: base.value?.bands[0]?.[0] ?? 750, min: base
 const place = computed(() => (base.value ? rankAt(base.value.bands, score.value) : null))
 const same = computed(() => base.value?.bands.find((b) => b[0] === score.value)?.[1])
 const lines = computed(() => (base.value?.cutoffs ?? []).map((c) => ({ ...c, gap: score.value - c.score })))
+/** 直尺上的刻线：批次线、特控线，都来自当年公布的分数线 */
+const rulerMarks = computed(() => (base.value?.cutoffs ?? []).map((c) => ({ value: c.score, name: c.label })))
 const equal = computed(() => years.value.map((y) => {
   const s = place.value ? scoreAt(y.bands, place.value.end) : null
   const special = y.cutoffs.find((c) => c.type === 'special')
@@ -94,7 +96,7 @@ function onRank(event: Event) {
         <div class="dist">
           <svg v-if="curve" viewBox="0 0 100 60" preserveAspectRatio="none" aria-hidden="true"><path :d="curve.area" class="area" /><path :d="curve.line" class="line" /></svg>
           <i v-if="curve" :style="{ left: `${curve.x}%` }" />
-          <input v-model.number="score" type="range" :min="range.min" :max="range.max" :aria-label="`分数 ${score}`" @input="play('tick')" />
+          <WoodSlider v-model="score" :min="range.min" :max="range.max" :label="`分数 ${score}`" :marks="rulerMarks" />
           <div class="ends num"><span>{{ range.min }}</span><span>每分人数分布</span><span>{{ range.max }}</span></div>
         </div>
         <p v-if="place" class="say">{{ base?.year }} 年{{ province }}{{ base?.track }} <b class="num">{{ score }}</b> 分，排在第 <b class="num"><RollingNumber :value="place.start" :format="fmt" /><template v-if="place.start !== place.end"> – <RollingNumber :value="place.end" :format="fmt" /></template></b> 名<template v-if="same">，同分 {{ fmt(same) }} 人</template>。</p>
@@ -115,25 +117,24 @@ function onRank(event: Event) {
 </template>
 
 <style scoped>
-.layout { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 20px; align-items: start; }
-.card { padding: 28px; }
-.main { grid-row: span 2; display: grid; gap: 28px; }
+.layout { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+.card { padding: 20px; }
+.main { grid-row: span 2; display: grid; gap: 20px; }
 .picks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 13px; }
 .pair { display: grid; grid-template-columns: 1fr auto 1fr; align-items: end; gap: 18px; }
-.big { min-height: 64px; font-size: 30px; font-weight: 700; letter-spacing: -.02em; }
+.big { min-height: 58px; font-size: 27px; font-weight: 800; letter-spacing: -.02em; }
 .eq { margin-bottom: 22px; color: var(--text-faint); }
 .dist { position: relative; }
 .dist svg { width: 100%; height: 120px; overflow: visible; }
 .area { fill: color-mix(in srgb, var(--hue-gaokao) 16%, transparent); }
 .line { fill: none; stroke: var(--hue-gaokao); stroke-width: 2; vector-effect: non-scaling-stroke; }
 .dist > i { position: absolute; top: 0; width: 2px; height: 120px; border-radius: 2px; background: var(--text-h); }
-input[type='range'] { width: 100%; height: 34px; margin: 4px 0 0; accent-color: var(--hue-gaokao); touch-action: pan-y; }
 .ends { display: flex; justify-content: space-between; font-size: 12px; color: var(--text-faint); }
-.say { font-size: 17px; line-height: 1.6; }
+.say { font-size: 14.5px; line-height: 1.7; }
 .say b { color: var(--text-h); font-size: 20px; }
-h2 { margin-bottom: 11px; font-size: 17px; }
+h2 { margin-bottom: 8px; font-size: 15px; font-weight: 800; }
 .cuts { margin: 0; padding: 0; list-style: none; }
-.cuts li { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 15px 0; border-bottom: 1px solid var(--border); font-size: 15px; color: var(--text-h); }
+.cuts li { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 11px 0; border-bottom: 1px dashed var(--border-strong); font-size: 14px; color: var(--text-h); }
 .cuts li:last-child { border: 0; }
 .cuts small { margin-left: 8px; font-size: 13px; font-weight: 400; color: var(--text); }
 .cuts b { font-size: 18px; }
@@ -142,5 +143,5 @@ h2 { margin-bottom: 11px; font-size: 17px; }
 .now span { font-weight: 650; }
 .none, .lack { font-size: 13px; }
 .lack { grid-column: 1 / -1; color: var(--text-faint); }
-@media (max-width: 860px) { .layout { grid-template-columns: minmax(0, 1fr); } .card { padding: 22px 20px; } .big { font-size: 24px; min-height: 56px; } .pair { gap: 8px; } }
+@media (max-width: 860px) { .layout { grid-template-columns: minmax(0, 1fr); } .card { padding: 15px; } .big { font-size: 24px; min-height: 56px; } .pair { gap: 8px; } }
 </style>

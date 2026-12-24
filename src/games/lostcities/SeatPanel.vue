@@ -30,8 +30,8 @@ const known = computed(() => (props.own || open.value.length ? [] : sorted(props
 </template>
 
 <style scoped>
-.seat-panel { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 4px 10px; border-radius: 12px; background: color-mix(in srgb, var(--surface) 78%, transparent); box-shadow: inset 0 0 0 1px var(--border); color: var(--text); font-size: 12.5px; line-height: 1.3; }
-.active { box-shadow: inset 0 0 0 1.500px var(--accent-border); }
+.seat-panel { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 4px 10px; border-radius: 12px; background: color-mix(in srgb, var(--surface) 88%, transparent); box-shadow: inset 0 0 0 1.500px var(--border-strong), 0 2px 0 var(--edge-3d); color: var(--text); font-size: 12.5px; line-height: 1.3; }
+.active { box-shadow: inset 0 0 0 1.500px var(--accent), 0 2px 0 var(--edge-3d); }
 .held { position: relative; flex: none; width: 34px; height: 28px; font-size: 10px; }
 .held > .lost-card { position: absolute; left: 1px; top: 1px; width: 20px; height: 26px; border-radius: 4px; rotate: -7deg; } .held > .lost-card + .lost-card { left: 10px; rotate: 6deg; }
 .held b { position: absolute; z-index: 2; right: -5px; bottom: -4px; min-width: 18px; padding: 0 4px; border-radius: 9px; background: var(--text-h); color: var(--surface); font-size: 11.5px; line-height: 18px; text-align: center; }

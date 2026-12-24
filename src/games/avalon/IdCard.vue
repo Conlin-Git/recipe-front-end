@@ -46,6 +46,6 @@ onBeforeUnmount(() => { cover(); document.removeEventListener('visibilitychange'
 <style scoped>
 .id-card { display: grid; justify-items: center; gap: 4px; width: var(--id, 60px); padding: 0; border: 0; background: none; color: var(--text-h); touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: pointer; transition: transform .22s var(--ease-spring); }
 .id-card span:last-child { font-size: 11px; font-weight: 600; line-height: 15px; white-space: nowrap; }
-.pressing { transform: scale(.94); } .pressing :deep(.role-card) { box-shadow: 0 0 0 3px var(--accent-border), 0 2px 7px #0005; }
+.pressing { transform: scale(.94); } .pressing :deep(.role-card) { box-shadow: 0 0 0 3px var(--brass), 0 0 14px 3px #f6d36580; }
 .id-card:focus-visible { outline: 2.5px solid var(--accent); outline-offset: 3px; border-radius: 8px; }
 </style>

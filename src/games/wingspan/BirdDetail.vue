@@ -29,17 +29,17 @@ const bird = computed(() => birdOf(props.card))
 </template>
 
 <style scoped>
-.sheet-card { --tone: #7c8794; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px 18px; align-items: center; }
-.brown { --tone: #9a6a3c; } .pink { --tone: #c65f86; }
-.pic { position: relative; overflow: hidden; aspect-ratio: 4 / 3; border-radius: 14px; }
-.pic b { position: absolute; left: 10px; top: 10px; padding: 4px 11px; border-radius: 10px; background: #fffaf0; color: #2c2418; font-size: 21px; font-weight: 800; line-height: 1.2; box-shadow: 0 2px 8px #0004; }
+.sheet-card { --tone: #8d8273; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px 18px; align-items: center; }
+.brown { --tone: #a8713a; } .pink { --tone: #d65a7b; }
+.pic { position: relative; overflow: hidden; aspect-ratio: 4 / 3; border: 1.5px solid var(--ink); border-radius: 14px; box-shadow: 0 3px 0 var(--ivory-edge); }
+.pic b { position: absolute; left: 10px; top: 10px; padding: 4px 11px; border-radius: 10px; border: 1.5px solid var(--ink); background: var(--ivory); color: var(--ink); font-size: 21px; font-weight: 800; line-height: 1.2; box-shadow: 0 2px 0 var(--ivory-edge); }
 .pic small { margin-left: 2px; font-size: 12px; font-weight: 600; }
 dl { display: grid; gap: 7px; margin: 0; }
 dl > div { display: flex; align-items: center; gap: 10px; min-height: 24px; }
 dt { flex: none; width: 48px; font-size: 13px; color: var(--text); }
 dd { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin: 0; font-size: 14px; color: var(--text-h); --egg: 18px; --nest: 20px; }
-.home { padding: 1px 9px; border-radius: 7px; color: #fff; font-size: 12.5px; }
-.h0 { background: #4b7f55; } .h1 { background: #97761c; } .h2 { background: #33788f; }
+.home { padding: 1px 9px; border-radius: 7px; color: var(--ivory); font-size: 12.5px; }
+.h0 { background: #2d7353; } .h1 { background: #946810; } .h2 { background: #3a7690; }
 .skill { grid-column: 1 / -1; padding: 12px 14px; border-left: 4px solid var(--tone); border-radius: 4px 12px 12px 4px; background: var(--surface-2); color: var(--text-h); font-size: 14.5px; line-height: 1.65; }
 .skill b { margin-right: 10px; color: color-mix(in srgb, var(--tone) 72%, var(--text-h)); }
 .skill em { margin-left: 6px; color: var(--text); font-style: normal; }

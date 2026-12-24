@@ -41,7 +41,7 @@ const rows = computed(() => props.names.map((name, seat) => ({ seat, name, cards
 <style scoped>
 .settle { position: absolute; z-index: 40; inset: 0; display: grid; place-items: center; padding: 8px; background: var(--scrim); animation: fade .22s ease backwards; }
 @keyframes fade { from { opacity: 0; } }
-.sheet { display: flex; flex-direction: column; gap: 10px; width: min(100%, 720px); max-height: 100%; padding: 12px 14px 14px; border: 1px solid var(--border-strong); border-radius: 18px; background: var(--surface); box-shadow: var(--shadow-3); animation: rise .34s var(--ease-spring) backwards; }
+.sheet { display: flex; flex-direction: column; gap: 10px; width: min(100%, 720px); max-height: 100%; padding: 12px 14px 14px; border: 1.5px solid var(--border-strong); border-radius: 18px; background: var(--surface); box-shadow: var(--shadow-3); animation: rise .34s var(--ease-spring) backwards; }
 @keyframes rise { from { opacity: 0; transform: translateY(18px) scale(.97); } }
 header { flex: none; display: flex; align-items: center; gap: 14px; min-height: 40px; }
 .title { color: var(--text-h); font-size: 16px; }
@@ -52,7 +52,7 @@ header .icon-button, .skip { margin-left: auto; }
 .skip { color: var(--text); font-size: 12px; white-space: nowrap; }
 ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 6px 10px; margin: 0; padding: 0; overflow-y: auto; list-style: none; scrollbar-width: none; }
 li { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; align-items: center; gap: 8px; min-height: 58px; padding: 5px 10px; border-radius: 12px; background: var(--surface-2); }
-li.mine { box-shadow: inset 0 0 0 1.5px var(--accent-border); }
+li.mine { box-shadow: inset 0 0 0 1.5px var(--accent); }
 .who { overflow: hidden; color: var(--text-h); font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
 .cards { display: flex; flex-wrap: wrap; gap: 4px; }
 .slip { display: grid; justify-items: center; width: 27px; }

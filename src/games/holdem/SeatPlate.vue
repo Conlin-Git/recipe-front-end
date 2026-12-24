@@ -47,35 +47,37 @@ const MARK: Record<string, string> = { 庄: '按钮位|每手顺移一位，翻�
 </template>
 
 <style scoped>
-.seat { width: var(--w); }
-.plate { position: relative; display: flex; flex-direction: var(--dir, row); align-items: center; gap: 7px; min-height: var(--h); padding: 6px 9px 6px 7px; border: 1.5px solid var(--border-strong); border-radius: 13px; background: color-mix(in srgb, var(--surface) 94%, transparent); box-shadow: 0 6px 16px -8px #0009; transition: border-color .2s, box-shadow .25s, opacity .25s, background-color .2s; }
+/* 暖木铭牌：墨线、木纹、一层木头厚度；深色下换成压暗的胡桃木 */
+.seat { --wood-1: #f0d3a0; --wood-2: #dcae6c; --grain: #8c623922; --edge: #8c6239; --on-wood: #211b16; --on-wood-2: #5f4327; width: var(--w); }
+[data-theme='dark'] .seat { --wood-1: #7a5839; --wood-2: #5d4127; --grain: #1f130a40; --edge: #2b1c10; --on-wood: #fbf1dd; --on-wood-2: #e0c8a2; }
+.plate { position: relative; display: flex; flex-direction: var(--dir, row); align-items: center; gap: 7px; min-height: var(--h); padding: 6px 9px 6px 7px; border: 1.5px solid var(--ink); border-radius: 13px; background: repeating-linear-gradient(177deg, var(--grain) 0 1.2px, transparent 1.2px 6px, var(--grain) 6px 7px, transparent 7px 13px), linear-gradient(168deg, var(--wood-1), var(--wood-2)); box-shadow: 0 3px 0 var(--edge), 0 8px 12px -6px #211b1680; transition: border-color .2s, box-shadow .25s, opacity .25s, filter .2s; }
 .held { flex: none; display: flex; width: calc(var(--mini) * 1.68); }
 .slot { flex: none; width: var(--mini); } .slot + .slot { margin-left: calc(var(--mini) * -.32); }
 .who { flex: 1; min-width: 0; display: grid; gap: 1px; }
-.name { overflow: hidden; color: var(--text); font-size: 12px; font-weight: 550; line-height: 1.35; text-overflow: ellipsis; white-space: nowrap; }
-.stack { display: flex; align-items: baseline; gap: 4px; color: var(--text-h); font-size: 15px; font-weight: 750; line-height: 1.2; } .stack small { color: var(--text); font-size: 11px; font-weight: 500; }
+.name { overflow: hidden; color: var(--on-wood-2); font-size: 12px; font-weight: 600; line-height: 1.35; text-overflow: ellipsis; white-space: nowrap; }
+.stack { display: flex; align-items: baseline; gap: 4px; color: var(--on-wood); font-size: 15px; font-weight: 750; line-height: 1.2; } .stack small { color: var(--on-wood-2); font-size: 11px; font-weight: 500; }
 .rise { top: 14px; }
-.tag { position: absolute; z-index: 2; left: var(--tag-l, auto); right: var(--tag-r, 7px); top: -9px; padding: 0 7px; border-radius: 8px; background: #475569; color: #fff; font-size: 11px; font-style: normal; font-weight: 650; line-height: 16px; white-space: nowrap; box-shadow: 0 1px 3px #0005; }
-.tag.call { background: #0369a1; } .tag.bold { background: #b45309; } .tag.hot { background: #be123c; } .tag.gone { background: #64748b; } .tag.win { background: #a16207; }
+.tag { position: absolute; z-index: 2; left: var(--tag-l, auto); right: var(--tag-r, 7px); top: -9px; padding: 0 7px; border-radius: 8px; background: #6b5f52; color: var(--ivory); font-size: 11px; font-style: normal; font-weight: 650; line-height: 16px; white-space: nowrap; box-shadow: 0 0 0 1.2px var(--ink); }
+.tag.call { background: #2d6699; } .tag.bold { background: #99630f; } .tag.hot { background: #c03a1d; } .tag.gone { background: #857868; } .tag.win { background: var(--gold); color: var(--ink); }
 /* 牌已经收走：状态直接放在原来摆牌的地方，不压名字 */
 .seat:not(.own) .plate:not(:has(.held)) .tag.gone { position: static; order: -1; flex: none; line-height: 20px; box-shadow: none; }
 .marks { position: absolute; z-index: 2; left: var(--mark-l, auto); right: var(--mark-r, -8px); bottom: -9px; display: flex; gap: 2px; }
-.marks i { display: grid; place-items: center; width: 19px; height: 19px; border: 1.5px solid #fff; border-radius: 50%; color: #fff; font-size: 11px; font-style: normal; font-weight: 750; line-height: 1; box-shadow: 0 1px 3px #0006; }
-.dealer { border-color: #94a3b8 !important; background: #f8fafc; color: #0f172a !important; } .small { background: #2563eb; } .big { background: #d97706; }
-.time { position: absolute; left: 8px; right: 8px; bottom: 2px; height: 3px; border-radius: 2px; background: var(--surface-3); }
-.time > i { position: absolute; inset: 0; border-radius: 2px; background: var(--emerald); transform-origin: left; transition: transform .25s linear; } .count { background: #047857; }
-.late > i, .count.late { background: #dc2626; }
+.marks i { display: grid; place-items: center; width: 19px; height: 19px; border: 1.5px solid var(--ivory); border-radius: 50%; color: var(--ivory); font-size: 11px; font-style: normal; font-weight: 750; line-height: 1; box-shadow: 0 0 0 1.2px var(--ink), 0 2px 0 1px var(--ink); }
+.dealer { border-color: var(--ivory-edge) !important; background: var(--ivory); color: var(--ink) !important; } .small { background: #2d6699; } .big { background: #b87415; }
+.time { position: absolute; left: 8px; right: 8px; bottom: 2px; height: 3px; border-radius: 2px; background: #211b1640; }
+.time > i { position: absolute; inset: 0; border-radius: 2px; background: var(--paint-green); transform-origin: left; transition: transform .25s linear; } .count { background: #2d7353; }
+.late > i, .count.late { background: #c03a1d; }
 
-.on .plate { border-color: #fbbf24; background: var(--surface); box-shadow: 0 0 0 3px #fbbf2455, 0 6px 18px -6px #000a; }
-.winner .plate { border-color: #fbbf24; background: color-mix(in srgb, #fbbf24 16%, var(--surface)); box-shadow: 0 0 0 3px #fbbf2477, 0 0 26px #fbbf2466; }
-.folded .plate { background: color-mix(in srgb, var(--surface) 84%, transparent); } .folded .who { opacity: .72; }
-.gone .plate { border-style: dashed; background: color-mix(in srgb, var(--surface) 74%, transparent); box-shadow: none; } .gone .who { opacity: .72; } .gone .name { text-decoration: line-through; }
+.on .plate { box-shadow: 0 3px 0 var(--edge), 0 0 0 3px var(--gold), 0 4px 0 3px var(--paint-gold); }
+.winner .plate { --wood-1: #ffe9a8; --wood-2: #f0c04e; --on-wood: #211b16; --on-wood-2: #5f4327; box-shadow: 0 3px 0 var(--edge), 0 0 0 3px var(--gold), 0 0 22px #f6d36599; }
+.folded .plate { filter: saturate(.55) brightness(.94); } .folded .who { opacity: .78; }
+.gone .plate { border-style: dashed; filter: saturate(.3); opacity: .8; box-shadow: none; } .gone .who { opacity: .72; } .gone .name { text-decoration: line-through; }
 
-.bet { width: max-content; position: absolute; left: var(--bl); top: var(--bt); display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 8px 0 4px; border: 1px solid #ffffff2e; border-radius: 11px; background: #0b1f18ea; color: #fff; font-size: 13px; font-weight: 700; line-height: 20px; white-space: nowrap; transform: var(--bm); }
+.bet { width: max-content; position: absolute; left: var(--bl); top: var(--bt); display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 8px 0 4px; border: 1px solid #fffdf733; border-radius: 11px; background: #211b16e6; color: var(--ivory); font-size: 13px; font-weight: 700; line-height: 20px; white-space: nowrap; transform: var(--bm); }
 .bet :deep(.chip-pile) { font-size: 11px; }
 @media (prefers-reduced-motion: no-preference) { .tag:not(.count) { animation: tag-in .28s var(--ease-spring) backwards; } .on:not(.own) .plate { animation: turn 1.300s ease-in-out infinite alternate; } }
 @keyframes tag-in { from { opacity: 0; transform: translateY(7px) scale(.8); } }
-@keyframes turn { to { box-shadow: 0 0 0 5px #fbbf2433, 0 6px 18px -6px #000a; } }
+@keyframes turn { to { box-shadow: 0 3px 0 var(--edge), 0 0 0 5px #f6d36573, 0 4px 0 3px #c4821a00; } }
 
 .own .bet { display: none; }
 .own .plate { min-height: 0; padding: 9px 13px 10px; } .own .name { font-size: 13px; } .own .stack { font-size: 21px; }

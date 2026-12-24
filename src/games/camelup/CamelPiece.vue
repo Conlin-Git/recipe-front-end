@@ -15,7 +15,7 @@ const BODY = 'M8.2 42.6 9.2 30.5C6.6 27.4 6 22.6 8.6 19 11 15.8 15 16 17.4 13.2 
     <AssetImage class="art" :src="`camelup/${ASSETS[camel]}`"><template #fallback>
       <svg class="art" viewBox="3 0 58 45" aria-hidden="true">
         <g stroke-linejoin="round" stroke-linecap="round">
-          <path d="M18.4 30 17.4 41.6H22.6L24.6 30ZM29 30 30.6 41.6H35.4L34.6 30Z" :fill="coat.shade" :stroke="coat.line" stroke-width="1.6" />
+          <path d="M18.4 30 17.4 41.6H22.6L24.6 30ZM29 30 30.6 41.6H35.4L34.6 30Z" :fill="coat.shade" :stroke="coat.line" stroke-width="1.9" />
           <path d="M8.6 20.4C5.6 21.6 5.4 26 6.4 29" fill="none" :stroke="coat.line" stroke-width="2.6" />
           <path :d="BODY" :fill="coat.body" :stroke="coat.line" stroke-width="2.2" />
           <path d="M9.6 28.6C16 31 34 31.2 42.6 26.6 41 28.6 40.4 29.6 40.2 31L35.4 30.8C31 32.2 22 32.2 17.2 30.8L10.4 30.4Z" :fill="coat.shade" opacity=".75" />
@@ -25,7 +25,7 @@ const BODY = 'M8.2 42.6 9.2 30.5C6.6 27.4 6 22.6 8.6 19 11 15.8 15 16 17.4 13.2 
           <path v-if="isCrazy(camel)" d="M18.6 20 21 16.8 23.4 20 25.8 16.8 28.2 20 30.6 16.8 32 19.2" fill="none" :stroke="coat.line" stroke-width="1.5" />
           <path v-else d="M18.7 18.2C23 19.6 27.4 19.6 31.8 18.2M18.1 21.4C22.6 22.9 28 22.9 32.4 21.4" fill="none" :stroke="coat.shade" stroke-width="1.4" />
           <path d="M46.4 4.6 45 1.6 48.4 3.2Z" :fill="coat.body" :stroke="coat.line" stroke-width="1.3" />
-          <template v-if="isCrazy(camel)"><circle cx="51" cy="6.6" r="2.3" fill="#fff" :stroke="coat.line" stroke-width=".9" /><circle cx="51.7" cy="6.2" r=".9" fill="#111" /></template>
+          <template v-if="isCrazy(camel)"><circle cx="51" cy="6.6" r="2.3" fill="#fffdf7" :stroke="coat.line" stroke-width=".9" /><circle cx="51.7" cy="6.2" r=".9" fill="#211b16" /></template>
           <circle v-else cx="51" cy="6.6" r="1.15" :fill="coat.line" />
           <path d="M54.4 9.4H57" fill="none" :stroke="coat.line" stroke-width="1.1" />
         </g>

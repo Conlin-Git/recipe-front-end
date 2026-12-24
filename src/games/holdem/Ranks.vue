@@ -28,19 +28,19 @@ onBeforeUnmount(() => removeEventListener('keydown', onKey))
 </template>
 
 <style scoped>
-.veil { position: absolute; z-index: 30; inset: 0; display: grid; justify-items: end; background: #02061766; }
-.book { display: flex; flex-direction: column; width: min(380px, 100%); height: 100%; min-height: 0; padding: 12px 8px 14px 18px; border-left: 1px solid var(--border); background: var(--surface); box-shadow: var(--shadow-3); }
+.veil { position: absolute; z-index: 30; inset: 0; display: grid; justify-items: end; background: var(--scrim); }
+.book { display: flex; flex-direction: column; width: min(380px, 100%); height: 100%; min-height: 0; padding: 12px 8px 14px 18px; border-left: 1.5px solid var(--border-strong); background: var(--surface); box-shadow: var(--shadow-3); }
 header { flex: none; display: flex; align-items: center; justify-content: space-between; padding-right: 4px; } header b { color: var(--text-h); font-size: 16px; }
 ol { flex: 1; min-height: 0; display: grid; align-content: start; gap: 4px; margin: 6px 0 0; padding: 0 10px 0 0; list-style: none; overflow-y: auto; overscroll-behavior: contain; }
 li { display: flex; align-items: center; gap: 14px; padding: 5px 10px; border: 1px solid transparent; border-radius: 12px; }
-.mine { border-color: #fbbf24; background: var(--amber-bg); }
+.mine { border-color: var(--brass); background: var(--brass-soft); }
 .faces { flex: none; display: flex; gap: 3px; } .faces > * { width: 27px; }
 .text { min-width: 0; display: grid; gap: 1px; } .text b { color: var(--text-h); font-size: 14.5px; line-height: 1.4; } .text small { font-size: 12.5px; line-height: 1.45; }
-em { margin-left: 7px; padding: 1px 7px; border-radius: 7px; background: #b45309; color: #fff; font-size: 11px; font-style: normal; font-weight: 600; }
+em { margin-left: 7px; padding: 1px 7px; border-radius: 7px; background: #8f5c0d; color: var(--ivory); font-size: 11px; font-style: normal; font-weight: 600; }
 p { flex: none; margin-top: 10px; padding-right: 10px; font-size: 13px; line-height: 1.6; }
 /* 大屏：只占右上角，下面的操作区照常能用 */
 @container hd (min-width: 600px) and (min-height: 480px) {
-  .veil { bottom: 128px; background: none; pointer-events: none; } .book { height: auto; max-height: calc(100% - 20px); margin: 10px 14px; border: 1px solid var(--border-strong); border-radius: 18px; pointer-events: auto; }
+  .veil { bottom: 128px; background: none; pointer-events: none; } .book { height: auto; max-height: calc(100% - 20px); margin: 10px 14px; border: 1.5px solid var(--border-strong); border-radius: 18px; pointer-events: auto; }
 }
 @media (prefers-reduced-motion: no-preference) { .book { animation: slide-in .3s var(--ease-out) backwards; } }
 @keyframes slide-in { from { transform: translateX(40px); opacity: 0; } }

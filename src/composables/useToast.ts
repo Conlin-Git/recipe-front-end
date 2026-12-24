@@ -13,7 +13,7 @@ export interface ToastItem {
   text: string
   action?: ToastAction
 }
-export interface ToastOptions { action?: ToastAction; duration?: number }
+export interface ToastOptions { action?: ToastAction; duration?: number; /** 触发它的操作自己已经出过声 */ silent?: boolean }
 
 export const toastState = reactive<{ list: ToastItem[] }>({ list: [] })
 
@@ -25,12 +25,14 @@ function dismiss(id: number) {
   if (i !== -1) toastState.list.splice(i, 1)
 }
 
-function push(type: ToastItem['type'], text: string, { action, duration = DURATION }: ToastOptions = {}) {
+function push(type: ToastItem['type'], text: string, { action, duration = DURATION, silent = false }: ToastOptions = {}) {
   const id = ++nextId
   // 同一条提示连续触发时只保留一条，避免刷屏；带按钮的除外，文案相同也各管各的那次操作
   if (!action && toastState.list.some((t) => t.text === text)) return
+  // 提示挂在屏幕上方，最多同时留三条；带按钮的不能提前收走
+  if (toastState.list.length >= 3) { const old = toastState.list.find((t) => !t.action); if (old) dismiss(old.id) }
   toastState.list.push({ id, type, text, action })
-  play(type === 'error' ? 'error' : 'pop')
+  if (!silent) play(type === 'error' ? 'error' : 'pop')
   setTimeout(() => dismiss(id), duration)
 }
 

@@ -14,6 +14,8 @@ import UserAvatar from '../common/UserAvatar.vue'
 import SegmentedControl from '../ui/SegmentedControl.vue'
 import UiButton from '../ui/UiButton.vue'
 import ChatPanel from './ChatPanel.vue'
+import { echoAt, TINTS } from '../../design-system/comicPop'
+import GameArt from './GameArt.vue'
 import GameOptions from './GameOptions.vue'
 import VoiceControl from './VoiceControl.vue'
 
@@ -38,17 +40,19 @@ watch(filled, (n, old) => { if (n > old) play('notify') })
 const NAMES = ['小麦', '阿橘', '团子', '豆包', '芝麻', '年糕', '布丁', '可乐', '汤圆', '麻薯']
 const addAi = (seat: number) => props.conn.send({ t: 'seat', op: 'ai', seat, difficulty: level.value, name: NAMES[seat % NAMES.length] })
 function fillAi() { info.value.seats.filter((s) => s.kind === 'empty').forEach((s) => addAi(s.seat)) }
-async function copy() {
-  try { await navigator.clipboard.writeText(link.value); copied.value = true; play('pop'); setTimeout(() => { copied.value = false }, 1600) } catch { toast.error('复制失败，请长按链接手动复制') }
+async function copy(e: Event) {
+  try { await navigator.clipboard.writeText(link.value); copied.value = true; play('pop'); echoAt(e, '已复制✨', TINTS.pine); setTimeout(() => { copied.value = false }, 1600) } catch { toast.error('复制失败，请长按链接手动复制') }
 }
 const canShare = 'share' in navigator
-const share = () => navigator.share({ title: `来玩${props.meta.name}`, text: `我在阿福开了一桌${props.meta.name}，点开就能玩`, url: link.value }).catch(() => {})
+const share = () => navigator.share({ title: `来玩${props.meta.name}`, text: `我在方桌开了一桌${props.meta.name}，点开就能玩`, url: link.value }).catch(() => {})
 </script>
 
 <template>
   <div class="lobby">
+    <!-- 火漆邀请函：右上角贴着这款游戏的邮票 -->
     <section class="card invite">
-      <div><small>房间码</small><strong class="num">{{ conn.code }}</strong></div>
+      <div class="code"><small>邀请函 · 房间码</small><strong class="num">{{ conn.code }}</strong></div>
+      <span class="stamp" aria-hidden="true"><GameArt :kind="meta.id" /></span>
       <div class="acts"><UiButton :done="copied" variant="primary" @click="copy"><Copy v-if="!copied" :size="16" />{{ copied ? '已复制' : '复制邀请链接' }}</UiButton><UiButton v-if="canShare" @click="share"><Share2 :size="16" />分享</UiButton><VoiceControl v-if="voice" :voice="voice" labelled /></div>
       <p class="link">{{ link }}</p>
       <p v-if="info.hasPassword" class="tip">这个房间有密码，记得一起告诉朋友。</p>
@@ -60,13 +64,17 @@ const share = () => navigator.share({ title: `来玩${props.meta.name}`, text: `
       <TransitionGroup name="seat" tag="ul">
         <li v-for="s in info.seats" :key="`${s.seat}-${s.kind}-${s.id}`" :class="s.kind">
           <template v-if="s.kind !== 'empty'">
-            <component :is="s.id === conn.room.you ? 'span' : 'button'" v-anchor.main="s.id" class="face" :type="s.id === conn.room.you ? undefined : 'button'" :aria-label="s.id === conn.room.you ? undefined : `和${s.name}互动`" @click="s.id !== conn.room.you && social?.openRing(s.id, $event.currentTarget)"><UserAvatar role="user" :avatar-url="s.avatar" :size="42" /></component>
+            <component :is="s.id === conn.room.you ? 'span' : 'button'" v-anchor.main="s.id" class="face" :type="s.id === conn.room.you ? undefined : 'button'" :aria-label="s.id === conn.room.you ? undefined : `和${s.name}互动`" @click="s.id !== conn.room.you && social?.openRing(s.id, $event.currentTarget)">
+              <!-- AI 是一只戴眼镜的发条小木偶 -->
+              <svg v-if="s.kind === 'ai'" class="puppet" viewBox="0 0 44 44" aria-hidden="true" stroke="#211b16" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M38 20h4M40 16v8" stroke-width="2.4" /><rect x="8" y="10" width="28" height="26" rx="9" fill="#e2b574" /><path d="M22 10V5" /><circle cx="22" cy="4" r="2.200" fill="#d94a2b" /><g fill="#bfe6f7"><circle cx="16" cy="21" r="5" /><circle cx="28" cy="21" r="5" /></g><path d="M21 21h2" /><circle cx="16" cy="21" r="1.300" fill="#211b16" stroke="none" /><circle cx="28" cy="21" r="1.300" fill="#211b16" stroke="none" /><path d="M16 30h12M20 30v3M24 30v3" /></svg>
+              <UserAvatar v-else role="user" :avatar-url="s.avatar" :size="42" /></component>
             <span class="name"><b>{{ s.name }}<Crown v-if="s.id === info.host" :size="14" aria-label="房主" /></b><small>{{ s.kind === 'ai' ? `AI · ${{ easy: '轻松', normal: '普通', hard: '大师' }[s.difficulty]}` : s.connected ? (s.id === conn.room.you ? '你' : '已就位') : '掉线' }}</small></span>
+            <svg class="drink" viewBox="0 0 30 30" aria-hidden="true" stroke="#211b16" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"><template v-if="s.kind !== 'ai' && s.seat % 2"><path d="M9 10h12l-1.500 16h-9Z" fill="#ffd166" /><path d="M9.500 15h11" stroke="#d94a2b" /><path d="m16 10 3-7 3 1" fill="none" stroke="#2d7353" /></template><template v-else-if="s.kind !== 'ai'"><path class="steam" d="M11 9q-2-3 0-5M16 9q-2-3 0-5" stroke="#988c7d" fill="none" /><path d="M6 13h15v6q0 6-7.500 6T6 19Z" fill="#fffdf7" /><path d="M21 15h2.500a3 3 0 0 1 0 6H20" fill="none" /><path d="M7.500 15.500h12" stroke="#2d7353" stroke-width="2.200" /></template><template v-else><path d="M8 12h14v13H8Z" fill="#c4821a" /><path d="M10 12V8h10v4M15 15v6M12 18h6" fill="none" /></template></svg>
             <button v-if="conn.isHost && s.id !== conn.room.you" class="icon-button" type="button" :aria-label="s.kind === 'ai' ? '移除 AI' : `请 ${s.name} 离开`" @click="conn.send(s.kind === 'ai' ? { t: 'seat', op: 'clear', seat: s.seat } : { t: 'kick', member: s.id })"><X :size="17" /></button>
             <UiButton v-else-if="s.id === conn.room.you" size="sm" variant="ghost" @click="conn.send({ t: 'seat', op: 'leave' })">改为观战</UiButton>
           </template>
           <template v-else>
-            <span class="vacant" /><span class="name"><b class="faint">空位</b></span>
+            <svg class="chair" viewBox="0 0 42 46" aria-hidden="true"><path d="M9 4v38M33 4v38M9 8h24M9 15h24M5 25h32v6H5ZM12 31v11M30 31v11" /></svg><span class="name"><b class="faint">空位</b></span>
             <UiButton v-if="!seated" size="sm" @click="conn.send({ t: 'seat', op: 'take', seat: s.seat })"><UserPlus :size="15" />坐下</UiButton>
             <UiButton v-else-if="conn.isHost && allowAi" size="sm" variant="ghost" @click="addAi(s.seat)"><Bot :size="15" />AI</UiButton>
           </template>
@@ -83,34 +91,39 @@ const share = () => navigator.share({ title: `来玩${props.meta.name}`, text: `
 </template>
 
 <style scoped>
-.lobby { display: grid; grid-template-columns: minmax(0, 1fr) 320px; grid-template-rows: auto minmax(0, 1fr); gap: 20px; max-width: 1040px; height: 100%; margin: 0 auto; padding: 26px 20px; overflow: auto; }
-.invite { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 13px 24px; padding: 24px 28px; }
-.invite small { font-size: 13px; }
-.invite strong { display: block; font: 700 34px/1.15 var(--mono); letter-spacing: .12em; color: var(--text-h); }
-.acts { display: flex; flex-wrap: wrap; gap: 11px; }
-.link { flex-basis: 100%; overflow: hidden; font-size: 13px; color: var(--text-faint); text-overflow: ellipsis; white-space: nowrap; user-select: all; }
-.seats { display: flex; flex-direction: column; gap: 20px; padding: 26px 28px; }
+.lobby { display: grid; grid-template-columns: minmax(0, 1fr) 320px; grid-template-rows: auto minmax(0, 1fr); gap: 14px; max-width: 1020px; height: 100%; margin: 0 auto; padding: 18px 24px; overflow: auto; }
+/* 邀请函：下缘虚线撕边 + 右上邮票 */
+.invite { display: flex; flex-wrap: wrap; align-items: center; gap: 11px 20px; padding: 16px 20px 13px; background: linear-gradient(115deg, var(--accent-soft), transparent 45%), var(--surface); }
+.code { flex: 1; min-width: 0; } .invite small { font-size: 12px; font-weight: 700; color: var(--accent); }
+.invite strong { display: block; color: var(--text-h); font: 800 32px/1.2 var(--mono); letter-spacing: .12em; }
+.stamp { flex: none; padding: 6px; background: radial-gradient(circle at 50% 0, var(--surface) 2.6px, transparent 3px) 0 -3px / 9px 9px repeat-x, radial-gradient(circle at 50% 100%, var(--surface) 2.6px, transparent 3px) 0 calc(100% + 3px) / 9px 9px repeat-x, #fffdf7; box-shadow: 0 1px 4px rgba(38, 28, 16, .25); transform: rotate(3deg); } .stamp :deep(.art) { width: 78px; border-radius: 2px; }
+.acts { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 9px; padding-top: 13px; border-top: 2px dashed var(--border-strong); }
+.link { flex-basis: 100%; overflow: hidden; font-size: 12px; color: var(--text-faint); text-overflow: ellipsis; white-space: nowrap; user-select: all; }
+.seats { display: flex; flex-direction: column; gap: 14px; padding: 17px 20px; }
 .seats header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
-h2 { font-size: 18px; } h2 span { color: var(--text-faint); font-weight: 500; }
-.ai { display: flex; gap: 8px; }
-ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
-li { display: flex; align-items: center; gap: 14px; min-height: 72px; padding: 11px 14px 11px 16px; border: 1px solid var(--border); border-radius: 16px; background: var(--surface-2); }
-li.empty { border-style: dashed; background: none; }
-.vacant { width: 42px; height: 42px; border: 1.5px dashed var(--border-strong); border-radius: 50%; }
+h2 { font-size: 16px; font-weight: 800; } h2 span { color: var(--text-faint); font-weight: 600; }
+.ai { display: flex; align-items: center; gap: 8px; }
+ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; margin: 0; padding: 0 0 3px; list-style: none; }
+/* 有人坐下：木椅从虚线变成实木 */
+li { position: relative; display: flex; align-items: center; gap: 11px; min-height: 68px; padding: 9px 10px 9px 13px; border: 1.5px solid var(--border-strong); border-radius: 15px; background: linear-gradient(180deg, transparent 72%, rgba(201, 143, 76, .2)), var(--surface-2); box-shadow: 0 2.5px 0 var(--edge-3d); }
+li.empty { border-style: dashed; background: none; box-shadow: none; }
+.chair { flex: none; width: 42px; height: 46px; fill: none; stroke: var(--text-faint); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 4 3; }
+.drink { flex: none; width: 28px; height: 28px; animation: serve .5s var(--ease-spring) .2s backwards; } .steam { animation: steam 2.2s ease-in-out infinite; } @keyframes steam { 0%, 100% { opacity: .35; } 50% { opacity: .9; } } @keyframes serve { from { opacity: 0; transform: translateX(24px) rotate(20deg); } }
 .face { flex: none; display: grid; padding: 0; border: 0; border-radius: 50%; background: none; } button.face { transition: transform .24s var(--ease-spring); } button.face:active { transform: scale(.9); }
+.puppet { width: 42px; height: 42px; animation: hop .6s var(--ease-spring); } @keyframes hop { from { transform: translateY(-26px) rotate(-24deg) scale(.6); opacity: 0; } 60% { transform: translateY(3px) rotate(6deg) scale(1.06); } }
 .name { flex: 1; min-width: 0; }
-.name b { display: flex; align-items: center; gap: 5px; font-size: 15px; color: var(--text-h); }
-.name b svg { color: var(--warning); }
-.name small { font-size: 12.5px; }
-.faint { color: var(--text-faint) !important; font-weight: 400; }
+.name b { display: flex; align-items: center; gap: 5px; color: var(--text-h); font-size: 14.5px; font-weight: 700; }
+.name b svg { color: var(--amber); }
+.name small { font-size: 12px; }
+.faint { color: var(--text-faint) !important; font-weight: 500 !important; }
 .watchers { display: flex; align-items: center; gap: 6px; font-size: 13px; }
-.opts { padding-top: 12px; border-top: 1px solid var(--border); }
+.opts { padding-top: 12px; border-top: 1.5px dashed var(--border-strong); }
 .seats > .ui-button { margin-top: auto; }
 .quit { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
-.tip { font-size: 13px; } .wait { text-align: center; font-size: 15px; }
-.talk { grid-column: 2; grid-row: 1 / 3; min-height: 0; padding: 20px; }
-.seat-enter-active { transition: transform .34s var(--ease-spring), opacity .2s; }
-.seat-enter-from { opacity: 0; transform: scale(.85); }
+.tip { font-size: 13px; } .wait { text-align: center; font-size: 14.5px; }
+.talk { grid-column: 2; grid-row: 1 / 3; min-height: 0; padding: 16px; }
+.seat-enter-active { transition: transform .36s var(--ease-spring), opacity .2s; }
+.seat-enter-from { opacity: 0; transform: scale(.85) translateY(10px); }
 .seat-leave-active { display: none; }
-@media (max-width: 820px) { .lobby { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; padding: 16px 14px; gap: 16px; } .talk { grid-column: 1; grid-row: auto; min-height: 320px; } .invite, .seats { padding: 20px 18px; } .acts { flex: 1 1 100%; } .acts .ui-button { flex: 1; } }
+@media (max-width: 820px) { .lobby { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; padding: 12px 15px 18px; gap: 11px; } .talk { grid-column: 1; grid-row: auto; min-height: 320px; } .invite, .seats { padding: 14px 15px; } .acts .ui-button { flex: 1; } .invite strong { font-size: 28px; } }
 </style>

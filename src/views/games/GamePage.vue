@@ -4,6 +4,7 @@ import { Gamepad2 } from 'lucide-vue-next'
 import { computed, defineAsyncComponent, onBeforeUnmount, provide, ref, shallowRef, watch, type Component } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { createRoom, previewRoom, type RoomPreview } from '../../api/rooms'
+import BellPulse from '../../components/games/BellPulse.vue'
 import GameSetup from '../../components/games/GameSetup.vue'
 import GameTable from '../../components/games/GameTable.vue'
 import GuestJoin from '../../components/games/GuestJoin.vue'
@@ -11,8 +12,10 @@ import RoomClosing from '../../components/games/RoomClosing.vue'
 import RoomLobby from '../../components/games/RoomLobby.vue'
 import RulesDialog from '../../components/games/RulesDialog.vue'
 import BaseDialog from '../../components/common/BaseDialog.vue'
+import { wearOf } from '../../components/mascot/wear'
 import EmptyState from '../../components/ui/EmptyState.vue'
 import UiButton from '../../components/ui/UiButton.vue'
+import { bellRoom } from '../../composables/useDinnerBell'
 import { toast } from '../../composables/useToast'
 import { gameById } from '../../games/catalog'
 import { RoomConnection } from '../../games/core/connection'
@@ -43,6 +46,10 @@ const InteractionStage = defineAsyncComponent(() => import('../../games/social/I
 const RoomSocialDock = defineAsyncComponent(() => import('../../games/social/RoomSocialDock.vue'))
 function endSocial() { social.value?.dispose(); social.value = null }
 const customSolo = ref(false)
+// 单人练习原来在「生活」里，和联机对战合成一个入口
+const TypingArena = defineAsyncComponent(() => import('../life/TypingPage.vue'))
+// 顶栏的铜铃摇给当前这一桌听
+watch(conn, (now) => { bellRoom.value = now })
 const preview = ref<RoomPreview | null>(null)
 const error = ref('')
 const creating = ref(false)
@@ -87,13 +94,13 @@ watch([kind, code], async ([k, room]) => {
     if (own !== version) return
     module.value = loaded
     view.value = component
-    document.title = `${meta.value.name} · 阿福`
+    document.title = `${meta.value.name} · 方桌`
     if (room && auth.isLoggedIn && !preview.value?.hasPassword) connect(room)
     else if (room && !auth.isLoggedIn && readGuest(room)) connect(room, readGuest(room))
     else if (room && auth.isLoggedIn) connect(room) // 有密码但可能已是成员：先直连，失败再问密码
   } catch (e) { if (own === version) error.value = e instanceof Error ? e.message : '加载失败，请重试' }
 }, { immediate: true })
-onBeforeUnmount(() => { version++; cleanup() })
+onBeforeUnmount(() => { version++; cleanup(); bellRoom.value = null })
 
 function connect(room: string, guest = '', password = '') {
   conn.value?.dispose()
@@ -217,22 +224,24 @@ const waiting = computed(() => conn.value?.room.info?.status === 'waiting')
 
 <template>
   <div class="game">
-    <div v-if="error" class="center"><EmptyState :icon="Gamepad2" title="进不去这个房间" :description="error"><UiButton variant="primary" @click="goHome">返回</UiButton></EmptyState></div>
-    <div v-else-if="conn?.status.fatal" class="center"><EmptyState :icon="Gamepad2" title="已离开房间" :description="conn.status.error"><UiButton variant="primary" @click="router.go(0)">重新进入</UiButton><UiButton @click="exit">回大厅</UiButton></EmptyState></div>
+    <div v-if="error" class="center"><EmptyState :icon="Gamepad2" title="进不去这个房间" mood="search" :description="error"><UiButton variant="primary" @click="goHome">返回</UiButton></EmptyState></div>
+    <div v-else-if="conn?.status.fatal" class="center"><EmptyState :icon="Gamepad2" title="已离开房间" mood="sleepy" :description="conn.status.error"><UiButton variant="primary" @click="router.go(0)">重新进入</UiButton><UiButton @click="exit">回大厅</UiButton></EmptyState></div>
     <div v-else-if="!module || !view || !meta" class="center"><div class="skeleton load" /></div>
     <GuestJoin v-else-if="preview && !conn" :preview="preview" :meta="meta" @guest="onGuest" @member="connect(code, '', $event)" />
     <component :is="view" v-else-if="isCustom(module) && (customSolo || conn?.room.info)" :conn="conn" :meta="meta" :rules="module.rules" :guide="module.guide" :voice="voice" @exit="exit" />
     <GameTable v-else-if="session?.state && !waiting" :meta="meta" :module="engine!" :view="view" :session="session" :conn="conn" :voice="voice" @again="again" @exit="exit" @dissolve="dissolve" />
     <RoomLobby v-else-if="conn?.room.info" :conn="conn" :meta="meta" :module="module" :starting="starting" :voice="voice" @start="start" @exit="exit" @dissolve="dissolve" />
-    <div v-else-if="conn" class="center"><p>正在进入房间…</p></div>
+    <div v-else-if="conn" class="center"><EmptyState :mood="conn.status.phase === 'reconnecting' ? 'mend' : 'happy'" :title="conn.status.phase === 'reconnecting' ? '线断了，方糖正在重新系上' : '正在进入房间…'" /></div>
+    <div v-else-if="kind === 'typing'" class="setup-scroll"><TypingArena><GameSetup :meta="meta" :module="module" :creating="creating" @solo="solo" @create="create" @rules="rules = true" /></TypingArena></div>
     <div v-else class="setup-scroll"><GameSetup :key="kind" :meta="meta" :module="module" :creating="creating" @solo="solo" @create="create" @rules="rules = true" /></div>
     <template v-if="social && conn?.room.info && !conn.status.fatal"><InteractionStage :key="conn.code" :social="social" /><RoomSocialDock :social="social" :home="kind === 'nes' ? 0.3 : undefined" /></template>
+    <BellPulse v-if="conn?.room.info && !conn.status.fatal" :key="`bell-${conn.code}`" :conn="conn" />
     <RoomClosing v-if="conn?.room.info && !conn.status.fatal" :conn="conn" />
     <BaseDialog :open="dissolving && !!conn" title="解散房间？" @close="dissolving = false">
       <p>房间里还有 {{ company }} 个人，解散后所有人都会离开，这个房间码也不能再用。</p>
       <div class="sure"><UiButton @click="dissolving = false">再等等</UiButton><UiButton variant="danger" @click="dissolve(true)">解散房间</UiButton></div>
     </BaseDialog>
-    <RulesDialog v-if="module && meta" :open="rules" :name="meta.name" :rules="module.rules" :guide="module.guide" @close="rules = false" />
+    <RulesDialog v-if="module && meta" :open="rules" :wear="wearOf(meta.id)" :name="meta.name" :rules="module.rules" :guide="module.guide" @close="rules = false" />
   </div>
 </template>
 

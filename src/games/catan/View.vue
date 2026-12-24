@@ -243,7 +243,7 @@ const showTray = computed(() => me.value !== null && hand.value !== null && prop
         <Board :state="s" :mode="mode" :spots="spots" :armed="armed" :color="SEAT_COLOR[me ?? 0]!" :pulse="pulse" @choose="choose" />
       </PanZoom>
       <div v-if="s.dice" class="dice" :class="{ rolling }" :aria-label="`掷出 ${s.dice[0]! + s.dice[1]!}`">
-        <svg v-for="(d, i) in s.dice" :key="i" viewBox="0 0 40 40"><rect x="1.500" y="1.500" width="37" height="37" rx="9" :fill="i ? '#f6c445' : '#fbfaf5'" stroke="#0004" /><circle v-for="k in PIP[d]" :key="k" :cx="10 + (k % 3) * 10" :cy="10 + Math.floor(k / 3) * 10" r="3.700" fill="#2a2620" /></svg>
+        <svg v-for="(d, i) in s.dice" :key="i" viewBox="0 0 40 40"><rect x="1.500" y="1.500" width="37" height="37" rx="9" :fill="i ? '#f6d365' : '#fffdf7'" stroke="#211b16" stroke-width="2" /><path d="M9 5.500H26" stroke="#fffdf7" stroke-opacity=".8" stroke-width="2.200" stroke-linecap="round" /><circle v-for="k in PIP[d]" :key="k" :cx="10 + (k % 3) * 10" :cy="10 + Math.floor(k / 3) * 10" r="3.700" fill="#211b16" /></svg>
       </div>
       <Transition name="sheet">
         <div v-if="s.phase === 'steal' && mine" class="sheet card"><p>抢谁的牌？</p><UiButton v-for="v in s.victims" :key="v" size="sm" @click="send({ type: 'steal', from: v })"><i class="dot" :style="{ background: SEAT_COLOR[v] }" />{{ name(v) }} · {{ s.count[v] }} 张</UiButton></div>
@@ -313,20 +313,24 @@ const showTray = computed(() => me.value !== null && hand.value !== null && prop
 /* 容器查询只能作用于容器内部的元素，网格放在里面这一层 */
 .layout { display: grid; grid-template: 'seats' auto 'sea' minmax(0, 1fr) 'panel' auto / minmax(0, 1fr); height: 100%; }
 .seats { grid-area: seats; display: flex; gap: 5px; margin: 0; padding: 4px 8px; list-style: none; }
-.seats li { flex: 1 1 0; min-width: 0; padding: 3px 7px; border: 1.5px solid var(--border); border-radius: 11px; background: var(--surface); font-size: 12px; line-height: 1.45; transition: border-color .2s; }
-.seats .now { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-bg); }
+.seats li { flex: 1 1 0; min-width: 0; padding: 3px 7px; border: 1.5px solid var(--border); border-radius: 11px; background: var(--surface); box-shadow: 0 2px 0 var(--edge-3d); font-size: 12px; line-height: 1.45; transition: border-color .2s; }
+.seats .now { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-bg), 0 2px 0 var(--edge-3d); }
 .nm { display: flex; align-items: center; gap: 5px; overflow: hidden; color: var(--text-h); font-size: 12.5px; font-weight: 600; white-space: nowrap; }
-.nm i, .dot { flex: none; width: 12px; height: 12px; border: 1.5px solid #0006; border-radius: 4px; background: var(--c); }
+.nm i, .dot { flex: none; width: 12px; height: 12px; border: 1.5px solid var(--ink); border-radius: 4px; background: var(--c); }
 .stat { display: flex; gap: 8px; }
 .stat b { display: inline-flex; align-items: center; gap: 2px; min-width: 24px; font-weight: 600; }
-.own { padding: 0 4px; border-radius: 6px; background: #e7ad2f; color: #2a1f05; }
+.own { padding: 0 4px; border-radius: 6px; background: var(--gold); color: var(--ink); }
 .flip { animation: flip 1s var(--ease-out); }
 @keyframes flip { 0% { transform: perspective(200px) rotateY(0) scale(1); } 50% { transform: perspective(200px) rotateY(360deg) scale(1.7); } 100% { transform: perspective(200px) rotateY(720deg) scale(1); } }
 
-.sea { grid-area: sea; position: relative; min-height: 0; background: radial-gradient(ellipse at 50% 45%, #58b6cf, #2c86ab 70%, #1f6f95); }
-[data-theme='dark'] .sea { background: radial-gradient(ellipse at 50% 45%, #2f7a93, #1a5570 70%, #123f56); }
+/* 羊皮海图：中间一片水彩蓝，四边露出纸色；浪纹和罗盘都是画在图上的 */
+.sea { grid-area: sea; position: relative; min-height: 0; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 80 80'%3E%3Cg stroke='%23211b16' stroke-width='1.4' stroke-linejoin='round'%3E%3Ccircle cx='40' cy='42' r='25' fill='none'/%3E%3Ccircle cx='40' cy='42' r='21' fill='none' stroke-width='.8' stroke-dasharray='2 3'/%3E%3Cpath d='M40 42 25 27 35 41ZM40 42 55 27 45 41ZM40 42 25 57 35 43ZM40 42 55 57 45 43Z' fill='%23c98f4c'/%3E%3Cpath d='M40 10 45 37 72 42 45 47 40 74 35 47 8 42 35 37Z' fill='%23fffdf7'/%3E%3Cpath d='M40 10V42H35Z M72 42H40V37Z M40 74V42H45Z M8 42H40V47Z' fill='%23d94a2b'/%3E%3C/g%3E%3C/svg%3E") right 10px bottom 8px / 74px no-repeat, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='56'%3E%3Cg fill='none' stroke='%234f8a96' stroke-width='1.6' stroke-linecap='round' opacity='.5'%3E%3Cpath d='M8 16q6-7 12 0t12 0 12 0M56 44q6-7 12 0t12 0 12 0'/%3E%3Cpath d='M18 23q5-5 10 0t10 0M66 51q5-5 10 0t10 0' opacity='.6'/%3E%3C/g%3E%3C/svg%3E"), radial-gradient(ellipse 78% 74% at 50% 47%, #9cc6cb 40%, #b4d3cf 66%, #dcd8bb 90%, #e8d8b0); box-shadow: inset 0 1.5px 0 var(--ink), inset 0 -1.5px 0 var(--ink), inset 0 0 26px rgba(107, 78, 56, .32); }
+[data-theme='dark'] .sea { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 80 80'%3E%3Cg stroke='%23211b16' stroke-width='1.4' stroke-linejoin='round'%3E%3Ccircle cx='40' cy='42' r='25' fill='none'/%3E%3Ccircle cx='40' cy='42' r='21' fill='none' stroke-width='.8' stroke-dasharray='2 3'/%3E%3Cpath d='M40 42 25 27 35 41ZM40 42 55 27 45 41ZM40 42 25 57 35 43ZM40 42 55 57 45 43Z' fill='%23c98f4c'/%3E%3Cpath d='M40 10 45 37 72 42 45 47 40 74 35 47 8 42 35 37Z' fill='%23fffdf7'/%3E%3Cpath d='M40 10V42H35Z M72 42H40V37Z M40 74V42H45Z M8 42H40V47Z' fill='%23d94a2b'/%3E%3C/g%3E%3C/svg%3E") right 10px bottom 8px / 74px no-repeat, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='56'%3E%3Cg fill='none' stroke='%237fb0b5' stroke-width='1.6' stroke-linecap='round' opacity='.5'%3E%3Cpath d='M8 16q6-7 12 0t12 0 12 0M56 44q6-7 12 0t12 0 12 0'/%3E%3Cpath d='M18 23q5-5 10 0t10 0M66 51q5-5 10 0t10 0' opacity='.6'/%3E%3C/g%3E%3C/svg%3E"), radial-gradient(ellipse 78% 74% at 50% 47%, #47727a 40%, #456568 66%, #5c5440 90%, #5a4b34); box-shadow: inset 0 0 40px rgba(17, 12, 8, .6); }
+[data-theme='dark'] :is(.panel, .sheet) { --glyph-ink: #b89d78; }
+/* 棋盘保持材质本色，深色下整体压暗一档 */
+[data-theme='dark'] .sea :deep(.island), [data-theme='dark'] .dice { filter: brightness(.88); }
 .dice { position: absolute; left: 10px; top: 8px; display: flex; gap: 6px; pointer-events: none; }
-.dice svg { width: 38px; height: 38px; filter: drop-shadow(0 3px 4px #0006); }
+.dice svg { width: 38px; height: 38px; filter: drop-shadow(0 2.5px 0 #211b16) drop-shadow(0 4px 4px rgba(38, 28, 16, .35)); }
 .rolling svg { animation: tumble .7s var(--ease-out); }
 .rolling svg + svg { animation-delay: .06s; }
 @keyframes tumble { 0% { transform: translate(90px, 60px) rotate(-460deg) scale(1.6); } 65% { transform: translate(-3px, 0) rotate(12deg) scale(1.1); } 100% { transform: none; } }
@@ -346,18 +350,18 @@ const showTray = computed(() => me.value !== null && hand.value !== null && prop
 .prompt.hot { color: var(--text-h); font-weight: 600; }
 .line { display: flex; align-items: center; gap: 5px; }
 .lab { flex: none; width: 28px; color: var(--text); font-size: 13px; line-height: 1.2; text-align: center; }
-.res { position: relative; flex: 1 1 0; display: flex; align-items: center; justify-content: center; gap: 3px; min-width: 40px; height: 44px; padding: 0 3px; border: 1.5px solid var(--border); border-radius: 12px; background: var(--surface-2); color: var(--text-h); transition: border-color .15s, transform .34s var(--ease-spring); }
-.res:active { transform: scale(.92); }
+.res { position: relative; flex: 1 1 0; display: flex; align-items: center; justify-content: center; gap: 3px; min-width: 40px; height: 44px; padding: 0 3px; border: 1.5px solid var(--border); border-radius: 12px; background: var(--surface-2); box-shadow: 0 2px 0 var(--edge-3d); color: var(--text-h); transition: border-color .15s, box-shadow .14s, transform .34s var(--ease-spring); }
+button.res:active { transform: translateY(2px) scale(.95); box-shadow: 0 0 0 var(--edge-3d); }
 .res :deep(svg) { width: 24px; height: 24px; }
 .res b { position: relative; font-size: 16px; }
-.photo { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 10px; object-fit: cover; } .photo ~ b { padding: 0 6px; border-radius: 8px; background: #0b1220b3; color: #fff; line-height: 1.4; }
+.photo { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 10px; object-fit: cover; } .photo ~ b { padding: 0 6px; border-radius: 8px; background: rgba(33, 27, 22, .72); color: var(--ivory); line-height: 1.4; }
 .devpic { width: 52px; height: 75px; border-radius: 9px; object-fit: cover; }
-.res em { position: absolute; right: -4px; top: -6px; min-width: 21px; padding: 0 4px; border-radius: 10px; background: var(--accent); color: var(--on-accent); font-size: 12px; font-style: normal; font-weight: 700; line-height: 19px; text-align: center; }
+.res em { position: absolute; right: -4px; top: -6px; min-width: 21px; padding: 0 4px; border-radius: 10px; background: var(--accent-solid); color: var(--on-accent); font-size: 12px; font-style: normal; font-weight: 700; line-height: 19px; text-align: center; }
 .res small { position: absolute; left: 4px; bottom: 0; color: var(--text); font-size: 10px; line-height: 13px; }
 .res.sel { border-color: var(--accent); background: var(--accent-bg); }
 .res.none { opacity: .5; }
-.res.want { height: 40px; border-style: dashed; }
-.res.flat { flex: none; width: 44px; height: 40px; }
+.res.want { height: 40px; border-color: var(--border-strong); border-style: dashed; }
+.res.flat { flex: none; width: 44px; height: 40px; box-shadow: none; }
 .picks .res { flex: none; width: 42px; }
 .side-btn { flex: none; width: 84px; min-height: 40px !important; padding: 0 4px !important; font-size: 13px !important; }
 .deal { display: grid; gap: 8px; min-height: 90px; align-content: center; }
@@ -366,20 +370,23 @@ const showTray = computed(() => me.value !== null && hand.value !== null && prop
 .side small { color: var(--text); font-size: 13px; }
 .answer { gap: 6px; }
 .builds { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
-.build { display: grid; justify-items: center; align-content: center; gap: 1px; min-height: 48px; padding: 3px 2px; border: 1.5px solid var(--border); border-radius: 12px; background: var(--surface-2); color: var(--text); }
+.build { display: grid; justify-items: center; align-content: center; gap: 1px; min-height: 48px; padding: 3px 2px; border: 1.5px solid var(--border); border-radius: 12px; background: var(--surface-2); box-shadow: 0 2px 0 var(--edge-3d); color: var(--text); transition: box-shadow .14s, transform .24s var(--ease-spring); }
+.build:active { transform: translateY(2px); box-shadow: 0 0 0 var(--edge-3d); }
 .build b { font-size: 13.5px; line-height: 1.3; }
 .build b small { margin-left: 4px; color: var(--text-faint); font-size: 11px; font-weight: 500; }
-.build.can { border-color: #e0a11f; background: color-mix(in srgb, #f1b340 16%, var(--surface)); color: var(--text-h); }
+.build.can { border-color: var(--brass); background: color-mix(in srgb, var(--brass) 15%, var(--surface)); box-shadow: 0 2px 0 color-mix(in srgb, var(--brass) 55%, var(--edge-3d)); color: var(--text-h); }
+.build.can:active { box-shadow: none; }
 .build.sel { border-color: var(--accent); background: var(--accent-bg); }
 .cost { display: flex; justify-content: center; }
 .cost i { width: 17px; height: 17px; margin: 0 -1px; }
 .cost .miss { opacity: .32; }
 .foot { display: flex; align-items: center; gap: 8px; }
-.mycards { flex: 1; min-width: 0; display: flex; gap: 5px; overflow-x: auto; scrollbar-width: none; }
-.dev { flex: none; display: inline-flex; align-items: center; gap: 4px; min-height: 40px; padding: 0 9px; border: 1.5px solid var(--border); border-radius: 11px; background: var(--surface-2); color: var(--text); font-size: 13px; }
+.mycards { flex: 1; min-width: 0; display: flex; gap: 5px; padding-bottom: 2px; overflow-x: auto; scrollbar-width: none; }
+.dev { flex: none; display: inline-flex; align-items: center; gap: 4px; min-height: 40px; padding: 0 9px; border: 1.5px solid var(--border); border-radius: 11px; background: var(--surface-2); box-shadow: 0 2px 0 var(--edge-3d); color: var(--text); font-size: 13px; transition: box-shadow .14s, transform .24s var(--ease-spring); }
+.dev:active { transform: translateY(2px); box-shadow: 0 0 0 var(--edge-3d); }
 .dev em { font-style: normal; font-weight: 700; }
 .dev small { color: var(--accent); font-weight: 700; }
-.dev.can { border-color: #e0a11f; color: var(--text-h); }
+.dev.can { border-color: var(--brass); color: var(--text-h); }
 .dev.sel { border-color: var(--accent); background: var(--accent-bg); }
 .nocard { color: var(--text-faint); font-size: 13px; }
 .legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 14px; font-size: 13px; }
@@ -389,7 +396,7 @@ const showTray = computed(() => me.value !== null && hand.value !== null && prop
 /* 桌面与手机横屏：岛在左，右栏从上到下是玩家、动态、操作，动态占剩余高度 */
 @container (min-width: 700px) {
   .layout { grid-template: 'sea seats' auto 'sea log' minmax(0, 1fr) 'sea panel' auto / minmax(0, 1fr) min(352px, 45cqw); }
-  .sea { border-radius: 0 18px 18px 0; }
+  .sea { border-radius: 0 18px 18px 0; box-shadow: inset 0 0 0 1.5px var(--ink), inset 0 0 26px rgba(107, 78, 56, .32); }
   .seats { flex-wrap: wrap; padding: 6px 10px; }
   .seats li { flex: 1 1 calc(50% - 6px); display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; padding: 7px 10px; }
   .seats .nm { flex: 1 0 100%; font-size: 13.5px; }

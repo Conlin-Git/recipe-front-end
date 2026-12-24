@@ -36,14 +36,14 @@ function tap(card: number) {
 
 <style scoped>
 .veil { position: absolute; z-index: 22; inset: 0; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; padding: 10px; background: color-mix(in srgb, var(--canvas) 60%, transparent); }
-.shelf { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 10px; width: min(640px, 100%); max-height: 100%; padding: 14px 16px; border: 1px solid var(--border-strong); border-radius: 20px; background: var(--surface); box-shadow: var(--shadow-3); }
+.shelf { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 10px; width: min(640px, 100%); max-height: 100%; padding: 14px 16px; border: 1.500px solid var(--border-strong); border-radius: 20px; background: var(--surface); box-shadow: var(--shadow-3); }
 header { display: flex; gap: 12px; } header > div { flex: 1; } h3 { font-size: 16.500px; line-height: 1.4; } header p { font-size: 13px; line-height: 1.5; }
 .shut { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border: 0; border-radius: 12px; background: var(--surface-2); color: var(--text); }
 .rows { display: grid; align-content: start; gap: 14px; min-height: 0; padding: 2px 4px 6px; overflow-y: auto; }
 h4 { display: flex; align-items: baseline; gap: 8px; margin-bottom: 8px; color: var(--text-h); font-size: 13.500px; font-weight: 650; } h4 small { color: var(--text); font-size: 12px; font-weight: 500; }
 .none { padding: 10px 0; color: var(--text); font-size: 13px; }
 .spread { display: grid; grid-template-columns: repeat(auto-fill, minmax(60px, 1fr)); gap: 12px 10px; max-width: 100%; } .spread button { position: relative; max-width: 82px; padding: 0; border: 0; background: none; }
-.plus { position: absolute; right: -5px; top: -7px; z-index: 1; min-width: 26px; padding: 0 5px; border-radius: 9px; background: #047857; color: #fff; font-size: 12px; font-style: normal; font-weight: 750; line-height: 20px; }
+.plus { position: absolute; right: -5px; top: -7px; z-index: 1; min-width: 26px; padding: 0 5px; border-radius: 9px; border: 1px solid #211b16; background: #2d7353; color: var(--ivory); font-size: 12px; font-style: normal; font-weight: 750; line-height: 19px; }
 footer { display: flex; align-items: center; gap: 12px; min-height: 46px; } footer p { flex: 1; min-width: 0; color: var(--text-h); font-size: 13px; line-height: 1.5; }
 @media (prefers-reduced-motion: no-preference) { .veil { animation: veil .2s backwards; } .shelf { animation: arrive .32s var(--ease-spring) backwards; } }
 @keyframes veil { from { opacity: 0; } } @keyframes arrive { from { opacity: 0; transform: translateY(18px) scale(.96); } }

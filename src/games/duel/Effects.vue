@@ -9,7 +9,7 @@ import { INK } from './icons'
 const props = defineProps<{ card: Card; mini?: boolean }>()
 const GUILD_INK: Record<GuildId, Array<Color | 'wonder' | 'coin'>> = { trade: ['yellow'], ships: ['brown', 'gray'], judges: ['blue'], science: ['green'], tactics: ['red'], builders: ['wonder'], lenders: ['coin'] }
 type Part = { kind: 'glyph'; name: string; n?: number } | { kind: 'any'; list: string[] } | { kind: 'fixed'; list: string[] } | { kind: 'sci'; name: string } | { kind: 'gold'; n: number } | { kind: 'per'; n: number; ink: string } | { kind: 'guild'; inks: string[]; coin: boolean } | { kind: 'points'; n: number }
-const inkOf = (c: Color | 'wonder' | 'coin') => (c === 'wonder' ? '#e8d6a8' : c === 'coin' ? '#f3c64b' : INK[c])
+const inkOf = (c: Color | 'wonder' | 'coin') => (c === 'wonder' ? '#e8d6a8' : c === 'coin' ? '#ecb94f' : INK[c])
 const parts = computed<Part[]>(() => {
   const c = props.card, list: Part[] = []
   if (c.guild) list.push({ kind: 'guild', inks: GUILD_INK[c.guild].map(inkOf), coin: false })
@@ -43,15 +43,14 @@ const parts = computed<Part[]>(() => {
 <style scoped>
 .fx { display: inline-flex; align-items: center; justify-content: center; gap: .14em; font-style: normal; line-height: 1; }
 .fx > * { display: inline-flex; align-items: center; }
-.fx :deep(svg) { filter: drop-shadow(0 .05em .05em rgba(0, 0, 0, .35)); }
-.one b, .gold b { margin-left: .06em; color: #fff; font-size: max(11px, .72em); font-weight: 800; text-shadow: 0 1px 2px rgba(0, 0, 0, .6); }
-.any { padding: .06em .12em; border-radius: .3em; background: rgba(255, 255, 255, .26); font-size: .74em; }
+.one b, .gold b { margin-left: .06em; color: var(--ivory); font-size: max(11px, .72em); font-weight: 800; text-shadow: 0 1px 1.5px #211b16b3; }
+.any { padding: .06em .12em; border-radius: .3em; background: #fff3da59; font-size: .74em; }
 .any > * + * { margin-left: -.12em; }
-.fix i { display: grid; place-items: center; width: 1em; height: 1em; margin-left: -.18em; border-radius: 50%; background: #f3c64b; color: #5a3b04; font-size: max(11px, .66em); font-style: normal; font-weight: 800; }
-.sci { justify-content: center; width: 1.24em; height: 1.24em; border-radius: 50%; background: #eafaf1; color: #17613d; font-size: .9em; }
-.sci :deep(svg) { width: .92em; height: .92em; filter: none; }
-.dot { width: .5em; height: .62em; margin-left: .12em; border-radius: .14em; box-shadow: 0 0 0 .07em rgba(255, 255, 255, .85); }
-.guild { color: #ffe39a; } .guild :deep(svg) { width: .95em; height: .95em; }
-.vp { justify-content: center; min-width: 1.18em; height: 1.18em; padding: 0 .16em; border-radius: .34em .34em .6em .6em; background: #fff7e2; color: #6a4806; font-size: max(11px, .82em); font-weight: 800; box-shadow: inset 0 0 0 .08em #d9b45a; }
+.fix i { display: grid; place-items: center; width: 1em; height: 1em; margin-left: -.18em; border-radius: 50%; background: #ecb94f; color: #3a2606; box-shadow: 0 0 0 1px var(--ink); font-size: max(11px, .66em); font-style: normal; font-weight: 800; }
+.sci { justify-content: center; width: 1.24em; height: 1.24em; border-radius: 50%; background: radial-gradient(circle, #f3cf7d 62%, #d39a34 64%); color: var(--ink); font-size: .9em; box-shadow: 0 0 0 .07em var(--ink); }
+.sci :deep(svg) { width: .88em; height: .88em; }
+.dot { width: .5em; height: .62em; margin-left: .12em; border-radius: .14em; box-shadow: 0 0 0 .08em var(--ivory), 0 0 0 .14em var(--ink); }
+.guild { color: #fbe3a2; } .guild :deep(svg) { width: .95em; height: .95em; }
+.vp { justify-content: center; min-width: 1.18em; height: 1.18em; padding: 0 .16em; border-radius: .34em .34em .6em .6em; background: #fdf3d6; color: #3a2606; font-size: max(11px, .82em); font-weight: 800; box-shadow: 0 0 0 .07em var(--ink), inset 0 0 0 .1em #d9a94a; }
 .mini .any :deep(svg):nth-child(n + 3) { display: none; }
 </style>

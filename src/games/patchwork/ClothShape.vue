@@ -10,11 +10,11 @@ const art = computed(() => artOf(props.id))
 
 <template>
   <g>
-    <path :d="art.body" transform="translate(.6 1.1)" fill="#1c0f05" fill-opacity=".28" />
+    <path :d="art.body" transform="translate(.4 1.2)" fill="#211b16" fill-opacity=".34" />
     <path :d="art.body" :fill="`url(#pw-f${id})`" />
-    <path :d="art.body" fill="url(#pw-puff)" stroke="#3b2413" stroke-opacity=".45" stroke-width=".8" />
-    <path :d="art.seam" fill="none" stroke="#3b2413" stroke-opacity=".3" stroke-width="1.5" stroke-dasharray="3.2 2.4" stroke-linecap="round" transform="translate(.3 .5)" />
-    <path :d="art.seam" fill="none" stroke="#fffaf0" stroke-width="1.2" stroke-dasharray="3.2 2.4" stroke-linecap="round" />
+    <path :d="art.body" fill="url(#pw-puff)" stroke="#211b16" stroke-opacity=".88" stroke-width="1.15" stroke-linejoin="round" />
+    <path :d="art.seam" fill="none" stroke="#3b2413" stroke-opacity=".34" stroke-width="1.6" stroke-dasharray="3.2 2.4" stroke-linecap="round" transform="translate(.3 .5)" />
+    <path :d="art.seam" fill="none" stroke="#fffdf7" stroke-width="1.25" stroke-dasharray="3.2 2.4" stroke-linecap="round" />
     <use v-for="([r, c], i) in art.buttons" :key="i" href="#pw-sewn" :x="(c + .5) * U - 5.6" :y="(r + .5) * U - 5.6" width="11.2" height="11.2" />
   </g>
 </template>

@@ -33,10 +33,10 @@ li { display: grid; grid-template-columns: 30px 1fr 1fr; align-items: center; ga
 li:nth-child(even) { background: color-mix(in srgb, var(--surface-2) 70%, transparent); border-radius: 8px; }
 .no { padding-left: 6px; font-size: 12px; color: var(--text-faint); }
 .ply { display: flex; align-items: center; gap: 4px; padding: 2px 7px; border-radius: 7px; color: var(--text-h); font-size: 14px; line-height: 1.6; white-space: nowrap; }
-.r { color: var(--rose); }
+.r { color: var(--accent); }
 .now { background: var(--accent-bg); font-weight: 650; }
 .hit, .chk { padding: 0 3px; border-radius: 4px; font-size: 11px; font-style: normal; font-weight: 500; line-height: 16px; }
 .hit { background: var(--amber-bg); color: var(--amber); }
-.chk { background: var(--rose-bg); color: var(--rose); }
+.chk { background: var(--accent-soft); color: var(--accent); }
 .empty { padding: 10px 8px; font-size: 13px; color: var(--text-faint); }
 </style>

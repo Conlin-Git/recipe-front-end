@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Banknote, Coins, Dices, Flame, HandCoins } from 'lucide-vue-next'
+import { Banknote, Dices, Flame, HandCoins } from 'lucide-vue-next'
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import FloatingDelta from '../../components/ui/FloatingDelta.vue'
 import RollingNumber from '../../components/ui/RollingNumber.vue'
@@ -10,6 +10,7 @@ import type { GameEvent, GameSession, Seat } from '../core/types'
 import CasinoCard from './CasinoCard.vue'
 import { outlook } from './explain'
 import FlatDie from './FlatDie.vue'
+import RoyalChip from './RoyalChip.vue'
 import { cash, CASINOS, CHIP_VALUE, chipsOf, handLeft, passBlock, rolled, ROUNDS, type CasinoResult, type LvAction, type LvState, type Payout } from './rules'
 import { casinoName, diceVars } from './theme'
 import { fresh, settlePace, STEP } from './timing'
@@ -264,7 +265,7 @@ const roundCells = (seat: Seat) => Array.from({ length: ROUNDS }, (_, i) => show
           <span class="left num" :class="{ out: !handLeft(shown.hands[seat]!) }">
             <FlatDie :value="5" />{{ shown.hands[seat]!.own }}
             <span v-if="shown.neutral" class="white" :style="diceVars(shown.n, shown.n)"><FlatDie :value="5" />{{ shown.hands[seat]!.neutral }}</span>
-            <span v-if="shown.chips?.length" class="chips"><Coins :size="13" />{{ chipsOf(shown, seat) }}</span>
+            <span v-if="shown.chips?.length" class="chips"><RoyalChip :size="14" />{{ chipsOf(shown, seat) }}</span>
           </span>
           <span class="rounds num" aria-hidden="true"><i v-for="(v, i) in roundCells(seat)" :key="i" :class="{ now: v === null && i === shown.round - 1 }"><small>{{ i + 1 }} 轮</small>{{ v ?? '·' }}</i></span>
         </div>
@@ -298,7 +299,7 @@ const roundCells = (seat: Seat) => Array.from({ length: ROUNDS }, (_, i) => show
 
       <footer class="act">
         <p aria-live="polite">{{ tip }}</p>
-        <span v-if="passing" class="pass" data-pass data-tip-tap :data-tip="passing.blocked ? `不能跳过|${passing.blocked}` : '花 1 枚筹码跳过|这次不押骰子，手上的骰子留着；筹码终局时每枚算 1 万'"><UiButton :disabled="!!passing.blocked" :aria-label="`花 1 枚筹码跳过，剩 ${passing.left} 枚`" @click="act({ type: 'pass' })"><Coins :size="16" /><span class="long">花 1 筹码</span>跳过<small class="num">剩 {{ passing.left }}</small></UiButton></span>
+        <span v-if="passing" class="pass" data-pass data-tip-tap :data-tip="passing.blocked ? `不能跳过|${passing.blocked}` : '花 1 枚筹码跳过|这次不押骰子，手上的骰子留着；筹码终局时每枚算 1 万'"><UiButton :disabled="!!passing.blocked" :aria-label="`花 1 枚筹码跳过，剩 ${passing.left} 枚`" @click="act({ type: 'pass' })"><RoyalChip :size="19" /><span class="long">花 1 筹码</span>跳过<small class="num">剩 {{ passing.left }}</small></UiButton></span>
         <UiButton v-if="ready && shown.phase === 'roll'" variant="primary" @click="act({ type: 'roll' })"><Dices :size="18" />掷 {{ idle.length }} 颗</UiButton>
         <UiButton v-else-if="placing" variant="primary" :disabled="!picked" @click="place">{{ picked ? `押下 ${handLeft(option(picked) ?? { own: 0, neutral: 0 })} 颗` : '先选一堆' }}</UiButton>
       </footer>
@@ -312,53 +313,62 @@ const roundCells = (seat: Seat) => Array.from({ length: ROUNDS }, (_, i) => show
 .layout { display: grid; grid-template: "wallets" auto "strip" minmax(0, 1fr) "tray" auto "act" auto / minmax(0, 1fr); gap: 7px; height: 100%; max-width: 1320px; margin: 0 auto; padding: 4px 8px max(6px, env(safe-area-inset-bottom)); }
 
 .wallets { grid-area: wallets; display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 5px; }
-.wallet { position: relative; display: grid; grid-template: "name cash" auto "left left" auto / minmax(0, 1fr) auto; align-items: center; gap: 1px 4px; min-width: 0; padding: 4px 6px 4px 8px; border: 1.5px solid var(--border); border-radius: 11px; background: linear-gradient(90deg, var(--fill) 3px, var(--surface) 3px) no-repeat border-box; transition: border-color .2s, box-shadow .2s; }
-.wallet.on { border-color: var(--fill); box-shadow: 0 0 0 1px var(--fill); }
+.wallet { position: relative; display: grid; grid-template: "name cash" auto "left left" auto / minmax(0, 1fr) auto; align-items: center; gap: 1px 4px; min-width: 0; padding: 4px 6px 4px 8px; border: 1.5px solid var(--border-strong); border-radius: 11px; background: linear-gradient(90deg, var(--fill) 3px, var(--surface) 3px) no-repeat border-box; box-shadow: 0 2px 0 var(--edge-3d); transition: border-color .2s, box-shadow .2s; }
+.wallet.on { border-color: var(--fill); box-shadow: 0 0 0 1.5px var(--fill), 0 0 12px -2px var(--gold); }
 .name { grid-area: name; overflow: hidden; font-size: 12.5px; font-weight: 600; line-height: 1.45; color: var(--text-h); text-overflow: ellipsis; white-space: nowrap; }
 .wallet.mine .name { font-weight: 750; }
 .cash { grid-area: cash; position: relative; font-size: 15px; font-weight: 750; line-height: 1.3; color: var(--text-h); white-space: nowrap; }
 .cash small { margin-left: 1px; font-size: 11px; font-weight: 600; color: var(--text); }
 /* 钱包贴着顶边，往上飘会被裁掉，改从数字下方起飞 */
 .gain { top: 26px; }
-.left { grid-area: left; display: flex; align-items: center; gap: 3px; font-size: 13px; line-height: 17px; color: var(--text-h); }
-.white { display: inline-flex; align-items: center; gap: 3px; margin-left: 5px; }
+.left { grid-area: left; display: flex; align-items: center; gap: 2px; font-size: 13px; line-height: 17px; color: var(--text-h); }
+.white { display: inline-flex; align-items: center; gap: 2px; margin-left: 3px; }
 .left.out { opacity: .45; }
 .rounds { display: none; }
 
-.strip { grid-area: strip; display: grid; grid-template: repeat(3, minmax(0, 1fr)) / repeat(2, minmax(0, 1fr)); gap: 7px; min-height: 0; }
+.strip { grid-area: strip; position: relative; display: grid; grid-template: repeat(3, minmax(0, 1fr)) / repeat(2, minmax(0, 1fr)); gap: 7px; min-height: 0; }
+/* 抹茶绒布铺在六座赌场底下，压一圈烫金虚线；伸出边界一点，不占版面 */
+.strip::before { content: ''; position: absolute; z-index: 0; inset: -5px; border: 1.5px solid var(--ink); border-radius: 17px; background: var(--baize); }
+.strip > * { position: relative; }
+.lv { --baize: repeating-linear-gradient(45deg, #fffdf70b 0 1px, transparent 1px 3px), radial-gradient(90% 80% at 50% 30%, #4a8f6b, transparent), #2d7353; }
+[data-theme='dark'] .lv { --baize: repeating-linear-gradient(45deg, #fffdf708 0 1px, transparent 1px 3px), radial-gradient(90% 80% at 50% 30%, #356d50, transparent), #1f523a; }
 
 .tray { grid-area: tray; position: relative; z-index: 2; display: grid; grid-template-columns: 68px minmax(0, 1fr); gap: 8px; min-width: 0; }
 .bank { display: flex; flex-direction: column; justify-content: center; gap: 5px; font-size: 12px; line-height: 1.3; color: var(--text); white-space: nowrap; }
 .bank b { font-size: 14px; font-weight: 700; color: var(--text-h); }
 .bank b small { display: block; font-size: 11px; font-weight: 500; color: var(--text); }
 .bank span { display: flex; align-items: center; gap: 4px; }
-.felt { display: grid; place-items: center; min-width: 0; height: 98px; padding: 4px; border: 1.5px solid var(--border); border-radius: 14px; background: var(--surface-2); transition: border-color .2s, box-shadow .2s; }
-.felt.hot { border-color: var(--accent-border); box-shadow: 0 0 0 3px var(--accent-bg); }
+.felt { display: grid; place-items: center; min-width: 0; height: 98px; padding: 4px; border: 1.5px solid var(--ink); border-radius: 14px; outline: 1.2px dashed #f6d365b3; outline-offset: -6px; background: var(--baize); box-shadow: inset 0 3px 7px #0f2a1c66; transition: outline-color .2s, box-shadow .2s; }
+.felt.hot { outline-color: #f6d365; box-shadow: inset 0 3px 7px #0f2a1c66, 0 0 0 3px #f6d36566; }
 .groups { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 5px; font-size: 25px; }
-.waiting { gap: 7px; max-width: 100%; opacity: .55; transition: opacity .2s; }
+.waiting { gap: 7px; max-width: 100%; opacity: .7; transition: opacity .2s; }
 .hot .waiting { opacity: 1; }
 .group { display: grid; place-items: center; min-width: 41px; min-height: 41px; padding: 5px 6px; border: 1.5px solid transparent; border-radius: 11px; background: none; font-size: inherit; line-height: 1; transition: border-color .2s, background-color .2s, box-shadow .2s, transform .28s var(--ease-spring); }
-.group:enabled { border-color: var(--border-strong); background: var(--surface); cursor: pointer; }
-.group:enabled:active { transform: scale(.955); }
-@media (hover: hover) { .group:enabled:hover { border-color: var(--accent); transform: translateY(-2px); } }
-.group.on, .group.chosen { border-color: var(--accent); background: var(--accent-bg); box-shadow: 0 0 0 1.5px var(--accent); }
+.group:enabled { border-color: #211b16; background: #f8efdb; box-shadow: 0 2.5px 0 var(--ivory-edge); cursor: pointer; }
+[data-theme='dark'] .group:enabled { background: #ddd2bc; box-shadow: 0 2.5px 0 #a4967d; }
+.group:enabled:active { transform: translateY(2.5px); box-shadow: none; }
+@media (hover: hover) { .group:enabled:hover:not(:active) { transform: translateY(-2px); } }
+.group.on, .group.chosen { border-color: #211b16; background: #fff3cf; box-shadow: 0 0 0 2.5px #d94a2b, 0 0 16px 2px #f6d365; }
+.group.on:enabled:not(:active) { transform: translateY(-3px); }
 .away .pile { visibility: hidden; }
 .pile { display: flex; gap: .16em; }
-.caption { display: flex; align-items: center; gap: 9px; font-size: 14.5px; font-weight: 600; color: var(--text); }
-.caption svg { color: var(--warning); }
+.caption { display: flex; align-items: center; gap: 9px; font-size: 14.5px; font-weight: 600; color: #fbf1dc; }
+.caption svg { color: var(--gold); }
 
 .act { grid-area: act; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; }
 .act p { flex: 1; min-width: 0; display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: 14px; line-height: 1.45; color: var(--text-h); }
 .act :deep(button) { flex: none; min-width: 112px; }
 .act .pass :deep(button) { min-width: 0; padding-inline: 13px; } .act .pass :deep(button:disabled) { pointer-events: none; } .pass small { font-size: 12px; font-weight: 400; color: var(--text); } .long { display: none; }
-.chips { display: inline-flex; align-items: center; gap: 3px; margin-left: 5px; color: var(--amber); }
+.chips { display: inline-flex; align-items: center; gap: 2px; margin-left: 3px; }
 
-.banner { position: absolute; z-index: 6; left: 50%; top: 42%; padding: 14px 30px; border: 1.5px solid #fbbf24; border-radius: 16px; background: #14101fF2; color: #ffe9b0; font-size: 20px; font-weight: 750; text-shadow: 0 0 14px #f59e0b; white-space: nowrap; pointer-events: none; translate: -50% -50%; box-shadow: 0 0 34px -6px #f59e0b, var(--shadow-3); }
+.banner { position: absolute; z-index: 6; left: 50%; top: 42%; padding: 14px 30px; border: 2px solid var(--ink); border-radius: 16px; outline: 1.5px dashed #a63218; outline-offset: -8px; background: linear-gradient(#f0cf95, #dcab66); color: #211b16; font-size: 20px; font-weight: 800; white-space: nowrap; pointer-events: none; translate: -50% -50%; box-shadow: 0 4px 0 var(--wood-dark), 0 0 30px -4px #f6d365, var(--shadow-3); }
 @media (prefers-reduced-motion: no-preference) { .banner { animation: flash 1.3s var(--ease-out) both; } }
 @keyframes flash { 0% { opacity: 0; transform: scale(.7); } 18% { opacity: 1; transform: scale(1.05); } 28%, 82% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-12px); } }
 
 /* 竖屏坐满五人时每格很窄：名字独占一行，现金和骰子并排 */
 @container lv (max-width: 559px) {
+  /* 四人开了搅局骰和筹码时一格要放三组数字，收紧一点才不会顶出边框 */
+  .wallets:has(> :nth-child(4)) .left { gap: 1px; font-size: 12px; } .wallets:has(> :nth-child(4)) .left .royal-chip { width: 12px; height: 12px; }
   .five .wallet { grid-template: "name name" auto "left cash" auto / minmax(0, 1fr) auto; }
   .five .gain { top: 8px; }
 }

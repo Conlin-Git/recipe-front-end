@@ -8,10 +8,10 @@ export const guide: GameGuide = {
     { title: '买一张', text: '买一张建筑或建一座地标，也可以不买' },
   ],
   legend: { title: '四种颜色', items: [
-    { color: '#c0432f', label: '红', text: '别人掷出时，向掷骰的人收钱' },
-    { color: '#3a78bd', label: '蓝', text: '任何人掷出，都从银行拿钱' },
-    { color: '#43874a', label: '绿', text: '只有自己掷出才从银行拿钱' },
-    { color: '#7a50a8', label: '紫', text: '只有自己掷出才生效，每种限一张' },
+    { color: '#d94a2b', label: '红', text: '别人掷出时，向掷骰的人收钱' },
+    { color: '#2d6699', label: '蓝', text: '任何人掷出，都从银行拿钱' },
+    { color: '#2d7353', label: '绿', text: '只有自己掷出才从银行拿钱' },
+    { color: '#8a5a7c', label: '紫', text: '只有自己掷出才生效，每种限一张' },
   ] },
   tour: [
     { title: '回合从掷骰子开始', text: '点数对上了，建筑就会自动给你钱。' },

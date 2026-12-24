@@ -58,19 +58,19 @@ const waitText = computed(() => {
 </template>
 
 <style scoped>
-.nope-bar { display: grid; gap: 9px; width: min(560px, 100%); padding: 10px 14px 11px; border: 2px solid var(--accent-border); border-radius: 18px; background: var(--surface); box-shadow: var(--shadow-2); animation: rise .28s var(--ease-spring); transition: border-color .2s; }
+.nope-bar { display: grid; gap: 9px; width: min(560px, 100%); padding: 10px 14px 11px; border: 2px solid var(--border-strong); border-radius: 18px; background: var(--surface); box-shadow: var(--shadow-2); animation: rise .28s var(--ease-spring); transition: border-color .2s; }
 .off { border-color: var(--danger); }
 @keyframes rise { from { transform: translateY(12px) scale(.97); opacity: 0; } }
 .what { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .what p { min-width: 0; color: var(--text-h); font-size: 15px; line-height: 1.4; } .what p b { margin-right: 3px; font-weight: 750; }
 .state { flex: none; display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 99px; background: var(--emerald-bg); color: var(--emerald); font-size: 13px; font-weight: 700; white-space: nowrap; animation: pop .3s var(--ease-spring); }
-.off .state { background: #d7263d; color: #fff; }
+.off .state { background: #b92f1c; color: var(--ivory); }
 @keyframes pop { from { transform: scale(1.5); } }
 .ops { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; min-height: 44px; }
-.slim { min-height: 0; } .big { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-width: 128px; min-height: 46px; padding: 0 20px; border: 2.5px solid #fff; border-radius: 23px; background: #d7263d; color: #fff; font-size: 18px; font-weight: 800; box-shadow: 0 4px 14px #d7263d80; cursor: pointer; }
-.big small { padding: 1px 7px; border-radius: 9px; background: #0000003d; font-size: 12px; font-weight: 650; }
-.big:active { transform: scale(.96); }
-@media (prefers-reduced-motion: no-preference) { .big { animation: call .6s ease-in-out infinite alternate; } @keyframes call { to { box-shadow: 0 4px 24px #d7263d, 0 0 0 5px #d7263d33; } } }
+.slim { min-height: 0; } .big { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-width: 128px; min-height: 46px; padding: 0 20px; border: 1.5px solid var(--ink); border-radius: 23px; background: #c9321f; color: var(--ivory); font-size: 18px; font-weight: 800; box-shadow: 0 3px 0 #7c1f10; cursor: pointer; }
+.big small { padding: 1px 7px; border-radius: 9px; background: #5a140a80; font-size: 12px; font-weight: 650; }
+.big:active { transform: translateY(3px); animation: none; box-shadow: none; }
+@media (prefers-reduced-motion: no-preference) { .big { animation: call .6s ease-in-out infinite alternate; } @keyframes call { to { box-shadow: 0 3px 0 #7c1f10, 0 0 0 5px #ef7e4640, 0 0 20px 2px #f6b45a; } } }
 .none { color: var(--text); font-size: 13px; line-height: 1.4; }
 .chain { margin-left: auto; }
 /* 宽屏：按钮放到右边，少占一行 */

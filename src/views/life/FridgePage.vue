@@ -95,21 +95,21 @@ const groups = computed(() => (result.value ? [
 
       <p v-if="result?.unknown.length" class="unknown">菜谱里没有找到：{{ result.unknown.join('、') }}</p>
       <section v-for="g in groups" :key="g.key" class="group" :class="{ stale: loading }"><h2>{{ g.title }}<small class="num">{{ g.list.length }}</small></h2>
-        <ul><li v-for="r in g.list" :key="r.id"><button type="button" class="card dish press" @click="opened = r.id"><span class="pic"><img v-if="r.thumb" :src="r.thumb" alt="" loading="lazy" @error="($event.target as HTMLElement).hidden = true" /></span><span class="copy"><b>{{ r.title }}</b><small>{{ [r.costtime, r.difficulty].filter(Boolean).join('，') }}</small><em v-if="r.missing">还差{{ r.missing }}</em></span></button></li></ul></section>
+        <ul><li v-for="r in g.list" :key="r.id"><button type="button" class="card pressable dish" @click="opened = r.id"><span class="pic"><img v-if="r.thumb" :src="r.thumb" alt="" loading="lazy" @error="($event.target as HTMLElement).hidden = true" /></span><span class="copy"><b>{{ r.title }}</b><small>{{ [r.costtime, r.difficulty].filter(Boolean).join('，') }}</small><em v-if="r.missing">还差{{ r.missing }}</em></span></button></li></ul></section>
       <div v-if="loading && !result" class="group"><ul><li v-for="n in 6" :key="n" class="skeleton ghost-card" /></ul></div>
-      <EmptyState v-else-if="picked.length && result && !groups.length" :icon="Refrigerator" title="这几样凑不出一道菜" description="再加一两样常见的，比如鸡蛋、土豆、番茄。"><UiButton @click="tab = 'slot'">去摇一把</UiButton></EmptyState>
+      <EmptyState v-else-if="picked.length && result && !groups.length" :icon="Refrigerator" title="冰箱里只剩一只打哈欠的小番茄" mood="sleepy" description="这几样凑不出一道菜，再加一两样常见的，比如鸡蛋、土豆。"><template #scene><svg class="yawn" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="23" r="14" fill="#d94a2b" stroke="#211b16" stroke-width="2" /><path d="M20 11q-7-5-10 0 6 0 10 2 4-2 10-2-3-5-10 0V5" fill="#52b386" stroke="#211b16" stroke-width="1.6" stroke-linejoin="round" /><path d="M12 21q2 2 5 0M23 21q3 2 5 0" stroke="#211b16" stroke-width="1.8" fill="none" stroke-linecap="round" /><ellipse cx="20" cy="29" rx="3" ry="4" fill="#5c1a0c" /></svg></template><UiButton @click="tab = 'slot'">去摇一把</UiButton></EmptyState>
     </template>
     <RecipeDialog :open="opened !== null || !!slotRecipe" :id="opened" :recipe="slotRecipe" @close="opened = null; slotRecipe = null" />
   </div>
 </template>
 
 <style scoped>
-.head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 18px 28px; margin-bottom: 26px; }
+.head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 18px 28px; margin-bottom: 18px; }
 .slot-area { padding-top: 8px; }
-.fridge { padding: 26px 28px; }
-.door { display: flex; align-items: center; gap: 14px; min-height: 76px; padding: 15px 18px; border-radius: 16px; background: linear-gradient(180deg, color-mix(in srgb, #7fb6d6 24%, var(--surface)), color-mix(in srgb, #7fb6d6 12%, var(--surface))); border-bottom: 4px solid color-mix(in srgb, #7fb6d6 45%, var(--surface)); }
+.fridge { padding: 18px 20px; }
+.door { display: flex; align-items: center; gap: 14px; min-height: 76px; padding: 15px 18px; border-radius: 16px; background: linear-gradient(180deg, color-mix(in srgb, #6ea5d8 16%, var(--surface)), color-mix(in srgb, #6ea5d8 7%, var(--surface))); border-bottom: 4px solid color-mix(in srgb, #6ea5d8 34%, var(--surface)); }
 .shelf { flex: 1; display: flex; flex-wrap: wrap; gap: 11px; }
-.food { display: inline-flex; align-items: center; gap: 9px; min-height: 42px; padding: 0 14px 0 18px; border: 0; border-radius: 12px; background: var(--surface); color: var(--text-h); font-weight: 600; box-shadow: var(--shadow-1); }
+.food { display: inline-flex; align-items: center; gap: 9px; min-height: 42px; padding: 0 14px 0 18px; border: 0; border: 1.5px solid var(--border-strong) !important; border-radius: 12px; background: var(--surface); color: var(--text-h); font-weight: 700; font-size: 14px; box-shadow: 0 2.5px 0 var(--edge-3d); }
 .food svg { color: var(--text-faint); }
 .none { align-self: center; font-size: 14px; }
 .food-enter-active { transition: transform .34s var(--ease-spring), opacity .2s; } .food-enter-from { opacity: 0; transform: translateY(-22px) scale(.8); } .food-leave-active { display: none; }
@@ -118,12 +118,12 @@ const groups = computed(() => (result.value ? [
 .choices { display: flex; flex-wrap: wrap; gap: 11px; max-height: 144px; padding: 2px 0; overflow: auto; }
 .chip svg { color: var(--text-faint); }
 .unknown { margin-top: 12px; font-size: 14px; }
-.group { margin-top: 34px; transition: opacity .2s; } .stale { opacity: .5; }
-h2 { display: flex; align-items: baseline; gap: 8px; font-size: 19px; } h2 small { font-size: 14px; font-weight: 400; color: var(--text-faint); }
-.group ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 18px; margin: 16px 0 0; padding: 0; list-style: none; }
-.dish { display: block; width: 100%; height: 100%; overflow: hidden; text-align: left; } .dish:hover { box-shadow: var(--shadow-2); }
+.group { margin-top: 24px; transition: opacity .2s; } .stale { opacity: .5; }
+h2 { display: flex; align-items: baseline; gap: 8px; font-size: 16px; font-weight: 800; } h2 small { font-size: 14px; font-weight: 400; color: var(--text-faint); }
+.group ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 14px; margin: 12px 0 0; padding: 0; list-style: none; }
+.dish { display: block; width: 100%; height: 100%; overflow: hidden; text-align: left; }
 .pic { display: block; aspect-ratio: 16 / 10; background: var(--surface-3); } .pic img { width: 100%; height: 100%; object-fit: cover; }
-.copy { display: block; padding: 16px 18px 19px; } .copy b { display: block; overflow: hidden; color: var(--text-h); font-size: 16px; text-overflow: ellipsis; white-space: nowrap; } .copy small { display: block; margin-top: 5px; font-size: 13px; } .copy em { display: block; margin-top: 7px; font-style: normal; font-size: 13.5px; font-weight: 600; color: var(--warning); }
-.ghost-card { height: 210px; border-radius: 20px; }
-@media (max-width: 640px) { .fridge { padding: 18px; } .choices { flex-wrap: nowrap; margin-inline: -18px; padding-inline: 18px; overflow-x: auto; scrollbar-width: none; } .choices .chip { flex: none; } .group ul { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 13px; } .copy { padding: 12px 14px 15px; } .copy b { font-size: 15px; } }
+.copy { display: block; padding: 11px 13px 14px; } .copy b { display: block; overflow: hidden; color: var(--text-h); font-size: 15px; text-overflow: ellipsis; white-space: nowrap; } .copy small { display: block; margin-top: 5px; font-size: 13px; } .copy em { display: block; margin-top: 7px; font-style: normal; font-size: 13.5px; font-weight: 600; color: var(--warning); }
+.ghost-card { height: 190px; border-radius: 16px; } .yawn { position: absolute; right: -40px; bottom: 6px; width: 34px; animation: yawn 3s ease-in-out infinite; } @keyframes yawn { 50% { transform: scale(1.06, .95) translateY(1px); } }
+@media (max-width: 640px) { .fridge { padding: 15px; } .choices { flex-wrap: nowrap; margin-inline: -15px; padding: 0 15px 3px; overflow-x: auto; scrollbar-width: none; } .choices .chip { flex: none; } .group ul { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 13px; } .copy { padding: 12px 14px 15px; } .copy b { font-size: 15px; } }
 </style>

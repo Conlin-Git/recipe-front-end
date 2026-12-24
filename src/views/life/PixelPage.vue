@@ -1,14 +1,17 @@
 <script setup lang="ts">
-import { Download, Eraser, FlipHorizontal2, ImageUp, PaintBucket, Pencil, Pipette, Trash2, Undo2, UserRound } from 'lucide-vue-next'
+import { Download, Eraser, FlipHorizontal2, ImageUp, PaintBucket, Pencil, Pipette, StickyNote, Trash2, Undo2, UserRound } from 'lucide-vue-next'
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
+import { createNote } from '../../api/life'
 import { uploadAvatar } from '../../api/user'
 import BaseDialog from '../../components/common/BaseDialog.vue'
 import { blank, flood, PALETTES, pixelate, render, SIZES, toBlob, type PaletteId } from '../../components/toys/pixel'
+import { encodeArt } from '../../components/life/pixelNote'
 import SegmentedControl from '../../components/ui/SegmentedControl.vue'
 import UiButton from '../../components/ui/UiButton.vue'
 import UiSwitch from '../../components/ui/UiSwitch.vue'
-import { earn } from '../../composables/useAchievements'
+import { announceUnlocked, earn } from '../../composables/useAchievements'
 import { toast } from '../../composables/useToast'
+import { echoAt, TINTS } from '../../design-system/comicPop'
 import { play } from '../../design-system/sound'
 import { useAuthStore } from '../../stores/auth'
 
@@ -45,14 +48,14 @@ function draw() {
   const ctx = el.getContext('2d')!
   cells.value.forEach((c, i) => {
     const x = (i % n) * unit, y = Math.floor(i / n) * unit
-    if (c < 0) { ctx.fillStyle = (Math.floor(i / n) + (i % n)) % 2 ? '#e2e8f0' : '#f8fafc'; ctx.fillRect(x, y, unit, unit) } else { ctx.fillStyle = colors.value[c]!; ctx.fillRect(x, y, unit, unit) }
+    if (c < 0) { ctx.fillStyle = (Math.floor(i / n) + (i % n)) % 2 ? '#efe6d6' : '#fffdf7'; ctx.fillRect(x, y, unit, unit) } else { ctx.fillStyle = colors.value[c]!; ctx.fillRect(x, y, unit, unit) }
   })
   ctx.strokeStyle = '#0000001c'
   ctx.lineWidth = 1
   ctx.beginPath()
   for (let i = 1; i < n; i++) { ctx.moveTo(i * unit + 0.5, 0); ctx.lineTo(i * unit + 0.5, n * unit); ctx.moveTo(0, i * unit + 0.5); ctx.lineTo(n * unit, i * unit + 0.5) }
   ctx.stroke()
-  if (hover >= 0) for (const i of targets(hover)) { ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 4; ctx.strokeRect((i % n) * unit + 2, Math.floor(i / n) * unit + 2, unit - 4, unit - 4) }
+  if (hover >= 0) for (const i of targets(hover)) { ctx.strokeStyle = '#211b16'; ctx.lineWidth = 4; ctx.strokeRect((i % n) * unit + 2, Math.floor(i / n) * unit + 2, unit - 4, unit - 4) }
 }
 const targets = (i: number) => { const n = size.value, m = Math.floor(i / n) * n + (n - 1 - (i % n)); return mirror.value && m !== i ? [i, m] : [i] }
 function remember() { history.push(cells.value.slice()); if (history.length > 60) history.shift(); canUndo.value = true }
@@ -140,11 +143,26 @@ async function setAvatar() {
   saving.value = true
   try {
     // 头像会存成不透明的 JPG，先铺一层浅底
-    const blob = await toBlob(render(cells.value, size.value, colors.value, 512, '#f8fafc'))
+    const blob = await toBlob(render(cells.value, size.value, colors.value, 512, '#f5efe4'))
     auth.setUser(await uploadAvatar(new File([blob], 'pixel.png', { type: 'image/png' })))
     toast.success('已设为头像')
     void earn('pixel')
   } catch (e) { toast.error(e instanceof Error ? e.message : '头像没有设置成功') } finally { saving.value = false }
+}
+/** 做成磁铁贴到冰箱门上：存的是格子本身，墙上按原样画出来 */
+const sticking = ref(false)
+async function stick(e: Event) {
+  if (sticking.value) return
+  sticking.value = true
+  const from = e.currentTarget as Element
+  try {
+    const { unlocked } = await createNote({ text: '', color: 'green', emoji: '', x: Math.round(8 + Math.random() * 84), y: Math.round(4 + Math.random() * 40), rotate: Math.round((Math.random() * 10 - 5) * 10) / 10, art: encodeArt(cells.value, size.value, palette.value) })
+    play('stamp')
+    echoAt(from, '啪！吸住了', TINTS.pine)
+    toast.success('像素贴纸已经贴到首页的冰箱门上', { silent: true })
+    announceUnlocked(unlocked)
+    void earn('pixel')
+  } catch (err) { toast.error(err instanceof Error ? err.message : '没有贴上，请重试') } finally { sticking.value = false }
 }
 function onKey(e: KeyboardEvent) {
   if ((e.target as HTMLElement).closest('input, [role=dialog]')) return
@@ -172,7 +190,7 @@ const TOOLS = [{ id: 'pen', icon: Pencil, name: '画笔 B' }, { id: 'erase', ico
         <div class="colors" role="radiogroup" aria-label="颜色"><button v-for="(c, i) in colors" :key="c" type="button" role="radio" data-silent :aria-checked="color === i" :aria-label="c" :style="{ background: c }" @click="color = i; if (tool === 'erase' || tool === 'pick') tool = 'pen'; play('tick')" /></div>
         <div class="set"><SegmentedControl :model-value="palette" small block label="调色板" :options="(Object.keys(PALETTES) as PaletteId[]).map((k) => ({ value: k, label: PALETTES[k].name }))" @update:model-value="setPalette($event)" />
           <SegmentedControl :model-value="size" small block label="画布大小" :options="SIZES.map((n) => ({ value: n as number, label: `${n} × ${n}` }))" @update:model-value="resize($event)" /></div>
-        <div class="out"><UiButton variant="primary" :disabled="isEmpty" :loading="saving" @click="setAvatar"><UserRound v-if="!saving" :size="17" />设为头像</UiButton><UiButton :disabled="isEmpty" @click="download"><Download :size="17" />导出 PNG</UiButton></div>
+        <div class="out"><UiButton variant="primary" :disabled="isEmpty" :loading="saving" @click="setAvatar"><UserRound v-if="!saving" :size="17" />设为头像</UiButton><UiButton :disabled="isEmpty" :loading="sticking" @click="stick"><StickyNote v-if="!sticking" :size="17" />做成冰箱贴</UiButton><UiButton class="wide-btn" :disabled="isEmpty" @click="download"><Download :size="17" />导出 PNG</UiButton></div>
         <p class="tip">空白格子导出后是透明的，画会自动保存在这台设备上。</p>
       </section>
     </div>
@@ -190,15 +208,15 @@ const TOOLS = [{ id: 'pen', icon: Pencil, name: '画笔 B' }, { id: 'erase', ico
 
 <style scoped>
 header { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 26px; }
-.photo { display: inline-flex; align-items: center; gap: 10px; min-height: 46px; padding: 0 22px; border-radius: var(--radius-ctl); background: var(--accent-solid); color: #fff; font-weight: 600; font-size: 15px; cursor: pointer; }
+.photo { display: inline-flex; align-items: center; gap: 10px; min-height: 46px; padding: 0 22px; border-radius: var(--radius-ctl); background: var(--accent-solid); color: var(--on-accent); font-weight: 700; font-size: 14px; cursor: pointer; box-shadow: 0 2.5px 0 var(--accent-dark); }
 .cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 330px); gap: 32px; align-items: start; }
-.paper { justify-self: center; width: min(100%, 100dvh - 210px); min-width: min(100%, 300px); aspect-ratio: 1; border-radius: 16px; box-shadow: var(--shadow-2); image-rendering: pixelated; touch-action: none; cursor: crosshair; } .paper.pick { cursor: copy; } .paper.fill { cursor: cell; }
+.paper { justify-self: center; width: min(100%, 100dvh - 210px); min-width: min(100%, 300px); aspect-ratio: 1; border: 6px solid var(--wood); outline: 1.5px solid var(--ink); border-radius: 12px; box-shadow: 0 4px 0 1.5px var(--wood-dark), var(--shadow-float); image-rendering: pixelated; touch-action: none; cursor: crosshair; } .paper.pick { cursor: copy; } .paper.fill { cursor: cell; }
 .side { display: grid; gap: 22px; }
 .tools { display: grid; grid-template-columns: repeat(7, 1fr); gap: 9px; }
-.tool { display: grid; place-items: center; min-height: 44px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); color: var(--text-h); } .tool[aria-pressed='true'] { background: var(--text-h); border-color: var(--text-h); color: var(--surface); } .tool:disabled { opacity: .4; }
+.tool { display: grid; place-items: center; min-height: 44px; border: 1.5px solid var(--border-strong); border-radius: 12px; background: var(--surface); color: var(--text-h); box-shadow: 0 2.5px 0 var(--edge-3d); } .tool:active { transform: translateY(2.5px); box-shadow: 0 0 0 var(--edge-3d); } .tool[aria-pressed='true'] { background: var(--text-h); border-color: var(--text-h); color: var(--surface); } .tool:disabled { opacity: .4; }
 .colors { display: grid; grid-template-columns: repeat(auto-fill, minmax(36px, 1fr)); gap: 9px; }
 .colors button { aspect-ratio: 1; border: 1px solid #0003; border-radius: 10px; transition: transform .34s var(--ease-spring); } .colors [aria-checked='true'] { transform: scale(.82); outline: 3px solid var(--text-h); outline-offset: 3px; border-radius: 8px; }
-.set { display: grid; gap: 12px; } .out { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; } .tip { font-size: 13px; }
+.set { display: grid; gap: 12px; } .out { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; } .wide-btn { grid-column: 1 / -1; } .tip { font-size: 13px; }
 .convert { display: grid; gap: 19px; } .convert img { justify-self: center; width: min(280px, 70vw); aspect-ratio: 1; border-radius: 18px; image-rendering: pixelated; background: var(--surface-3); }
 .convert label { display: flex; align-items: center; gap: 14px; font-size: 15px; color: var(--text-h); } .convert label span { flex: 0 0 52px; } .convert input[type='range'] { flex: 1; accent-color: var(--accent); }
 @media (max-width: 820px) { .cols { grid-template-columns: minmax(0, 1fr); gap: 16px; } .paper { width: min(100%, 58dvh); } .colors { grid-template-columns: repeat(13, minmax(0, 1fr)); gap: 5px; } }

@@ -27,9 +27,9 @@ export interface TileArt {
 }
 
 /** 座位颜色：在草地、城区和两套主题的面板上都分得清 */
-export const SEAT_COLORS = ['#d9382f', '#2b78d8', '#f2b61f', '#8a4fc7', '#f4efe3'] as const
+export const SEAT_COLORS = ['#d94a2b', '#2d6699', '#edb52f', '#8a4f86', '#fffdf7'] as const
 export const SEAT_NAMES = ['红', '蓝', '黄', '紫', '白'] as const
-const ROOFS: ReadonlyArray<readonly [string, string]> = [['#d9694a', '#b34a33'], ['#c9573d', '#a03f2b'], ['#e08a4c', '#ba6530'], ['#5f86ab', '#44678a'], ['#6f93a8', '#4f7288']]
+const ROOFS: ReadonlyArray<readonly [string, string]> = [['#e07b55', '#bd5836'], ['#cf6243', '#a84630'], ['#e8a05f', '#c4783c'], ['#7aa3ba', '#547d96'], ['#c98a5e', '#a0643e']]
 
 // ---------------- 轮廓 ----------------
 /** 城墙的折点，从一个角走到另一个角 */

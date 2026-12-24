@@ -44,12 +44,12 @@ onBeforeUnmount(() => { for (const key of held.value.values()) emit('key', key, 
 .group { flex: 2 1 0; display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: var(--key); gap: 6px; min-width: 0; }
 .keep { flex: .86 1 0; grid-template-columns: 1fr; grid-auto-rows: auto; }
 .k-soft, .k-hard { grid-column: span 2; }
-button { display: grid; place-content: center; justify-items: center; gap: 1px; min-width: 0; padding: 0; border: 1px solid var(--border-strong); border-radius: 13px; background: var(--surface); color: var(--text-h); box-shadow: 0 2px 0 var(--border-strong); touch-action: none; }
+button { display: grid; place-content: center; justify-items: center; gap: 1px; min-width: 0; padding: 0; border: 1.5px solid var(--border-strong); border-radius: 13px; background: var(--surface); color: var(--text-h); box-shadow: 0 2.5px 0 var(--edge-3d); touch-action: none; }
 .k-soft, .k-hard { grid-auto-flow: column; align-items: center; gap: 7px; }
-.k-hard { background: var(--accent-solid); border-color: transparent; color: #fff; }
+.k-hard { background: var(--accent-solid); border-color: var(--accent-dark); color: var(--on-accent); box-shadow: 0 2.5px 0 var(--accent-dark); }
 small { font-size: 11px; line-height: 1.2; }
-button.on { background: var(--accent-bg); border-color: var(--accent); color: var(--accent); box-shadow: none; transform: translateY(2px); }
-.k-hard.on { background: var(--accent-strong); color: #fff; }
+button.on { background: var(--accent-bg); border-color: var(--accent); color: var(--accent); box-shadow: none; transform: translateY(2.5px); }
+.k-hard.on { background: var(--accent-strong); color: var(--on-accent); }
 /* 横屏：自己不占格子，三组按键直接放进外层的网格 */
 .flat { --key: clamp(44px, 25cqh, 76px); display: contents; }
 .flat .group { align-self: end; width: clamp(112px, 19cqw, 190px); }

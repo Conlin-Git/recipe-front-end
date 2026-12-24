@@ -53,6 +53,8 @@ const boxOf = (cells: readonly Cell[]) => {
   const rows = cells.map((c) => c[0]), cols = cells.map((c) => c[1]), top = Math.min(...rows), left = Math.min(...cols)
   return { x: left * 100, y: top * 100, width: (Math.max(...cols) - left + 1) * 100, height: (Math.max(...rows) - top + 1) * 100 }
 }
+/** 地块四周那一圈木边 */
+const insetOf = (cells: readonly Cell[]) => { const b = boxOf(cells); return { x: b.x + 4, y: b.y + 4, width: b.width - 8, height: b.height - 8 } }
 const ghostArt = computed(() => props.ghost && { ...props.ghost, box: boxOf(props.ghost.cells), halves: dominoOf(props.ghost.id).halves })
 /** 领地外圈：相邻不在同一片的边 */
 const outline = computed(() => {
@@ -92,15 +94,17 @@ function onFocus(e: FocusEvent) { const cell = props.hot && (e.target as Element
         v-for="[r, c] in plots" :key="`${r},${c}`" class="plot" :class="{ hot: hot?.all.has(`${r},${c}`), now: hot?.now.has(`${r},${c}`) }" :x="c * 100 + 4" :y="r * 100 + 4" width="92" height="92" rx="14"
         :data-plot="`${r},${c}`" :data-cell="`${r},${c}`" :tabindex="hot?.all.has(`${r},${c}`) ? 0 : undefined" :role="hot?.all.has(`${r},${c}`) ? 'button' : undefined" :aria-label="hot?.all.has(`${r},${c}`) ? `城堡${r ? `${r < 0 ? '上' : '下'} ${Math.abs(r)} ` : ''}${c ? `${c < 0 ? '左' : '右'} ${Math.abs(c)} ` : ''}格，可以放` : undefined"
       />
+      <!-- 木牌的厚度垫在所有地块下面，只在外沿露出来 -->
+      <g v-if="!mini" pointer-events="none" fill="#a9763f" stroke="#211b16" stroke-width="4"><rect x="1" y="8" width="98" height="100" rx="7" /><rect v-for="t in tiles" :key="t.id" v-bind="boxOf(t.cells)" rx="7" transform="translate(0 8)" /></g>
       <g data-cell="0,0" :data-tip="mini ? undefined : '城堡|可以当成任何地形来接'">
-        <rect width="100" height="100" fill="#d9cba6" /><path d="M0 72q26-10 50 0t50-2v30H0Z" fill="#b9a77c" />
-        <g stroke="#4b3f2a" stroke-width="3" stroke-linejoin="round"><path d="M27 84V45h8v7h7v-7h16v7h7v-7h8v39Z" fill="#efe6cf" /><path d="M12 86V38h20v48ZM68 86V38h20v48Z" fill="#e0d3b2" /><path d="M8 40 22 12l14 28ZM64 40l14-28 14 28Z" :fill="ROYALS[seat]!.main" /><path d="M42 84V71q8-11 16 0v13Z" fill="#5b4327" /></g>
-        <path d="M50 45V20" stroke="#4b3f2a" stroke-width="3" /><path d="M51 20h17l-5 6 5 6H51Z" :fill="ROYALS[seat]!.main" stroke="#4b3f2a" stroke-width="2" stroke-linejoin="round" /><path d="M19 52v9M81 52v9" stroke="#4b3f2a" stroke-width="4" stroke-linecap="round" />
-        <rect x="1.500" y="1.500" width="97" height="97" rx="6" fill="none" stroke="#000" stroke-opacity=".4" stroke-width="3" />
+        <rect width="100" height="100" fill="#ecdcb4" /><path d="M0 72q26-10 50 0t50-2v30H0Z" fill="#cdb37c" />
+        <g stroke="#211b16" stroke-width="3" stroke-linejoin="round"><path d="M27 84V45h8v7h7v-7h16v7h7v-7h8v39Z" fill="#fffdf7" /><path d="M12 86V38h20v48ZM68 86V38h20v48Z" fill="#f0e6d0" /><path d="M8 40 22 12l14 28ZM64 40l14-28 14 28Z" :fill="ROYALS[seat]!.main" /><path d="M42 84V71q8-11 16 0v13Z" fill="#6b4e38" /></g>
+        <path d="M50 45V20" stroke="#211b16" stroke-width="3" /><path d="M51 20h17l-5 6 5 6H51Z" :fill="ROYALS[seat]!.main" stroke="#211b16" stroke-width="2" stroke-linejoin="round" /><path d="M19 52v9M81 52v9" stroke="#211b16" stroke-width="4" stroke-linecap="round" />
+        <rect x="1.500" y="1.500" width="97" height="97" rx="6" fill="none" stroke="#211b16" stroke-width="4" />
       </g>
       <g v-for="t in tiles" :key="t.id" class="laid" :class="{ fresh: fresh === t.id }">
         <g v-for="([r, c], i) in t.cells" :key="i" :transform="`translate(${c * 100} ${r * 100})`" :data-cell="`${r},${c}`" :data-tip="notes.get(`${r},${c}`)"><HalfArt :half="t.halves[i]!" :flip="(r + c) % 2 !== 0" :mini="mini" /></g>
-        <rect v-bind="boxOf(t.cells)" rx="7" fill="none" stroke="#000" stroke-opacity=".45" stroke-width="4" />
+        <rect v-if="!mini" v-bind="insetOf(t.cells)" rx="5" fill="none" stroke="#e2b574" stroke-width="4.500" /><rect v-bind="boxOf(t.cells)" rx="7" fill="none" stroke="#211b16" :stroke-width="mini ? 7 : 4.500" />
       </g>
       <rect v-if="landing" v-bind="boxOf(landing)" data-landing fill="transparent" pointer-events="none" />
       <g v-if="ghostArt" class="ghost-tile" :class="{ bad: !ghostArt.ok }" pointer-events="none">
@@ -109,8 +113,8 @@ function onFocus(e: FocusEvent) { const cell = props.hot && (e.target as Element
         <g :transform="`translate(${ghostArt.box.x + ghostArt.box.width / 2} ${ghostArt.box.y + ghostArt.box.height / 2 - 14})`"><template v-if="ghostArt.ok"><rect class="bubble" :x="ghostArt.gain > 9 ? -48 : -40" y="-27" :width="ghostArt.gain > 9 ? 96 : 80" height="54" rx="27" /><text y="14" text-anchor="middle" font-size="40">+{{ ghostArt.gain }}</text></template><path v-else class="cross" d="m-18-18 36 36m0-36-36 36" /></g>
       </g>
       <g v-if="lit" pointer-events="none" class="lit">
-        <rect v-for="[r, c] in lit.cells" :key="`${r},${c}`" :x="c * 100" :y="r * 100" width="100" height="100" fill="#fff" fill-opacity=".2" />
-        <path :d="outline" fill="none" stroke="#3b2503" stroke-width="16" stroke-linecap="round" /><path :d="outline" fill="none" stroke="#ffd34d" stroke-width="9" stroke-linecap="round" />
+        <rect v-for="[r, c] in lit.cells" :key="`${r},${c}`" :x="c * 100" :y="r * 100" width="100" height="100" fill="#fffdf7" fill-opacity=".24" />
+        <path :d="outline" fill="none" stroke="#211b16" stroke-width="16" stroke-linecap="round" /><path :d="outline" fill="none" stroke="#f6d365" stroke-width="9" stroke-linecap="round" />
       </g>
     </g>
     <!-- 算式不跟着缩放，小图里也看得清 -->
@@ -123,17 +127,18 @@ function onFocus(e: FocusEvent) { const cell = props.hot && (e.target as Element
 .camera { transition: transform .42s var(--ease-out); }
 .ground { fill: var(--surface-3); stroke: var(--border-strong); stroke-width: 5; }
 .plot { fill: var(--surface-2); stroke: var(--border-strong); stroke-width: 2.5; transition: fill .2s, stroke .2s; }
-.hot { fill: var(--accent-bg); stroke: var(--accent-border); stroke-width: 4; stroke-dasharray: 13 9; }
-.now { fill: color-mix(in srgb, var(--accent) 14%, var(--surface)); stroke: var(--accent); stroke-dasharray: none; }
+.hot { fill: var(--brass-soft); stroke: color-mix(in srgb, var(--brass) 55%, transparent); stroke-width: 4; stroke-dasharray: 13 9; }
+.now { fill: color-mix(in srgb, var(--brass) 18%, var(--surface)); stroke: var(--brass); stroke-dasharray: none; }
 .live .plot { cursor: pointer; }
 .plot:focus-visible { outline: none; stroke: var(--text-h); stroke-width: 7; }
+[data-theme='dark'] .realm { filter: brightness(.9); }
 .laid { transform-box: fill-box; transform-origin: center; }
-.rim { fill: none; stroke: var(--accent); stroke-width: 9; }
-.bad .rim { stroke: #e5484d; } .bad > g:first-of-type, .bad > g:nth-of-type(2) { opacity: .45; }
-.bubble { fill: #14532d; stroke: #fff; stroke-width: 4; }
-.ghost-tile text { fill: #fff; font-weight: 800; }
-.cross { fill: none; stroke: #e5484d; stroke-width: 15; stroke-linecap: round; paint-order: stroke; }
-.sum { fill: #fff3c4; font-weight: 850; stroke: #2a1a02; stroke-width: 15px; paint-order: stroke; stroke-linejoin: round; }
+.rim { fill: none; stroke: var(--pine); stroke-width: 9; }
+.bad .rim { stroke: var(--danger); } .bad > g:first-of-type, .bad > g:nth-of-type(2) { opacity: .45; }
+.bubble { fill: #2d7353; stroke: #fffdf7; stroke-width: 4; }
+.ghost-tile text { fill: #fffdf7; font-weight: 800; }
+.cross { fill: none; stroke: var(--danger); stroke-width: 15; stroke-linecap: round; paint-order: stroke; }
+.sum { fill: #fdeeb4; font-weight: 850; stroke: #211b16; stroke-width: 15px; paint-order: stroke; stroke-linejoin: round; }
 .mini .sum { stroke-width: 26px; }
 @media (prefers-reduced-motion: no-preference) {
   .fresh { animation: settle .42s var(--ease-spring) backwards; }

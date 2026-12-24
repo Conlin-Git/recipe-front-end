@@ -42,7 +42,7 @@ const resTip = (r: number) => `${RES[r]}|自己产 ${stats.value.makes[r]} 份�
     <ul v-if="city.tokens.length" class="boons" aria-label="发展标记"><li v-for="t in city.tokens" :key="t" :data-tip="`${tokenOf(t).name}|${tokenOf(t).text}`" data-tip-tap><component :is="TOKEN_ICON[t]" :size="17" />{{ tokenOf(t).name }}</li></ul>
 
     <div class="stacks" aria-label="已建成的建筑">
-      <div v-for="col in columns" :key="col.color" class="stack" :style="{ '--ink': INK[col.color], '--n': col.ids.length }">
+      <div v-for="col in columns" :key="col.color" class="stack" :style="{ '--dye': INK[col.color], '--n': col.ids.length }">
         <span class="kind">{{ COLOR_NAME[col.color].slice(0, 2) }}</span>
         <TransitionGroup name="drop"><MiniCard v-for="id in col.ids" :id="id" :key="id" class="mini" :data-mini="id" /></TransitionGroup>
       </div>
@@ -51,7 +51,7 @@ const resTip = (r: number) => `${RES[r]}|自己产 ${stats.value.makes[r]} 份�
 </template>
 
 <style scoped>
-.city { display: flex; flex-direction: column; gap: 9px; min-height: 0; padding: 12px; overflow: hidden auto; border: 1.5px solid var(--border); border-radius: 18px; background: var(--surface); scrollbar-width: thin; transition: border-color .25s; }
+.city { display: flex; flex-direction: column; gap: 9px; min-height: 0; padding: 12px; overflow: hidden auto; border: 1.5px solid var(--border); border-radius: 18px; background: var(--surface); box-shadow: 0 2.5px 0 var(--edge-3d); scrollbar-width: thin; transition: border-color .25s; }
 .on { border-color: var(--accent); }
 header { display: flex; align-items: center; gap: 8px; min-height: 28px; }
 header > b { flex: 1; min-width: 0; overflow: hidden; color: var(--text-h); font-size: 15px; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
@@ -60,26 +60,26 @@ ul { display: flex; margin: 0; padding: 0; list-style: none; }
 .goods { gap: 4px; }
 .goods li { position: relative; flex: 1; display: flex; align-items: center; justify-content: center; gap: 2px; min-width: 0; height: 32px; border-radius: 9px; background: var(--surface-2); font-size: 17px; }
 .goods b { color: var(--text-h); font-size: 14px; } .zero { opacity: .55; }
-.fixed { position: absolute; top: -5px; right: -3px; display: grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; background: #f3c64b; color: #573904; font-size: 11px; font-style: normal; font-weight: 800; }
+.fixed { position: absolute; top: -5px; right: -3px; display: grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; box-shadow: 0 0 0 1px var(--ink); background: #ecb94f; color: #3a2606; font-size: 11px; font-style: normal; font-weight: 800; }
 .flex-goods { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: -2px 0 0; font-size: 12px; line-height: 1.5; } .flex-goods span { display: inline-flex; align-items: center; gap: 1px; } .flex-goods svg { font-size: 14px; }
 .lore { display: flex; align-items: center; gap: 3px; padding: 5px 6px; border-radius: 10px; background: var(--surface-2); }
 .lead { flex: none; margin-right: auto; color: var(--text); font-size: 11.5px; } .lead b { margin-left: 4px; color: var(--text-h); font-size: 13px; }
 .sym { position: relative; flex: none; display: grid; place-items: center; width: 21px; height: 21px; border-radius: 50%; background: var(--surface-3); color: var(--text-faint); font-size: 14px; transition: background-color .3s, color .3s; }
-.got { background: #2b8558; color: #fff; }
-/* 成对：外面套一圈金环 */
-.pair { box-shadow: 0 0 0 2px #f3c64b; }
+/* 科技符号是黄铜小章；成对的外面套一圈朱砂 */
+.got { background: radial-gradient(circle, #f3cf7d 60%, #d39a34 62%); box-shadow: inset 0 0 0 1px var(--ink); color: var(--ink); }
+.pair { box-shadow: inset 0 0 0 1px var(--ink), 0 0 0 2px var(--accent); }
 .hot { background: var(--amber-bg); box-shadow: 0 0 0 1.5px var(--amber); } .hot .lead b { color: var(--amber); }
 .marvels { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .banner { height: 52px; }
 .none { grid-column: 1 / -1; margin: 0; padding: 10px 0; font-size: 12.5px; text-align: center; }
-.boons { flex-wrap: wrap; gap: 5px; } .boons li { display: flex; align-items: center; gap: 4px; padding: 3px 8px 3px 6px; border-radius: 9px; background: #274f49; color: #d9f5ea; font-size: 12px; font-weight: 600; }
+.boons { flex-wrap: wrap; gap: 5px; } .boons li { display: flex; align-items: center; gap: 4px; padding: 3px 8px 3px 6px; border-radius: 9px; background: #3a7a75; color: var(--ivory); font-size: 12px; font-weight: 600; }
 .stacks { flex: 1; display: flex; gap: 4px; min-height: 60px; }
 .stack { flex: 1; display: flex; flex-direction: column; min-width: 0; gap: 3px; }
-.kind { padding-bottom: 2px; border-bottom: 2.5px solid var(--ink); color: var(--text); font-size: 11px; line-height: 1.4; text-align: center; white-space: nowrap; }
+.kind { padding-bottom: 2px; border-bottom: 2.5px solid var(--dye); color: var(--text); font-size: 11px; line-height: 1.4; text-align: center; white-space: nowrap; }
 .mini { flex: none; }
 .drop-enter-active { transition: transform .35s var(--ease-spring), opacity .2s; } .drop-enter-from { opacity: 0; transform: translateY(-10px) scale(.8); }
 .drop-leave-active { transition: opacity .25s, transform .25s; } .drop-leave-to { opacity: 0; transform: scale(.5) rotate(14deg); }
 @media (prefers-reduced-motion: no-preference) { .flash { animation: flash 1.2s ease-in-out; } .hot { animation: hot 1s ease-in-out infinite alternate; } }
-@keyframes flash { 30%, 70% { transform: scale(1.35); box-shadow: 0 0 0 2px #f3c64b, 0 0 16px 4px rgba(243, 198, 75, .9); } }
+@keyframes flash { 30%, 70% { transform: scale(1.35); box-shadow: 0 0 0 2px var(--accent), 0 0 14px 4px #f0c56bcc; } }
 @keyframes hot { to { box-shadow: 0 0 0 1.5px var(--amber), 0 0 14px var(--amber-bg); } }
 </style>

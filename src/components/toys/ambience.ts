@@ -4,15 +4,16 @@
  */
 import { reactive } from 'vue'
 import { keepAudioAlive } from '../../design-system/audioSession'
+import type { Season } from '../../design-system/season'
 import { audioContext } from '../../design-system/sound'
 
 export const TRACKS = [
   { id: 'rain', name: '雨声' }, { id: 'fire', name: '壁炉' }, { id: 'cafe', name: '咖啡馆' },
-  { id: 'wave', name: '海浪' }, { id: 'keys', name: '键盘' }, { id: 'wind', name: '林间风' },
+  { id: 'wave', name: '海浪' }, { id: 'keys', name: '键盘' }, { id: 'wind', name: '林间风' }, { id: 'cicada', name: '蝉鸣风铃' },
 ] as const
 export type TrackId = (typeof TRACKS)[number]['id']
 export type Mix = Record<TrackId, number>
-export const SILENT: Mix = { rain: 0, fire: 0, cafe: 0, wave: 0, keys: 0, wind: 0 }
+export const SILENT: Mix = { rain: 0, fire: 0, cafe: 0, wave: 0, keys: 0, wind: 0, cicada: 0 }
 export const PRESETS: Array<{ name: string; mix: Partial<Mix> }> = [
   { name: '雨夜读书', mix: { rain: 0.7, fire: 0.35 } },
   { name: '咖啡馆赶稿', mix: { cafe: 0.6, keys: 0.35, rain: 0.2 } },
@@ -20,6 +21,11 @@ export const PRESETS: Array<{ name: string; mix: Partial<Mix> }> = [
   { name: '露营', mix: { fire: 0.65, wind: 0.45 } },
   { name: '深夜写代码', mix: { keys: 0.5, rain: 0.35, wind: 0.15 } },
 ]
+/** 黑胶唱机按季节推荐的一张碟 */
+export const SEASON_DISC: Record<Season, { name: string; mix: Partial<Mix> }> = {
+  spring: { name: '微风鸟鸣', mix: { wind: 0.7 } }, summer: { name: '蝉鸣风铃', mix: { cicada: 0.65, wave: 0.2 } },
+  autumn: { name: '落叶细雨', mix: { rain: 0.5, wind: 0.35 } }, winter: { name: '壁炉柴火', mix: { fire: 0.75 } },
+}
 
 interface Voice { gain: GainNode; stop: () => void }
 type Builder = (ac: AudioContext, out: GainNode) => () => void
@@ -114,6 +120,20 @@ const BUILD: Record<TrackId, Builder> = {
     })
     return () => { a.stop(); leaves.stop(); offs.forEach((f) => f()); birds() }
   },
+  cicada: (ac, out) => {
+    // 一群蝉：窄带高频噪声，一阵响一阵歇；偶尔被风吹响一下风铃
+    const n = buffers(ac), offs = [[4300, 0.09], [5100, 0.13]].map(([f, hz], i) => {
+      const s = loop(ac, n.white), pulse = level(ac, 0.5), body = level(ac, 0.14 / (i + 1))
+      s.connect(filter(ac, 'bandpass', f!, 14)).connect(pulse).connect(body).connect(out)
+      const buzz = sway(ac, pulse.gain, 46 + i * 9, 0.5), swell = sway(ac, body.gain, hz!, 0.12 / (i + 1))
+      return () => { s.stop(); buzz(); swell() }
+    })
+    const bells = scatter(() => 2600 + Math.random() * 6000, () => {
+      const t = ac.currentTime
+      for (let i = 0; i < 1 + Math.random() * 3; i++) { const o = ac.createOscillator(), g = level(ac, 0), at = t + i * 0.16; o.frequency.value = [1568, 1760, 2093, 2349][Math.floor(Math.random() * 4)]!; g.gain.setValueAtTime(0.05, at); g.gain.exponentialRampToValueAtTime(0.0001, at + 1.4); o.connect(g).connect(out); o.start(at); o.stop(at + 1.5) }
+    })
+    return () => { offs.forEach((f) => f()); bells() }
+  },
 }
 
 const KEY = 'afu_ambience'
@@ -168,7 +188,7 @@ function session(on: boolean) {
   navigator.mediaSession.playbackState = on ? 'playing' : 'paused'
   if (controls) return
   controls = true
-  navigator.mediaSession.metadata = new MediaMetadata({ title: '白噪音', artist: '阿福' })
+  navigator.mediaSession.metadata = new MediaMetadata({ title: '白噪音', artist: '方桌' })
   navigator.mediaSession.setActionHandler('play', () => setPlaying(true))
   navigator.mediaSession.setActionHandler('pause', () => setPlaying(false))
 }

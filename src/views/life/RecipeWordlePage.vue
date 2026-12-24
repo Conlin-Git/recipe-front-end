@@ -57,7 +57,7 @@ async function share() {
 <template>
   <div class="page wordle">
     <header><h1 class="page-title">猜猜这道菜</h1><p class="page-lead">每天一道，所有人同题。看食材猜菜名，六次机会，每猜错一次多给一条线索。</p></header>
-    <EmptyState v-if="error" title="今天的题没端上来" :description="error"><UiButton @click="load">重试</UiButton></EmptyState>
+    <EmptyState v-if="error" mood="mend" title="今天的题没端上来" :description="error"><UiButton @click="load">重试</UiButton></EmptyState>
     <div v-else-if="!game" class="skeleton load" />
     <div v-else class="cols">
       <section class="play">
@@ -84,21 +84,21 @@ async function share() {
 
 <style scoped>
 .wordle { max-width: 940px; }
-header { margin-bottom: 28px; }
+header { margin-bottom: 20px; }
 .load { height: 420px; border-radius: 20px; }
 .cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 340px); gap: 36px; align-items: start; }
 .play { display: grid; justify-items: center; gap: 26px; }
 .board { display: grid; gap: 7px; width: 100%; justify-items: center; }
 .row { display: flex; gap: 7px; }
-.cell { display: grid; place-items: center; width: min(58px, calc((100vw - 52px) / var(--n) - 7px)); aspect-ratio: 1; border: 2px solid var(--border); border-radius: 14px; background: var(--surface); color: var(--text-h); font-size: clamp(18px, 4.6vw, 26px); font-weight: 700; }
+.cell { display: grid; place-items: center; width: min(58px, calc((100vw - 52px) / var(--n) - 7px)); aspect-ratio: 1; border: 2px solid var(--border-strong); border-radius: 13px; background: var(--surface); box-shadow: 0 3px 0 var(--edge-3d); color: var(--text-h); font-size: clamp(18px, 4.6vw, 26px); font-weight: 700; }
 .hit, .near, .miss { border-color: transparent; color: #fff; }
-.hit { background: #2f8f5b; } .near { background: #c58a12; } .miss { background: #85878f; }
+.hit { background: #2d7353; } .near { background: #c4821a; } .miss { background: #988c7d; }
 .fresh .cell { animation: flip .5s both; animation-delay: calc(var(--i) * 140ms); }
 @keyframes flip { 0% { transform: rotateX(0); background: var(--surface); color: var(--text-h); } 49% { background: var(--surface); color: var(--text-h); } 50% { transform: rotateX(90deg); } 100% { transform: rotateX(0); } }
 form { display: flex; gap: 8px; width: min(400px, 100%); } form .input { font-size: 18px; text-align: center; letter-spacing: .12em; }
 .end { text-align: center; } .end h2 { font-size: 24px; } .end p { margin: 6px 0 16px; } .end b { margin: 0 3px; color: var(--accent); } .end div { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
 .legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 22px; font-size: 13px; } .legend span { display: inline-flex; align-items: center; gap: 9px; } .legend i { width: 13px; height: 13px; border-radius: 4px; }
-.clues { padding: 26px 28px; } .clues h2 { font-size: 16px; } .clues h2 + * { margin-top: 14px; }
+.clues { padding: 18px 20px; } .clues h2 { font-size: 16px; } .clues h2 + * { margin-top: 14px; }
 .foods { display: flex; flex-wrap: wrap; gap: 11px; margin: 0 0 28px; padding: 0; list-style: none; } .foods li { padding: 8px 17px; border-radius: 11px; background: color-mix(in srgb, var(--hue-life) 14%, var(--surface)); color: var(--text-h); font-weight: 600; } .foods .more { background: none; padding-inline: 4px; font-weight: 400; font-size: 14px; color: var(--text-faint); }
 dl { margin: 0; } dl div { display: flex; justify-content: space-between; gap: 18px; padding: 13px 0; border-bottom: 1px solid var(--border); font-size: 15px; } dt { flex: none; } dd { margin: 0; color: var(--text-h); text-align: right; }
 .next { margin-top: 10px; font-size: 13px; color: var(--text-faint); }

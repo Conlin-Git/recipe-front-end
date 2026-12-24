@@ -15,6 +15,7 @@ import IdPanel from './IdPanel.vue'
 import QuestHand from './QuestHand.vue'
 import QuestTrack from './QuestTrack.vue'
 import RoleCard from './RoleCard.vue'
+import SealedLetter from './SealedLetter.vue'
 import { assassinOf, type AvalonAction, type AvalonState, isEvil, type Mark, playersOf, questsOf, tallyOf } from './rules'
 import SeatTile, { type SeatInfoView } from './SeatTile.vue'
 import VoteTable from './VoteTable.vue'
@@ -327,13 +328,13 @@ const note = computed(() => {
 
     <Transition name="veil">
       <div v-if="quest" :key="quest.key" class="stagebox" aria-hidden="true">
-        <div class="deck"><span v-for="(ok, i) in quest.order" :key="i" class="flip" :class="{ up: i < quest.open, bad: !ok && i < quest.open }" :style="{ '--i': i, '--from': (quest.order.length - 1) / 2 - i }"><i class="rear" /><i class="front" :class="ok ? 'ok' : 'fail'"><svg v-if="ok" viewBox="0 0 40 40"><path d="M12 9h16c0 11-3 16-6 17.500V31l5 3H13l5-3v-4.500C15 25 12 20 12 9z" fill="currentColor" /></svg><svg v-else viewBox="0 0 40 40"><path d="M20 3l4 7v8l-8 4.500V10zM16 25.500l8-4.500v5h-8zM10.500 26.500h19v4h-19zM17.500 31h5v6h-5z" fill="currentColor" /></svg><b>{{ ok ? '成功' : '失败' }}</b></i></span></div>
+        <div class="deck"><span v-for="(ok, i) in quest.order" :key="i" class="flip" :class="{ up: i < quest.open, bad: !ok && i < quest.open }" :style="{ '--i': i, '--from': (quest.order.length - 1) / 2 - i }"><i class="rear"><SealedLetter /></i><i class="front" :class="ok ? 'ok' : 'fail'"><SealedLetter torn /><svg v-if="ok" viewBox="0 0 40 40"><path d="M12 9h16c0 11-3 16-6 17.500V31l5 3H13l5-3v-4.500C15 25 12 20 12 9z" fill="currentColor" /></svg><svg v-else viewBox="0 0 40 40"><path d="M20 3l4 7v8l-8 4.500V10zM16 25.500l8-4.500v5h-8zM10.500 26.500h19v4h-19zM17.500 31h5v6h-5z" fill="currentColor" /></svg><b>{{ ok ? '成功' : '失败' }}</b></i></span></div>
         <strong :class="quest.verdict">{{ quest.verdict ? (quest.verdict === 'won' ? '任务成功' : '任务失败') : `第 ${quest.round + 1} 轮任务` }}</strong>
         <small>{{ quest.need > 1 ? '这一轮要两张失败才算失败' : quest.verdict && quest.fails ? `${quest.fails} 张失败` : ' ' }}</small>
       </div>
       <div v-else-if="strike" :key="strike.key" class="stagebox strike" :class="{ open: strike.open, hit: strike.hit }" aria-hidden="true">
         <div class="victim"><span class="flip big" :class="{ up: strike.open }"><i class="rear"><RoleCard :role="null" /></i><i class="front"><RoleCard v-if="strike.role" :role="strike.role" /></i></span>
-          <svg class="dagger" viewBox="0 0 40 120"><path d="M20 118L11 88V38h18v50z" fill="#eef2f5" /><path d="M20 118l9-30V38h-9z" fill="#a8b3bd" /><path d="M3 30h34v9H3z" fill="#d9a15c" /><path d="M15 6h10v25H15z" fill="#4a1a22" /><circle cx="20" cy="6" r="6" fill="#d9a15c" /></svg></div>
+          <svg class="dagger" viewBox="0 0 40 120"><g stroke="#211b16" stroke-width="2.4" stroke-linejoin="round"><path d="M20 118L11 88V38h18v50z" fill="#fffdf7" /><path d="M20 116.500l8-28V39h-8z" fill="#d6cab4" stroke="none" /><path d="M3 30h34v9H3z" fill="#e6ae47" /><path d="M15 6h10v25H15z" fill="#8c6239" /><circle cx="20" cy="7" r="5.6" fill="#e6ae47" /></g></svg></div>
         <strong :class="strike.open ? (strike.hit ? 'lost' : 'won') : ''">{{ strike.open ? (strike.hit ? '正是梅林' : '认错人了') : `${plainName(strike.target)}是梅林吗？` }}</strong>
         <small>{{ strike.open ? (strike.hit ? '坏人反败为胜' : '好人守住了梅林') : `${plainName(strike.seat)}举起了匕首` }}</small>
       </div>
@@ -354,19 +355,19 @@ const note = computed(() => {
 </template>
 
 <style scoped>
-.av { position: relative; height: 100%; overflow: hidden; container: av / size; --gold: #d99a2b; }
+.av { position: relative; height: 100%; overflow: hidden; container: av / size; }
 i { font-style: normal; }
 .layout { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 8px; height: 100%; padding: 4px 12px max(8px, env(safe-area-inset-bottom)); }
-:is(.meta, .cast) .good, section.good { color: var(--sky); } :is(.meta, .cast) .evil, section.evil { color: var(--rose); }
+:is(.meta, .cast) .good, section.good { color: var(--sky); } :is(.meta, .cast) .evil, section.evil { color: var(--accent); }
 
 /* ---- 提示、任务圆盘、否决计数 ---- */
 .hub { display: grid; gap: 6px; min-width: 0; }
-.prompt { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 34px; color: var(--text); font-size: 15px; line-height: 1.35; text-align: center; text-wrap: balance; } .call { color: var(--text-h); font-weight: 650; } .warn { color: var(--rose); }
+.prompt { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 34px; color: var(--text); font-size: 15px; line-height: 1.35; text-align: center; text-wrap: balance; } .call { color: var(--text-h); font-weight: 650; } .warn { color: var(--accent); }
 .clock { display: inline-flex; flex: none; align-items: center; gap: 4px; padding: 2px 10px; border-radius: 99px; background: var(--surface-3); color: var(--text-h); font-size: 14px; } .hurry { background: var(--danger); color: var(--surface); }
 .path { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 8px; }
-.tool { display: grid; justify-items: center; align-content: center; gap: 1px; width: 46px; min-height: 46px; padding: 0; border: 1px solid var(--border-strong); border-radius: 13px; background: var(--surface); color: var(--text-h); transition: transform .28s var(--ease-spring), background-color .2s; } .tool span { font-size: 11px; line-height: 14px; } .tool:active { transform: scale(.94); } .tool[aria-pressed='true'] { border-color: var(--accent-border); background: var(--accent-bg); color: var(--accent); } @media (hover: hover) { .tool:hover { background: var(--surface-2); } }
+.tool { display: grid; justify-items: center; align-content: center; gap: 1px; width: 46px; min-height: 46px; padding: 0; border: 1.5px solid var(--border-strong); border-radius: 13px; background: var(--surface); box-shadow: 0 2px 0 var(--edge-3d); color: var(--text-h); transition: transform .28s var(--ease-spring), background-color .2s, box-shadow .14s; } .tool span { font-size: 11px; line-height: 14px; } .tool:active { transform: translateY(2px); box-shadow: 0 0 0 var(--edge-3d); } .tool[aria-pressed='true'] { border-color: var(--accent-border); background: var(--accent-bg); color: var(--accent); } @media (hover: hover) { .tool:hover { background: var(--surface-2); } }
 .meta { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 12.5px; line-height: 20px; white-space: nowrap; } .meta b { font-size: 15px; }
-.rejects { display: inline-flex; align-items: center; gap: 5px; } .rejects i { display: grid; place-items: center; width: 15px; height: 15px; border: 1.5px solid var(--border-strong); border-radius: 50%; color: #fff; transition: background-color .25s, border-color .25s, transform .3s var(--ease-spring); } .rejects .end { border-color: var(--rose); border-style: dashed; } .rejects .on { border-color: transparent; background: #c93a4f; transform: scale(1.08); }
+.rejects { display: inline-flex; align-items: center; gap: 5px; } .rejects i { display: grid; place-items: center; width: 15px; height: 15px; border: 1.5px solid var(--border-strong); border-radius: 50%; color: var(--ivory); transition: background-color .25s, border-color .25s, transform .3s var(--ease-spring); } .rejects .end { border-color: var(--accent); border-style: dashed; } .rejects .on { border-color: transparent; background: #c23f22; transform: scale(1.08); }
 .cast { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 14px; font-size: 12px; line-height: 17px; }
 
 /* ---- 座位：窄屏两列 ---- */
@@ -380,8 +381,8 @@ i { font-style: normal; }
 .acts { grid-column: 2; display: grid; justify-items: center; gap: 8px; min-width: 0; } .aside { font-size: 13px; line-height: 1.5; text-align: center; text-wrap: balance; } .aside b { color: var(--text-h); }
 .tools { grid-column: 3; display: grid; gap: 6px; }
 .ballot { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; width: 100%; max-width: 320px; }
-.vote { display: grid; justify-items: center; align-content: center; gap: 2px; min-height: 66px; border: 0; border-radius: 17px; color: #fff; font-size: 16px; font-weight: 700; box-shadow: 0 6px 16px -8px #000a; } .vote.yes { background: #12906b; } .vote.no { background: #c93a4f; }
-.knife { background: #b3263a; }
+.vote { display: grid; justify-items: center; align-content: center; gap: 2px; min-height: 66px; border: 1.5px solid var(--deep); border-radius: 17px; color: var(--ivory); font-size: 16px; font-weight: 700; box-shadow: 0 3px 0 var(--deep); } .vote:active { box-shadow: 0 0 0 var(--deep); } .vote.yes { --deep: #1c4f38; background: #2d7353; } .vote.no { --deep: #8f2c14; background: #c23f22; }
+.knife { background: #b92f2a; }
 
 /* 手机竖屏坐满 10 人时高度很紧：压缩上下两块，把地方留给座位 */
 @container av (max-width: 539.98px) and (max-height: 600px) {
@@ -389,31 +390,36 @@ i { font-style: normal; }
 }
 
 /* ---- 揭晓 ---- */
-.stagebox { position: absolute; z-index: 20; inset: 0; display: grid; align-content: center; justify-items: center; gap: 14px; padding: 12px; background: color-mix(in srgb, var(--canvas) 80%, transparent); backdrop-filter: blur(5px); pointer-events: none; } .stagebox strong { color: var(--text-h); font-size: 24px; line-height: 1.3; text-align: center; } .stagebox strong.won { color: var(--sky); } .stagebox strong.lost { color: var(--rose); } .stagebox small { min-height: 22px; color: var(--text); font-size: 14px; }
+.stagebox { position: absolute; z-index: 20; inset: 0; display: grid; align-content: center; justify-items: center; gap: 14px; padding: 12px; background: color-mix(in srgb, var(--canvas) 80%, transparent); backdrop-filter: blur(5px); pointer-events: none; } .stagebox strong { color: var(--text-h); font-size: 24px; line-height: 1.3; text-align: center; } .stagebox strong.won { color: var(--sky); } .stagebox strong.lost { color: var(--accent); } .stagebox small { min-height: 22px; color: var(--text); font-size: 14px; }
 .veil-enter-active, .veil-leave-active { transition: opacity .22s; } .veil-enter-from, .veil-leave-to { opacity: 0; }
 .deck { --w: min(76px, 15.2cqw, 34cqh); display: flex; justify-content: center; gap: calc(var(--w) * .16); }
 .flip { position: relative; display: block; width: var(--w); aspect-ratio: 5 / 7; transform-style: preserve-3d; transform: perspective(700px); transition: transform .42s var(--ease-out); } .flip.up { transform: perspective(700px) rotateY(180deg); }
 .flip > i { position: absolute; inset: 0; border-radius: calc(var(--w) * .13); backface-visibility: hidden; -webkit-backface-visibility: hidden; }
-.rear { border: 2px solid #d9b866; background: repeating-linear-gradient(45deg, #1d2c4d 0 6px, #304470 6px 12px); box-shadow: 0 6px 16px -6px #000a; } .front { transform: rotateY(180deg); }
-.front.ok, .front.fail { display: grid; place-items: center; align-content: center; gap: 4px; border: 2px solid #f0cf73; background: linear-gradient(160deg, #5f9bf0, #2559ad); color: #fff6d8; box-shadow: 0 6px 16px -6px #000a; } .front.fail { border-color: #ffb9c3; background: linear-gradient(160deg, #e0526a, #8c1429); color: #ffe9ec; } .front svg { width: 54%; } .front b { font-size: max(12px, calc(var(--w) * .2)); }
-.bad .front { box-shadow: 0 0 30px 6px #e0324e, 0 0 0 2px #ff9db0; }
+/* 任务牌：封缄的羊皮信。翻过去的同时火漆裂成两半，用的就是翻牌那 .42s */
+.rear { overflow: hidden; border: 1.5px solid var(--ink); background: #f8ebcb; box-shadow: 0 2.5px 0 var(--ivory-edge), 0 8px 14px -8px #211b16b3; }
+.up .rear :deep(.wax-l) { transform: translate(-9px, 3px) rotate(-16deg); } .up .rear :deep(.wax-r) { transform: translate(9px, 4px) rotate(18deg); } .up .rear :deep(.crest) { opacity: 0; }
+ .front { transform: rotateY(180deg); }
+.front.ok, .front.fail { display: grid; place-items: center; align-content: center; gap: 4px; overflow: hidden; border: 1.5px solid var(--ink); background: linear-gradient(160deg, #5b93bf, #2d6699); color: #fdf0cd; box-shadow: inset 0 0 0 calc(var(--w) * .045) #fdf5e0, inset 0 0 0 calc(var(--w) * .06) #1f486e, 0 2.5px 0 var(--ivory-edge), 0 8px 14px -8px #211b16b3; } .front.fail { background: linear-gradient(160deg, #e06a48, #a63218); color: #fff0e4; box-shadow: inset 0 0 0 calc(var(--w) * .045) #fdf5e0, inset 0 0 0 calc(var(--w) * .06) #7c2411, 0 2.5px 0 var(--ivory-edge), 0 8px 14px -8px #211b16b3; } .front svg { width: 54%; } .front b { font-size: max(12px, calc(var(--w) * .2)); }
+.deck .bad .front { box-shadow: inset 0 0 0 calc(var(--w) * .045) #fdf5e0, inset 0 0 0 calc(var(--w) * .06) #7c2411, 0 0 0 3px #f0a58a, 0 0 24px 4px #d94a2b80; }
 @media (prefers-reduced-motion: no-preference) { .deck .flip:not(.up) { animation: riffle .7s ease-in-out backwards; animation-delay: calc(var(--i) * 30ms); } .strike:not(.open) { animation: beat .58s ease-in-out infinite alternate; } }
 @keyframes riffle { 0% { opacity: 0; transform: perspective(700px) translate(calc(var(--from) * var(--w) * 1.16), 30px); } 35% { opacity: 1; transform: perspective(700px) translate(calc(var(--from) * var(--w) * 1.16), 0) rotate(calc(var(--from) * -9deg)); } 60% { transform: perspective(700px) translate(calc(var(--from) * var(--w) * -.3), 0) rotate(calc(var(--from) * 5deg)); } }
-.red { position: absolute; z-index: 25; inset: 0; box-shadow: inset 0 0 90px 24px #e0324ec0; pointer-events: none; opacity: 0; animation: flare .9s ease-out; }
+.red { position: absolute; z-index: 25; inset: 0; box-shadow: inset 0 0 90px 24px #c23f22a6; pointer-events: none; opacity: 0; animation: flare .9s ease-out; }
 @keyframes flare { 12% { opacity: 1; } 100% { opacity: 0; } }
-.strike { background: color-mix(in srgb, #1a0508 78%, transparent); } .strike strong { color: #fff; } .strike strong.won { color: #9fd0ff; } .strike strong.lost { color: #ff9db0; } .strike small { color: #f3d5da; } @keyframes beat { to { background: color-mix(in srgb, #4a0b17 82%, transparent); } }
-.victim { position: relative; --w: min(170px, 40cqw, 38cqh); } .big { aspect-ratio: 360 / 520; } .big > i { border: 0; background: none; box-shadow: none; }
-.dagger { position: absolute; z-index: 2; top: -34%; left: 50%; width: calc(var(--w) * .26); margin-left: calc(var(--w) * -.13); filter: drop-shadow(0 8px 10px #000a); transition: transform .26s cubic-bezier(.6, 0, 1, .6), opacity .3s .5s; } .open .dagger { transform: translateY(calc(var(--w) * .62)); } .open:not(.hit) .dagger { opacity: 0; transform: translateX(calc(var(--w) * .9)) rotate(70deg); transition: transform .5s ease-out, opacity .45s; }
+.strike { background: color-mix(in srgb, #2a140c 82%, transparent); } .strike strong { color: var(--ivory); } .strike strong.won { color: #a9cfe8; } .strike strong.lost { color: #f6a88c; } .strike small { color: #f3e2d2; } @keyframes beat { to { background: color-mix(in srgb, #5e2212 84%, transparent); } }
+.victim { position: relative; --w: min(170px, 40cqw, 38cqh); } .big { aspect-ratio: 360 / 520; } .big > i { overflow: visible; border: 0; background: none; box-shadow: none; }
+.dagger { position: absolute; z-index: 2; top: -34%; left: 50%; width: calc(var(--w) * .26); margin-left: calc(var(--w) * -.13); filter: drop-shadow(0 6px 5px #211b1699); transition: transform .26s cubic-bezier(.6, 0, 1, .6), opacity .3s .5s; } .open .dagger { transform: translateY(calc(var(--w) * .62)); } .open:not(.hit) .dagger { opacity: 0; transform: translateX(calc(var(--w) * .9)) rotate(70deg); transition: transform .5s ease-out, opacity .45s; }
 @media (prefers-reduced-motion: no-preference) { .strike:not(.open) .dagger { animation: aim 1.1s ease-in-out infinite alternate; } } @keyframes aim { from { transform: translateY(-8%); } to { transform: translateY(12%); } }
 
 /* ---- 本局身份 ---- */
 .roster { display: grid; gap: 18px; } .roster h3 { margin-bottom: 8px; color: inherit; font-size: 15px; } .roster ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; } .roster li { display: flex; gap: 12px; padding: 10px; border-radius: 14px; background: var(--surface-2); } .thumb { flex: none; width: 62px; } .roster b { color: var(--text-h); font-size: 15px; } .roster em { margin-left: 6px; font-style: normal; } .roster li p { margin-top: 2px; color: var(--text); font-size: 13px; line-height: 1.55; } .cut { padding: 10px 14px; border-radius: 12px; background: var(--amber-bg); color: var(--amber); font-size: 14px; } .foot { font-size: 13px; }
 
-/* ---- 桌面：围着圆桌坐，自己在正下方 ---- */
+/* ---- 桌面：围着圆桌坐，自己在正下方。桌面是一张羊皮纸，压着罗盘纹；深色主题换成熏旧的皮面 ---- */
+.av { --hide: #fbf1d9; --hide-2: #eedab0; }
+[data-theme='dark'] .av { --hide: #342b22; --hide-2: #28211a; }
 @container av (min-width: 760px) and (min-height: 520px) {
   .layout { position: relative; grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); gap: 10px; padding: 8px 22px 16px; }
   .hall { grid-area: 1 / 1; } .hub { grid-area: 1 / 1; z-index: 2; place-self: center; width: min(470px, 46cqw); gap: 12px; } .dock { grid-area: 2 / 1; }
-  .board { position: absolute; inset: 44px max(66px, calc(50% - 470px)); display: block; border: 9px solid #a67c45; border-radius: 50%; background: radial-gradient(closest-side, color-mix(in srgb, var(--surface) 92%, transparent) 60%, color-mix(in srgb, var(--surface-2) 90%, transparent)); box-shadow: inset 0 0 0 3px #d9b866, inset 0 0 40px #0002, 0 16px 40px -18px #0008; }
+  .board { position: absolute; inset: 44px max(66px, calc(50% - 470px)); display: block; border: 10px solid #b98148; border-radius: 50%; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 400' preserveAspectRatio='none'%3E%3Cg fill='none' stroke='%23a87c42' stroke-opacity='.5' vector-effect='non-scaling-stroke'%3E%3Ccircle cx='200' cy='200' r='188' stroke-width='1.500'/%3E%3Ccircle cx='200' cy='200' r='180' stroke-width='1' stroke-dasharray='2 5'/%3E%3Cpath d='M200 14v24M200 362v24M14 200h24M362 200h24M68 68l17 17M315 315l17 17M332 68l-17 17M85 315l-17 17' stroke-width='2'/%3E%3C/g%3E%3C/svg%3E") center / 100% 100% no-repeat, radial-gradient(closest-side, var(--hide) 62%, var(--hide-2)); box-shadow: inset 0 0 0 1.5px var(--ink), 0 0 0 1.5px var(--ink), 0 5px 0 1px #6b4e38, 0 18px 34px -18px #211b1699; }
   .seats { position: absolute; inset: 0; display: block; } .spot { --tw: clamp(132px, 14cqw, 158px); --th: 98px; position: absolute; left: calc(50% + var(--x) * min((100cqw - 44px - var(--tw)) / 2, 480px) - var(--tw) / 2); top: calc(50% + var(--y) * (50% - var(--th) / 2) - var(--th) / 2); width: var(--tw); height: var(--th); }
   .prompt { justify-self: center; max-width: 380px; min-height: 48px; font-size: 19px; } .clock { font-size: 17px; } .meta { justify-content: center; gap: 28px; font-size: 14px; } .meta b { font-size: 18px; } .rejects { gap: 6px; } .rejects i { width: 19px; height: 19px; } .cast { justify-content: center; gap: 2px 22px; font-size: 13px; line-height: 20px; }
   .path { gap: 14px; } .tool { width: 54px; min-height: 54px; border-radius: 15px; } .tool span { font-size: 12px; line-height: 16px; }
@@ -426,7 +432,7 @@ i { font-style: normal; }
   .hall { grid-area: 1 / 1 / 3 / 2; } .hub { grid-area: 1 / 2; gap: 2px; } .dock { grid-area: 2 / 2; gap: 8px; min-height: 0; } .cast { display: none; }
   .seats { grid-template-columns: repeat(var(--cols, 3), minmax(0, 1fr)); grid-auto-rows: minmax(0, 88px); gap: 5px; } .seats:has(.spot:nth-child(7)) { --cols: 4; }
   .prompt { min-height: 26px; font-size: 14px; } .meta { line-height: 17px; }
-  .mine { --id: 46px; margin-left: 4px; } .tools { gap: 4px; } .tool { width: 42px; min-height: 42px; } .tool span { line-height: 12px; } .vote { min-height: 58px; } .acts { gap: 5px; } .acts :deep(.quest-hand) { --opt: 46px; gap: 7px; }
+  .mine { --id: 46px; margin-inline: 4px 8px; } .tools { gap: 4px; } .tool { width: 42px; min-height: 42px; } .tool span { line-height: 12px; } .vote { min-height: 58px; } .acts { gap: 5px; } .acts :deep(.quest-hand) { --opt: 46px; gap: 7px; }
   .stagebox { gap: 8px; } .stagebox strong { font-size: 20px; } .stagebox small { min-height: 18px; font-size: 13px; }
 }
 /* 复盘时横屏只剩一条：留下圆盘和座位 */

@@ -4,12 +4,14 @@
  * 桌面右侧常驻玩家与聊天；手机上玩家条压成一行，聊天收进抽屉，把高度让给棋盘。
  */
 import { BookOpen, ChevronLeft, Crown, Eye, Lightbulb, MessageCircle, Pause, Play, RotateCcw, SkipBack, SkipForward, Smartphone, Trophy, Undo2, X } from 'lucide-vue-next'
-import { computed, inject, onBeforeUnmount, onMounted, ref, shallowRef, watch, type Component } from 'vue'
+import { computed, defineAsyncComponent, inject, onBeforeUnmount, onMounted, ref, shallowRef, watch, type Component } from 'vue'
 import { getRoomLog } from '../../api/rooms'
 import { useStanding } from '../../composables/useStanding'
 import { toast } from '../../composables/useToast'
 import { celebrate } from '../../design-system/motion'
-import { play } from '../../design-system/sound'
+import { confettiRain } from '../../design-system/comicPop'
+import { season } from '../../design-system/season'
+import { play, vibrate } from '../../design-system/sound'
 import type { GameMeta } from '../../games/catalog'
 import type { RoomConnection } from '../../games/core/connection'
 import type { Explained, GameModule } from '../../games/core/registry'
@@ -21,6 +23,8 @@ import { useAuthStore } from '../../stores/auth'
 import { useUiStore } from '../../stores/ui'
 import BaseDialog from '../common/BaseDialog.vue'
 import UserAvatar from '../common/UserAvatar.vue'
+import MascotFigure from '../mascot/MascotFigure.vue'
+import { wearOf } from '../mascot/wear'
 import UiButton from '../ui/UiButton.vue'
 import ChatPanel from './ChatPanel.vue'
 import GameLeaderboard from './GameLeaderboard.vue'
@@ -30,6 +34,8 @@ import PlayerStrip from './PlayerStrip.vue'
 import RulesDialog from './RulesDialog.vue'
 import TipLayer from './TipLayer.vue'
 import VoiceControl from './VoiceControl.vue'
+
+const PolaroidRecap = defineAsyncComponent(() => import('./PolaroidRecap.vue'))
 
 const props = defineProps<{ meta: GameMeta; module: GameModule; view: Component; session: LocalSession | OnlineSession; conn: RoomConnection | null; voice?: VoiceRoom | null }>()
 const emit = defineEmits<{ again: []; exit: []; dissolve: [sure?: boolean] }>()
@@ -93,14 +99,18 @@ watch(() => props.session.result, (result, old) => {
   if (!result || old) return
   finale = setTimeout(() => {
     showResult.value = true
-    if (won.value || (props.session.mode === 'local' && winners.value.some((s) => props.session.players[s]?.kind === 'human'))) { play('win'); void celebrate() } else play('lose')
+    if (won.value || (props.session.mode === 'local' && winners.value.some((s) => props.session.players[s]?.kind === 'human'))) { play('win'); void celebrate(); if (won.value) confettiRain(season.value === 'spring' ? ['#ffb8ce', '#ffd1e0', '#e66487'] : undefined) } else play('lose')
   }, props.module.outro ?? 900)
 }, { immediate: true })
-watch(() => props.session.result, (result) => { if (!result) { showResult.value = false; replay.value = null } })
+watch(() => props.session.result, (result) => { if (!result) { showResult.value = false; replay.value = null; polaroid.value = false } })
+/** 破纪录：盖一枚朱砂印，带一声闷响和轻微震动 */
+watch(() => standing.value?.fresh && showResult.value, (now) => { if (now) { play('stamp'); vibrate([30, 40, 18]) } })
+const polaroid = ref(false)
+const recap = computed(() => ranking.value.map((p) => ({ name: p.name, score: p.score, win: p.win, me: p.seat === props.session.mySeat })))
 // 轮到自己时轻提示一声，切到后台时在标题上标出来
 watch(() => props.session.isMyTurn, (mine) => {
   if (mine) play('notify')
-  document.title = mine ? `轮到你了 · ${props.meta.name}` : `${props.meta.name} · 阿福`
+  document.title = mine ? `轮到你了 · ${props.meta.name}` : `${props.meta.name} · 方桌`
 })
 // 自己说的（包括从悬浮坞喊的话术）不算未读
 watch(() => props.conn?.chat.at(-1)?.id, (id) => { if (id && !chat.value && props.conn?.chat.at(-1)?.from !== props.conn?.room.you) unread.value++ })
@@ -209,7 +219,7 @@ onBeforeUnmount(() => { ui.immersive = false; clearInterval(timer); clearTimeout
 
     <div class="body">
       <div ref="stage" class="stage" :class="{ replaying: !!replay }">
-        <p v-if="conn && conn.status.phase === 'reconnecting'" class="banner">网络断开，正在重连…</p>
+        <p v-if="conn && conn.status.phase === 'reconnecting'" class="banner mending"><MascotFigure :size="30" mood="mend" plain />线断了，方糖正在重新系上…</p>
         <p v-else-if="watching && !session.result" class="banner calm">你在观战</p>
         <button v-else-if="myPlayer?.autopilot" class="banner calm" type="button" @click="act({ t: 'seat', op: 'autopilot', seat: myPlayer.seat, on: false })">AI 正在替你打，点这里收回</button>
         <!-- 结束后保留棋盘，方便回看最后局面 -->
@@ -236,22 +246,25 @@ onBeforeUnmount(() => { ui.immersive = false; clearInterval(timer); clearTimeout
       </aside>
     </div>
 
-    <RulesDialog :open="rules" :name="meta.name" :rules="module.rules" :guide="module.guide" :tour="!!module.guide?.tour.length && !replay" @close="rules = false" @tour="tour?.start()" />
+    <RulesDialog :open="rules" :name="meta.name" :wear="wearOf(meta.id)" :rules="module.rules" :guide="module.guide" :tour="!!module.guide?.tour.length && !replay" @close="rules = false" @tour="tour?.start()" />
     <GameLeaderboard v-if="hasBoard" v-model:open="board" :meta="meta" />
     <OnboardingTour v-if="module.guide && !replay" ref="tour" :id="meta.id" :steps="module.guide.tour" :auto="!watching && !session.result && !(conn && module.realtime)" />
     <HintOverlay v-if="hint" :hint="hint" :root="stage" @close="hint = null" />
     <TipLayer />
     <BaseDialog v-if="conn" :open="chat" title="聊天" @close="chat = false"><div class="sheet"><ChatPanel :conn="conn" /></div></BaseDialog>
     <BaseDialog :open="showResult" :title="headline" :wide="breakdown.length > 0" @close="showResult = false">
-      <p v-if="session.result?.reason" class="reason">{{ session.result.reason }}</p>
-      <p v-if="standing" class="standing" :class="{ fresh: standing.fresh }" aria-live="polite"><Trophy :size="16" />{{ standing.text }}</p>
-      <ol class="rank"><li v-for="(p, i) in ranking" :key="p.seat" :class="{ win: p.win }"><span class="num">{{ i + 1 }}</span><UserAvatar role="user" :avatar-url="p.avatar" :size="34" /><b>{{ p.name }}</b><Trophy v-if="p.win" :size="16" /><em v-if="p.score !== undefined" class="num">{{ p.score }}</em></li></ol>
+      <div class="bill" :class="{ shaken: standing?.fresh }">
+        <header><MascotFigure :size="58" :mood="won ? 'happy' : watching ? 'calm' : 'cheer'" :wear="wearOf(meta.id)" /><div><small>方桌对局账单 · {{ meta.name }}</small><p v-if="session.result?.reason" class="reason">{{ session.result.reason }}</p><p v-else class="reason">{{ won ? '漂亮的一局，方糖给你撒花。' : '收拾桌面，下一局再来。' }}</p></div><span v-if="standing?.fresh" class="cinnabar-stamp">新<br />纪录</span></header>
+        <p v-if="standing" class="standing" :class="{ fresh: standing.fresh }" aria-live="polite"><Trophy :size="15" />{{ standing.text }}</p>
+        <ol class="rank"><li v-for="(p, i) in ranking" :key="p.seat" :class="{ win: p.win, me: p.seat === session.mySeat }"><i class="num" :class="i < 3 && ranking.length > 1 ? `medal-wax wax-${i + 1}` : 'plain'">{{ i + 1 }}</i><UserAvatar role="user" :avatar-url="p.avatar" :size="30" /><b>{{ p.name }}</b><Crown v-if="p.win" class="crown" :size="16" /><em v-if="p.score !== undefined" class="num">{{ p.score }}</em></li></ol>
+      </div>
       <div v-if="breakdown.length" class="detail"><table><caption>得分构成</caption>
         <thead><tr><th scope="col">项目</th><th v-for="p in session.players" :key="p.seat" scope="col">{{ p.name }}</th></tr></thead>
         <tbody><tr v-for="row in breakdown" :key="row.label" :class="{ plain: row.plain }"><th scope="row">{{ row.label }}</th><td v-for="p in session.players" :key="p.seat" class="num" :class="{ best: bestOf(row) === row.values[p.seat], minus: (row.values[p.seat] ?? 0) < 0 }"><Crown v-if="bestOf(row) === row.values[p.seat]" :size="13" aria-label="这一项最高" />{{ row.values[p.seat] ?? 0 }}</td></tr></tbody>
       </table></div>
-      <div class="result-acts"><UiButton @click="startReplay"><RotateCcw :size="16" />复盘</UiButton><UiButton v-if="!conn || conn.isHost" variant="primary" @click="emit('again')">再来一局</UiButton><span v-else class="hint">等房主再开一局</span><UiButton v-if="conn?.isHost" variant="ghost" aria-label="解散房间" @click="showResult = false; emit('dissolve')">解散</UiButton><UiButton variant="ghost" @click="emit('exit')">离开</UiButton></div>
+      <div class="result-acts"><UiButton @click="polaroid = true">📸 拍立得</UiButton><UiButton @click="startReplay"><RotateCcw :size="16" />复盘</UiButton><UiButton v-if="!conn || conn.isHost" variant="primary" @click="emit('again')">再来一局</UiButton><span v-else class="hint">等房主再开一局</span><UiButton v-if="conn?.isHost" variant="ghost" aria-label="解散房间" @click="showResult = false; emit('dissolve')">解散</UiButton><UiButton variant="ghost" @click="emit('exit')">离开</UiButton></div>
     </BaseDialog>
+    <PolaroidRecap v-if="polaroid" :meta="meta" :ranking="recap" :headline="headline" :record="standing?.fresh" @close="polaroid = false" />
     <BaseDialog :open="!!manage" :title="manage?.name ?? ''" @close="manage = null">
       <div v-if="manage" class="manage">
         <UiButton v-if="manage.kind === 'human'" block @click="act({ t: 'seat', op: 'autopilot', seat: manage.seat, on: !manage.autopilot })">{{ manage.autopilot ? '取消托管' : '让 AI 暂时接管' }}</UiButton>
@@ -283,9 +296,12 @@ onBeforeUnmount(() => { ui.immersive = false; clearInterval(timer); clearTimeout
 .replaying { padding-bottom: calc(112px + env(safe-area-inset-bottom)); }
 .side { display: none; }
 .banner { position: absolute; z-index: 20; top: 6px; left: 50%; padding: 7px 16px; border: 0; border-radius: 99px; background: var(--danger); color: #fff; font-size: 13px; white-space: nowrap; transform: translateX(-50%); box-shadow: var(--shadow-2); }
+.mending { display: flex; align-items: center; gap: 9px; padding: 5px 17px 5px 10px; }
 .calm { background: var(--text-h); color: var(--surface); }
 .replay { position: absolute; z-index: 20; left: 50%; bottom: max(12px, env(safe-area-inset-bottom)); display: grid; gap: 2px; width: min(600px, calc(100% - 20px)); padding: 9px 12px 7px; border-radius: 18px; box-shadow: var(--shadow-3); transform: translateX(-50%); }
-.replay input { flex: 1; min-width: 0; accent-color: var(--accent); }
+.replay input { flex: 1; min-width: 0; height: 26px; margin: 0; appearance: none; -webkit-appearance: none; border: 1.5px solid var(--ink); border-radius: 5px; background: repeating-linear-gradient(90deg, #fffdf7 0 5px, transparent 5px 11px) 0 3px / 100% 3px no-repeat, repeating-linear-gradient(90deg, #fffdf7 0 5px, transparent 5px 11px) 0 calc(100% - 3px) / 100% 3px no-repeat, #3a312a; }
+/* 进度条画成一格格的胶片，滑块是取景框 */
+.replay input::-webkit-slider-thumb { -webkit-appearance: none; width: 17px; height: 26px; border: 2.5px solid var(--accent); border-radius: 4px; background: rgba(255, 253, 247, .3); box-shadow: 0 0 0 1.5px #fffdf7; } .replay input::-moz-range-thumb { width: 13px; height: 22px; border: 2.5px solid var(--accent); border-radius: 4px; background: rgba(255, 253, 247, .3); }
 .keys { display: flex; align-items: center; gap: 4px; } .replay .keys span { font-size: 13px; white-space: nowrap; }
 /* 窄屏放不下一整行：进度条单独占一行，步数再长也不会把「结束」挤出去 */
 @media (max-width: 480px) { .keys { flex-wrap: wrap; } .replay .keys input { order: -1; flex: 1 0 100%; } .replay .keys span { margin-left: auto; } .replaying { padding-bottom: calc(136px + env(safe-area-inset-bottom)); } }
@@ -294,18 +310,21 @@ onBeforeUnmount(() => { ui.immersive = false; clearInterval(timer); clearTimeout
 .speed { flex: none; min-width: 46px; height: 34px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2); color: var(--text-h); font-size: 13px; font-weight: 650; }
 .reopen { position: absolute !important; z-index: 20; left: 50%; bottom: max(14px, env(safe-area-inset-bottom)); translate: -50% 0; }
 .sheet { height: min(60dvh, 480px); }
-.reason { margin-bottom: 14px; }
-.standing { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; padding: 10px 14px; border-radius: 12px; background: var(--surface-2); color: var(--text-h); font-size: 14px; } .standing svg { flex: none; color: var(--amber); } .fresh { background: var(--amber-bg); color: var(--amber); font-weight: 600; }
+/* 结算：一张撕下来的手账账单，下缘是锯齿 */
+.bill { position: relative; padding: 13px 14px 20px; border: 1.5px solid var(--border-strong); border-bottom: 0; border-radius: 12px 12px 0 0; background: repeating-linear-gradient(0deg, transparent 0 25px, var(--border) 25px 26px) 0 8px, var(--surface-2); --teeth: radial-gradient(circle at 7px 100%, transparent 5px, #000 5.5px) 0 100% / 14px 100%; -webkit-mask: var(--teeth); mask: var(--teeth); }
+.shaken { animation: thud .34s .25s; } @keyframes thud { 30% { transform: translate(2px, 3px); } 60% { transform: translate(-2px, -1px); } }
+.bill header { display: flex; align-items: center; gap: 12px; margin-bottom: 11px; } .bill header > div { flex: 1; min-width: 0; } .bill header small { color: var(--accent); font-size: 11.5px; font-weight: 700; } .reason { color: var(--text-h); font-size: 13.5px; font-weight: 600; line-height: 1.5; }
+.standing { display: flex; align-items: center; gap: 8px; margin-bottom: 9px; padding: 8px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--text-h); font-size: 13px; font-weight: 600; } .standing svg { flex: none; color: var(--amber); } .fresh { border-color: var(--brass); background: linear-gradient(var(--brass-soft), var(--brass-soft)), var(--surface); color: var(--amber); font-weight: 800; }
 .rank { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
-.rank li { display: flex; align-items: center; gap: 12px; padding: 8px 14px; border-radius: 14px; background: var(--surface-2); }
-.rank .win { background: var(--accent-bg); }
-.rank li > span { width: 16px; color: var(--text-faint); }
-.rank b { flex: 1; min-width: 0; overflow: hidden; color: var(--text-h); text-overflow: ellipsis; white-space: nowrap; }
-.rank svg { color: var(--warning); }
-.rank em { font-size: 19px; font-style: normal; font-weight: 700; color: var(--text-h); }
+.rank li { display: flex; align-items: center; gap: 10px; padding: 6px 13px 6px 8px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+.rank .win { border-color: var(--brass); background: linear-gradient(90deg, var(--brass-soft), transparent 70%), var(--surface); } .rank .me b { color: var(--accent); }
+.rank .medal-wax { width: 26px; height: 26px; font-size: 12px; } .rank .plain { width: 26px; color: var(--text-faint); font-size: 13px; font-style: normal; font-weight: 800; text-align: center; }
+.rank b { flex: 1; min-width: 0; overflow: hidden; color: var(--text-h); font-size: 14px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+.crown { color: var(--amber); fill: var(--gold); }
+.rank em { font-size: 18px; font-style: normal; font-weight: 800; color: var(--text-h); }
 .detail { margin-top: 18px; overflow-x: auto; } .detail table { width: 100%; border-collapse: collapse; font-size: 14px; } .detail caption { padding-bottom: 8px; color: var(--text-h); font-size: 14px; font-weight: 650; text-align: left; }
 .detail th, .detail td { padding: 8px 12px; border-top: 1px solid var(--border); text-align: right; white-space: nowrap; } .detail tr > :first-child { padding-left: 4px; text-align: left; } .detail thead th { max-width: 110px; overflow: hidden; border: 0; font-size: 12.5px; font-weight: 500; color: var(--text); text-overflow: ellipsis; }
-.detail tbody th { font-weight: 500; color: var(--text-h); } .detail td { color: var(--text-h); font-weight: 600; } .detail .best { color: var(--warning); } .detail .best svg { display: inline-block; margin-right: 4px; vertical-align: -1px; } .detail .minus { color: var(--danger); } .detail .plain > * { color: var(--text); font-weight: 400; }
+.detail tbody th { font-weight: 500; color: var(--text-h); } .detail td { color: var(--text-h); font-weight: 600; } .detail .best { color: var(--amber); } .detail .best svg { display: inline-block; margin-right: 4px; vertical-align: -1px; } .detail .minus { color: var(--danger); } .detail .plain > * { color: var(--text); font-weight: 400; }
 .result-acts { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 20px; }
 .hint { font-size: 14px; }
 .manage { display: grid; gap: 10px; }
@@ -318,7 +337,7 @@ onBeforeUnmount(() => { ui.immersive = false; clearInterval(timer); clearTimeout
   .top-players, .chat-toggle { display: none; }
   .bar { padding: 8px 16px 0; }
   .side { flex: none; width: 300px; display: flex; flex-direction: column; gap: 14px; min-height: 0; padding: 6px 16px 16px 0; }
-  .side-chat { flex: 1; min-height: 0; padding: 14px; border: 1px solid var(--border); border-radius: 18px; background: var(--surface); }
+  .side-chat { flex: 1; min-height: 0; padding: 14px; border: 1.5px solid var(--border); border-radius: 16px; background: var(--surface); box-shadow: 0 2.5px 0 var(--edge-3d); }
   .solo-tip { padding: 0 6px; font-size: 13px; color: var(--text-faint); }
 }
 @media (max-height: 480px) and (orientation: landscape) { .bar { padding-block: 2px; } }

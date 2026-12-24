@@ -45,7 +45,7 @@ const total = computed(() => items.value.at(-1)?.at ?? 0)
 .foe .slot { top: auto; bottom: min(var(--p) * var(--gap), var(--p) * (100% - var(--size)) / var(--t)); }
 .unseen { visibility: hidden; }
 .fresh::after { content: ''; position: absolute; z-index: 3; inset: -2px; border: 2px solid var(--accent); border-radius: 9px; pointer-events: none; }
-.vacant { display: grid; place-items: center; border: 2px dashed var(--accent); border-radius: 8px; background: color-mix(in srgb, var(--accent) 16%, var(--surface)); color: var(--accent); }
+.vacant { display: grid; place-items: center; border: 2px dashed var(--brass); border-radius: 8px; background: color-mix(in srgb, var(--brass) 16%, var(--surface)); color: var(--amber); }
 /* 手机横屏：整张牌桌改成横排，线从左往右叠 */
 @container lostcities (max-height: 430px) and (min-aspect-ratio: 5/4) {
   .line-stack { font-size: clamp(11.500px, (100cqw - 24px) / var(--t) * 1.35, var(--line-num)); --size: clamp(22px, 100% - var(--t) * var(--strip), var(--card-w)); }

@@ -5,11 +5,14 @@ import { BOARD, lotAt, type Effect } from './data'
 import { takeoverFee, type Bundle, type MonopolyState } from './rules'
 
 /** 座位配色与棋子图形；颜色之外再用图形区分，照顾色觉差异 */
-export const SEAT_COLORS = ['#d3423a', '#2c6bd1', '#23935a', '#d98a10', '#8649cf', '#12909c'] as const
+export const SEAT_COLORS = ['#d94a2b', '#2d6699', '#2d7353', '#c4821a', '#8a5a7c', '#4a9a94'] as const
 export const TOKENS: Component[] = [Car, Sailboat, Rocket, Cat, Crown, HatGlasses]
-export const GROUP_COLORS = ['#8a5a3b', '#7cc4e4', '#d6569f', '#ec8527', '#d8372f', '#ecc522', '#279a56', '#2951b3', '#3c414c', '#7e8a9b'] as const
+export const GROUP_COLORS = ['#8a5f3f', '#94c4dc', '#e27a9a', '#e08a35', '#cb3a22', '#efcb52', '#37855d', '#28568c', '#40362e', '#a3917a'] as const
 /** 浅色色带上用深色字 */
-export const GROUP_INK = ['#fff', '#12303d', '#fff', '#2e1600', '#fff', '#332900', '#fff', '#fff', '#fff', '#fff'] as const
+export const GROUP_INK = ['#fffdf7', '#1d3440', '#fffdf7', '#2e1600', '#fffdf7', '#332900', '#fffdf7', '#fffdf7', '#fffdf7', '#fffdf7'] as const
+
+/** 机会、命运两副牌的背面底色 */
+export const DECK_BACKS = ['#c96a1c', '#2d6699'] as const
 
 export const BOARD_SIZE = 1000, CORNER = 130, CELL = (BOARD_SIZE - CORNER * 2) / 9
 export type Side = 'bottom' | 'left' | 'top' | 'right' | 'corner'

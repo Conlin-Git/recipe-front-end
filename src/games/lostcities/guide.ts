@@ -11,7 +11,7 @@ export const guide: GameGuide = {
   ],
   legend: { title: '五种地貌与押注', items: [
     ...TERRAINS.map((t, c) => ({ color: PALETTE[c]!.tone, label: `${t.name}（${t.hue}）`, text: '数字 2–10 各 1 张，押注 3 张' })),
-    { color: '#e8b73a', label: '押注', text: '只能放在数字前面，每张让这条线的得失多乘一倍' },
+    { color: '#e9b13c', label: '押注', text: '只能放在数字前面，每张让这条线的得失多乘一倍' },
   ] },
   tour: [
     { title: '先出一张牌', text: '点一张手牌选中，能放的地方会亮起来。放不进探险线时，提示行会说明原因。' },

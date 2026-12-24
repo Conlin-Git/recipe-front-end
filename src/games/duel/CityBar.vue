@@ -21,7 +21,7 @@ const built = computed(() => stats.value.built)
 </template>
 
 <style scoped>
-.bar-city { display: grid; gap: 0; align-content: center; min-width: 0; height: 44px; padding: 1px 8px; border: 1.5px solid var(--border); border-radius: 12px; background: var(--surface); color: var(--text-h); text-align: left; transition: border-color .2s; }
+.bar-city { display: grid; gap: 0; align-content: center; min-width: 0; height: 44px; padding: 1px 8px; border: 1.5px solid var(--border); border-radius: 12px; background: var(--surface); box-shadow: 0 2px 0 var(--edge-3d); color: var(--text-h); text-align: left; transition: border-color .2s; }
 .on { border-color: var(--accent); } .open { background: var(--accent-bg); }
 .line { display: flex; align-items: center; gap: 7px; min-width: 0; height: 19px; }
 b { flex: 1; min-width: 0; overflow: hidden; font-size: 12.5px; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
@@ -29,5 +29,6 @@ em, i { flex: none; display: flex; align-items: center; gap: 2px; font-size: 12.
 em svg { width: 13px; height: 13px; } .purse { position: relative; } .float { top: 14px; }
 .goods { justify-content: space-between; gap: 2px; } .goods i { font-size: 12px; } .goods svg { font-size: 14px; } .zero { opacity: .5; } .goods .wild { color: var(--accent); }
 .hot { padding: 0 4px; border-radius: 6px; background: var(--amber-bg); color: var(--amber); }
+.bar-city:active { transform: translateY(2px); box-shadow: 0 0 0 var(--edge-3d); }
 @container du (min-width: 540px) and (max-height: 479px) { .bar-city { height: 42px; padding: 0 6px; } .line { gap: 5px; } .goods { gap: 0; } .goods i { gap: 1px; font-size: 11px; } .goods svg { font-size: 12px; } }
 </style>

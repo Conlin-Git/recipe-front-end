@@ -27,6 +27,6 @@ const shape = computed(() => (props.card ? SHAPE[props.card[0]!] : ''))
 svg { position: absolute; fill: var(--ink); }
 .mini { left: 9cqw; top: 58cqw; width: 26cqw; height: 26cqw; }
 .huge { right: 5cqw; bottom: 6cqw; width: 58cqw; height: 58cqw; }
-.poker-face.best { z-index: 1; border-color: #f59e0b; box-shadow: 0 0 0 2px #fbbf24, 0 0 16px #fbbf2499, 0 3px 8px #0003, var(--lift-shadow, 0 0 #0000); }
+.poker-face.best { z-index: 1; border-color: var(--brass-dark); box-shadow: 0 0 0 2.5px var(--gold), 0 4px 0 1px var(--paint-gold), 0 0 14px #f6d36580, var(--lift-shadow, 0 0 #0000); }
 .poker-face.faded { filter: brightness(.7) saturate(.7); }
 </style>

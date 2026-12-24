@@ -113,9 +113,10 @@ i, em { font-style: normal; }
 .aside .lives { font-size: 11px; gap: 3px; }
 .aside .area { place-items: center; }
 .aside .said { left: 0; top: 2px; z-index: 6; padding: 1px 8px; }
-/* 胡桃木托：黑牌白牌放上去都清楚，两套主题用同一种木色 */
-.tray { position: relative; display: flex; flex-wrap: wrap; align-content: center; box-sizing: border-box; border-radius: 13px; background: repeating-linear-gradient(91deg, #0000 0 11px, #3b230f24 12px 13px, #0000 14px 29px), linear-gradient(#a57a4e, #835a35 70%, #6b4727); box-shadow: inset 0 1px 0 #e9c79566, inset 0 -5px 0 #5a3a1e, 0 0 0 0 transparent, 0 5px 14px -5px #0007; transition: box-shadow .25s; }
-.on .tray { box-shadow: inset 0 1px 0 #e9c79566, inset 0 -5px 0 #5a3a1e, 0 0 0 3px var(--accent), 0 5px 18px -5px #0007; }
+/* 暖木牌架：黑牌白牌放上去都清楚，两套主题用同一种木色，夜里压暗一点 */
+.tray { position: relative; display: flex; flex-wrap: wrap; align-content: center; box-sizing: border-box; border-radius: 13px; background: repeating-linear-gradient(91deg, #0000 0 11px, #6b4e3826 12px 13px, #0000 14px 29px), linear-gradient(var(--tray-a), var(--tray-b)); --tray-a: #c98f4c; --tray-b: #a9713a; --tray-c: #8c6239; box-shadow: inset 0 1.5px 0 #f0cd97aa, inset 0 -5px 0 var(--tray-c), 0 0 0 1.5px var(--ink), 0 0 0 1.5px transparent, 0 7px 14px -5px #26180c80; transition: box-shadow .25s; }
+[data-theme='dark'] .tray { --tray-a: #8c6239; --tray-b: #6e4a28; --tray-c: #4a2e19; }
+.on .tray { box-shadow: inset 0 1.5px 0 #f0cd97aa, inset 0 -5px 0 var(--tray-c), 0 0 0 1.5px var(--ink), 0 0 0 4px var(--accent), 0 7px 18px -5px #26180c80; }
 .fallen .tray { filter: saturate(.45) brightness(.86); }
 .cell { position: relative; flex: none; width: var(--w); height: calc(var(--w) * 1.36); }
 .landing { opacity: 0; }
@@ -126,27 +127,27 @@ i, em { font-style: normal; }
 .spot::after { content: ''; position: absolute; inset: -4px -2px; }
 .spot:not(.can) { --lift: 0px; }
 .can { cursor: pointer; }
-.lit::before { content: ''; position: absolute; inset: -2px -2px calc(var(--w) * -.1 - 2px); z-index: 1; border: 2px solid #ffd980; border-radius: calc(var(--w) * .18); opacity: .85; pointer-events: none; }
+.lit::before { content: ''; position: absolute; inset: -2px -2px calc(var(--w) * -.1 - 2px); z-index: 1; border: 2px solid #f6d365; border-radius: calc(var(--w) * .18); opacity: .85; pointer-events: none; }
 .chosen { z-index: 2; }
 .chosen::before { content: ''; position: absolute; inset: -4px -4px calc(var(--w) * -.1 - 4px); z-index: 1; pointer-events: none; border-radius: calc(var(--w) * .2); border: 3px solid var(--accent); opacity: 1; box-shadow: 0 0 0 3px var(--accent-bg), 0 0 16px var(--accent); }
 
 /* 翻倒亮出：先向前倒到看不见，换上牌面，再落平 */
 .fall { animation: fall .17s ease-in forwards; transform-origin: 50% 100%; }
 .rise { animation: rise .4s var(--ease-spring) backwards; transform-origin: 50% 100%; }
-.rise.good :deep(.stone) { filter: drop-shadow(0 0 9px #34d399); } .rise.bad :deep(.stone) { filter: drop-shadow(0 0 9px #fb4f6b); }
+.rise.good :deep(.stone) { filter: drop-shadow(0 0 9px #7ec99b); } .rise.bad :deep(.stone) { filter: drop-shadow(0 0 9px #ef6a46); }
 .wobble { animation: wobble .42s var(--ease-out); }
 @keyframes fall { to { transform: perspective(260px) rotateX(-88deg); } }
 @keyframes rise { from { transform: perspective(260px) rotateX(82deg); } }
 @keyframes wobble { 20% { transform: rotate(-7deg); } 45% { transform: rotate(5deg); } 70% { transform: rotate(-3deg); } }
 
-.ask { position: absolute; z-index: 6; left: 50%; top: 46%; display: grid; place-items: center; min-width: 38px; height: 38px; padding: 0 7px; border: 2.5px solid #fff; border-radius: 19px; background: #4f46e5; color: #fff; font-size: 17px; font-weight: 800; font-variant-numeric: tabular-nums; box-shadow: 0 4px 14px #0008; translate: -50% -50%; pointer-events: none; animation: ask .3s var(--ease-spring) backwards; }
+.ask { position: absolute; z-index: 6; left: 50%; top: 46%; display: grid; place-items: center; min-width: 38px; height: 38px; padding: 0 7px; border: 2.5px solid var(--ivory); border-radius: 19px; background: #2d6699; color: var(--ivory); font-size: 17px; font-weight: 800; font-variant-numeric: tabular-nums; box-shadow: 0 0 0 1.5px var(--ink), 0 5px 12px #26180c80; translate: -50% -50%; pointer-events: none; animation: ask .3s var(--ease-spring) backwards; }
 /* 牌放倒后数字在下半截，勾挪到上面空出来的地方 */
-.hit { top: 12%; background: #059669; transition: top .2s var(--ease-out); } .miss { background: #dc2626; }
+.hit { top: 12%; background: #2d7353; transition: top .2s var(--ease-out); } .miss { background: #b92f2a; }
 @keyframes ask { from { transform: scale(.3); opacity: 0; } }
 
 .gap { position: absolute; z-index: 5; left: -22px; top: -5px; display: grid; place-items: center; width: 40px; height: calc(100% + 10px); padding: 0; border: 0; background: none; cursor: pointer; }
 .after { left: auto; right: -22px; }
-.gap i { width: 8px; height: 82%; border: 2px solid #fff; border-radius: 6px; background: var(--accent-solid); box-shadow: 0 0 12px var(--accent), 0 2px 5px #0008; animation: beckon .7s ease-in-out infinite alternate; }
+.gap i { width: 8px; height: 82%; border: 2px solid var(--ivory); border-radius: 6px; background: var(--accent-solid); box-shadow: 0 0 0 1.5px var(--ink), 0 0 10px #f6d365; animation: beckon .7s ease-in-out infinite alternate; }
 .gap:hover i { width: 13px; }
 @keyframes beckon { to { transform: scale(1.12, 1.05); } }
 </style>

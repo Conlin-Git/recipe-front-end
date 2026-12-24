@@ -7,6 +7,7 @@ import type { Message } from '../../types/chat'
 import { createAnswerPresentation, presentAnswer } from '../../utils/answerPresentation'
 import { sanitizeHtml } from '../../utils/sanitize'
 import UserAvatar from '../common/UserAvatar.vue'
+import MascotFigure from '../mascot/MascotFigure.vue'
 
 const props = defineProps<{
   message: Message
@@ -78,7 +79,7 @@ function onBubbleClick(event: MouseEvent) {
         <!-- 服务端已消毒，这里用 DOMPurify 再清洗一次 -->
         <div v-if="html" class="message-html" v-html="html" />
         <span v-else-if="message.content" class="message-text">{{ message.content }}</span>
-        <span v-else class="typing" aria-label="正在思考"><i /><i /><i /></span>
+        <span v-else class="typing" role="status"><MascotFigure :size="42" mood="write" />方糖沙沙写字中…</span>
         <span v-if="streaming && (html || message.content)" class="cursor" />
         <div v-if="message.role === 'assistant' && message.content && !streaming" class="actions">
           <button type="button" data-silent :class="{ done: copied }" @click="copyAnswer"><Check v-if="copied" :size="14" /><Copy v-else :size="14" />{{ copied ? '已复制' : '复制' }}</button>
@@ -98,8 +99,8 @@ function onBubbleClick(event: MouseEvent) {
 .assistant .stack { flex: 1; }
 .user .stack { max-width: min(86%, 560px); }
 .message-bubble { min-width: 0; font-size: 15px; line-height: 1.85; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text-h); }
-.message-bubble.user { padding: 12px 19px; border-radius: 16px 4px 16px 16px; background: var(--accent-solid); color: #fff; line-height: 1.7; box-shadow: 0 8px 20px -12px var(--accent-solid); }
-.message-bubble.assistant { padding: 19px 23px; border: 1px solid var(--border); border-radius: 4px 16px 16px; background: var(--surface-2); }
+.message-bubble.user { padding: 10px 15px; border-radius: 15px 15px 4px 15px; background: var(--accent-solid); color: var(--on-accent); line-height: 1.65; box-shadow: 0 2.5px 0 var(--accent-dark); }
+.message-bubble.assistant { padding: 14px 18px; border: 1.5px solid var(--border); border-radius: 15px 15px 15px 4px; background: var(--surface); box-shadow: 0 2.5px 0 var(--edge-3d); }
 .actions { display: flex; gap: 10px; margin-top: 18px; white-space: normal; }
 .actions button { display: inline-flex; align-items: center; gap: 7px; min-height: 34px; padding: 0 14px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); font-size: 12.5px; line-height: 1; transition: transform .28s var(--ease-spring), border-color .2s, color .2s; }
 .actions button:active { transform: scale(.955); }
@@ -216,33 +217,8 @@ function onBubbleClick(event: MouseEvent) {
   50% { opacity: 0; }
 }
 
-/* 打字动画 */
-.typing {
-  display: inline-flex;
-  gap: 0.25rem;
-  padding: 0.25rem 0;
-}
-
-.typing i {
-  width: 0.375rem;
-  height: 0.375rem;
-  border-radius: 50%;
-  background: var(--text);
-  animation: blink 1.2s infinite;
-}
-
-.typing i:nth-child(2) {
-  animation-delay: 0.2s;
-}
-
-.typing i:nth-child(3) {
-  animation-delay: 0.4s;
-}
-
-@keyframes blink {
-  0%, 80%, 100% { opacity: 0.3; }
-  40% { opacity: 1; }
-}
+/* 等回复：桌灵趴在桌上写字，代替三个圆点 */
+.typing { display: inline-flex; align-items: center; gap: 10px; color: var(--text); font-size: 13px; white-space: normal; }
 
 /* No added inline padding: highlighting does not change the original text's measure. */
 .message-bubble :deep(.answer-entity) {
@@ -265,6 +241,6 @@ function onBubbleClick(event: MouseEvent) {
 @media (hover: none) { .message-html :deep(.code-copy-btn) { opacity: 1; } }
 @media (max-width: 680px) {
   .face { display: none; }
-  .message-bubble.user { padding: 12px 17px; } .message-bubble.assistant { padding: 17px 18px; }
+  .message-bubble.user { padding: 9px 14px; } .message-bubble.assistant { padding: 13px 15px; }
 }
 </style>

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * 一座赌场：霓虹横幅、钞票和押在这里的骰子。
+ * 一座赌场：木招牌、钞票和押在这里的骰子，整块是压在绒布上的象牙卡纸。
  * 每张钞票下面写着照现在的骰子数归谁；同数的各方圈在一起标出「抵消」。预押的骰子一起算进预览。
  */
 import { computed } from 'vue'
@@ -56,15 +56,15 @@ const title = computed(() => `${props.face} 号 · ${casinoName(props.face)}`)
 
 <template>
   <button
-    type="button" class="casino" :class="{ 'card-lift': can, can, picked, lit, dim, clash, returning }" :style="{ '--neon': theme.neon, '--glow': theme.glow, '--sky': theme.sky[1] }"
+    type="button" class="casino" :class="{ 'card-lift': can, can, picked, lit, dim, clash, returning }" :style="{ '--tone': theme.tone }"
     :data-casino="face" :data-tip="blocked || `${title}|${summary}`" :data-tip-tap="blocked ? '' : undefined" :aria-label="`${title}。${summary}${can ? `。可以押 ${can} 颗` : ''}`" :aria-pressed="can ? picked : undefined" @click="can && emit('choose')"
   >
     <span class="front">
       <AssetImage class="shot" :src="`lasvegas/casinos/c${face}`"><template #fallback><CasinoArt class="shot" :face="face" /></template></AssetImage>
       <span class="sign"><i><FlatDie :value="face" /></i><b>{{ casinoName(face) }}</b><em v-if="can" class="num"><span>{{ picked ? '已选' : '可押' }}</span>{{ can }} 颗</em></span>
     </span>
-    <span class="bills" :class="`c${casino.bills.length}`">
-      <span v-for="(bill, k) in casino.bills" :key="`${round}-${k}`" class="slot" :class="{ gone: gone.includes(k), idle: now.takes[k] === null && now.order.length + ties.length > 0 }" :data-bill="k" :style="{ '--i': k + face }">
+    <span class="bills" :class="`c${casino.bills.length}`" :style="{ '--c': casino.bills.length }">
+      <span v-for="(bill, k) in casino.bills" :key="`${round}-${k}`" class="slot" :class="{ gone: gone.includes(k), idle: now.takes[k] === null && now.order.length + ties.length > 0 }" :data-bill="k" :style="{ '--i': k + face, '--k': k }">
         <BankNote :value="bill" />
         <small v-if="now.takes[k] != null" class="owner" :class="{ mine: now.takes[k] === me }" :style="diceVars(now.takes[k]!, n)">{{ now.takes[k] === n ? '搅局' : nameOf(now.takes[k]!) }}</small>
         <small v-else class="owner nobody" aria-hidden="true" />
@@ -82,22 +82,29 @@ const title = computed(() => `${props.face} 号 · ${casinoName(props.face)}`)
 </template>
 
 <style scoped>
-/* 赌场是桌上的道具：明暗主题都用夜色底，文字固定浅色 */
+/* 赌场是桌上的道具：明暗主题都是象牙卡纸加木招牌，文字固定墨色，深色下整体压暗 */
 .casino {
-  container: pit / size; position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 0; border: 1.5px solid color-mix(in srgb, var(--neon) 42%, #1b1f2e); border-radius: 13px; overflow: hidden; color: #eef1fa; text-align: left; cursor: default;
-  background: radial-gradient(120% 80% at 50% 0, color-mix(in srgb, var(--glow) 26%, transparent), transparent 70%), var(--sky); box-shadow: 0 4px 12px -6px #0009, var(--lift-shadow, 0 0 #0000); transition: transform .32s var(--ease-spring), border-color .2s, box-shadow .28s, opacity .25s, filter .25s;
+  container: pit / size; position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 0; border: 1.5px solid var(--ink); border-radius: 13px; overflow: hidden; color: #211b16; text-align: left; cursor: default;
+  background: radial-gradient(90% 60% at 50% 70%, #fffdf7, transparent 80%), #f6ecd6; box-shadow: 0 2.5px 0 var(--ivory-edge), 0 6px 9px -3px #14301f73, var(--lift-shadow, 0 0 #0000); transition: transform .32s var(--ease-spring), border-color .2s, box-shadow .28s, opacity .25s, filter .25s;
 }
-.can { cursor: pointer; border-color: var(--neon); box-shadow: 0 0 0 1px var(--neon), 0 0 14px -3px var(--neon), var(--lift-shadow, 0 0 #0000); }
-.picked, .lit { border-color: var(--neon); box-shadow: 0 0 0 2.5px var(--neon), 0 0 24px -2px var(--neon), var(--lift-shadow, 0 0 #0000); }
-/* 压暗而不是变透明：浅色桌面上也不会发灰，上面的字仍然读得清 */
-.dim { filter: saturate(.6) brightness(.66); }
+.can { cursor: pointer; box-shadow: 0 0 0 2px var(--gold), 0 0 13px -1px #f6d365cc, var(--lift-shadow, 0 0 #0000); }
+.picked, .lit { box-shadow: 0 0 0 3px #d94a2b, 0 0 20px 1px #f6d365, var(--lift-shadow, 0 0 #0000); }
+[data-theme='dark'] .casino { filter: brightness(.86); }
+/* 压暗而不是变透明：绒布上也不会发灰，上面的字仍然读得清 */
+.dim { filter: saturate(.55) brightness(.78); }
+[data-theme='dark'] .casino.dim { filter: saturate(.55) brightness(.58); }
 
-.front { flex: 1 1 0; position: relative; display: block; min-height: 34px; overflow: hidden; border-bottom: 1px solid color-mix(in srgb, var(--neon) 38%, transparent); }
+.front { flex: 1 1 0; position: relative; display: block; min-height: 34px; overflow: hidden; border-bottom: 1.5px solid var(--ink); }
 .shot { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.sign { position: absolute; inset: auto 0 0; display: flex; align-items: center; gap: 6px; padding: 4px 8px; background: linear-gradient(90deg, #05070ed9, #05070e73 45%, transparent 78%); }
-.sign i { --fill: #0b0e18; --edge: var(--neon); --pip: var(--neon); display: block; font-size: 20px; filter: drop-shadow(0 0 4px var(--neon)); }
-.sign b { flex: 1; min-width: 0; overflow: hidden; font-size: 13px; font-weight: 700; line-height: 1.4; color: #fff; text-overflow: ellipsis; text-shadow: 0 0 9px var(--neon), 0 1px 2px #000; white-space: nowrap; }
-.sign em { flex: none; padding: 0 6px; border-radius: 99px; background: var(--neon); color: #0c0f18; font-size: 11px; font-style: normal; font-weight: 750; line-height: 18px; }
+/* 招牌的木框：上沿一排黄铜灯泡，轮到这座时亮起来 */
+.front::before { content: ''; position: absolute; z-index: 1; inset: 0 0 auto; height: 10px; border-bottom: 1.5px solid var(--ink); background: radial-gradient(circle at 50% 45%, #fff6d8 0 1.2px, var(--bulb, #e2ae45) 1.6px 2.5px, #211b16 2.700px 3.200px, transparent 3.500px) 1px 0 / 12px 100%, linear-gradient(#b27b43, #8c6239); }
+.can, .picked, .lit { --bulb: #ffdf7e; }
+.sign { position: absolute; z-index: 1; inset: auto 0 0; display: flex; align-items: center; gap: 6px; padding: 4px 6px; }
+.sign i { --fill: #fffaf0; --edge: #cdbfa5; --pip: #211b16; display: block; font-size: 20px; }
+/* 名字写在一块小木牌上，只占名字那么宽，右边的画还露着 */
+.sign b { flex: 0 1 auto; min-width: 0; padding: 0 8px; overflow: hidden; border: 1.5px solid var(--ink); border-radius: 6px; background: linear-gradient(#edc88c, #d9a662); box-shadow: 0 2px 0 var(--wood-dark); font-size: 13px; font-weight: 750; line-height: 1.45; color: #211b16; text-overflow: ellipsis; white-space: nowrap; }
+.sign em { flex: none; margin-left: auto; padding: 0 6px; border: 1.5px solid var(--ink); border-radius: 99px; background: var(--tone); color: #fffdf7; font-size: 11px; font-style: normal; font-weight: 750; line-height: 16px; }
+.picked .sign em { background: #d94a2b; }
 
 .sign em span { margin-right: 4px; }
 
@@ -108,29 +115,31 @@ const title = computed(() => `${props.face} 号 · ${casinoName(props.face)}`)
 /* 归属标签和钞票同宽，昵称再长也不会把钞票挤开 */
 .slot { flex: none; display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 2px; width: 2.7em; transition: opacity .2s; }
 .gone { opacity: 0; transition: none; }
-.idle :deep(.note) { filter: saturate(.45) brightness(.72); }
-.owner { width: 100%; height: 15px; padding: 0 2px; overflow: hidden; border-radius: 4px; background: var(--fill); color: var(--pip); font-size: 11px; font-weight: 700; line-height: 15px; text-align: center; text-overflow: ellipsis; white-space: nowrap; }
-.owner.mine { box-shadow: 0 0 0 1.5px #fff; }
-.nobody { background: none; box-shadow: inset 0 0 0 1px #ffffff2e; }
+/* 像手里捻开的一叠钱：越靠边越歪 */
+.slot :deep(.note) { rotate: calc((var(--k) - (var(--c) - 1) / 2) * 3.5deg); }
+.idle :deep(.note) { filter: saturate(.4) opacity(.6); }
+.owner { width: 100%; height: 15px; padding: 0 2px; overflow: hidden; border-radius: 4px; background: var(--fill); box-shadow: inset 0 0 0 1px #211b1680; color: var(--pip); font-size: 11px; font-weight: 700; line-height: 15px; text-align: center; text-overflow: ellipsis; white-space: nowrap; }
+.owner.mine { box-shadow: 0 0 0 1.5px var(--ink); }
+.nobody { background: none; box-shadow: inset 0 0 0 1px #211b162e; }
 
 .pit { flex: none; display: flex; align-items: center; justify-content: center; gap: 5px; height: 28px; padding: 0 6px 2px; font-size: 15px; }
 .party { display: inline-flex; align-items: center; border-radius: 6px; }
-.party b { margin-left: 3px; font-size: 13px; font-weight: 750; line-height: 1; color: #fff; }
+.party b { margin-left: 3px; font-size: 13px; font-weight: 750; line-height: 1; color: #211b16; }
 .party .flat-die + .flat-die { display: none; }
-.party.mine { box-shadow: 0 1.5px 0 #fff; border-radius: 0; }
-.party.pending { padding: 2px 4px; border-radius: 6px; box-shadow: 0 0 0 1.5px #fff; animation: await 1s ease-in-out infinite alternate; }
-@keyframes await { to { box-shadow: 0 0 0 1.5px #fff, 0 0 10px 1px var(--neon); } }
-.tie { position: relative; display: inline-flex; align-items: center; gap: 5px; padding: 2px 4px 2px 5px; border: 1px dashed #fb7185; border-radius: 8px; background: #f43f5e2b; }
+.party.mine { box-shadow: 0 2px 0 var(--fill); border-radius: 0; }
+.party.pending { padding: 2px 4px; border-radius: 6px; box-shadow: 0 0 0 1.5px #c4821a; animation: await 1s ease-in-out infinite alternate; }
+@keyframes await { to { box-shadow: 0 0 0 1.5px #c4821a, 0 0 9px 2px #f6d365; } }
+.tie { position: relative; display: inline-flex; align-items: center; gap: 5px; padding: 2px 4px 2px 5px; border: 1.5px dashed #d94a2b; border-radius: 8px; background: #d94a2b1f; }
 /* 抵消的骰子划掉：人多时放不下「抵消」两个字，靠红圈和斜线也看得懂 */
 .tie .party { position: relative; }
 .tie .flat-die { opacity: .72; }
-.tie .party::before { content: ''; position: absolute; z-index: 1; left: -.1em; top: 50%; width: 1.2em; height: 2px; border-radius: 2px; background: #ff5c77; box-shadow: 0 0 0 .5px #3b0714; transform: rotate(-42deg); }
+.tie .party::before { content: ''; position: absolute; z-index: 1; left: -.1em; top: 50%; width: 1.2em; height: 2px; border-radius: 2px; background: #c22d17; box-shadow: 0 0 0 .8px #fffdf7; transform: rotate(-42deg); }
 .crowd { gap: 4px; font-size: 13px; }
 .crowd .party b { margin-left: 2px; font-size: 12px; }
 .crowd .tie { gap: 4px; padding-inline: 3px; }
 .crowd em { display: none; }
-.tie em { color: #ffb3c0; font-size: 11px; font-style: normal; font-weight: 700; line-height: 14px; white-space: nowrap; }
-.vacant { color: #a5aec4; font-size: 11.5px; }
+.tie em { color: #a63218; font-size: 11px; font-style: normal; font-weight: 700; line-height: 14px; white-space: nowrap; }
+.vacant { color: #7a6c5c; font-size: 11.5px; }
 
 @media (prefers-reduced-motion: no-preference) {
   .slot { animation: deal .42s var(--ease-out) backwards; animation-delay: calc(var(--i) * 45ms); }
@@ -138,24 +147,25 @@ const title = computed(() => `${props.face} 号 · ${casinoName(props.face)}`)
   /* 同数相撞：各退半步、迎面撞上、泛红，再碎成小块消散 */
   .clash .tie .party { animation: clash var(--clash, .76s) cubic-bezier(.22, 1, .36, 1) both; }
   .clash .tie { animation: jolt var(--clash, .76s) both; }
-  .clash .tie::after { content: ''; position: absolute; left: 50%; top: 50%; width: 54px; height: 54px; border-radius: 50%; translate: -50% -50%; pointer-events: none; background: radial-gradient(circle, #fff 0 6%, #fb7185 14%, #f43f5e88 34%, transparent 66%); animation: burst var(--clash, .76s) ease-out both; }
+  .clash .tie::after { content: ''; position: absolute; left: 50%; top: 50%; width: 54px; height: 54px; border-radius: 50%; translate: -50% -50%; pointer-events: none; background: radial-gradient(circle, #fffaf0 0 6%, #f6d365 16%, #ef6a4699 36%, transparent 66%); animation: burst var(--clash, .76s) ease-out both; }
   .clash .win { animation: bump .36s var(--ease-spring) .4s backwards; }
 }
 @keyframes deal { from { opacity: 0; transform: translateY(-22px) rotate(-7deg) scale(.8); } }
 @keyframes clash {
   0% { transform: none; }
   16% { transform: translateX(calc(var(--push) * -.7)); }
-  38% { transform: translateX(var(--push)) scale(1.2) rotate(-8deg); background: #f43f5e; box-shadow: 0 0 18px #f43f5e; }
-  56% { transform: translateX(calc(var(--push) * -.3)) scale(1.08) rotate(5deg); background: #f43f5e; box-shadow: 0 0 22px #f43f5e; opacity: 1; }
-  100% { transform: translateX(calc(var(--push) * -1.4)) scale(.35) rotate(18deg); background: #f43f5e; opacity: 0; }
+  38% { transform: translateX(var(--push)) scale(1.2) rotate(-8deg); background: #ef7e46; box-shadow: 0 0 16px #f6b45a; }
+  56% { transform: translateX(calc(var(--push) * -.3)) scale(1.08) rotate(5deg); background: #ef7e46; box-shadow: 0 0 20px #f6b45a; opacity: 1; }
+  100% { transform: translateX(calc(var(--push) * -1.4)) scale(.35) rotate(18deg); background: #ef7e46; opacity: 0; }
 }
-@keyframes jolt { 0%, 30% { border-color: #fb7185; } 38% { transform: scale(1.06); background: #f43f5e80; } 70% { transform: none; opacity: 1; } 100% { opacity: 0; } }
+@keyframes jolt { 0%, 30% { border-color: #d94a2b; } 38% { transform: scale(1.06); background: #ef7e4680; } 70% { transform: none; opacity: 1; } 100% { opacity: 0; } }
 @keyframes burst { 0%, 30% { opacity: 0; scale: .2; } 42% { opacity: 1; scale: 1; } 100% { opacity: 0; scale: 1.7; } }
 @keyframes bump { 50% { transform: scale(1.28); } }
 
 /* 横屏手机等矮卡片：让出横幅高度 */
 @container pit (max-height: 104px) {
   .front { min-height: 28px; }
+  .front::before { display: none; }
   .sign { padding-block: 2px; }
   .bills { min-height: 41px; padding-top: 4px; }
   .pit { height: 25px; }
@@ -199,9 +209,11 @@ const title = computed(() => `${props.face} 号 · ${casinoName(props.face)}`)
 /* 大卡片：骰子逐颗摊开，钞票放大 */
 @container pit (min-width: 225px) and (min-height: 150px) {
   .sign { gap: 9px; padding: 7px 12px; }
+  .front::before { height: 14px; background-size: 18px 100%, auto; background-position: 3px 0, 0 0; background-image: radial-gradient(circle at 50% 46%, #fff6d8 0 2px, var(--bulb, #e2ae45) 2.500px 3.800px, #211b16 4px 4.800px, transparent 5.200px), linear-gradient(#b27b43, #8c6239); }
   .sign i { font-size: 28px; }
   .sign b { font-size: 17px; }
-  .sign em { padding: 0 10px; font-size: 13px; line-height: 24px; }
+  .sign b { padding: 0 12px; border-radius: 8px; line-height: 1.6; }
+  .sign em { padding: 0 10px; font-size: 13px; line-height: 22px; }
   .bills { gap: 8px; min-height: 58px; padding: 9px 12px 0; font-size: 18px; }
   .c5 { gap: 5px; font-size: 15px; }
   .slot { gap: 4px; }

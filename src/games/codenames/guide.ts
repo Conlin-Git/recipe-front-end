@@ -8,10 +8,10 @@ export const guide: GameGuide = {
     { title: '翻错换边', text: '翻到路人或对方的词，回合结束' },
   ],
   legend: { title: '四种身份', items: [
-    { color: '#c8402f', label: '红队', text: '单数座位，先手 9 张、后手 8 张' },
-    { color: '#2d62b8', label: '蓝队', text: '双数座位' },
-    { color: '#cdb68c', label: '路人', text: '翻到就换边' },
-    { color: '#1d1b21', label: '刺客', text: '翻到立刻输' },
+    { color: '#cc4122', label: '红队', text: '单数座位，先手 9 张、后手 8 张' },
+    { color: '#2d6699', label: '蓝队', text: '双数座位' },
+    { color: '#d9c08f', label: '路人', text: '翻到就换边' },
+    { color: '#211b16', label: '刺客', text: '翻到立刻输' },
   ] },
   tour: [
     { title: '25 个词，藏着身份', text: '队长能看到每张卡底部的色条，队员看不到。' },

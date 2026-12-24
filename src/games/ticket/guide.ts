@@ -11,7 +11,7 @@ export const guide: GameGuide = {
   legend: { title: '线路得分', items: [
     { color: PAINT[0], label: '1 / 2 / 3 节', text: '1 / 2 / 4 分' },
     { color: PAINT[1], label: '4 / 5 / 6 节', text: '7 / 10 / 15 分' },
-    { color: '#a3adb8', label: '灰色线路', text: '用任意一种颜色，但不能混着用' },
+    { color: '#c4b8a6', label: '灰色线路', text: '用任意一种颜色，但不能混着用' },
     { color: PAINT[5], label: '彩虹机车', text: '能顶任何颜色' },
     { color: SEAT_COLOR[0], label: '最长铁路', text: '终局时连续最长的人加 10 分，并列都加' },
   ] },

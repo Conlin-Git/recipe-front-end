@@ -16,7 +16,9 @@ declare module 'vue-router' {
 
 const routes: RouteRecordRaw[] = [
   { path: '/', name: 'home', component: () => import('../views/home/HomeView.vue'), meta: { title: '' } },
-  { path: '/chat/:id(\\d+)?', name: 'chat', component: () => import('../views/chat/ChatView.vue'), meta: { title: '对话', auth: true, fill: true } },
+  { path: '/kitchen', name: 'kitchen', component: () => import('../views/kitchen/KitchenHub.vue'), meta: { title: '厨房', auth: true } },
+  { path: '/study', name: 'study', component: () => import('../views/study/StudyHub.vue'), meta: { title: '书房', auth: true } },
+  { path: '/chat/:id(\\d+)?', name: 'chat', component: () => import('../views/chat/ChatView.vue'), meta: { title: '桌灵助手', auth: true, fill: true } },
 
   { path: '/gaokao', name: 'gaokao', component: () => import('../views/gaokao/GaokaoGuidePage.vue'), meta: { title: '高考志愿工作台', auth: true } },
   { path: '/gaokao/result', name: 'gaokao-result', component: () => import('../views/gaokao/GaokaoResultPage.vue'), meta: { title: '志愿参考结果', auth: true } },
@@ -26,17 +28,19 @@ const routes: RouteRecordRaw[] = [
   { path: '/gaokao/compare', name: 'gaokao-compare', component: () => import('../views/gaokao/GaokaoComparePage.vue'), meta: { title: '院校对比', auth: true } },
   { path: '/gaokao/school/:code', name: 'gaokao-school', component: () => import('../views/gaokao/GaokaoSchoolPage.vue'), meta: { title: '院校详情', auth: true } },
 
-  { path: '/games', name: 'games', component: () => import('../views/games/GamesHall.vue'), meta: { title: '游戏大厅', auth: true } },
+  { path: '/games', name: 'games', component: () => import('../views/games/GamesHall.vue'), meta: { title: '开桌', auth: true } },
   { path: '/games/:kind', name: 'game', component: () => import('../views/games/GamePage.vue'), meta: { title: '游戏', auth: 'room', fill: true } },
 
-  { path: '/life', name: 'life', component: () => import('../views/life/LifeHub.vue'), meta: { title: '生活', auth: true } },
+  // 原来的「生活」页拆进厨房和开桌，旧链接照样能用
+  { path: '/life', redirect: '/kitchen' },
+  { path: '/life/typing', redirect: (to) => ({ path: '/games/typing', query: to.query }) },
+  { path: '/life/zine/:issue?', name: 'zine', component: () => import('../views/kitchen/MonthlyZine.vue'), meta: { title: '亲友手账刊', auth: true } },
   { path: '/life/fridge', name: 'fridge', component: () => import('../views/life/FridgePage.vue'), meta: { title: '冰箱清道夫', auth: true } },
   { path: '/life/wordle', name: 'wordle', component: () => import('../views/life/RecipeWordlePage.vue'), meta: { title: '猜猜这道菜', auth: true } },
   { path: '/life/wall', name: 'wall', component: () => import('../views/life/WallPage.vue'), meta: { title: '冰箱贴留言墙', auth: true } },
   { path: '/life/checkins', name: 'checkins', component: () => import('../views/life/CheckinPage.vue'), meta: { title: '美食打卡', auth: true } },
   { path: '/life/ambience', name: 'ambience', component: () => import('../views/life/AmbiencePage.vue'), meta: { title: '白噪音调音台', auth: true } },
   { path: '/life/beat', name: 'beat', component: () => import('../views/life/BeatPage.vue'), meta: { title: '8-bit 节拍器', auth: true } },
-  { path: '/life/typing', name: 'typing-solo', component: () => import('../views/life/TypingPage.vue'), meta: { title: '打字竞技场', auth: true } },
   { path: '/life/pixel', name: 'pixel', component: () => import('../views/life/PixelPage.vue'), meta: { title: '像素画板', auth: true } },
 
   { path: '/me', name: 'me', component: () => import('../views/me/MePage.vue'), meta: { title: '我的', auth: true } },
@@ -92,7 +96,7 @@ router.afterEach((to, from, failure) => {
   }
   // 只改查询参数时（同步房间码、筛选条件）保留页面自己设置的标题
   if (to.path === from.path && from !== START_LOCATION) return
-  document.title = to.meta.title ? `${to.meta.title} · 阿福` : '阿福'
+  document.title = to.meta.title ? `${to.meta.title} · 方桌` : '方桌'
 })
 
 /** 发版后旧页面引用的 chunk 已不存在：整页刷新一次拿新版本，避免白屏。 */

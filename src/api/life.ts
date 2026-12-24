@@ -1,7 +1,7 @@
 import type { Unlocked } from './rooms'
 import { request } from './request'
 
-export interface TodayInfo { rooms: number; wordle_done: boolean; note: string }
+export interface TodayInfo { rooms: number; wordle_done: boolean; note: string; /** 近七天的打卡条数 */ checkins_week?: number }
 export const getToday = () => request<TodayInfo>('/life/today')
 
 export interface RecipeCard { id: number; title: string; category: string; costtime: string; difficulty: string; thumb: string; favnum: number }
@@ -37,18 +37,29 @@ export const getWordle = () => request<WordleState>('/life/wordle')
 export const guessWordle = (guess: string) => request<WordleState>('/life/wordle', { method: 'POST', body: JSON.stringify({ guess }) })
 
 export type NoteColor = 'yellow' | 'pink' | 'blue' | 'green' | 'purple' | 'orange'
-export interface Note { id: number; text: string; color: NoteColor; emoji: string; x: number; y: number; rotate: number; likes: number; liked: boolean; mine: boolean; author: string; /** 只有管理员能拿到，昵称重名时用来区分作者 */ author_id?: number; avatar: string | null; created_at: string }
+/** 像素冰箱贴：每格一个字符，见 components/life/pixelNote.ts */
+export interface NoteArt { size: number; palette: string; cells: string }
+/** 留声便条：wave 是 24 段 0–9 的响度 */
+export interface NoteVoice { url: string; ms: number; wave: string }
+export interface Note { id: number; text: string; color: NoteColor; emoji: string; x: number; y: number; rotate: number; likes: number; liked: boolean; mine: boolean; author: string; art?: NoteArt | null; voice?: NoteVoice | null; /** 只有管理员能拿到，昵称重名时用来区分作者 */ author_id?: number; avatar: string | null; created_at: string }
 export const listNotes = () => request<{ admin: boolean; notes: Note[] }>('/life/notes')
 /** 首页冰箱门上的便条：近一周获赞多的在前 */
-export type FeaturedNote = Pick<Note, 'id' | 'text' | 'color' | 'emoji' | 'rotate' | 'likes' | 'liked' | 'author' | 'created_at'>
+export type FeaturedNote = Pick<Note, 'id' | 'text' | 'color' | 'emoji' | 'rotate' | 'likes' | 'liked' | 'author' | 'created_at' | 'art' | 'voice'>
 export const getFeaturedNotes = (limit = 16) => request<{ total: number; notes: FeaturedNote[] }>(`/life/notes/featured?limit=${limit}`)
-export const createNote = (data: Pick<Note, 'text' | 'color' | 'emoji' | 'x' | 'y' | 'rotate'>) => request<{ id: number; unlocked: Unlocked[] }>('/life/notes', { method: 'POST', body: JSON.stringify(data) })
+export type NoteDraft = Pick<Note, 'text' | 'color' | 'emoji' | 'x' | 'y' | 'rotate'>
+export const createNote = (data: NoteDraft & { art?: NoteArt }) => request<{ id: number; unlocked: Unlocked[] }>('/life/notes', { method: 'POST', body: JSON.stringify(data) })
+export function createVoiceNote(data: NoteDraft, audio: Blob) {
+  const form = new FormData()
+  for (const [k, v] of Object.entries(data)) form.append(k, String(v))
+  form.append('audio', audio, 'note.wav')
+  return request<{ id: number; unlocked: Unlocked[] }>('/life/notes/voice', { method: 'POST', body: form })
+}
 export const moveNote = (id: number, x: number, y: number) => request<void>(`/life/notes/${id}`, { method: 'PATCH', body: JSON.stringify({ x, y }) })
 export const deleteNote = (id: number) => request<void>(`/life/notes/${id}`, { method: 'DELETE' })
 export const likeNote = (id: number) => request<{ liked: boolean; likes: number }>(`/life/notes/${id}/like`, { method: 'POST' })
 
 /** 以下仅管理员可用。ids 一次最多 200 个，返回的是真正处理了的那些 */
-export interface TrashNote extends Pick<Note, 'id' | 'text' | 'color' | 'emoji' | 'author' | 'created_at'> { deleted_at: string; deleted_by: string }
+export interface TrashNote extends Pick<Note, 'id' | 'text' | 'color' | 'emoji' | 'author' | 'created_at'> { deleted_at: string; deleted_by: string; /** 没写字的便条附了什么；旧后端不给 */ kind?: 'voice' | 'art' | '' }
 export const batchDeleteNotes = (ids: number[], hard = false) => request<{ deleted: number; ids: number[] }>('/life/notes/batch-delete', { method: 'POST', body: JSON.stringify({ ids, hard }) })
 export const batchRestoreNotes = (ids: number[]) => request<{ restored: number; ids: number[] }>('/life/notes/batch-restore', { method: 'POST', body: JSON.stringify({ ids }) })
 export const getNoteTrash = () => request<{ days: number; total: number; notes: TrashNote[] }>('/life/notes/trash')
@@ -74,3 +85,26 @@ export function createCheckin(data: { recipeId?: number | null; recipeName: stri
 }
 export const deleteCheckin = (id: number) => request<void>(`/life/checkins/${id}`, { method: 'DELETE' })
 export const likeCheckin = (id: number) => request<{ liked: boolean; likes: number }>(`/life/checkins/${id}/like`, { method: 'POST' })
+
+// ---- 桌灵方糖：全站共喂一只 ----
+export type Snack = 'dango' | 'berry' | 'fish' | 'cookie' | 'cupcake'
+/** free 是自己今天还剩几份零食，food 是大家做菜、赢局攒下的公共口粮 */
+export interface MascotState { level: number; feeds: number; progress: number; need: number; free: number; food: number }
+export const getMascot = () => request<MascotState>('/life/mascot')
+export const feedMascot = (snack: Snack) => request<MascotState & { leveled: boolean }>('/life/mascot/feed', { method: 'POST', body: JSON.stringify({ snack }) })
+
+// ---- 亲友手账刊 ----
+export interface Zine {
+  issue: string
+  kind: 'month' | 'year'
+  since: string
+  totals: { checkins: number; notes: number; plays: number }
+  photos: Array<{ photo: string; w: number; h: number; dish: string; rating: number; note: string; likes: number; author: string }>
+  notes: Array<Pick<Note, 'id' | 'text' | 'color' | 'emoji' | 'likes' | 'author'> & { art: NoteArt | null }>
+  players: Array<{ name: string; avatar: string | null; plays: number; wins: number }>
+  games: Array<{ game: string; plays: number }>
+  chef: { name: string; avatar: string | null; times: number } | null
+  records: Array<{ game: string; score: number; unit: string; name: string; avatar: string | null; at: string }>
+}
+export const listZines = () => request<string[]>('/life/zines')
+export const getZine = (issue: string) => request<Zine>(`/life/zines/${issue}`)

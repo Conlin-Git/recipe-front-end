@@ -72,7 +72,7 @@ function delta(seat: Seat, amount: number) {
   deltas.value = [...deltas.value, { id, seat, amount }]
   later(() => { deltas.value = deltas.value.filter((d) => d.id !== id) }, 1100)
 }
-const colorOf = (winners: Seat[]) => (winners.length === 1 ? SEAT_COLORS[winners[0]! % SEAT_COLORS.length]! : '#ffd24a')
+const colorOf = (winners: Seat[]) => (winners.length === 1 ? SEAT_COLORS[winners[0]! % SEAT_COLORS.length]! : '#e6ae47')
 
 async function perform(e: GameEvent, state: CcState) {
   const mine = e.seat === props.session.mySeat, s = shown.value
@@ -187,7 +187,7 @@ const ghostNote = computed(() => {
   if (!o) return null
   if (o.scoring.length) return { text: o.scoring.map((d) => `${d.winners.map(nameOf).join('、')} +${d.points}`).join('，'), color: colorOf([...new Set(o.scoring.flatMap((d) => d.winners))]) }
   const free = freeMen(shown.value, me.value)
-  return o.vacant.length && free ? { text: `可得 ${Math.max(...o.vacant.map((d) => d.points))} 分`, color: '#ffd24a' } : null
+  return o.vacant.length && free ? { text: `可得 ${Math.max(...o.vacant.map((d) => d.points))} 分`, color: '#e6ae47' } : null
 })
 const canTurn = computed(() => (target.value?.turns.length ?? 0) > 1)
 function clear() { pin.value = peek.value = null; turn.value = 0 }
@@ -304,8 +304,8 @@ onBeforeUnmount(() => { alive = false; timers.forEach(clearTimeout); removeEvent
 .layout { display: grid; grid-template: "folks" auto "field" minmax(0, 1fr) "tray" auto / minmax(0, 1fr); gap: 8px; height: 100%; padding: 6px 8px max(8px, env(safe-area-inset-bottom)); }
 
 .folks { grid-area: folks; display: flex; gap: 6px; min-width: 0; margin: 0; padding: 0; list-style: none; }
-.folks li { position: relative; flex: 1 1 0; display: grid; grid-template: "who score" auto "crew score" auto / minmax(0, 1fr) auto; align-items: center; column-gap: 6px; min-width: 0; min-height: 46px; padding: 4px 9px 4px 8px; border: 1.5px solid var(--border); border-radius: 12px; background: var(--surface); transition: border-color .2s, box-shadow .2s; }
-.folks .on { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-bg); }
+.folks li { position: relative; flex: 1 1 0; display: grid; grid-template: "who score" auto "crew score" auto / minmax(0, 1fr) auto; align-items: center; column-gap: 6px; min-width: 0; min-height: 46px; padding: 4px 9px 4px 8px; border: 1.5px solid var(--border); border-radius: 12px; background: var(--surface); box-shadow: 0 2px 0 var(--edge-3d); transition: border-color .2s, box-shadow .2s; }
+.folks .on { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-bg), 0 2px 0 var(--edge-3d); }
 .who { grid-area: who; display: flex; align-items: center; gap: 5px; min-width: 0; --man: 15px; }
 .who b { overflow: hidden; font-size: 12.5px; font-weight: 600; color: var(--text-h); text-overflow: ellipsis; white-space: nowrap; }
 .crew { grid-area: crew; display: flex; align-items: center; gap: 4px; min-width: 0; }
@@ -316,11 +316,12 @@ onBeforeUnmount(() => { alive = false; timers.forEach(clearTimeout); removeEvent
 /* 人多时名字放不下，外壳顶上那一行已经有了 */
 .n4 .who b, .n5 .who b { display: none; }
 
-.field { grid-area: field; min-width: 0; min-height: 0; border: 1px solid var(--border); border-radius: 16px; background: var(--table-felt); overflow: hidden; }
+.field { grid-area: field; min-width: 0; min-height: 0; border: 1.5px solid var(--border-strong); border-radius: 16px; background: radial-gradient(80% 70% at 50% 42%, #f8f4e2, transparent 78%), #e6e6c9; box-shadow: inset 0 2px 8px rgba(38, 28, 16, .12); overflow: hidden; }
+[data-theme='dark'] .field { background: radial-gradient(80% 70% at 50% 42%, #33342a, transparent 78%), #21221a; }
 
-.tray { grid-area: tray; display: grid; grid-template: "hand tip deck" minmax(0, 1fr) "hand keys keys" 42px / auto minmax(0, 1fr) auto; align-items: center; gap: 4px 12px; height: 128px; padding: 9px 12px; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); }
+.tray { grid-area: tray; display: grid; grid-template: "hand tip deck" minmax(0, 1fr) "hand keys keys" 42px / auto minmax(0, 1fr) auto; align-items: center; gap: 4px 12px; height: 128px; padding: 9px 12px; border: 1.5px solid var(--border); border-radius: 16px; background: var(--surface); box-shadow: 0 2.5px 0 var(--edge-3d); }
 .hand { grid-area: hand; display: grid; place-items: center; width: 84px; height: 84px; border-radius: 9px; transition: box-shadow .2s; }
-.hand :deep(.cc-tile) { box-shadow: 0 3px 9px #0005, 0 0 0 1px #0006; }
+.hand :deep(.cc-tile) { box-shadow: 0 0 0 1.5px var(--ink), 0 4px 0 1px var(--ink); }
 .mine { box-shadow: 0 0 0 3px var(--accent-border); }
 .none { display: grid; place-items: center; width: 100%; height: 100%; border: 1.5px dashed var(--border-strong); border-radius: 9px; color: var(--text-faint); }
 .tip { grid-area: tip; align-self: start; min-width: 0; line-height: 1.4; }
@@ -330,8 +331,10 @@ onBeforeUnmount(() => { alive = false; timers.forEach(clearTimeout); removeEvent
 .deck b { color: var(--text-h); font-size: 13.5px; }
 .keys { grid-area: keys; display: flex; align-items: center; gap: 9px; }
 .keys :deep(.ui-button) { flex: 1; min-height: 42px; }
-.turn-key { flex: none; display: grid; place-items: center; width: 52px; height: 42px; border: 1px solid var(--border-strong); border-radius: 12px; background: var(--surface-2); color: var(--text-h); transition: transform .28s var(--ease-spring), opacity .2s; }
-.turn-key:active:enabled { transform: scale(.92) rotate(40deg); }
+.turn-key { flex: none; display: grid; place-items: center; width: 52px; height: 42px; border: 1.5px solid var(--border-strong); border-radius: 12px; background: var(--surface-2); box-shadow: 0 2.5px 0 var(--edge-3d); color: var(--text-h); transition: transform .28s var(--ease-spring), box-shadow .14s, opacity .2s; }
+.turn-key:active:enabled { transform: translateY(2.5px) scale(.94); box-shadow: 0 0 0 var(--edge-3d); }
+.turn-key svg { transition: transform .28s var(--ease-spring); }
+.turn-key:active:enabled svg { transform: rotate(40deg); }
 .turn-key:disabled { opacity: .45; }
 @media (prefers-reduced-motion: no-preference) { .dealt { animation: deal .32s var(--ease-spring) backwards; } }
 @keyframes deal { from { opacity: 0; transform: translateY(-14px) rotate(-7deg) scale(.86); } }

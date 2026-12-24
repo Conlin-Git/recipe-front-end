@@ -35,7 +35,7 @@ const say = computed(() => (total.value > HAND ? `多了 ${total.value - HAND} �
 </template>
 
 <style scoped>
-.opening { display: flex; flex-direction: column; gap: 12px; width: min(860px, 100%); height: 100%; max-height: 640px; margin: auto; padding: 16px 20px; border: 1px solid var(--border); border-radius: 20px; background: var(--surface); box-shadow: var(--shadow-2); }
+.opening { display: flex; flex-direction: column; gap: 12px; width: min(860px, 100%); height: 100%; max-height: 640px; margin: auto; padding: 16px 20px; border: 1.5px solid var(--border); border-radius: 20px; background: var(--surface); box-shadow: var(--shadow-2); }
 h2 { font-size: 18px; color: var(--text-h); }
 header p { margin-top: 3px; font-size: 13.5px; line-height: 1.5; color: var(--text); }
 .scroll { flex: 1; display: grid; align-content: space-evenly; gap: 14px; min-height: 0; overflow-y: auto; padding: 4px; }
@@ -43,13 +43,14 @@ header p { margin-top: 3px; font-size: 13.5px; line-height: 1.5; color: var(--te
 .cell { display: grid; gap: 4px; }
 .pick { position: relative; height: 188px; padding: 0; border: 0; border-radius: 11px; background: none; outline: 3px solid transparent; outline-offset: 2px; transition: transform .28s var(--ease-spring), outline-color .2s; }
 .pick.on { outline-color: var(--accent); transform: translateY(-3px); }
-.tick { position: absolute; right: 50%; top: 6px; padding: 3px; width: 23px; height: 23px; border-radius: 50%; background: var(--accent-solid); color: #fff; translate: 50% 0; }
+.tick { position: absolute; right: 50%; top: 6px; padding: 3px; width: 23px; height: 23px; border-radius: 50%; z-index: 3; background: var(--accent-solid); box-shadow: 0 0 0 1.5px var(--ivory); color: var(--on-accent); translate: 50% 0; }
 .look { min-height: 40px; border: 0; border-radius: 9px; background: none; color: var(--text); font-size: 12.5px; }
 .foods { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
-.food-pick { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; border: 2px solid var(--border-strong); border-radius: 13px; background: var(--surface-2); color: var(--text); font-size: 14px; opacity: .6; transition: opacity .2s, border-color .2s; --food: 26px; }
+.food-pick { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; border: 2px solid var(--border-strong); border-radius: 13px; background: var(--surface-2); box-shadow: 0 2.5px 0 var(--edge-3d); color: var(--text); font-size: 14px; opacity: .6; transition: opacity .2s, border-color .2s; --food: 26px; }
 .food-pick.on { border-color: var(--accent); color: var(--text-h); opacity: 1; }
 .bonus { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-.bonus-pick { display: grid; gap: 3px; min-height: 58px; padding: 9px 14px; border: 2px solid var(--border-strong); border-radius: 13px; background: var(--surface-2); text-align: left; }
+.bonus-pick { display: grid; gap: 3px; min-height: 58px; padding: 9px 14px; border: 2px solid var(--border-strong); border-radius: 13px; background: var(--surface-2); box-shadow: 0 2.5px 0 var(--edge-3d); text-align: left; }
+.food-pick:active, .bonus-pick:active { transform: translateY(2.5px); box-shadow: 0 0 0 var(--edge-3d); }
 .bonus-pick.on { border-color: var(--accent); background: var(--accent-bg); }
 .bonus-pick b { font-size: 14.5px; color: var(--text-h); } .bonus-pick small { font-size: 12.5px; line-height: 1.45; color: var(--text); }
 footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; }

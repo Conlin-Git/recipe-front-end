@@ -1,9 +1,10 @@
 <script setup lang="ts">
-/** 机会 / 命运：烫金卡背翻到正面，写清发生了什么、钱怎么变。 */
+/** 机会 / 命运：方印牌背翻到象牙纸正面，写清发生了什么、钱怎么变。 */
 import { computed } from 'vue'
 import AssetImage from '../../components/games/AssetImage.vue'
+import CardBack from '../shared/CardBack.vue'
 import { DECK_NAME, DECKS } from './data'
-import { effectTitle } from './ui'
+import { DECK_BACKS, effectTitle } from './ui'
 
 const props = defineProps<{ deck: 0 | 1; id: number; small?: boolean }>()
 const card = computed(() => DECKS[props.deck][props.id]!)
@@ -13,12 +14,7 @@ const cash = computed(() => { const e = card.value.effect; return e.do === 'cash
 <template>
   <div class="drawn" :class="[`d${deck}`, { small }]" role="status">
     <div class="flip">
-      <div class="side back" aria-hidden="true">
-        <svg viewBox="0 0 120 80"><rect x="5" y="5" width="110" height="70" rx="8" class="gild" /><rect x="9" y="9" width="102" height="62" rx="6" class="gild thin" />
-          <text v-if="deck === 0" x="60" y="57">?</text>
-          <g v-else class="gild"><circle cx="60" cy="40" r="21" /><circle cx="60" cy="40" r="12" class="thin" /><path d="M60 13V67M33 40H87M41 21 79 59M79 21 41 59" class="thin" /><path d="M60 26l3.500 10.500L74 40l-10.500 3.500L60 54l-3.500-10.500L46 40l10.500-3.500Z" fill="currentColor" /></g>
-        </svg>
-      </div>
+      <div class="side back" :style="{ background: DECK_BACKS[deck] }" aria-hidden="true"><CardBack :seal="deck ? '命' : '机'" :tone="DECK_BACKS[deck]" /></div>
       <div class="side front">
         <AssetImage :src="`monopoly/cards/${deck ? 'fate' : 'chance'}-bg`" class="bg" />
         <small>{{ DECK_NAME[deck] }}</small><b>{{ effectTitle(card.effect) }}</b><p>{{ card.text }}</p>
@@ -29,22 +25,22 @@ const cash = computed(() => { const e = card.value.effect; return e.do === 'cash
 </template>
 
 <style scoped>
-.drawn { --a: #f6a54a; --b: #d9671d; --paper: #fff4e4; --ink: #4b2a0d; width: min(290px, 100%); perspective: 900px; }
-.d1 { --a: #5b8de0; --b: #2a4fa6; --paper: #ecf3ff; --ink: #143456; }
-[data-theme='dark'] .drawn { --a: #b8651f; --b: #6d3410; --paper: #2a2016; --ink: #ffe3c2; }
-[data-theme='dark'] .d1 { --a: #3a5fae; --b: #1b2f66; --paper: #17233f; --ink: #d9e7ff; }
+.drawn { --a: #e08a35; --b: #a8500f; width: min(290px, 100%); perspective: 900px; }
+.d1 { --a: #6ea5d8; --b: #1f486e; }
+[data-theme='dark'] .front { filter: brightness(.88); }
 .flip { position: relative; transform-style: preserve-3d; animation: flip .85s var(--ease-out) both; }
 @keyframes flip { 0% { transform: translateY(40px) rotateY(180deg) scale(.7); } 35% { transform: translateY(-8px) rotateY(180deg) scale(1.04); } 100% { transform: none; } }
-.side { border-radius: 16px; backface-visibility: hidden; -webkit-backface-visibility: hidden; overflow: hidden; box-shadow: 0 14px 30px -10px #0008; }
-.back { position: absolute; inset: 0; display: grid; place-items: center; background: linear-gradient(145deg, var(--a), var(--b)); color: #ffe3a3; transform: rotateY(180deg); }
-.back svg { width: 100%; height: 100%; } .gild { fill: none; stroke: #ffe3a3; stroke-width: 1.600; } .thin { stroke-width: .7; opacity: .75; }
-.back text { fill: #ffe3a3; font-size: 50px; font-weight: 800; text-anchor: middle; }
-.front { position: relative; display: grid; gap: 3px; padding: 14px 18px 16px; border: 1px solid color-mix(in srgb, var(--a) 45%, transparent); background: radial-gradient(110% 80% at 100% 0, color-mix(in srgb, var(--a) 34%, transparent), transparent 70%), var(--paper); color: var(--ink); text-align: center; }
+.side { border-radius: 16px; backface-visibility: hidden; -webkit-backface-visibility: hidden; overflow: hidden; border: 1.5px solid var(--ink); box-shadow: 0 2.5px 0 var(--ivory-edge), 0 14px 26px -10px rgba(38, 28, 16, .5); }
+/* 横放的卡比牌背扁得多：牌背收窄居中，方印才不会被上下裁掉，两侧露出同色底 */
+.back { position: absolute; inset: 0; transform: rotateY(180deg); }
+.back .card-back { width: 58%; margin: 0 auto; }
+.front { position: relative; display: grid; gap: 3px; padding: 14px 18px 16px; background: radial-gradient(110% 80% at 100% 0, color-mix(in srgb, var(--a) 26%, transparent), transparent 70%), var(--ivory); color: var(--ink); text-align: center; }
+.front::before { content: ''; position: absolute; inset: 4px; border: 1.5px solid var(--a); border-radius: 11px; opacity: .55; }
 .front > :not(.bg) { position: relative; }
 .front > .bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: .4; }
-small { font-size: 12px; letter-spacing: .2em; opacity: .75; } b { font-size: 19px; line-height: 1.35; } p { font-size: 14px; line-height: 1.5; opacity: .9; }
+small { font-size: 12px; font-weight: 700; letter-spacing: .2em; color: var(--b); } b { font-size: 19px; line-height: 1.35; } p { font-size: 14px; line-height: 1.5; opacity: .9; }
 .coins { position: absolute !important; inset: 0; pointer-events: none; }
-.coins i { position: absolute; left: calc(12% + var(--i, 0) * 1%); top: -14px; width: 14px; height: 14px; border: 1.500px solid #b57a10; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #ffe89a, #e9ab2b); animation: fall .9s .55s var(--ease-out) both; }
+.coins i { position: absolute; left: calc(12% + var(--i, 0) * 1%); top: -14px; width: 14px; height: 14px; border: 1.500px solid var(--ink); border-radius: 50%; background: radial-gradient(circle at 38% 34%, #f6d365 32%, #dc9c31 36%); animation: fall .9s .55s var(--ease-out) both; }
 .coins i:nth-child(2) { left: 30%; animation-delay: .65s; } .coins i:nth-child(3) { left: 50%; animation-delay: .5s; } .coins i:nth-child(4) { left: 68%; animation-delay: .72s; } .coins i:nth-child(5) { left: 84%; animation-delay: .6s; }
 @keyframes fall { 0% { transform: translateY(-10px); opacity: 0; } 25% { opacity: 1; } 100% { transform: translateY(120px) rotate(200deg); opacity: 0; } }
 .minus i { animation-name: leave; } @keyframes leave { 0% { transform: translateY(110px); opacity: 0; } 25% { opacity: 1; } 100% { transform: translateY(-20px) rotate(-200deg); opacity: 0; } }

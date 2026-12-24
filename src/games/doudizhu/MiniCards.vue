@@ -9,6 +9,7 @@ defineProps<{ cards: string[] }>()
 
 <style scoped>
 .mini-cards { display: flex; flex-wrap: wrap; gap: 2px; }
-i { display: grid; place-items: center; width: 17px; height: 22px; border: 1px solid #0f172a2e; border-radius: 4px; background: linear-gradient(160deg, #fff, #e9edf4); color: #1b1c21; font-size: 12px; font-style: normal; font-weight: 750; letter-spacing: -.06em; line-height: 1; }
-.warm { color: #d02f2a; }
+i { display: grid; place-items: center; width: 17px; height: 22px; border: 1px solid #211b168c; border-radius: 4px; background: linear-gradient(160deg, var(--ivory), var(--ivory-2)); color: var(--ink); font-size: 12px; font-style: normal; font-weight: 750; letter-spacing: -.06em; line-height: 1; }
+.warm { color: #cf3f22; }
+[data-theme='dark'] i { background: linear-gradient(160deg, #f1e9d9, #e4dac6); }
 </style>

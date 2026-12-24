@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /** 美食打卡墙：按时间倒序的瀑布流。照片带宽高，先占好位置再加载，滚动不会跳。 */
-import { Camera, Plus } from 'lucide-vue-next'
+import { Plus } from 'lucide-vue-next'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { deleteCheckin, listCheckins, type Checkin } from '../../api/life'
 import BaseDialog from '../../components/common/BaseDialog.vue'
@@ -82,8 +82,8 @@ async function remove() {
     <div ref="wall" class="wall" :style="{ '--n': columns.length }">
       <div v-for="(col, c) in columns" :key="c" class="col"><CheckinCard v-for="item in col" :key="item.id" :item="item" :removable="item.mine || admin" @liked="Object.assign(item, $event)" @remove="removing = item" @recipe="recipe = $event" /></div>
     </div>
-    <EmptyState v-if="failed" title="打卡没有取到" :description="failed"><UiButton @click="load(items.length > 0)">重试</UiButton></EmptyState>
-    <EmptyState v-else-if="!loading && !items.length" :icon="Camera" :title="scope === 'mine' ? '你还没有打过卡' : '还没有人打卡'" description="从冰箱清道夫挑一道菜，做完拍张照。"><UiButton variant="primary" @click="writing = true">第一个打卡</UiButton></EmptyState>
+    <EmptyState v-if="failed" mood="mend" title="打卡没有取到" :description="failed"><UiButton @click="load(items.length > 0)">重试</UiButton></EmptyState>
+    <EmptyState v-else-if="!loading && !items.length" mood="cheer" :title="scope === 'mine' ? '你还没有打过卡' : '还没有人打卡'" description="从冰箱清道夫挑一道菜，做完拍张照。"><UiButton variant="primary" @click="writing = true">第一个打卡</UiButton></EmptyState>
     <div ref="tail" class="tail" aria-live="polite">{{ loading && items.length ? '正在加载…' : '' }}</div>
     <CheckinForm :open="writing" @close="writing = false" @done="items = [$event, ...items]" />
     <RecipeDialog :open="recipe !== null" :id="recipe" @close="recipe = null" @checkin="items = [$event, ...items]" />
@@ -92,7 +92,7 @@ async function remove() {
 </template>
 
 <style scoped>
-.head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 18px 28px; margin-bottom: 28px; }
+.head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 18px 28px; margin-bottom: 18px; }
 .tools { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .wall { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); align-items: start; gap: 18px; }
 .col { display: grid; gap: 18px; }

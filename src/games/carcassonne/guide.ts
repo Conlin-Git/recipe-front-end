@@ -8,10 +8,10 @@ export const guide: GameGuide = {
     { title: '闭合就得分', text: '城、路、修道院补完整了马上计分，米宝回到手里' },
   ],
   legend: { title: '四种地方怎么算分', items: [
-    { color: '#c9573d', label: '城', text: '闭合每块 2 分、每面盾 2 分；没闭合各 1 分' },
-    { color: '#e6d9ba', label: '路', text: '每块 1 分，闭不闭合都一样' },
-    { color: '#5f86ab', label: '修道院', text: '连同周围八格补满 9 分；没满的，有几块算几分' },
-    { color: '#a3c66b', label: '草地', text: '终局才算，每挨着一座闭合的城 3 分' },
+    { color: '#cf6243', label: '城', text: '闭合每块 2 分、每面盾 2 分；没闭合各 1 分' },
+    { color: '#ead7ac', label: '路', text: '每块 1 分，闭不闭合都一样' },
+    { color: '#2d6699', label: '修道院', text: '连同周围八格补满 9 分；没满的，有几块算几分' },
+    { color: '#a6cd7c', label: '草地', text: '终局才算，每挨着一座闭合的城 3 分' },
   ] },
   tour: [
     { title: '先看手上这张', text: '这里是刚摸到的地形块。放之前会告诉你能不能马上得分，旋转和确认也在这里。' },

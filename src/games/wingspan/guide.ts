@@ -8,9 +8,9 @@ export const guide: GameGuide = {
     { title: '轮末比目标', text: '每轮 8、7、6、5 次行动，用完后按名次结算本轮目标' },
   ],
   legend: { title: '三种技能', items: [
-    { color: '#9a6a3c', label: '激活时', text: '每次激活这一排都能用，也可以不用' },
-    { color: '#7c8794', label: '打出时', text: '打出这只鸟的时候用一次' },
-    { color: '#c65f86', label: '别人行动时', text: '别人做了对应的事就自动触发，每轮一次' },
+    { color: '#a8713a', label: '激活时', text: '每次激活这一排都能用，也可以不用' },
+    { color: '#8d8273', label: '打出时', text: '打出这只鸟的时候用一次' },
+    { color: '#d65a7b', label: '别人行动时', text: '别人做了对应的事就自动触发，每轮一次' },
   ] },
   tour: [
     { title: '三排栖息地', text: '点左边的按钮激活一排。鸟越多，基础收获越多，连锁也越长。' },

@@ -13,14 +13,14 @@ export interface RoleInfo {
   tone: string
 }
 export const ROLES: Record<Role, RoleInfo> = {
-  merlin: { name: '梅林', camp: 'good', skill: '开局就知道谁是坏人，但看不到莫德雷德。别太准：好人完成三次任务后，被刺客认出来就输了。', about: '知道谁是坏人，但看不到莫德雷德。好人完成三次任务后，被刺客认出来就输了。', tone: '#2f6fd0' },
-  percival: { name: '派西维尔', camp: 'good', skill: '开局看到两个人，一个是梅林，一个是莫甘娜，但分不清谁是谁。想办法保护真的那个。', about: '看到梅林和莫甘娜两个人，分不清谁是谁。', tone: '#1f8a8c' },
-  loyal: { name: '忠臣', camp: 'good', skill: '没有额外信息。看队伍、看投票、看任务结果，把坏人找出来。', about: '没有额外信息，靠队伍、投票和任务结果推理。', tone: '#4a74a8' },
-  assassin: { name: '刺客', camp: 'evil', skill: '认识其他坏人（奥伯伦除外）。好人完成三次任务后，由你指认梅林，认对就反败为胜。', about: '好人完成三次任务后，由他指认谁是梅林。', tone: '#b3263a' },
-  morgana: { name: '莫甘娜', camp: 'evil', skill: '认识其他坏人（奥伯伦除外）。在派西维尔眼里，你和梅林一模一样。', about: '在派西维尔眼里，她和梅林一模一样。', tone: '#8b2f8f' },
-  mordred: { name: '莫德雷德', camp: 'evil', skill: '认识其他坏人（奥伯伦除外）。梅林看不到你，你最适合混进队伍。', about: '梅林看不到他。', tone: '#7a1f2b' },
-  oberon: { name: '奥伯伦', camp: 'evil', skill: '你不认识同伙，同伙也不认识你，梅林却看得到你。靠自己捣乱。', about: '和其他坏人互不认识，但梅林看得到他。', tone: '#5d7030' },
-  minion: { name: '爪牙', camp: 'evil', skill: '认识其他坏人（奥伯伦除外）。混进队伍，挑合适的时候让任务失败。', about: '没有特别能力，认识除奥伯伦外的其他坏人。', tone: '#a0522d' },
+  merlin: { name: '梅林', camp: 'good', skill: '开局就知道谁是坏人，但看不到莫德雷德。别太准：好人完成三次任务后，被刺客认出来就输了。', about: '知道谁是坏人，但看不到莫德雷德。好人完成三次任务后，被刺客认出来就输了。', tone: '#2d6699' },
+  percival: { name: '派西维尔', camp: 'good', skill: '开局看到两个人，一个是梅林，一个是莫甘娜，但分不清谁是谁。想办法保护真的那个。', about: '看到梅林和莫甘娜两个人，分不清谁是谁。', tone: '#4a9a94' },
+  loyal: { name: '忠臣', camp: 'good', skill: '没有额外信息。看队伍、看投票、看任务结果，把坏人找出来。', about: '没有额外信息，靠队伍、投票和任务结果推理。', tone: '#7ba3c4' },
+  assassin: { name: '刺客', camp: 'evil', skill: '认识其他坏人（奥伯伦除外）。好人完成三次任务后，由你指认梅林，认对就反败为胜。', about: '好人完成三次任务后，由他指认谁是梅林。', tone: '#c23f22' },
+  morgana: { name: '莫甘娜', camp: 'evil', skill: '认识其他坏人（奥伯伦除外）。在派西维尔眼里，你和梅林一模一样。', about: '在派西维尔眼里，她和梅林一模一样。', tone: '#8a5a7c' },
+  mordred: { name: '莫德雷德', camp: 'evil', skill: '认识其他坏人（奥伯伦除外）。梅林看不到你，你最适合混进队伍。', about: '梅林看不到他。', tone: '#6b3a2a' },
+  oberon: { name: '奥伯伦', camp: 'evil', skill: '你不认识同伙，同伙也不认识你，梅林却看得到你。靠自己捣乱。', about: '和其他坏人互不认识，但梅林看得到他。', tone: '#71894a' },
+  minion: { name: '爪牙', camp: 'evil', skill: '认识其他坏人（奥伯伦除外）。混进队伍，挑合适的时候让任务失败。', about: '没有特别能力，认识除奥伯伦外的其他坏人。', tone: '#b87a48' },
 }
 export const ROLE_ORDER = Object.keys(ROLES) as Role[]
 export const campOf = (role: Role): Camp => ROLES[role].camp

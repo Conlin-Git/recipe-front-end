@@ -26,16 +26,16 @@ const worth = computed(() => [...chosen.value].reduce((n, t) => n + TICKETS[t]!.
 </template>
 
 <style scoped>
-.pick { display: flex; flex-direction: column; gap: 8px; min-height: 0; padding: 11px 12px 12px; overflow-y: auto; border: 1px solid var(--accent-border); border-radius: 16px; background: var(--surface); box-shadow: var(--shadow-3); }
+.pick { display: flex; flex-direction: column; gap: 8px; min-height: 0; padding: 11px 12px 12px; overflow-y: auto; border: 1.5px solid var(--accent-border); border-radius: 16px; background: var(--surface); box-shadow: var(--shadow-3); }
 .head b { color: var(--text-h); font-size: 15px; } .head small { margin-left: 8px; color: var(--text); font-size: 12px; }
 .list { display: grid; gap: 7px; }
 .one { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 30px; align-items: center; gap: 8px; min-height: 44px; padding: 0; border: 0; background: none; text-align: left; }
-.tick { display: grid; place-items: center; width: 26px; height: 26px; border: 2px solid var(--border-strong); border-radius: 9px; color: #fff; } .on { border-color: var(--accent-solid); background: var(--accent-solid); }
+.tick { display: grid; place-items: center; width: 26px; height: 26px; border: 2px solid var(--border-strong); border-radius: 9px; color: var(--on-accent); } .on { border-color: var(--accent-solid); background: var(--accent-solid); }
 .go { width: 100%; flex: none; }
 @container ttr ((max-width: 859px) or (max-height: 519px)) {
   .pick { gap: 7px; padding: 8px 10px 9px; } .head { line-height: 19px; } .head b { font-size: 13.5px; }
   .list { grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 6px; } .one { grid-template-columns: minmax(0, 1fr); }
-  .tick { position: absolute; right: 6px; bottom: 5px; width: 21px; height: 21px; border-radius: 7px; background: #fffaf0; border-color: #a08c66; } .on { border-color: var(--accent-solid); background: var(--accent-solid); }
+  .tick { position: absolute; right: 6px; bottom: 5px; width: 21px; height: 21px; border-radius: 7px; background: var(--ivory); border-color: #8c6239; } .on { border-color: var(--accent-solid); background: var(--accent-solid); }
   .go { min-height: 42px; }
 }
 </style>

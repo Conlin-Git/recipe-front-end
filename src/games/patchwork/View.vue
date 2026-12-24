@@ -316,7 +316,7 @@ onBeforeUnmount(() => { alive = false; observer?.disconnect(); clearTimeout(sett
 
         <section ref="loop" class="loop" data-tour="step-3" aria-label="时间轨与布圈">
           <template v-if="roomy">
-            <span class="peg" :style="beads[0]" data-tip="指示物|只能买它前面的三块布；买走哪块，它就移到哪块的位置"><svg viewBox="0 0 24 30"><path d="M12 2a6 6 0 0 1 3.6 10.8C18 15 20 20 20.5 26c0 2-17 2-17 0C4 20 6 15 8.4 12.8A6 6 0 0 1 12 2Z" fill="#c98f4e" stroke="#6d4216" stroke-width="1.4" /><path d="M9.3 5.5A4 4 0 0 1 12 4" fill="none" stroke="#ffe9c4" stroke-width="1.6" stroke-linecap="round" /></svg></span>
+            <span class="peg" :style="beads[0]" data-tip="指示物|只能买它前面的三块布；买走哪块，它就移到哪块的位置"><svg viewBox="0 0 24 30"><path d="M12 2a6 6 0 0 1 3.6 10.8C18 15 20 20 20.5 26c0 2-17 2-17 0C4 20 6 15 8.4 12.8A6 6 0 0 1 12 2Z" fill="#d9a05c" stroke="#211b16" stroke-width="1.7" stroke-linejoin="round" /><path d="M8.5 17q1-2.500 2.500-3.500M9.600 6.500A3.200 3.200 0 0 1 12 5" fill="none" stroke="#fff0d2" stroke-width="1.4" stroke-linecap="round" /></svg></span>
             <span v-for="(id, i) in shown.ring" :key="id" class="bead" :class="{ near: i < 3, gone: leaving === id, held: chosen === id }" :style="beads[i + 1]" :data-tip="describe(id)"><PatchArt :id="id" :unit="8" /></span>
           </template>
           <div class="reel" :style="{ width: roomy ? `${trackWidth}px` : '100%' }"><TimeTrack :at="shown.players.map((p) => p.at)" :top="shown.top" :leathers="shown.leathers" :names="[nameOf(0), nameOf(1)]" :roomy="roomy" :numbered="trackWidth >= 320" :plan="plan" /></div>
@@ -386,7 +386,7 @@ onBeforeUnmount(() => { alive = false; observer?.disconnect(); clearTimeout(sett
 .placing .tools { display: flex; }
 .placing .shop { display: none; }
 
-.who { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 3px 8px 3px 3px; border: 1.5px solid var(--border); border-radius: 14px; background: var(--surface); transition: border-color .2s; }
+.who { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 3px 8px 3px 3px; border: 1.5px solid var(--border); border-radius: 14px; background: var(--surface); box-shadow: 0 2px 0 var(--edge-3d); transition: border-color .2s; }
 .self { padding-left: 10px; }
 .who.on { border-color: var(--accent); }
 .peek { position: relative; flex: none; width: 56px; height: 56px; padding: 0; border: 0; border-radius: 8px; background: none; cursor: zoom-in; }
@@ -395,8 +395,8 @@ onBeforeUnmount(() => { alive = false; observer?.disconnect(); clearTimeout(sett
 .facts { flex: 1; min-width: 0; color: var(--text-h); font-size: 12.5px; line-height: 18px; }
 .name { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .name b { overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
-.name em { flex: none; padding: 0 5px; border-radius: 6px; background: #b7791f; color: #fff; font-size: 11px; font-style: normal; line-height: 16px; }
-.chip-token { flex: none; width: 11px; height: 11px; border: 1.5px solid #fff; background: var(--fill); box-shadow: 0 0 0 1px var(--deep); }
+.name em { flex: none; padding: 0 5px; border-radius: 6px; background: var(--brass-dark); color: var(--on-accent); font-size: 11px; font-style: normal; line-height: 16px; }
+.chip-token { flex: none; width: 11px; height: 11px; border: 1.5px solid var(--ivory); background: var(--fill); box-shadow: 0 0 0 1.2px var(--ink); }
 .t0 { border-radius: 50%; } .t1 { width: 9px; height: 9px; margin: 0 1px; border-radius: 25%; rotate: 45deg; }
 .money { display: flex; align-items: center; gap: 10px; }
 .wallet { position: relative; display: inline-flex; align-items: center; gap: 4px; font-size: 15px; font-weight: 700; }
@@ -412,10 +412,10 @@ onBeforeUnmount(() => { alive = false; observer?.disconnect(); clearTimeout(sett
 .reel { margin: 0 auto; }
 /* 布架：三块布一行，排队的布和「前进」在下面一行 */
 .shop { display: grid; grid-template: 64px 40px / repeat(3, minmax(0, 1fr)); gap: 5px 6px; min-width: 0; }
-.offer { grid-row: 1; display: flex; align-items: center; min-width: 0; padding: 4px 5px 4px 4px; border: 1.5px solid var(--border-strong); border-radius: 13px; background: var(--surface); color: var(--text-h); box-shadow: var(--shadow-1), var(--lift-shadow); }
+.offer { grid-row: 1; display: flex; align-items: center; min-width: 0; padding: 4px 5px 4px 4px; border: 1.5px solid var(--border-strong); border-radius: 13px; background: var(--surface); color: var(--text-h); box-shadow: 0 2.5px 0 var(--edge-3d), var(--lift-shadow); }
 .ready .offer:not(.blocked) { border-color: var(--accent-border); }
 .offer[aria-disabled] { cursor: default; }
-.offer.chosen { border-color: var(--accent); background: var(--accent-bg); }
+.offer.chosen { border-color: var(--accent); background: linear-gradient(var(--accent-bg), var(--accent-bg)), var(--surface); }
 .pic { flex: 1; display: grid; place-items: center; min-width: 0; min-height: 0; height: 100%; container-type: size; }
 .pic .cloth { --unit: min(100cqw / 5.3, 100cqh / 4.2); width: calc(var(--w) * var(--unit)); height: calc(var(--h) * var(--unit)); }
 .gone .cloth, .bead.gone { opacity: 0; }
@@ -424,13 +424,13 @@ onBeforeUnmount(() => { alive = false; observer?.disconnect(); clearTimeout(sett
 .tags svg { flex: none; width: 14px; height: 14px; }
 .blocked .pic { opacity: .6; }
 .why { position: absolute; bottom: 4px; left: 5px; padding: 0 7px; border-radius: 99px; background: var(--text-h); color: var(--surface); font-size: 11px; font-weight: 600; line-height: 18px; white-space: nowrap; }
-.advance { grid-area: 2 / 3; display: flex; align-items: center; justify-content: center; gap: 4px; min-width: 0; padding: 0 6px; border: 1.5px dashed var(--border-strong); border-radius: 13px; background: var(--surface-2); color: var(--text-h); transition: transform .28s var(--ease-spring), border-color .2s; }
+.advance { grid-area: 2 / 3; display: flex; align-items: center; justify-content: center; gap: 4px; min-width: 0; padding: 0 6px; border: 1.5px dashed var(--border-strong); border-radius: 13px; background: var(--surface-2); color: var(--text-h); box-shadow: 0 2.5px 0 var(--edge-3d); transition: transform .28s var(--ease-spring), border-color .2s, box-shadow .14s; }
 .advance > svg { display: none; }
 .advance b { font-size: 12.5px; font-weight: 650; white-space: nowrap; }
 .advance small { display: inline-flex; align-items: center; gap: 2px; font-size: 12.5px; font-weight: 700; }
 .advance small svg { flex: none; width: 13px; height: 13px; }
 .advance:enabled { border-color: var(--accent-border); }
-.advance:enabled:active { transform: scale(.96); }
+.advance:enabled:active { transform: translateY(2.5px); box-shadow: 0 0 0 var(--edge-3d); }
 .advance:disabled { opacity: .55; }
 .queue { grid-area: 2 / 1 / auto / span 2; display: flex; align-items: center; gap: 12px; margin: 0; padding: 0 4px; overflow-x: auto; list-style: none; scrollbar-width: none; }
 .queue li { flex: none; display: grid; place-items: center; height: 40px; }
@@ -438,12 +438,12 @@ onBeforeUnmount(() => { alive = false; observer?.disconnect(); clearTimeout(sett
 
 .tip { min-height: 20px; color: var(--text-h); font-size: 13px; line-height: 20px; text-align: center; text-wrap: balance; }
 .tip.bad { color: var(--danger); }
-.tools { align-items: center; justify-content: space-between; gap: 10px; min-height: 64px; padding: 6px 10px; border: 1.5px solid var(--accent-border); border-radius: 14px; background: var(--surface); }
+.tools { align-items: center; justify-content: space-between; gap: 10px; min-height: 64px; padding: 6px 10px; border: 1.5px solid var(--accent-border); border-radius: 14px; background: var(--surface); box-shadow: 0 2.5px 0 var(--edge-3d); }
 .keys { display: flex; gap: 8px; margin-left: auto; }
 .keys .ui-button { min-height: 42px; }
 .bit { position: absolute; inset: 0; width: 100%; height: 100%; transition: transform .24s var(--ease-spring); }
 .mat { display: grid; place-items: center; min-width: 0; min-height: 0; container-type: size; outline: none; }
-.mine-quilt { width: min(100cqw, 100cqh); aspect-ratio: 1; filter: drop-shadow(0 6px 12px #0000002e); }
+.mine-quilt { width: min(100cqw, 100cqh); aspect-ratio: 1; filter: drop-shadow(0 3px 0 #8a452f) drop-shadow(0 8px 12px rgba(38, 28, 16, .22)); }
 .big { max-width: 420px; margin: 0 auto; aspect-ratio: 1; }
 .big-note { margin-top: 14px; font-size: 14px; text-align: center; }
 
@@ -507,12 +507,12 @@ onBeforeUnmount(() => { alive = false; observer?.disconnect(); clearTimeout(sett
   .earn { font-size: 15px; } .earn svg { width: 16px; height: 16px; }
   .now { display: block; font-size: 13px; } .now strong { font-size: 18px; }
   .spare { display: inline; }
-  .loop { flex: 1; display: grid; place-items: center; border: 1px solid var(--border); border-radius: 22px; background: var(--surface-2); }
+  .loop { flex: 1; display: grid; place-items: center; border: 1.5px solid var(--border-strong); border-radius: 22px; background: var(--surface-2); }
   .bead, .peg { position: absolute; left: 0; top: 0; display: grid; place-items: center; transition: transform .6s var(--ease-out), opacity .15s; }
   .bead { z-index: 1; width: 44px; height: 40px; isolation: isolate; }
   .bead.near::before { content: ''; position: absolute; z-index: -1; inset: -3px -1px; border-radius: 12px; background: var(--accent-bg); box-shadow: inset 0 0 0 1.5px var(--accent-border); }
   .bead.held::before { box-shadow: inset 0 0 0 2px var(--accent); }
-  .peg { z-index: 2; width: 30px; } .peg svg { width: 26px; filter: drop-shadow(0 2px 3px #0006); }
+  .peg { z-index: 2; width: 30px; } .peg svg { width: 26px; filter: drop-shadow(0 2px 2px rgba(38, 28, 16, .45)); }
   .shop, .placing .shop { flex: none; display: grid; grid-template: 128px / repeat(3, minmax(0, 1fr)) minmax(0, .9fr); gap: 10px; }
   .offer { flex-direction: column; padding: 10px 4px 8px; border-radius: 16px; }
   .pic { width: 100%; }
@@ -526,7 +526,7 @@ onBeforeUnmount(() => { alive = false; observer?.disconnect(); clearTimeout(sett
   .mat { flex: 1; }
   .tip { flex: none; min-height: 24px; font-size: 15px; line-height: 24px; }
   .tools, .placing .tools { flex: none; display: flex; height: 74px; }
-  .pw:not(.placing) .tools { border-style: dashed; border-color: var(--border); background: none; }
+  .pw:not(.placing) .tools { border-style: dashed; border-color: var(--border); background: none; box-shadow: none; }
   .idle-keys { width: 100%; color: var(--text); font-size: 13px; text-align: center; }
 }
 </style>

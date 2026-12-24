@@ -3,14 +3,16 @@
 import { ChevronRight, Footprints, Target } from 'lucide-vue-next'
 import type { GameGuide, GameModule } from '../../games/core/registry'
 import BaseDialog from '../common/BaseDialog.vue'
+import MascotFigure from '../mascot/MascotFigure.vue'
+import type { Wear } from '../mascot/wear'
 import UiButton from '../ui/UiButton.vue'
-defineProps<{ open: boolean; name: string; rules: GameModule['rules']; guide?: GameGuide; /** 已经在对局里，可以重播引导 */ tour?: boolean }>()
+defineProps<{ open: boolean; name: string; /** 桌灵客串时的打扮 */ wear?: Wear; rules: GameModule['rules']; guide?: GameGuide; /** 已经在对局里，可以重播引导 */ tour?: boolean }>()
 const emit = defineEmits<{ close: []; tour: [] }>()
 </script>
 <template>
   <BaseDialog :open="open" :title="`${name}怎么玩`" wide @close="emit('close')">
     <div v-if="guide" class="guide">
-      <p class="goal"><Target :size="20" /><span><small>怎么赢</small><b>{{ guide.goal }}</b></span></p>
+      <p class="goal"><MascotFigure :size="54" :wear="wear" plain /><span><small><Target :size="13" />怎么赢</small><b>{{ guide.goal }}</b></span></p>
       <ol class="flow"><li v-for="(f, i) in guide.flow" :key="f.title"><span class="no num">{{ i + 1 }}</span><b>{{ f.title }}</b><small>{{ f.text }}</small><ChevronRight v-if="i < guide.flow.length - 1" class="next" :size="18" aria-hidden="true" /></li></ol>
       <div v-if="guide.legend" class="legend"><h3>{{ guide.legend.title }}</h3><ul><li v-for="l in guide.legend.items" :key="l.label"><i v-if="l.color" :style="{ background: l.color }" /><b>{{ l.label }}</b><span v-if="l.chips" class="chips"><em v-for="(c, i) in l.chips" :key="i" :style="{ background: c.color }">{{ c.text }}</em></span><span v-if="l.text">{{ l.text }}</span></li></ul></div>
       <UiButton v-if="tour" size="sm" class="replay" @click="emit('close'); emit('tour')"><Footprints :size="15" />重新播放引导</UiButton>
@@ -25,9 +27,9 @@ section ul { margin: 0; padding-left: 1.2em; list-style: disc; }
 section li { margin: 8px 0; font-size: 15px; line-height: 1.75; }
 section li::marker { color: var(--text-faint); }
 .guide { display: grid; gap: 16px; margin-bottom: 28px; }
-.goal { display: flex; align-items: flex-start; gap: 13px; padding: 15px 18px; border: 1px solid var(--accent-border); border-radius: 14px; background: var(--accent-bg); } .goal svg { margin-top: 3px; color: var(--accent); } .goal small { display: block; font-size: 12px; color: var(--accent); } .goal b { color: var(--text-h); font-size: 15.5px; line-height: 1.6; }
+.goal { display: flex; align-items: flex-start; align-items: center; gap: 13px; padding: 12px 16px; border: 1.5px solid var(--accent-border); border-radius: 14px; background: var(--accent-soft); } .goal > :first-child { flex: none; } .goal small { display: flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 700; color: var(--accent); } .goal b { color: var(--text-h); font-size: 15.5px; line-height: 1.6; }
 .flow { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px; margin: 0; padding: 0; list-style: none; }
-.flow li { position: relative; display: grid; align-content: start; gap: 4px; padding: 14px 15px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface-2); } .flow b { color: var(--text-h); font-size: 14.5px; } .flow small { font-size: 13px; line-height: 1.6; }
+.flow li { position: relative; display: grid; align-content: start; gap: 4px; padding: 14px 15px; border: 1.5px solid var(--border); border-radius: 14px; background: var(--surface-2); box-shadow: 0 2.5px 0 var(--edge-3d); } .flow b { color: var(--text-h); font-size: 14.5px; } .flow small { font-size: 13px; line-height: 1.6; }
 .no { display: grid; place-items: center; width: 24px; height: 24px; margin-bottom: 4px; border-radius: 50%; background: var(--accent-solid); color: #fff; font-size: 13px; font-weight: 700; }
 .next { position: absolute; right: -20px; top: 50%; margin-top: -9px; color: var(--text-faint); }
 .legend { padding: 15px 18px; border: 1px solid var(--border); border-radius: 14px; } .legend ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(255px, 1fr)); gap: 9px 22px; margin: 0; padding: 0; list-style: none; }

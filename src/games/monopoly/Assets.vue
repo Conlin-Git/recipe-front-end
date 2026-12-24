@@ -49,26 +49,27 @@ const rent = (at: number) => (props.s.mortgaged[at] ? '抵押中' : lotAt(at).gr
 <style scoped>
 .assets { display: flex; flex-direction: column; gap: 8px; min-height: 0; }
 .chips { flex: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); gap: 6px; }
-.chip-p { position: relative; display: flex; align-items: center; gap: 7px; min-width: 0; min-height: 44px; padding: 4px 4px 4px 5px; border: 2px solid transparent; border-radius: 13px; background: var(--surface-2); color: var(--text-h); text-align: left; transition: border-color .2s, background-color .2s; }
+.chip-p { position: relative; display: flex; align-items: center; gap: 7px; min-width: 0; min-height: 44px; padding: 4px 4px 4px 5px; border: 2px solid var(--border); border-radius: 13px; background: var(--surface-2); box-shadow: 0 2px 0 var(--edge-3d); color: var(--text-h); text-align: left; transition: border-color .2s, background-color .2s, transform .18s var(--ease-spring), box-shadow .14s; }
+.chip-p:active { transform: translateY(2px); box-shadow: 0 0 0 var(--edge-3d); }
 .chip-p.on { border-color: var(--c); background: var(--surface); }
 .chip-p.out { opacity: .5; }
-.face { position: relative; flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--c); color: #fff; }
+.face { position: relative; flex: none; display: grid; place-items: center; width: 26px; height: 26px; border: 1.5px solid var(--ink); border-radius: 50%; background: var(--c); color: var(--ivory); }
 .now .face { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--c); }
 .info { min-width: 0; line-height: 1.25; }
 .info b { display: block; overflow: hidden; font-size: 12.5px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .info small { display: block; font-size: 13px; font-weight: 700; letter-spacing: -.02em; }
 .face .coin { position: absolute; right: -4px; bottom: -3px; }
-.coin { flex: none; display: inline-block; width: 11px; height: 11px; border: 1.5px solid #b57a10; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #ffe89a, #e9ab2b); }
+.coin { flex: none; display: inline-block; width: 11px; height: 11px; border: 1.4px solid var(--ink); border-radius: 50%; background: radial-gradient(circle at 38% 34%, #f6d365 32%, #dc9c31 36%); }
 /* 面板顶边会裁掉超出的部分，飘字从筹码条里面起飞 */
 .chip-p .delta { left: auto; right: 24px; top: 22px; }
-.bank { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 3px 7px; border-radius: 13px; background: var(--surface-2); font-size: 12px; line-height: 1.3; }
+.bank { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 3px 7px; border: 1.5px solid var(--border); border-radius: 13px; background: var(--surface-2); font-size: 12px; line-height: 1.3; }
 h3 { flex: none; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; font-size: 14px; }
 h3 span { font-size: 12.5px; font-weight: 500; color: var(--text); }
 .none { font-size: 13.5px; color: var(--text-faint); }
 .list { min-height: 0; overflow-y: auto; display: grid; gap: 8px; align-content: start; overscroll-behavior: contain; padding-bottom: 4px; }
-.group { border: 1px solid var(--border); border-left: 5px solid var(--g); border-radius: 12px; background: var(--surface); }
+.group { border: 1.5px solid var(--border); border-left: 6px solid var(--g); border-radius: 12px; background: var(--surface); box-shadow: 0 2px 0 var(--edge-3d); }
 .cap { display: flex; align-items: center; gap: 6px; padding: 5px 10px 0; font-size: 12px; }
-.cap i { width: 9px; height: 9px; border-radius: 3px; background: var(--g); }
+.cap i { width: 11px; height: 11px; border: 1px solid var(--ink); border-radius: 3px; background: var(--g); }
 .cap span { margin-left: auto; }
 .lot { display: flex; align-items: center; gap: 6px; padding: 3px 7px 5px 4px; }
 .title { flex: 1; min-width: 0; min-height: 40px; padding: 0 6px; border: 0; border-radius: 8px; background: none; text-align: left; line-height: 1.3; }
@@ -76,9 +77,11 @@ h3 span { font-size: 12.5px; font-weight: 500; color: var(--text); }
 .title b { display: block; font-size: 14.5px; color: var(--text-h); }
 .title small { font-size: 12px; color: var(--text); }
 .pawned .title b { text-decoration: line-through; text-decoration-color: var(--text-faint); }
-.op { flex: none; display: grid; place-items: center; min-width: 52px; min-height: 40px; padding: 0 8px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2); color: var(--text-h); font-size: 13px; font-weight: 600; line-height: 1.2; }
+.op { flex: none; display: grid; place-items: center; min-width: 52px; min-height: 40px; padding: 0 8px; border: 1.5px solid var(--border-strong); border-radius: 10px; background: var(--surface); box-shadow: 0 2px 0 var(--edge-3d); color: var(--text-h); font-size: 13px; font-weight: 600; line-height: 1.2; }
 .op small { font-size: 11px; font-weight: 500; color: var(--text); }
-.op.up:enabled { border-color: transparent; background: #1f8a4c; color: #fff; }
-.op.up:enabled small { color: #d9f5e4; }
+.op:active:enabled { box-shadow: 0 0 0 var(--edge-3d); }
+.op.up:enabled { border-color: transparent; background: #2d7353; box-shadow: 0 2px 0 #1c4f38; color: var(--ivory); }
+.op.up:active:enabled { box-shadow: 0 0 0 #1c4f38; }
+.op.up:enabled small { color: #e2f0dc; }
 .op:disabled { opacity: .42; }
 </style>

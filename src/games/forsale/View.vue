@@ -408,8 +408,8 @@ const tip = computed(() => {
 .layout { display: grid; grid-template: "head" auto "folk" auto "market" minmax(0, 1fr) "mine" auto "act" auto / minmax(0, 1fr); gap: 8px; height: 100%; padding: 4px 10px max(10px, env(safe-area-inset-bottom)); }
 .layout p { margin: 0; }
 .mute { color: var(--text); font-size: 12px; }
-.coin { flex: none; display: inline-block; width: 14px; height: 14px; border-radius: 50%; background: radial-gradient(circle at 42% 38%, #fff1b8 0 22%, #f3c241 26% 60%, #d1921a); box-shadow: inset 0 0 0 1px #a86e10, 0 1px 2px #0005; }
-.coin.big { width: 26px; height: 26px; box-shadow: inset 0 0 0 1.5px #a86e10, inset 0 0 0 4px #ffe08a88, 0 2px 4px #0005; }
+.coin { flex: none; display: inline-block; width: 14px; height: 14px; border-radius: 50%; background: radial-gradient(circle at 45% 40%, #f9dc85 0 26%, #e9b13c 32% 62%, #d1922a); box-shadow: inset 0 0 0 1.200px #211b16, 0 1.500px 0 #8f5c0d; }
+.coin.big { width: 26px; height: 26px; box-shadow: inset 0 0 0 1.5px #211b16, inset 0 0 0 4px #f9dc85aa, 0 2px 0 #8f5c0d; }
 
 /* ---------- 顶栏 ---------- */
 .head { grid-area: head; display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 26px; }
@@ -420,8 +420,8 @@ const tip = computed(() => {
 
 /* ---------- 其他玩家 ---------- */
 .folk { grid-area: folk; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 5px; }
-.mate { position: relative; display: grid; align-content: start; gap: 1px; min-width: 0; padding: 3px 6px 5px; border: 1.5px solid var(--border); border-radius: 12px; background: var(--surface); transition: border-color .25s, background-color .25s, box-shadow .25s; }
-.mate.now, .mine-box.now { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-bg); }
+.mate { position: relative; display: grid; align-content: start; gap: 1px; min-width: 0; padding: 3px 6px 5px; border: 1.5px solid var(--border-strong); border-radius: 12px; background: var(--surface); box-shadow: 0 2px 0 var(--edge-3d); transition: border-color .25s, background-color .25s, box-shadow .25s; }
+.mate.now, .mine-box.now { border-color: var(--accent); box-shadow: 0 2px 0 var(--edge-3d), 0 0 0 3px var(--accent-bg); }
 .mate.out { background: var(--surface-2); }
 .who { display: flex; align-items: center; gap: 4px; min-width: 0; }
 .who b { flex: 1; min-width: 0; overflow: hidden; color: var(--text-h); font-size: 12.5px; font-weight: 600; line-height: 1.5; text-overflow: ellipsis; white-space: nowrap; }
@@ -446,33 +446,36 @@ const tip = computed(() => {
 .mate .plots { min-height: 18px; }
 /* 窄格子先留好两排的高度，房产变多时下面的拍卖台不会跟着跳 */
 @container forsale (max-width: 560px) { .folk:not(.of-2) .plots { min-height: 38px; } }
-.plots i { width: 17px; border-radius: 5px; color: #fff; font-size: 11px; font-style: normal; font-weight: 700; line-height: 18px; letter-spacing: -.04em; text-align: center; }
+.plots i { width: 17px; border-radius: 5px; box-shadow: inset 0 0 0 1px #211b1699; color: var(--ivory); font-size: 11px; font-style: normal; font-weight: 700; line-height: 18px; letter-spacing: -.04em; text-align: center; }
 .mute { white-space: nowrap; }
-.lv-0 { background: #7c736a; } .lv-1 { background: #3f7d58; } .lv-2 { background: #2c6ca3; } .lv-3 { background: #7a4bb0; } .lv-4 { background: #a87413; }
+.lv-0 { background: #7d7163; } .lv-1 { background: #3a7a52; } .lv-2 { background: #2d6699; } .lv-3 { background: #8a5a7c; } .lv-4 { background: #a8690c; }
 
 /* ---------- 拍卖台 ---------- */
-.market { grid-area: market; position: relative; display: grid; place-items: center; min-width: 0; min-height: 0; container: market / size; }
+.market { grid-area: market; position: relative; isolation: isolate; display: grid; place-items: center; min-width: 0; min-height: 0; container: market / size; }
+/* 拍卖台：一块暖木桌面，伸出边界一点，不占版面 */
+.market::before { content: ''; position: absolute; z-index: -1; inset: -3px -7px; border: 1.5px solid var(--ink); border-radius: 16px; background: repeating-linear-gradient(91deg, #8c623914 0 2px, transparent 2px 17px, #8c62390d 17px 18px, transparent 18px 41px), radial-gradient(80% 70% at 50% 40%, #f6e2bd, transparent), #e6c692; }
+[data-theme='dark'] .market::before { background: repeating-linear-gradient(91deg, #0000001f 0 2px, transparent 2px 17px, #00000014 17px 18px, transparent 18px 41px), radial-gradient(80% 70% at 50% 40%, #54402c, transparent), #3b2d20; }
 .lots { --gap: 6px; --w: max(34px, min((100cqw - (var(--n) - 1) * var(--gap)) / var(--n), (100cqh - 54px) * .75, 168px)); display: flex; align-items: flex-end; justify-content: center; gap: var(--gap); }
 .lot { display: grid; grid-template-rows: 32px auto 18px; justify-items: center; gap: 2px; width: var(--w); }
 .lot > .frame, .spot > .frame { display: block; width: var(--w); }
 .flagged { align-self: end; color: var(--text-h); font-size: 11px; font-weight: 650; line-height: 1.4; text-align: center; word-break: keep-all; }
-.low .flagged { color: var(--rose); }
-.high .flagged { color: var(--amber); }
-.low .frame, .high .frame { border-radius: max(7px, 8%); outline: 2.5px solid #e2574c; outline-offset: 2px; }
-.high .frame { outline-color: #e0a526; }
-.hole { display: grid; place-items: center; width: 100%; aspect-ratio: 3 / 4; border: 1.5px dashed var(--border-strong); border-radius: max(5px, 7%); color: var(--text); font-size: 13px; font-weight: 600; }
+.low .flagged { color: color-mix(in srgb, var(--accent) 72%, var(--text-h)); }
+.high .flagged { color: color-mix(in srgb, var(--brass) 60%, var(--text-h)); }
+.low .frame, .high .frame { border-radius: max(7px, 8%); outline: 2.5px solid #d94a2b; outline-offset: 2px; }
+.high .frame { outline-color: #c4821a; }
+.hole { display: grid; place-items: center; width: 100%; aspect-ratio: 3 / 4; border: 1.5px dashed color-mix(in srgb, var(--text-h) 40%, transparent); border-radius: max(5px, 7%); background: color-mix(in srgb, var(--surface) 34%, transparent); color: var(--text-h); font-size: 13px; font-weight: 600; }
 .taker { max-width: 100%; overflow: hidden; color: var(--text-h); font-size: 11.5px; line-height: 18px; text-overflow: ellipsis; white-space: nowrap; }
 .deal { --gap: 6px; --w: max(34px, min((100cqw - (var(--n) - 1) * var(--gap)) / var(--n), (100cqh - 34px) / 1.88, 158px)); position: relative; display: grid; grid-template-columns: repeat(var(--n), var(--w)); gap: 8px var(--gap); justify-content: center; }
 .note { transition: opacity .2s; }
 .spent { opacity: .12; }
 .spot { display: grid; justify-items: center; gap: 2px; width: var(--w); }
-.spot.mine .taker { color: var(--accent); font-weight: 650; }
+.spot.mine .taker { color: color-mix(in srgb, var(--accent) 72%, var(--text-h)); font-weight: 700; }
 .shift-move { transition: transform .5s var(--ease-out); }
 @media (prefers-reduced-motion: no-preference) { .lot .frame, .note { animation: arrive .38s var(--ease-out) backwards; animation-delay: calc(var(--i) * 55ms); } .final li { animation: arrive .4s var(--ease-out) backwards; animation-delay: calc(var(--i) * 90ms); } .bar i { animation: grow .9s var(--ease-out) backwards; } }
 @keyframes arrive { from { opacity: 0; transform: translateY(-16px) rotate(-2deg); } }
 @keyframes grow { from { width: 0; } }
 .sign { position: absolute; z-index: 5; inset: -4px 0; display: grid; place-items: center; padding: 10px; pointer-events: none; }
-.sign p { display: grid; gap: 4px; max-width: 420px; padding: 14px 24px; border: 2px solid #e0a526; border-radius: 16px; background: #26235c; box-shadow: var(--shadow-3); color: #f4ecd2; text-align: center; }
+.sign p { display: grid; gap: 4px; max-width: 420px; padding: 14px 24px; border: 2px solid var(--ink); border-radius: 16px; outline: 1.5px dashed #a6321899; outline-offset: -8px; background: linear-gradient(#fff3cf, #f6d98f); box-shadow: 0 4px 0 #b8863a, var(--shadow-3); color: var(--ink); text-align: center; }
 .sign b { font-size: 20px; line-height: 1.4; }
 .sign span { font-size: 13.5px; line-height: 1.55; }
 .sign-enter-active { transition: opacity .2s, transform .4s var(--ease-spring); } .sign-leave-active { transition: opacity .2s; }
@@ -480,13 +483,13 @@ const tip = computed(() => {
 
 /* ---------- 终局 ---------- */
 .final { display: grid; gap: 6px; width: min(100%, 620px); max-height: 100%; margin: 0; padding: 0; overflow-y: auto; list-style: none; }
-.final li { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; align-items: center; gap: 1px 10px; padding: 6px 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); color: var(--text-h); font-size: 14px; line-height: 1.4; }
-.final .first { border-color: #e0a526; background: linear-gradient(var(--amber-bg), var(--amber-bg)), var(--surface); }
+.final li { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; align-items: center; gap: 1px 10px; padding: 6px 12px; border: 1.5px solid var(--border-strong); border-radius: 12px; background: var(--surface); color: var(--text-h); font-size: 14px; line-height: 1.4; }
+.final .first { border-color: #c4821a; background: linear-gradient(var(--amber-bg), var(--amber-bg)), var(--surface); }
 .rank { display: grid; place-items: center; color: var(--text); } .first .rank { color: var(--amber); }
 .final .name { overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .final li > b:last-child { grid-column: 3; grid-row: 1; font-size: 17px; font-weight: 800; }
 .bar { grid-column: 2; display: flex; height: 7px; overflow: hidden; border-radius: 4px; background: var(--surface-3); }
-.bar i { height: 100%; } .bar .cash { background: #4fa88b; } .bar .left { background: #f0bd3a; }
+.bar i { height: 100%; } .bar .cash { background: #5a9f74; } .bar .left { background: #e9b13c; }
 .final .detail { grid-column: 3; color: var(--text); font-size: 11.5px; white-space: nowrap; }
 
 /* 竖屏复盘时高度不够：每人压成一行，不用滚动就能看全 */
@@ -499,7 +502,7 @@ const tip = computed(() => {
 }
 
 /* ---------- 我 ---------- */
-.mine-box { grid-area: mine; display: grid; gap: 4px 10px; min-width: 0; padding: 6px 10px; border: 1.5px solid var(--border); border-radius: 14px; background: var(--surface); transition: border-color .25s, box-shadow .25s; }
+.mine-box { grid-area: mine; display: grid; gap: 4px 10px; min-width: 0; padding: 6px 10px; border: 1.5px solid var(--border-strong); border-radius: 14px; background: var(--surface); box-shadow: 0 2px 0 var(--edge-3d); transition: border-color .25s, box-shadow .25s; }
 .mine-box.slim { grid-template-columns: auto minmax(0, 1fr); align-items: center; }
 .wealth { display: flex; gap: 14px; min-width: 0; }
 .pile { position: relative; display: flex; align-items: center; gap: 8px; color: var(--emerald); }
@@ -513,7 +516,7 @@ const tip = computed(() => {
 .sell .pile > span:not(.coin-stack, .deltas) { display: flex; align-items: baseline; gap: 6px; }
 .sell .pile b { font-size: 15px; }
 .sell .pile .lucide { width: 17px; height: 17px; }
-.sell .coin.big { width: 17px; height: 17px; box-shadow: inset 0 0 0 1px #a86e10, 0 1px 2px #0005; }
+.sell .coin.big { width: 17px; height: 17px; box-shadow: inset 0 0 0 1.200px #211b16, 0 1.500px 0 #8f5c0d; }
 .deeds { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px; min-width: 0; }
 .deeds .plots { justify-content: flex-end; }
 .deed { width: 50px; }
@@ -523,7 +526,7 @@ const tip = computed(() => {
 /* 牌会叠住右边一截：名字靠左写，别被下一张盖掉 */
 .held-card :deep(.title) { padding-inline: 7% 22%; font-size: clamp(11px, 11cqw, 13px); text-align: left; }
 .held-card.chosen { opacity: .62; }
-.held-card em { position: absolute; z-index: 3; left: 50%; bottom: 8%; display: flex; align-items: center; gap: 2px; padding: 0 6px; border-radius: 99px; background: #047857; color: #fff; font-size: 11px; font-style: normal; font-weight: 650; line-height: 19px; white-space: nowrap; translate: -50% 0; }
+.held-card em { position: absolute; z-index: 3; left: 50%; bottom: 8%; display: flex; align-items: center; gap: 2px; padding: 0 6px; border-radius: 99px; border: 1px solid var(--ink); background: #2d7353; color: var(--ivory); font-size: 11px; font-style: normal; font-weight: 650; line-height: 19px; white-space: nowrap; translate: -50% 0; }
 
 /* ---------- 操作 ---------- */
 .act { grid-area: act; display: grid; gap: 6px; min-width: 0; }
@@ -605,7 +608,7 @@ const tip = computed(() => {
   .mine-box { align-content: center; gap: 8px 16px; padding: 12px 16px; }
   .mine-box.slim { grid-template-columns: minmax(0, 1fr); }
   .layout .wealth { gap: 26px; } .layout .pile { gap: 10px; } .layout .pile b { font-size: 21px; } .sell .pile > span:not(.coin-stack, .deltas) { display: grid; gap: 0; } .sell .pile .lucide { width: 24px; height: 24px; } .pile small { font-size: 12.5px; } .pile .coin-stack { font-size: 17px; }
-  .layout .coin.big { width: 32px; height: 32px; box-shadow: inset 0 0 0 1.5px #a86e10, inset 0 0 0 4px #ffe08a88, 0 2px 4px #0005; }
+  .layout .coin.big { width: 32px; height: 32px; box-shadow: inset 0 0 0 1.5px #211b16, inset 0 0 0 4px #f9dc85aa, 0 2.500px 0 #8f5c0d; }
   .deeds { flex-wrap: nowrap; justify-content: flex-start; gap: 7px; min-height: 72px; }
   .deed { flex: 0 1 54px; }
   .act { align-content: center; gap: 12px; }

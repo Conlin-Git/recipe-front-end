@@ -1,11 +1,10 @@
 /** 固定配色：车厢颜色、座位颜色，以及照顾色弱的图案记号。 */
 
-/** 红、蓝、绿、黄、黑、机车 */
-export const PAINT = ['#d8413f', '#2f74d8', '#2b9b57', '#eab420', '#343a46', '#8b5cf6']
-/** 同色系的深色，用来描边和画暗部 */
-export const SHADE = ['#8f2220', '#1b4788', '#176038', '#9a7107', '#12151c', '#5b32b8']
-export const GREY = '#a3adb8'
-export const GREY_SHADE = '#6b7683'
+/** 红、蓝、绿、黄、黑、机车。六色的明暗也拉开，不只靠色相 */
+export const PAINT = ['#d94a2b', '#2f6ea8', '#4c9d6e', '#f0bf42', '#3f362e', '#8a5a7c']
+/** 同色系的深色，用来画暗部 */
+export const SHADE = ['#9c3018', '#1c4770', '#2a6646', '#b07c16', '#211b16', '#5c3a53']
+export const GREY = '#c4b8a6'
 
 /** 每种颜色一个记号，画在 -5 到 5 的方框里：菱形、圆、三角、方块、十字、星 */
 export const MARKS = [
@@ -17,10 +16,10 @@ export const MARKS = [
   'M0-5.200L1.600-1.700L5.200-1.500L2.400 .9L3.300 4.600L0 2.600L-3.300 4.600L-2.400 .9L-5.200-1.500L-1.600-1.700Z',
 ]
 /** 记号压在车厢颜色上用什么颜色才清楚 */
-export const MARK_INK = ['#fff', '#fff', '#fff', '#4a3500', '#fff', '#fff']
+export const MARK_INK = ['#fffdf7', '#fffdf7', '#fffdf7', '#211b16', '#fffdf7', '#fffdf7']
 
 /** 座位颜色避开五种车厢色，另配一个字母以外的形状方便辨认 */
-export const SEAT_COLOR = ['#7c4dff', '#ff7a1a', '#00b3a4', '#e83e9c', '#8d5a3a']
-export const SEAT_DARK = ['#4722b0', '#a94503', '#006d64', '#951a5f', '#54311b']
+export const SEAT_COLOR = ['#8b4c96', '#ea8126', '#2f9d95', '#e66487', '#8f5c36']
+export const SEAT_DARK = ['#54295c', '#9a4d0e', '#1b5f5a', '#a33a59', '#523219']
 /** 竖条、横条、V 形、圆环、斜条 */
 export const SEAT_MARK = ['M-1.500-5H1.500V5H-1.500Z', 'M-5-1.500H5V1.500H-5Z', 'M-5-3.500L0 1L5-3.500V0L0 4.500L-5 0Z', 'M0-5A5 5 0 1 1 0 5A5 5 0 1 1 0-5M0-2.200A2.200 2.200 0 1 0 0 2.200A2.200 2.200 0 1 0 0-2.200Z', 'M-5 3L3-5H5V-3L-3 5H-5Z']

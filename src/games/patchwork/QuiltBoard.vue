@@ -55,10 +55,10 @@ function move(e: PointerEvent) {
 
 <template>
   <svg ref="svg" class="quilt" :class="{ interactive }" :viewBox="`${-EDGE} ${-EDGE} ${FULL + EDGE * 2} ${FULL + EDGE * 2}`" role="img" :aria-label="label" @pointerdown="down" @pointermove="move" @pointerup="dragging = false" @pointercancel="dragging = false" @pointerleave="emit('leave')">
-    <rect :x="-EDGE" :y="-EDGE" :width="FULL + EDGE * 2" :height="FULL + EDGE * 2" rx="7" fill="#7c93a6" />
-    <rect :x="3 - EDGE" :y="3 - EDGE" :width="FULL + EDGE * 2 - 6" :height="FULL + EDGE * 2 - 6" rx="5" fill="none" stroke="#f3ead6" stroke-width="1" stroke-dasharray="3.2 2.4" />
-    <rect :width="FULL" :height="FULL" rx="1.5" fill="#efe5cf" />
-    <path :d="grid" stroke="#c9b691" stroke-width=".8" stroke-dasharray="2 2" />
+    <rect :x="-EDGE" :y="-EDGE" :width="FULL + EDGE * 2" :height="FULL + EDGE * 2" rx="7" fill="#c46a4c" /><rect :x=".6 - EDGE" :y=".6 - EDGE" :width="FULL + EDGE * 2 - 1.2" :height="FULL + EDGE * 2 - 1.2" rx="6.4" fill="none" stroke="#211b16" stroke-width="1.2" />
+    <rect :x="3 - EDGE" :y="3 - EDGE" :width="FULL + EDGE * 2 - 6" :height="FULL + EDGE * 2 - 6" rx="5" fill="none" stroke="#fffdf7" stroke-width="1.1" stroke-dasharray="3.2 2.4" />
+    <rect :width="FULL" :height="FULL" rx="1.5" fill="#f3e7cd" stroke="#211b16" stroke-opacity=".7" stroke-width="1" />
+    <path :d="grid" stroke="#cbb488" stroke-width=".9" stroke-dasharray="2 2" />
     <g v-for="(p, i) in sewn" :key="i" :transform="poseTransform(p.id, p, p.row, p.col)"><g :class="{ fresh: i >= sewn.length - (fresh ?? 0) }"><ClothShape :id="p.id" /></g></g>
     <g v-if="open?.length" class="open"><rect v-for="[r, c] in open" :key="r * SIZE + c" :x="c * U + 4" :y="r * U + 4" width="12" height="12" rx="3" /></g>
     <g v-if="ghost" class="ghost" :class="ghost.ok ? 'fits' : 'clashes'">
@@ -71,15 +71,16 @@ function move(e: PointerEvent) {
 </template>
 
 <style scoped>
+[data-theme='dark'] .quilt { filter: brightness(.88); }
 .quilt { display: block; width: 100%; height: 100%; user-select: none; -webkit-user-select: none; }
 .interactive { cursor: pointer; touch-action: none; }
-.open rect { fill: #0478573d; stroke: #047857; stroke-width: 1; }
+.open rect { fill: #2d73533d; stroke: #2d7353; stroke-width: 1.2; }
 .veil { stroke-width: 2.6; }
-.fits .veil { fill: #10b98126; stroke: #047857; }
-.clashes .veil { fill: #dc262640; stroke: #c81e1e; }
+.fits .veil { fill: #52b38626; stroke: #2d7353; }
+.clashes .veil { fill: #d94a2b4d; stroke: #b92f2a; }
 .lifted { opacity: .92; }
-.clash { fill: #c81e1e99; }
-.flash { fill: #fff3b0; fill-opacity: .55; stroke: #f59e0b; stroke-width: 3; }
+.clash { fill: #b92f2a99; }
+.flash { fill: #fbe9ae; fill-opacity: .55; stroke: #e6ae47; stroke-width: 3; }
 .fresh, .flash { transform-box: fill-box; transform-origin: center; }
 @media (prefers-reduced-motion: no-preference) {
   .fresh { animation: settle .42s var(--ease-spring) backwards; }

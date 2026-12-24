@@ -1,9 +1,10 @@
-/** 亲友战绩海报：1080×1920 暗色长图，直接用 Canvas 画，不引入截图库。 */
+/** 亲友战绩海报：1080×1920 暖宣纸手账长图，直接用 Canvas 画，不引入截图库。 */
 import type { FriendBoard, FriendStats } from '../api/rooms'
+import { drawSeal, paperGround } from './paper'
 
 export const POSTER_W = 1080, POSTER_H = 1920
-const INK = '#f8fafc', SOFT = '#94a3b8', FAINT = '#64748b', CARD = '#111827', LINE = 'rgba(255,255,255,0.1)'
-const SEATS = ['#818cf8', '#22d3ee', '#34d399', '#fbbf24', '#fb7185', '#a78bfa']
+const INK = '#211b16', SOFT = '#63584c', FAINT = '#988c7d', CARD = '#fffdf7', LINE = 'rgba(38,30,22,0.16)', EDGE = '#d6cab4', BRASS = '#c4821a'
+const SEATS = ['#d94a2b', '#2d6699', '#2d7353', '#c4821a', '#e66487', '#8a5a7c']
 
 /** 海报上要写的内容，与画图分开，方便核对 */
 export function posterFacts(board: FriendBoard) {
@@ -45,36 +46,39 @@ export async function drawGamePoster(board: FriendBoard, nameOf: (game: string) 
     while (out.length && c.measureText(`${out.join('')}…`).width > width) out = out.slice(0, -1)
     return `${out.join('')}…`
   }
-  const card = (x: number, y: number, w: number, h: number, fill: string | CanvasGradient = CARD) => { c.fillStyle = fill; c.beginPath(); c.roundRect(x, y, w, h, 36); c.fill(); c.strokeStyle = LINE; c.lineWidth = 2; c.stroke() }
-  const glow = (x: number, y: number, r: number, color: string) => { const g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, color); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2) }
+  const card = (x: number, y: number, w: number, h: number, fill: string | CanvasGradient = CARD) => {
+    // 实体底座：同样的形状往下错 7px
+    c.fillStyle = EDGE; c.beginPath(); c.roundRect(x, y + 7, w, h, 36); c.fill()
+    c.fillStyle = fill; c.beginPath(); c.roundRect(x, y, w, h, 36); c.fill(); c.strokeStyle = LINE; c.lineWidth = 3; c.stroke()
+  }
   const face = (p: FriendStats, x: number, y: number, r: number, color: string) => {
     const img = avatars.get(p.user_id)
     c.save(); c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.closePath()
     c.fillStyle = color; c.fill(); c.clip()
-    if (img) { const side = Math.min(img.naturalWidth, img.naturalHeight); c.drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, x - r, y - r, r * 2, r * 2) } else { font(r * 0.95, 700); c.textBaseline = 'middle'; text([...p.name][0]?.toUpperCase() ?? '?', x, y + r * 0.05, '#0b1020', 'center'); c.textBaseline = 'alphabetic' }
+    if (img) { const side = Math.min(img.naturalWidth, img.naturalHeight); c.drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, x - r, y - r, r * 2, r * 2) } else { font(r * 0.95, 700); c.textBaseline = 'middle'; text([...p.name][0]?.toUpperCase() ?? '?', x, y + r * 0.05, '#fffdf7', 'center'); c.textBaseline = 'alphabetic' }
     c.restore()
   }
 
-  c.fillStyle = '#090d16'; c.fillRect(0, 0, POSTER_W, POSTER_H)
-  glow(540, -60, 820, 'rgba(99,102,241,0.38)'); glow(1000, 380, 520, 'rgba(6,182,212,0.18)'); glow(60, 1800, 560, 'rgba(99,102,241,0.16)')
+  paperGround(c, POSTER_W, POSTER_H)
 
-  font(34, 600); text('阿福 · 亲友战绩', 72, 128, '#a5b4fc')
+  font(34, 600); text('方桌 · 亲友战绩', 72, 128, '#d94a2b')
   font(84, 800); text(board.label, 68, 226, INK)
+  drawSeal(c, 936, 150, 118)
 
   // 冠军
   const hero = c.createLinearGradient(56, 280, 1024, 640)
-  hero.addColorStop(0, '#312e81'); hero.addColorStop(0.55, '#1e1b4b'); hero.addColorStop(1, '#0e3a4a')
+  hero.addColorStop(0, '#fbe6bf'); hero.addColorStop(0.55, '#fff6e2'); hero.addColorStop(1, '#ffe3e0')
   card(56, 280, 968, 348, hero)
   const p = facts.champion
   if (p) {
-    c.strokeStyle = '#fbbf24'; c.lineWidth = 8; c.beginPath(); c.arc(206, 432, 98, 0, Math.PI * 2); c.stroke()
+    c.strokeStyle = BRASS; c.lineWidth = 8; c.beginPath(); c.arc(206, 432, 98, 0, Math.PI * 2); c.stroke()
     face(p, 206, 432, 90, SEATS[0]!)
-    font(28, 700); text(board.period === 'month' ? '本月赢得最多' : '累计赢得最多', 350, 370, '#fbbf24')
+    font(28, 700); text(board.period === 'month' ? '本月赢得最多' : '累计赢得最多', 350, 370, BRASS)
     font(62, 800); text(clip(p.name, 620), 348, 444, INK)
-    font(30, 500); text(p.title ? clip(`${p.title.name}：${p.title.desc}`, 620) : '实力说明一切', 350, 498, '#c7d2fe')
+    font(30, 500); text(p.title ? clip(`${p.title.name}：${p.title.desc}`, 620) : '实力说明一切', 350, 498, SOFT)
     const stats = [[`${p.wins}`, '胜场'], [`${p.plays}`, '总局数'], [`${p.rate}%`, '胜率']] as const
-    stats.forEach(([v, l], i) => { font(48, 800); text(v, 350 + i * 210, 572, INK); font(24); text(l, 350 + i * 210, 606, '#a5b4fc') })
-  } else { font(48, 700); text('还没有联机战绩', 540, 440, INK, 'center'); font(30); text('约朋友开一局，这里就会热闹起来', 540, 500, '#c7d2fe', 'center') }
+    stats.forEach(([v, l], i) => { font(48, 800); text(v, 350 + i * 210, 572, INK); font(24); text(l, 350 + i * 210, 606, SOFT) })
+  } else { font(48, 700); text('还没有联机战绩', 540, 440, INK, 'center'); font(30); text('约朋友开一局，这里就会热闹起来', 540, 500, SOFT, 'center') }
 
   // 四宫格
   facts.tiles.forEach((t, i) => {
@@ -96,14 +100,14 @@ export async function drawGamePoster(board: FriendBoard, nameOf: (game: string) 
   facts.ranking.forEach((q, i) => {
     const y = listTop + 86 + i * row
     c.fillStyle = LINE; c.fillRect(92, y, 896, 2)
-    font(30, 800); text(String(i + 1), 112, y + 54, i ? SOFT : '#fbbf24', 'center')
+    font(30, 800); text(String(i + 1), 112, y + 54, i ? SOFT : BRASS, 'center')
     face(q, 180, y + 43, 27, SEATS[i % SEATS.length]!)
     font(30, 650); const name = clip(q.name, 270); text(name, 224, y + 54, INK)
     const at = 224 + c.measureText(name).width + 16
-    if (q.title && at < 470) { font(22, 600); const label = clip(q.title.name, 640 - at - 30), w = c.measureText(label).width + 28; c.fillStyle = 'rgba(129,140,248,0.2)'; c.beginPath(); c.roundRect(at, y + 26, w, 36, 12); c.fill(); text(label, at + 14, y + 52, '#a5b4fc') }
+    if (q.title && at < 470) { font(22, 600); const label = clip(q.title.name, 640 - at - 30), w = c.measureText(label).width + 28; c.fillStyle = 'rgba(217,74,43,0.12)'; c.beginPath(); c.roundRect(at, y + 26, w, 36, 12); c.fill(); text(label, at + 14, y + 52, '#d94a2b') }
     font(28, 650); text(`${q.wins} / ${q.plays}`, 780, y + 54, INK, 'right')
-    c.fillStyle = 'rgba(255,255,255,0.1)'; c.beginPath(); c.roundRect(806, y + 40, 100, 10, 5); c.fill()
-    c.fillStyle = '#34d399'; c.beginPath(); c.roundRect(806, y + 40, Math.max(q.rate ? 10 : 0, q.rate), 10, 5); c.fill()
+    c.fillStyle = '#e7decb'; c.beginPath(); c.roundRect(806, y + 40, 100, 10, 5); c.fill()
+    c.fillStyle = '#2d7353'; c.beginPath(); c.roundRect(806, y + 40, Math.max(q.rate ? 10 : 0, q.rate), 10, 5); c.fill()
     text(`${q.rate}%`, 984, y + 54, INK, 'right')
   })
 

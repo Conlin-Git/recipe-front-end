@@ -34,10 +34,10 @@ onMounted(() => {
 </template>
 
 <style scoped>
-.head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 18px 28px; margin-bottom: 28px; }
-nav { position: relative; display: flex; gap: 10px; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+.head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 24px; margin-bottom: 18px; }
+nav { position: relative; display: flex; gap: 7px; padding: 2px 0 4px; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
 nav::-webkit-scrollbar { display: none; }
 .chip { text-decoration: none; }
 b { min-width: 18px; padding: 0 5px; border-radius: 9px; background: var(--accent-solid); color: var(--on-accent); font-size: 11px; line-height: 18px; text-align: center; }
-@media (max-width: 767px) { .head { margin-bottom: 22px; } nav { margin-inline: -14px; padding-inline: 14px; } .page-lead { font-size: 14px; } }
+@media (max-width: 767px) { .head { margin-bottom: 14px; } nav { margin-inline: -15px; padding-inline: 15px; } }
 </style>

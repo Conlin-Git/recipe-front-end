@@ -49,7 +49,7 @@ function set(n: number) { const next = clamp(n); if (next !== amount.value) { am
 .chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 .amount { display: flex; align-items: center; gap: 6px; }
 .amount b { min-width: 58px; color: var(--text-h); font-size: 24px; line-height: 1; text-align: center; }
-.amount .icon-button { border: 1px solid var(--border); background: var(--surface-2); color: var(--text-h); } .icon-button:disabled { opacity: .35; }
+.amount .icon-button { border: 1.5px solid var(--border-strong); background: var(--surface); color: var(--text-h); box-shadow: 0 2px 0 var(--edge-3d); } .icon-button:disabled { opacity: .35; }
 .amount input { width: clamp(90px, 22vw, 190px); height: 40px; accent-color: var(--accent-solid); }
 .blocked { font-size: 14px; }
 .acts { display: flex; gap: 8px; }

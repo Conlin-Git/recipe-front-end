@@ -12,8 +12,8 @@ const x = computed(() => (props.align === 'left' ? 5 : props.align === 'right' ?
   <g>
     <use :href="`#kd-${half.kind}`" width="100" height="100" :transform="flip ? 'translate(100 0) scale(-1 1)' : undefined" />
     <template v-if="half.crowns">
-      <g v-if="mini"><circle v-for="i in half.crowns" :key="i" :cx="50 + (i - (half.crowns + 1) / 2) * 31" cy="50" r="14.500" fill="#ffd34d" stroke="#3b2503" stroke-width="6" /></g>
-      <g v-else :transform="`translate(${x} 66)`"><rect :width="width" height="30" rx="10" fill="#1c160c" opacity=".72" /><use v-for="i in half.crowns" :key="i" href="#kd-crown" :x="4 + (i - 1) * 27" y="3.500" width="27" height="23.400" /></g>
+      <g v-if="mini"><circle v-for="i in half.crowns" :key="i" :cx="50 + (i - (half.crowns + 1) / 2) * 31" cy="50" r="14.500" fill="#f6d365" stroke="#211b16" stroke-width="6" /></g>
+      <g v-else :transform="`translate(${x} 66)`"><rect :width="width" height="30" rx="10" fill="#211b16" opacity=".78" /><use v-for="i in half.crowns" :key="i" href="#kd-crown" :x="4 + (i - 1) * 27" y="3.500" width="27" height="23.400" /></g>
     </template>
   </g>
 </template>

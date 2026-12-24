@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * Bento 卡片：表面径向光晕 + 描边提亮 + 3D 微倾 + 柔和深投影；触屏只保留按压回弹。
+ * 手账纸卡：暖描边 + 实体底座，光标经过时有一团暖光和轻微倾斜；触屏只保留下沉回弹。
  * cover 模式：整卡可点，同时允许里面再放独立按钮（按钮加 data-on-card 浮在链接之上）。
  */
 import { computed } from 'vue'
@@ -28,7 +28,7 @@ const interactive = computed(() => !!props.to || props.as === 'button')
 
 <style scoped>
 .bento {
-  position: relative; display: block; overflow: hidden; min-width: 0; padding: 24px; border: 1px solid var(--border); border-radius: var(--radius-card);
+  position: relative; display: block; overflow: hidden; min-width: 0; padding: 18px; border: 1.5px solid var(--season-border); border-radius: var(--radius-card);
   background: var(--surface); box-shadow: var(--shadow-card); color: inherit; text-align: left; text-decoration: none; transform-style: preserve-3d;
   transition: transform .5s var(--ease-spring), border-color .25s ease, box-shadow .32s ease;
 }
@@ -48,7 +48,7 @@ const interactive = computed(() => !!props.to || props.as === 'button')
   .bento:hover::before { opacity: 1; }
   .interactive:not(.flat):hover { transform: perspective(900px) rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg)) translateY(-2px); }
 }
-.interactive:active { transform: scale(.97); transition: transform .28s var(--ease-spring); }
+.interactive:active { transform: translateY(2.5px) scale(.982); box-shadow: 0 0 0 var(--edge-3d); transition: transform .22s var(--ease-spring), box-shadow .14s; }
 .interactive:has([data-on-card]:active) { transform: none; }
-@media (max-width: 767px) { .bento { padding: 20px 18px; } }
+@media (max-width: 767px) { .bento { padding: 14px; } }
 </style>

@@ -1,9 +1,9 @@
 <script setup lang="ts">
-/** 钞票：小面额青绿、中面额靛紫、大面额鎏金，图案是一枚骰子纹章。尺寸跟随字号，宽 2.7em、高 1.5em。 */
+/** 钞票：小面额抹茶、中面额樱粉、大面额奶油黄，水彩票面加墨线边，图案是一枚骰子纹章。尺寸跟随字号，宽 2.7em、高 1.5em。 */
 import { computed } from 'vue'
 
 const props = defineProps<{ value: number }>()
-const tier = computed(() => (props.value >= 7 ? 'gold' : props.value >= 4 ? 'violet' : 'jade'))
+const tier = computed(() => (props.value >= 7 ? 'cream' : props.value >= 4 ? 'sakura' : 'matcha'))
 </script>
 
 <template><span class="note" :class="tier"><b>{{ value }}<small>万</small></b></span></template>
@@ -11,15 +11,15 @@ const tier = computed(() => (props.value >= 7 ? 'gold' : props.value >= 4 ? 'vio
 <style scoped>
 .note {
   position: relative; flex: none; display: grid; place-items: center; width: 2.7em; height: 1.5em; border-radius: .2em; overflow: hidden; color: var(--n-ink);
-  background: radial-gradient(circle at 50% 50%, var(--n-light) 0 .62em, transparent .66em), repeating-linear-gradient(115deg, transparent 0 .16em, #ffffff1c .16em .22em), linear-gradient(150deg, var(--n-light), var(--n-base) 55%, var(--n-deep));
-  box-shadow: inset 0 0 0 .05em var(--n-deep), inset 0 0 0 .13em #ffffff4d, 0 .08em .2em #0008;
+  background: radial-gradient(circle at 50% 50%, #fffdf7d9 0 .62em, transparent .7em), radial-gradient(80% 120% at 14% 10%, #fffdf780, transparent 60%), linear-gradient(150deg, var(--n-light), var(--n-base));
+  box-shadow: inset 0 0 0 max(1px, .085em) var(--ink), inset 0 0 0 max(2px, .17em) #fffdf799, 0 .1em 0 var(--n-deep), 0 .2em .24em -.04em #211b1666;
 }
-.note::before, .note::after { content: ''; position: absolute; top: .26em; bottom: .26em; width: .2em; border-radius: .1em; background: var(--n-deep); opacity: .45; }
-.note::before { left: .22em; }
-.note::after { right: .22em; }
+.note::before, .note::after { content: ''; position: absolute; top: .3em; bottom: .3em; width: .2em; border-radius: .1em; background: var(--n-deep); opacity: .7; }
+.note::before { left: .24em; }
+.note::after { right: .24em; }
 b { position: relative; font-size: max(11px, .92em); font-weight: 800; line-height: 1; letter-spacing: -.03em; white-space: nowrap; font-variant-numeric: tabular-nums; }
 small { margin-left: .04em; font-size: max(11px, .72em); font-weight: 700; }
-.jade { --n-light: #d3f2df; --n-base: #86cfa6; --n-deep: #3d8a63; --n-ink: #0c3a24; }
-.violet { --n-light: #e3e2ff; --n-base: #a5a6ee; --n-deep: #5a57b8; --n-ink: #221f63; }
-.gold { --n-light: #fff0bd; --n-base: #f2c14b; --n-deep: #b07a12; --n-ink: #4d3000; }
+.matcha { --n-light: #d6ecc6; --n-base: #a9d39a; --n-deep: #5f9a5c; --n-ink: #1c4f38; }
+.sakura { --n-light: #ffdbe5; --n-base: #f6aec3; --n-deep: #cf6684; --n-ink: #7d1f3a; }
+.cream { --n-light: #fff0b8; --n-base: #f6d365; --n-deep: #c4821a; --n-ink: #7a2c10; }
 </style>

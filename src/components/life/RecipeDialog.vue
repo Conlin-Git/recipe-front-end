@@ -1,5 +1,5 @@
 <script setup lang="ts">
-/** 菜谱做法弹窗：冰箱、老虎机、每日猜菜、打卡墙共用；底部是亲友做过这道菜的评分与笔记，可一键打卡，也可带着这道菜去问阿福。 */
+/** 菜谱做法弹窗：冰箱、老虎机、每日猜菜、打卡墙共用；底部是亲友做过这道菜的评分与笔记，可一键打卡，也可带着这道菜去问方糖。 */
 import { Camera, MessageCircle } from 'lucide-vue-next'
 import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
@@ -96,5 +96,5 @@ ol li::before { content: counter(step); position: absolute; left: 0; top: 1px; d
 .cooked h3 { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; } .cooked h3 small { font-size: 13px; font-weight: 400; color: var(--text); } .cooked h3 .ui-button { margin-left: auto; }
 .nobody { font-size: 14px; }
 .asks { display: flex; flex-wrap: wrap; gap: 11px; }
-@media (max-width: 640px) { .top { flex-direction: column; } .top img { width: 100%; } .asks { flex-wrap: nowrap; overflow-x: auto; margin-inline: -24px; padding-inline: 24px; scrollbar-width: none; } }
+@media (max-width: 640px) { .top { flex-direction: column; } .top img { width: 100%; } .asks { flex-wrap: nowrap; overflow-x: auto; margin-inline: -16px; padding: 0 16px 3px; scrollbar-width: none; } }
 </style>

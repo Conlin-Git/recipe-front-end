@@ -13,6 +13,12 @@ export const useUiStore = defineStore('ui', {
     draft: '',
     /** 手机上进入对局时隐藏底部导航，把高度让给棋盘 */
     immersive: false,
+    /** 桌面小物：玻璃沙漏、御神签、决策骰子 */
+    hourglassOpen: false,
+    omikujiOpen: false,
+    deciderOpen: false,
+    /** 借桌灵的口说一句话，首页看板读到后显示 */
+    say: '',
   }),
   actions: {
     requireLogin(redirect = '') {

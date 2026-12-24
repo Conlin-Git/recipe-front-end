@@ -165,10 +165,10 @@ async function submit() {
 </template>
 
 <style scoped>
-.layout { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 20px; align-items: start; }
-.main { display: grid; gap: 26px; padding: 30px; }
-.side { padding: 30px; }
-.two { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+.layout { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+.main { display: grid; gap: 18px; padding: 20px; }
+.side { padding: 20px; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 13px; }
 .wide { grid-column: 1 / -1; }
 .metric { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
 .metric .field-label { margin: 0; }
@@ -180,7 +180,7 @@ async function submit() {
 .flip { transform: rotate(180deg); }
 .extra { margin-top: -8px; }
 .side-head { display: flex; align-items: center; justify-content: space-between; }
-.side-head h2 { font-size: 18px; }
+.side-head h2 { font-size: 15.5px; font-weight: 800; }
 .side-head button { min-height: 36px; border: 0; background: none; color: var(--accent); font-size: 14px; }
 .side > p { margin: 3px 0 18px; font-size: 14px; }
 .region { display: grid; grid-template-columns: 52px 1fr; align-items: start; gap: 8px; padding: 10px 0; }
@@ -189,11 +189,11 @@ async function submit() {
 .region .chip { min-height: 36px; padding: 0 15px; } @media (pointer: coarse) { .region .chip { min-height: 40px; } }
 .submit { grid-column: 1; }
 .failed { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; padding: 14px 18px; color: var(--danger); }
-@media (max-width: 860px) { .layout { grid-template-columns: minmax(0, 1fr); } .main, .side { padding: 22px 20px; } }
+@media (max-width: 860px) { .layout { grid-template-columns: minmax(0, 1fr); } .main, .side { padding: 15px; } }
 /* 窄屏提交栏贴底通栏。滚动容器已经让出了底栏的高度，这里再加一遍就会悬在半空；负边距抵消页面内边距，滚到页尾也不留缝 */
 @media (max-width: 860px) {
-  .submit { --x: 16px; --end: 56px; position: sticky; z-index: 5; bottom: calc(-1 * var(--safe-b)); margin: 0 calc(-1 * max(var(--x), env(safe-area-inset-right))) calc(-1 * (var(--end) + var(--safe-b))) calc(-1 * max(var(--x), env(safe-area-inset-left))); padding: 10px max(var(--x), env(safe-area-inset-right)) calc(10px + var(--safe-b)) max(var(--x), env(safe-area-inset-left)); border-top: 1px solid var(--border); background: var(--glass); backdrop-filter: saturate(1.6) blur(20px); }
+  .submit { --x: 20px; --end: 44px; position: sticky; z-index: 5; bottom: calc(-1 * var(--safe-b)); margin: 0 calc(-1 * max(var(--x), env(safe-area-inset-right))) calc(-1 * (var(--end) + var(--safe-b))) calc(-1 * max(var(--x), env(safe-area-inset-left))); padding: 10px max(var(--x), env(safe-area-inset-right)) calc(10px + var(--safe-b)) max(var(--x), env(safe-area-inset-left)); border-top: 1px solid var(--border); background: var(--glass); backdrop-filter: blur(14px) saturate(1.25); }
 }
 /* 有底部标签栏时，安全区由标签栏让开，提交栏紧贴在它上面 */
-@media (max-width: 767px) { .submit { --x: 14px; --end: 32px; bottom: 0; margin-bottom: calc(-1 * var(--end)); padding-bottom: 10px; } }
+@media (max-width: 767px) { .submit { --x: 15px; --end: 26px; bottom: 0; margin-bottom: calc(-1 * var(--end)); padding-bottom: 10px; } }
 </style>

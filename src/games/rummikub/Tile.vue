@@ -1,6 +1,7 @@
 <script setup lang="ts">
-/** 一张牌：象牙白双层厚牌，深色主题换成深空暗色牌面。id 为 null 时画牌背。尺寸由 w（像素）决定。 */
+/** 一张牌：象牙白麻将牌，数字像手工凹刻；深色主题只把牌面压暗，四色不变。id 为 null 时画牌背。尺寸由 w（像素）决定。 */
 import { computed } from 'vue'
+import CardBack from '../shared/CardBack.vue'
 import { type Cell, colorOf, isJoker, nameOfTile, numOf } from './rules'
 
 const props = defineProps<{ id: number | null; w: number; lift?: boolean; /** 百搭在牌组里代表什么 */ as?: Cell | null }>()
@@ -12,7 +13,7 @@ const MARKS = ['M6 1.2a4.8 4.8 0 1 0 0 9.6 4.8 4.8 0 0 0 0-9.6z', 'M6 .4 11.4 6 
 
 <template>
   <span class="tile" :class="[tone, { 'card-lift': lift, back: id === null, wild: joker }]" :style="{ '--w': `${w}px` }" role="img" :aria-label="id === null ? '牌背' : nameOfTile(id) + (as ? `，当 ${as.num}` : '')">
-    <template v-if="id === null"><svg class="weave" viewBox="0 0 40 52" aria-hidden="true"><path d="M20 9 31 26 20 43 9 26z" /><path d="M20 17 26 26 20 35 14 26z" /></svg></template>
+    <span v-if="id === null" class="cover"><CardBack /></span>
     <template v-else-if="joker">
       <!-- 原创笑脸：四瓣云朵脸，一只星星眼，一只眨眼 -->
       <svg class="grin" viewBox="0 0 40 40" aria-hidden="true">
@@ -30,25 +31,27 @@ const MARKS = ['M6 1.2a4.8 4.8 0 1 0 0 9.6 4.8 4.8 0 0 0 0-9.6z', 'M6 .4 11.4 6 
 </template>
 
 <style scoped>
+/* --num 是刻字的颜色；不叫 --ink，免得盖掉全局的墨线色 */
 .tile {
-  --ink: #23262e; --lip: #dccca8; --under: #2f8c80; --edge: #cdbb93;
-  position: relative; display: grid; justify-items: center; align-content: start; width: var(--w); height: calc(var(--w) * 1.3); border-radius: calc(var(--w) * .17); color: var(--ink); user-select: none; -webkit-user-select: none;
-  background: linear-gradient(168deg, #fffef9 8%, #f8f1e0 62%, #efe4cb);
-  /* 上层象牙、下层玉色，露出来的两道边就是牌的厚度 */
-  box-shadow: inset 0 1.5px 0 #fff, inset 0 0 0 1px #e4d7b8, 0 2px 0 var(--lip), 0 4px 0 var(--under), 0 6px 7px -2px #0f172a45, var(--lift-shadow, 0 0 #0000);
+  --num: #211b16; --lip: #d6c4a0; --line: #211b16; --hi: #fffdf7;
+  position: relative; display: grid; justify-items: center; align-content: start; width: var(--w); height: calc(var(--w) * 1.3); border-radius: calc(var(--w) * .17); color: var(--num); user-select: none; -webkit-user-select: none;
+  background: linear-gradient(168deg, #fffdf7 8%, #f9f1e1 62%, #efe4cd);
+  /* 牌面一圈墨线，下面露出 3px 牌身，底边再收一道墨线；总厚度仍是 4px，和 layout.ts 的 LIP 对得上 */
+  box-shadow: inset 0 0 0 1.3px var(--line), inset 0 2.6px 0 var(--hi), 0 3px 0 var(--lip), 0 4px 0 var(--line), 0 6px 7px -2px #26180c59, var(--lift-shadow, 0 0 #0000);
 }
-.tone0 { --ink: #cb2b2b; } .tone1 { --ink: #1b5fc4; } .tone2 { --ink: #23262e; } .tone3 { --ink: #cf6c02; }
+.tone0 { --num: #c23018; } .tone1 { --num: #2d6699; } .tone2 { --num: #211b16; } .tone3 { --num: #c27d10; }
+/* 凹刻：下沿受光、上沿落影 */
+.face, .stand { text-shadow: 0 .045em 0 var(--hi), 0 -.022em 0 #211b1680; }
 .face { margin-top: calc(var(--w) * .09); font-size: calc(var(--w) * .66); font-weight: 800; letter-spacing: -.03em; line-height: 1.12; } .two { font-size: calc(var(--w) * .6); letter-spacing: -.07em; line-height: 1.23; }
 .mark { width: calc(var(--w) * .25); height: calc(var(--w) * .25); fill: currentColor; }
 .grin { width: calc(var(--w) * .84); height: calc(var(--w) * .84); margin-top: calc(var(--w) * .05); }
-.puff { fill: #ffd45e; stroke: #b7791f; stroke-width: 1.4; } .ink { fill: #4a2c12; } .line { fill: none; stroke: #4a2c12; stroke-width: 2.2; stroke-linecap: round; } .tongue { fill: #f2726b; }
-.any { width: calc(var(--w) * .74); height: calc(var(--w) * .17); margin-top: calc(var(--w) * .06); } .any path { fill: var(--ink); }
-.stand { min-width: calc(var(--w) * .56); margin-top: calc(var(--w) * -.02); border-radius: calc(var(--w) * .14); background: #fff; box-shadow: inset 0 0 0 1px currentColor; color: var(--ink); font-size: calc(var(--w) * .32); font-weight: 800; line-height: calc(var(--w) * .37); text-align: center; }
-.back { --lip: #dccca8; background: linear-gradient(160deg, #3fa596, #2a7f74 70%, #226b62); box-shadow: inset 0 1.5px 0 #7fd0c4, inset 0 0 0 1px #1f665d, 0 2px 0 #24756b, 0 4px 0 var(--lip), 0 6px 7px -2px #0f172a45; }
-.weave { width: 78%; height: 100%; } .weave path { fill: none; stroke: #ffffff52; stroke-width: 2; }
+.puff { fill: #f6d365; stroke: #211b16; stroke-width: 2; stroke-linejoin: round; } .ink { fill: #211b16; } .line { fill: none; stroke: #211b16; stroke-width: 2.2; stroke-linecap: round; } .tongue { fill: #e66487; }
+.any { width: calc(var(--w) * .74); height: calc(var(--w) * .17); margin-top: calc(var(--w) * .06); } .any path { fill: var(--num); }
+.stand { min-width: calc(var(--w) * .56); margin-top: calc(var(--w) * -.02); border-radius: calc(var(--w) * .14); background: #fffdf7; box-shadow: inset 0 0 0 1px currentColor; color: var(--num); font-size: calc(var(--w) * .32); font-weight: 800; line-height: calc(var(--w) * .37); text-align: center; }
+.back { --lip: #efe4cd; }
+.cover { position: absolute; inset: 1.3px; overflow: hidden; border-radius: calc(var(--w) * .13); }
 
-[data-theme='dark'] .tile { --ink: #e8edf9; --lip: #10162a; --under: #5563b8; background: radial-gradient(circle at 24% 16%, #ffffff1f 0 1px, transparent 1.6px), radial-gradient(circle at 78% 34%, #ffffff17 0 1px, transparent 1.6px), linear-gradient(168deg, #34406a, #222b4b 58%, #1a2140); box-shadow: inset 0 1.5px 0 #ffffff33, inset 0 0 0 1px #48568a, 0 2px 0 var(--lip), 0 4px 0 var(--under), 0 7px 9px -2px #000a, var(--lift-shadow, 0 0 #0000); }
-[data-theme='dark'] .tone0 { --ink: #ff8078; } [data-theme='dark'] .tone1 { --ink: #6db8ff; } [data-theme='dark'] .tone2 { --ink: #eef2fb; } [data-theme='dark'] .tone3 { --ink: #ffb84a; }
-[data-theme='dark'] .stand { background: #0f1529; }
-[data-theme='dark'] .back { background: linear-gradient(160deg, #5666c4, #3b4794 70%, #313b7e); box-shadow: inset 0 1.5px 0 #8f9cec, inset 0 0 0 1px #2c3570, 0 2px 0 #2c3570, 0 4px 0 #1a2140, 0 7px 9px -2px #000a; }
+[data-theme='dark'] .tile { --lip: #a89878; --line: #0d0b09; --hi: #f4ecdc; background: linear-gradient(168deg, #ece3d2 8%, #e2d7c1 62%, #d2c4a8); box-shadow: inset 0 0 0 1.3px var(--line), inset 0 2.6px 0 var(--hi), 0 3px 0 var(--lip), 0 4px 0 var(--line), 0 7px 9px -2px #000a, var(--lift-shadow, 0 0 #0000); }
+[data-theme='dark'] .tone0 { --num: #ad2c16; } [data-theme='dark'] .tone1 { --num: #255684; } [data-theme='dark'] .tone3 { --num: #a2670c; }
+[data-theme='dark'] .stand { background: #f4ecdc; }
 </style>

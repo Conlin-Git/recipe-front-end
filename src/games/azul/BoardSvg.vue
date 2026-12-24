@@ -54,7 +54,7 @@ const popAt = (p: Pop) => (p.row < 0 ? { x: floorX(3) + 18, y: floorTop.value + 
 
 <template>
   <svg class="board" :class="{ picking: !!pick }" :viewBox="`0 0 ${W} ${H}`" :data-board="seat" @pointerleave="hover = null">
-    <rect class="plate" x="1" y="1" :width="W - 2" :height="H - 2" rx="16" />
+    <rect class="rim" x="1" y="1" :width="W - 2" :height="H - 2" rx="16" /><rect class="plate" x="5.5" y="5.5" :width="W - 11" :height="H - 11" rx="12" />
     <g
       v-for="row in rows" :key="row.r" class="row" :class="{ can: row.can, no: pick && !row.can, hot: hover === row.r }" :data-tip="row.tip" :data-tip-tap="pick && !row.can ? '' : undefined"
       :role="row.can ? 'button' : undefined" :tabindex="row.can ? 0 : undefined" :aria-label="row.can ? `放进第 ${row.r + 1} 行${row.drop ? `，掉 ${row.drop} 块` : ''}` : undefined"
@@ -71,6 +71,7 @@ const popAt = (p: Pop) => (p.row < 0 ? { x: floorX(3) + 18, y: floorTop.value + 
       <g v-for="c in row.cells" :key="c.c">
         <rect class="slot" :class="{ aim: c.aim }" :data-cell="`w${row.r}-${c.c}`" :x="wallX(c.c)" :y="y(row.r)" :width="CELL" :height="CELL" rx="6" />
         <use :key="c.on ? 'on' : 'off'" :class="c.on ? 'laid' : 'print'" :href="`#az-${c.color}`" :x="wallX(c.c)" :y="y(row.r)" :width="CELL" :height="CELL" :style="{ transformOrigin: `${wallX(c.c) + 20}px ${y(row.r) + 20}px` }" />
+        <path v-if="c.on" class="sheen" :d="`M${wallX(c.c) + 4} ${y(row.r) + 30}l26-26h7l-33 33Z`" />
         <rect v-if="lit?.includes(row.r * 5 + c.c)" class="lit" :x="wallX(c.c) - 1" :y="y(row.r) - 1" :width="CELL + 2" :height="CELL + 2" rx="7" />
       </g>
     </g>
@@ -92,6 +93,8 @@ const popAt = (p: Pop) => (p.row < 0 ? { x: floorX(3) + 18, y: floorTop.value + 
 
 <style scoped>
 .board { width: 100%; height: 100%; overflow: visible; user-select: none; -webkit-user-select: none; }
+/* 陶土板：外圈是烧出来的厚边，里面一层浅一号的陶面 */
+.rim { fill: var(--az-rim); stroke: var(--ink); stroke-width: 2; }
 .plate { fill: var(--az-plate); stroke: var(--az-edge); stroke-width: 1.5; }
 .hit { fill: transparent; stroke: transparent; stroke-width: 2; transition: fill .15s, stroke .15s; }
 .slot { fill: var(--az-slot); stroke: var(--az-line); stroke-width: 1; }
@@ -99,6 +102,9 @@ const popAt = (p: Pop) => (p.row < 0 ? { x: floorX(3) + 18, y: floorTop.value + 
 .print { opacity: var(--az-print); }
 .laid { animation: lay .34s var(--ease-spring) both; }
 @keyframes lay { from { transform: scale(1.5); opacity: 0; } }
+/* 釉光跟着落砖的同一段时间走，落定时正好褪掉 */
+.sheen { fill: var(--ivory); opacity: 0; pointer-events: none; animation: sheen .34s ease-in-out; }
+@keyframes sheen { 55% { opacity: .55; } }
 .arrow { fill: none; stroke: var(--az-ink); stroke-opacity: .45; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
 .can { cursor: pointer; outline: none; }
 .can .hit { fill: color-mix(in srgb, var(--accent) 13%, transparent); stroke: color-mix(in srgb, var(--accent) 60%, transparent); }
@@ -107,15 +113,15 @@ const popAt = (p: Pop) => (p.row < 0 ? { x: floorX(3) + 18, y: floorTop.value + 
 .maybe { opacity: .5; animation: breathe 1.1s ease-in-out infinite alternate; }
 .hot .maybe { opacity: .85; animation: none; }
 @keyframes breathe { to { opacity: .72; } }
-.tag rect { fill: #1f7a50; }
-.tag.bad rect { fill: #b3261e; }
-.tag text { fill: #fff; font-size: 17px; font-weight: 750; text-anchor: middle; }
+.tag rect { fill: #2d7353; stroke: var(--ink); stroke-width: 1.5; }
+.tag.bad rect { fill: #b92f2a; }
+.tag text { fill: var(--ivory); font-size: 17px; font-weight: 750; text-anchor: middle; }
 .floor .hit { fill: var(--az-floor); }
 .name { fill: var(--az-ink); font-size: 18px; font-weight: 600; }
 .cost { fill: var(--az-ink); font-size: 18px; font-weight: 600; opacity: .75; text-anchor: middle; }
-.lit { fill: none; stroke: #ffb02e; stroke-width: 4; animation: flash .5s var(--ease-out) both; }
+.lit { fill: none; stroke: #f0b53c; stroke-width: 4; animation: flash .5s var(--ease-out) both; }
 @keyframes flash { from { stroke-width: 12; opacity: 0; } }
-.pop { fill: #1f7a50; stroke: #fff; stroke-width: 6; paint-order: stroke; font-size: 38px; font-weight: 800; text-anchor: middle; dominant-baseline: middle; pointer-events: none; animation: rise 1.05s var(--ease-out) both; }
-.pop.bad { fill: #b3261e; }
+.pop { fill: #2d7353; stroke: var(--ivory); stroke-width: 6; paint-order: stroke; font-size: 38px; font-weight: 800; text-anchor: middle; dominant-baseline: middle; pointer-events: none; animation: rise 1.05s var(--ease-out) both; }
+.pop.bad { fill: #b92f2a; }
 @keyframes rise { 0% { transform: translateY(12px); opacity: 0; } 25% { transform: translateY(-8px); opacity: 1; } 75% { opacity: 1; } 100% { transform: translateY(-38px); opacity: 0; } }
 </style>

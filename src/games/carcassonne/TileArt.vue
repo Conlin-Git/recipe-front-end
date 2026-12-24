@@ -19,5 +19,6 @@ const abbey = computed(() => art.value.abbey && turnPoint([50, 45], props.r % 4)
 
 <style scoped>
 .cc-tile { display: block; width: 100%; height: 100%; border-radius: 5%; }
+[data-theme='dark'] .cc-tile { filter: brightness(.86); }
 .face { transform-origin: 50px 50px; transition: transform .28s var(--ease-spring); }
 </style>

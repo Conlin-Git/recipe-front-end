@@ -206,16 +206,18 @@ const consoleProps = computed(() => ({ s: s.value, me: me.value, names: names.va
 </template>
 
 <style scoped>
-/* 棋盘专用的一组颜色：浅色是瓷白格面配青绿绒布，深色是深石板格面配墨绿绒布与烫金描边 */
+/* 棋盘专用的一组颜色：浅色是旧地契纸面配手账城市地图，深色是胡桃木格面配夜里的地图 */
 .mp {
-  --mp-board-bg: #33475b; --mp-line: #46586c; --mp-tile-bg: #fbfcfe; --mp-felt-a: #dceee6; --mp-felt-b: #bfdccf; --mp-felt-ink: #14302a; --mp-felt-ink-2: #35544b; --mp-emblem: #1d5a4a;
-  --mp-ink: #1c2534; --mp-ink-2: #5a6678; --mp-icon: #43506a; --mp-orange: #d9671d; --mp-blue: #2b6fb3; --mp-tan: #8a6426; --mp-red: #c9251f; --mp-cell: #ee9a4d; --mp-bars: #4b3017;
-  --mp-hatch-a: #dfe4ea; --mp-hatch-b: #8b95a3; --mp-hover: #0f172a0d; --mp-card-paper: #ffffff; --mp-card-line: #0f172a1f; --mp-stripe: #f1f5f9; --mp-gold: #c79a3a;
+  --mp-board-bg: #6b4a2e; --mp-line: #5a4a3a; --mp-tile-bg: #fffaf0; --mp-felt-a: #e3edd2; --mp-felt-b: #cddfbd; --mp-felt-ink: #2b2a1c; --mp-felt-ink-2: #55583f; --mp-emblem: #3f5a3c;
+  --mp-road: #fbf5e2; --mp-road-edge: #9aa67f; --mp-river: #b4d3da; --mp-park: #b5d09d; --mp-block: #efdcb8;
+  --mp-ink: #211b16; --mp-ink-2: #6f6152; --mp-icon: #4a3d31; --mp-orange: #c96a1c; --mp-blue: #2d6699; --mp-tan: #a8741a; --mp-red: #d0452a; --mp-cell: #e9a55f; --mp-bars: #4b3017;
+  --mp-hatch-a: #e7decb; --mp-hatch-b: #988c7d; --mp-hover: rgba(33, 27, 22, .06); --mp-gold: #b98a2e;
 }
 [data-theme='dark'] .mp {
-  --mp-board-bg: #0a1220; --mp-line: #8d74404d; --mp-tile-bg: #161f33; --mp-felt-a: #0f2421; --mp-felt-b: #0b191d; --mp-felt-ink: #e6f2ec; --mp-felt-ink-2: #a5bfb5; --mp-emblem: #7fd0b4;
-  --mp-ink: #edf2fa; --mp-ink-2: #9aa9c0; --mp-icon: #c3cee0; --mp-orange: #f59e52; --mp-blue: #6fb1f2; --mp-tan: #dcb468; --mp-red: #f2685f; --mp-cell: #a7602a; --mp-bars: #1d1108;
-  --mp-hatch-a: #26314a; --mp-hatch-b: #5b6a86; --mp-hover: #ffffff0f; --mp-card-paper: #131b2e; --mp-card-line: #c79a3a59; --mp-stripe: #1a243b; --mp-gold: #d8b45c;
+  --mp-board-bg: #0f0b08; --mp-line: #63523f; --mp-tile-bg: #2b241e; --mp-felt-a: #2c3428; --mp-felt-b: #222a21; --mp-felt-ink: #f3ecdc; --mp-felt-ink-2: #bdb79f; --mp-emblem: #b9cfa0;
+  --mp-road: #3a4233; --mp-road-edge: #4b5440; --mp-river: #2c444b; --mp-park: #32452f; --mp-block: #3f3a2b;
+  --mp-ink: #f3e9d8; --mp-ink-2: #b3a48f; --mp-icon: #d9cab3; --mp-orange: #eb9550; --mp-blue: #7fb2dc; --mp-tan: #e0b25c; --mp-red: #ef7552; --mp-cell: #9c5f2c; --mp-bars: #1d1108;
+  --mp-hatch-a: #3d342b; --mp-hatch-b: #7d6d5a; --mp-hover: rgba(255, 242, 222, .07); --mp-gold: #d8b45c;
 }
 .mp { display: flex; flex-direction: column; align-items: center; gap: 6px; height: 100%; padding: 0 8px max(8px, env(safe-area-inset-bottom)); overflow: hidden; }
 .mp.wide { flex-direction: row; align-items: flex-start; justify-content: center; gap: 12px; padding: 4px 12px max(10px, env(safe-area-inset-bottom)); }
@@ -234,7 +236,7 @@ const consoleProps = computed(() => ({ s: s.value, me: me.value, names: names.va
 .deal { max-width: 262px; animation: rise .34s var(--ease-spring); }
 @keyframes rise { from { transform: translateY(20px) scale(.86); opacity: 0; } }
 .peek { position: absolute; z-index: 4; left: 50%; top: 50%; width: min(286px, 78%); transform: translate(-50%, -50%); }
-.close { position: absolute; right: -14px; top: -14px; border: 1px solid var(--border); border-radius: 50%; background: var(--surface); color: var(--text-h); box-shadow: var(--shadow-2); }
+.close { position: absolute; right: -14px; top: -14px; border: 1.5px solid var(--border-strong); border-radius: 50%; background: var(--surface); color: var(--text-h); box-shadow: var(--shadow-2); }
 .close:hover { background: var(--surface-2); }
 .pop-enter-active { transition: transform .34s var(--ease-spring), opacity .15s; }
 .pop-leave-active { transition: opacity .12s; }

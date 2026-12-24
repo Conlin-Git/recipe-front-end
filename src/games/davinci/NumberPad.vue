@@ -47,7 +47,7 @@ onBeforeUnmount(() => removeEventListener('keydown', onKey))
 </template>
 
 <style scoped>
-.pad { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; box-sizing: border-box; padding: 7px 12px 10px; border: 1px solid var(--border-strong); border-radius: 20px; background: var(--surface); box-shadow: var(--shadow-3); animation: pad-in .28s var(--ease-spring) backwards; }
+.pad { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; box-sizing: border-box; padding: 7px 12px 10px; border: 1.5px solid var(--border-strong); border-radius: 20px; background: var(--surface); box-shadow: var(--shadow-3); animation: pad-in .28s var(--ease-spring) backwards; }
 @keyframes pad-in { from { transform: translateY(18px) scale(.96); opacity: 0; } }
 header, footer { display: flex; align-items: center; gap: 8px; }
 .whose { flex: 1; display: flex; gap: 6px; min-width: 0; padding-left: 4px; color: var(--text-h); font-size: 14.5px; line-height: 1.5; white-space: nowrap; }
@@ -62,12 +62,15 @@ header, footer { display: flex; align-items: center; gap: 8px; }
 .odd { grid-template-columns: repeat(7, minmax(0, 1fr)); }
 .key { position: relative; display: grid; align-content: center; justify-items: center; min-width: 0; height: var(--key, 45px); padding: 0; border: 0; border-radius: 10px; font-family: Palatino, 'Palatino Linotype', 'Times New Roman', serif; font-variant-numeric: lining-nums tabular-nums; line-height: 1; transition: transform .2s var(--ease-spring), box-shadow .2s; }
 .key b { font-size: 21px; }
-.dark .key { background: linear-gradient(158deg, #59606f, #2b2f39 40%, #1a1c23); color: #f4e7c8; box-shadow: inset 0 0 0 1px #6d7484, 0 3px 0 #08090c; }
-.pale .key { background: linear-gradient(158deg, #fffefa, #f5ecd8 48%, #e2d5b6); color: #2d2413; box-shadow: inset 0 0 0 1px #cbb98f, 0 3px 0 #b09c70; }
-.key:active { transform: scale(.94); }
-.keys .off { background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--border); color: var(--text); cursor: not-allowed; }
+.dark .key { background: linear-gradient(158deg, #5c5046, #3b322b 40%, #2a231d); color: #fdf0d2; text-shadow: 0 -1px 0 #0d0b09; box-shadow: inset 0 0 0 1.5px #211b16, inset 0 3px 0 #8c7d6c66, 0 3px 0 #171210; }
+/* 深色主题里黑键要和面板拉开 */
+[data-theme='dark'] .dark .key { box-shadow: inset 0 0 0 1.5px #8c7d6c, 0 3px 0 #0d0b09; }
+.pale .key { background: linear-gradient(158deg, #fffdf7, #f8f0e0 48%, #ebdfc8); color: #211b16; text-shadow: 0 1px 0 #fffdf7; box-shadow: inset 0 0 0 1.5px #211b16, 0 3px 0 #d6c4a0; }
+[data-theme='dark'] .pale .key { background: linear-gradient(158deg, #efe6d5, #e4d9c4 48%, #d3c5a9); }
+.key:active { transform: translateY(2px) scale(.97); }
+[data-theme] .keys .off { background: var(--surface-2); box-shadow: inset 0 0 0 1.5px var(--border); color: var(--text); text-shadow: none; cursor: not-allowed; }
 .off b { font-size: 16px; opacity: .6; } .off small { margin-top: 3px; font-family: var(--sans); font-size: 11px; line-height: 1.1; }
-.keys .set { transform: translateY(-3px); box-shadow: 0 0 0 3px var(--accent), 0 6px 14px -3px var(--accent); }
-.key i { position: absolute; top: 5px; right: 5px; width: 7px; height: 7px; border-radius: 50%; background: #f5b63c; }
+[data-theme] .keys .set { transform: translateY(-3px); box-shadow: 0 0 0 3px var(--accent), 0 6px 14px -3px var(--accent); }
+.key i { position: absolute; top: 5px; right: 5px; width: 7px; height: 7px; border-radius: 50%; background: #d99a35; }
 footer p { flex: 1; padding-left: 4px; font-size: 13px; line-height: 1.4; }
 </style>

@@ -36,18 +36,18 @@ const look = computed(() => {
 
 <style scoped>
 .cave-tile {
-  --rim: #8d6b3c; --face: linear-gradient(#f8ebcd, #e6cf9f); --ink: #4a3214; --well: radial-gradient(90% 90% at 50% 35%, #355c58, #16302f);
-  display: flex; flex-direction: column; width: 100%; height: 100%; padding: 5px; border: 1.5px solid var(--rim); border-radius: 11px; background: var(--face); color: var(--ink);
-  box-shadow: 0 8px 18px -8px rgba(0, 0, 0, .75), inset 0 0 0 1px rgba(255, 255, 255, .28), var(--lift-shadow);
+  --rim: #7fae93; --tag: #dcebdf; --face: linear-gradient(var(--ivory), #faf1de); --word: var(--ink); --well: radial-gradient(90% 90% at 50% 35%, #eaf3e6, #a9cbb1);
+  display: flex; flex-direction: column; width: 100%; height: 100%; padding: 5px; border: 1.5px solid var(--ink); border-radius: 11px; background: var(--face); color: var(--word);
+  box-shadow: 0 2.5px 0 var(--ivory-edge), 0 9px 14px -6px rgba(33, 21, 12, .6), var(--lift-shadow);
 }
-.trap { --rim: #7d2a20; --face: linear-gradient(#5a2320, #3a1514); --ink: #ffd9c9; --well: radial-gradient(90% 90% at 50% 35%, #6d3b32, #26100f); }
-.relic { --rim: #d9a233; --face: linear-gradient(#fbe6a8, #e3b651); --ink: #4d3105; --well: radial-gradient(90% 90% at 50% 35%, #6a5326, #2b1f0c); }
-.deadly { --rim: #ff5a3c; --face: linear-gradient(#a62f1f, #5c1410); }
+.trap { --rim: #a63218; --face: linear-gradient(#fbe3d6, #f3c3ab); --word: #7c2411; --well: radial-gradient(90% 90% at 50% 35%, #f6dcc8, #cf8d6c); }
+.relic { --rim: #c4821a; --tag: #f9e3a6; --face: linear-gradient(#fdf0c8, #f0cd7c); --word: #5a3a08; --well: radial-gradient(90% 90% at 50% 35%, #fff7e2, #d9bd8a); }
+.deadly { --face: linear-gradient(#d94a2b, #a63218); --word: #fffdf7; }
 .gone .art { filter: grayscale(.9); opacity: .45; }
-.art { flex: 1; min-height: 0; display: grid; overflow: hidden; border-radius: 7px; background: var(--well); }
+.art { flex: 1; min-height: 0; display: grid; overflow: hidden; border: 1.5px solid var(--rim); border-radius: 7px; background: var(--well); }
 .pic { width: 100%; height: 100%; min-height: 0; object-fit: cover; }
 .vector { padding: 7%; }
-.value { position: absolute; left: 1px; top: 1px; min-width: 30px; padding: 0 7px; border: 1.5px solid var(--rim); border-radius: 10px 4px 10px 4px; background: linear-gradient(#fdf4dc, #ecd6a6); font-size: clamp(16px, 9cqh, 24px); font-weight: 800; line-height: 1.35; text-align: center; }
+.value { position: absolute; left: 1px; top: 1px; min-width: 30px; padding: 0 7px; border: 1.5px solid var(--ink); border-radius: 10px 4px 10px 4px; background: var(--tag); font-size: clamp(16px, 9cqh, 24px); font-weight: 800; line-height: 1.35; text-align: center; }
 .value small { margin-left: 1px; font-size: 11.5px; font-weight: 700; }
 .foot { flex: none; display: flex; align-items: center; justify-content: center; gap: 5px; height: 24px; padding-top: 3px; white-space: nowrap; }
 .foot b { overflow: hidden; font-size: 13px; font-weight: 700; line-height: 1.4; text-overflow: ellipsis; }

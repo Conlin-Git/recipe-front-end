@@ -89,12 +89,12 @@ onBeforeUnmount(() => { clearInterval(ticker); clearInterval(timer) })
 
 <style scoped>
 .cover { position: absolute; z-index: 24; inset: 0; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; padding: 10px; background: color-mix(in srgb, var(--canvas) 56%, transparent); }
-.recap { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 10px; width: min(560px, 100%); max-height: 100%; padding: 14px 16px; border: 1px solid var(--border-strong); border-radius: 20px; background: var(--surface); box-shadow: var(--shadow-3); }
+.recap { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 10px; width: min(560px, 100%); max-height: 100%; padding: 14px 16px; border: 1.500px solid var(--border-strong); border-radius: 20px; background: var(--surface); box-shadow: var(--shadow-3); }
 header { display: flex; align-items: center; gap: 12px; } header > div { flex: 1; min-width: 0; } h3 { font-size: 16.500px; line-height: 1.4; } header p { font-size: 13px; line-height: 1.5; }
-.seal { flex: none; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 12px; background: linear-gradient(135deg, #1b7f9b 50%, #0c4d62 50%); color: #fff; }
+.seal { flex: none; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 12px; border: 1.500px solid var(--ink); background: linear-gradient(135deg, #5caaa3 50%, #3d8580 50%); box-shadow: 0 2px 0 #2c625e; color: var(--ivory); }
 .fold { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border: 0; border-radius: 12px; background: var(--surface-2); color: var(--text); }
 ul { display: grid; align-content: start; gap: 8px; min-height: 0; margin: 0; padding: 0; overflow-y: auto; list-style: none; }
-li { --mini: 26px; display: grid; gap: 7px; padding: 9px 12px; border-radius: 13px; background: var(--surface-2); } .best { background: var(--amber-bg); }
+li { --mini: 26px; display: grid; gap: 7px; padding: 9px 12px; border: 1px solid var(--border); border-radius: 13px; background: var(--surface-2); } .best { background: var(--amber-bg); }
 .who { display: flex; align-items: baseline; gap: 8px; min-width: 0; } .who > b { min-width: 0; overflow: hidden; color: var(--text-h); font-size: 14.500px; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; } .who small { flex: none; font-size: 12px; }
 .got { flex: none; margin-left: auto; color: var(--emerald); font-size: 18px; font-weight: 800; line-height: 1.2; } .all { flex: none; min-width: 82px; font-size: 12.500px; text-align: right; }
 .cards { display: flex; flex-wrap: wrap; gap: 3px; min-height: 36px; transition: opacity .3s; } .closed { opacity: 0; } .secret { align-self: center; font-size: 12.500px; }

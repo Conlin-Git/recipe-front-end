@@ -8,12 +8,12 @@ export const guide: GameGuide = {
     { title: '暗选卖房', text: '每轮同时出一套房产，编号越大，换到的支票越多' },
   ],
   legend: { title: '房产分五档，一共 30 套', items: [
-    { color: '#7c736a', label: '将就', text: '1–6 号，从纸箱到拖挂小屋' },
-    { color: '#3f7d58', label: '安身', text: '7–12 号' },
-    { color: '#2c6ca3', label: '舒适', text: '13–18 号' },
-    { color: '#7a4bb0', label: '豪华', text: '19–24 号' },
-    { color: '#c08a1a', label: '传奇', text: '25–30 号，最好的是环月别墅' },
-    { color: '#e5bb4e', label: '支票', text: '0、2、3……15 万，每种两张' },
+    { color: '#85796a', label: '将就', text: '1–6 号，从纸箱到拖挂小屋' },
+    { color: '#3f8258', label: '安身', text: '7–12 号' },
+    { color: '#2d6699', label: '舒适', text: '13–18 号' },
+    { color: '#8a5a7c', label: '豪华', text: '19–24 号' },
+    { color: '#b8760f', label: '传奇', text: '25–30 号，最好的是环月别墅' },
+    { color: '#eebb4d', label: '支票', text: '0、2、3……15 万，每种两张' },
   ] },
   tour: [
     { title: '本轮拍品', text: '从便宜到贵排好。下一个弃权的人拿最左边那套，留到最后的人拿最右边那套。' },

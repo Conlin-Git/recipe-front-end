@@ -10,4 +10,5 @@ export const LINK_ICON: Record<LinkId, Component | null> = {
 }
 /** 顺序同 TOKENS */
 export const TOKEN_ICON: Component[] = [Wheat, DraftingCompass, Coins, Scale, Hammer, Sigma, Lightbulb, Swords, Sparkles, Map]
-export const INK: Record<Color, string> = { brown: '#8a5a34', gray: '#7f8998', yellow: '#c98f12', blue: '#2f6fc4', green: '#2b8558', red: '#bd3832', purple: '#7648ac' }
+/** 七类建筑的水彩底色：原料赭、加工暖灰、商业黄铜、民政晴空、科技抹茶、军事朱砂、行会梅紫 */
+export const INK: Record<Color, string> = { brown: '#93602f', gray: '#8d877e', yellow: '#d29a2e', blue: '#2d6699', green: '#3a8260', red: '#c9452a', purple: '#86527a' }

@@ -15,14 +15,14 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       manifest: {
-        name: '阿福空间',
-        short_name: '阿福空间',
-        description: '智能问答、高考志愿参考与亲友联机小站',
+        name: '方桌',
+        short_name: '方桌',
+        description: '围着一张方桌：桌游、厨房、书房与桌灵方糖',
         lang: 'zh-CN',
         start_url: '/',
         display: 'standalone',
-        background_color: '#090d16',
-        theme_color: '#090d16',
+        background_color: '#f5efe4',
+        theme_color: '#f5efe4',
         icons: [
           { src: '/icon-192.png', sizes: '192x192', type: 'image/png' },
           { src: '/icon-512.png', sizes: '512x512', type: 'image/png' },

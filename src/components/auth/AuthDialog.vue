@@ -3,12 +3,14 @@
 import { nextTick, ref, watch } from 'vue'
 import { useAuthForm } from '../../composables/useAuthForm'
 import { play } from '../../design-system/sound'
+import { useUiStore } from '../../stores/ui'
 import BaseDialog from '../common/BaseDialog.vue'
 import SegmentedControl from '../ui/SegmentedControl.vue'
 import UiButton from '../ui/UiButton.vue'
 
 const props = defineProps<{ open: boolean }>()
 const emit = defineEmits<{ close: []; success: [] }>()
+const ui = useUiStore()
 
 const { mode, username, password, confirmPassword, inviteCode, inviteRequired, error, loading, needsProfile, switchMode, reset, handleSubmit } = useAuthForm(() => {
   play('success')
@@ -54,6 +56,7 @@ watch(() => props.open, (open) => { if (!open) reset() })
       <UiButton type="submit" variant="primary" size="lg" block :loading="loading">
         {{ needsProfile ? '重试加载个人信息' : mode === 'login' ? '登录' : '注册并登录' }}
       </UiButton>
+      <button type="button" class="more" @click="emit('close'); ui.settingsOpen = true">先不登录，看看设置与关于</button>
     </form>
   </BaseDialog>
 </template>
@@ -61,4 +64,5 @@ watch(() => props.open, (open) => { if (!open) reset() })
 <style scoped>
 .auth { display: grid; gap: 20px; }
 .error { color: var(--danger); font-size: 14px; }
+.more { justify-self: center; margin: -8px 0 -4px; padding: 8px; border: 0; background: none; color: var(--text); font-size: 13px; text-decoration: underline; text-underline-offset: 3px; }
 </style>

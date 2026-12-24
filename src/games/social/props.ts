@@ -17,6 +17,8 @@ export interface PropDef {
   name: string
   /** 连击横幅里的动词短语：「触发 5 连番茄暴击」 */
   combo: string
+  /** 命中时蹦出来的漫画拟声词 */
+  word: string
   image: string
   hit: HitKind
   colors: [string, string, ...string[]]
@@ -30,13 +32,13 @@ export interface PropDef {
   spin: number
 }
 export const PROPS: PropDef[] = [
-  { id: 'tomato', name: '砸番茄', combo: '番茄暴击', image: tomato, hit: 'splat', colors: ['#e5382b', '#b91c1c', '#ff7a5c', '#4d9a3f'], sfx: 'splat', vibrate: [15, 25, 45], spin: 1.5, cry: 'combo' },
-  { id: 'egg', name: '扔鸡蛋', combo: '鸡蛋暴击', image: egg, hit: 'splat', colors: ['#fdfbf2', '#ffc933', '#fff3c4', '#f5e8d0'], sfx: 'crack', vibrate: [12, 20, 30], spin: 1.25 },
-  { id: 'slipper', name: '丢拖鞋', combo: '拖鞋暴击', image: slipper, hit: 'bonk', colors: ['#ffd84a', '#ffffff'], sfx: 'slap', vibrate: [30, 20, 30], spin: 3 },
-  { id: 'snowball', name: '砸雪球', combo: '雪球暴击', image: snowball, hit: 'frost', colors: ['#e8f6ff', '#9bd8ff', '#ffffff'], sfx: 'frost', vibrate: [15, 20, 20], spin: 1 },
-  { id: 'thunder', name: '放闪电', combo: '雷霆暴击', image: thunder, hit: 'zap', colors: ['#ffe95c', '#ffffff', '#8ab4ff'], sfx: 'zap', vibrate: [60, 30, 60], spin: 0 },
-  { id: 'flowers', name: '送鲜花', combo: '鲜花攻势', image: flowers, hit: 'petals', colors: ['#ff8fb3', '#ffc2d6', '#ffe08a', '#c9a0ff'], sfx: 'sparkle', vibrate: [12], kind: true, spin: 0.15 },
-  { id: 'cheers', name: '干一杯', combo: '豪饮攻势', image: cheers, hit: 'fizz', colors: ['#ffc83d', '#fff7df', '#ffe9a8'], sfx: 'clink', vibrate: [12, 30, 12], kind: true, spin: 0.1 },
-  { id: 'rocket', name: '放火箭', combo: '火箭升空', image: rocket, hit: 'blast', colors: ['#ff8a3d', '#ffd84a', '#ff5c7a', '#7cc4ff', '#ffffff'], sfx: 'blast', vibrate: [20, 20, 70], kind: true, spin: 0 },
+  { id: 'tomato', name: '砸番茄', combo: '番茄暴击', word: '啪叽!', image: tomato, hit: 'splat', colors: ['#d94a2b', '#a63218', '#ff9e82', '#2d7353'], sfx: 'splat', vibrate: [15, 25, 45], spin: 1.5, cry: 'combo' },
+  { id: 'egg', name: '扔鸡蛋', combo: '鸡蛋暴击', word: '咔嚓!', image: egg, hit: 'splat', colors: ['#fdfbf2', '#ffc933', '#fff3c4', '#f5e8d0'], sfx: 'crack', vibrate: [12, 20, 30], spin: 1.25 },
+  { id: 'slipper', name: '丢拖鞋', combo: '拖鞋暴击', word: '咣!', image: slipper, hit: 'bonk', colors: ['#f6d365', '#fffdf7'], sfx: 'slap', vibrate: [30, 20, 30], spin: 3 },
+  { id: 'snowball', name: '砸雪球', combo: '雪球暴击', word: '冻住!', image: snowball, hit: 'frost', colors: ['#e4f0f8', '#8fbfe0', '#fffdf7'], sfx: 'frost', vibrate: [15, 20, 20], spin: 1 },
+  { id: 'thunder', name: '放闪电', combo: '雷霆暴击', word: '噼啪⚡', image: thunder, hit: 'zap', colors: ['#f6d365', '#fffdf7', '#6ea5d8'], sfx: 'zap', vibrate: [60, 30, 60], spin: 0 },
+  { id: 'flowers', name: '送鲜花', combo: '鲜花攻势', word: '送你花~', image: flowers, hit: 'petals', colors: ['#e66487', '#ffc6d9', '#f6d365', '#c79ab8'], sfx: 'sparkle', vibrate: [12], kind: true, spin: 0.15 },
+  { id: 'cheers', name: '干一杯', combo: '豪饮攻势', word: '干杯✨', image: cheers, hit: 'fizz', colors: ['#ffc83d', '#fff7df', '#ffe9a8'], sfx: 'clink', vibrate: [12, 30, 12], kind: true, spin: 0.1 },
+  { id: 'rocket', name: '放火箭', combo: '火箭升空', word: '嗖——嘭!', image: rocket, hit: 'blast', colors: ['#ef6a46', '#f6d365', '#e66487', '#6ea5d8', '#fffdf7'], sfx: 'blast', vibrate: [20, 20, 70], kind: true, spin: 0 },
 ]
 export const propById = (id: string) => PROPS.find((p) => p.id === id)
