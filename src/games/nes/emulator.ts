@@ -1,5 +1,6 @@
 /** RetroArch 核心的薄封装：启动、双手柄输入、即时存档与音画采集。核心与卡带都自托管。 */
 import type { Nostalgist } from 'nostalgist'
+import { keepAudioAlive } from '../../design-system/audioSession'
 import { audioContext } from '../../design-system/sound'
 import { idbDelete, idbGet, idbKeys, idbSet } from '../../utils/idb'
 import { BUTTONS, gamepadButtons, identify, maskOf, SYSTEMS, type System } from './systems'
@@ -51,6 +52,7 @@ export class Emulator {
     this.nostalgist = nostalgist
     this.cart = cart
     this.audio = audio
+    keepAudioAlive(this, true)
   }
 
   static async launch(canvas: HTMLCanvasElement, cart: Cartridge): Promise<Emulator> {
@@ -124,11 +126,11 @@ export class Emulator {
     await this.nostalgist.loadState(entry.state)
     return true
   }
-  toggle() { this.paused = !this.paused; if (this.paused) this.nostalgist.pause(); else this.nostalgist.resume() }
+  toggle() { this.paused = !this.paused; if (this.paused) this.nostalgist.pause(); else this.nostalgist.resume(); keepAudioAlive(this, !this.paused) }
   /** 2 倍速快进，再按一次恢复 */
   toggleTurbo() { this.turbo = !this.turbo; this.nostalgist.sendCommand('FAST_FORWARD') }
-  restart() { this.nostalgist.restart(); this.paused = false }
-  exit() { try { this.nostalgist.exit({ removeCanvas: false }) } catch { /* 已退出 */ } }
+  restart() { this.nostalgist.restart(); this.paused = false; keepAudioAlive(this, true) }
+  exit() { keepAudioAlive(this, false); try { this.nostalgist.exit({ removeCanvas: false }) } catch { /* 已退出 */ } }
 }
 
 /** 读取本机第一个物理手柄（标准布局），返回按键位图；没有手柄返回 null。 */

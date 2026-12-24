@@ -231,4 +231,6 @@ small { font-size: 12.5px; color: var(--text); } .name small { display: block; m
   .line { padding: 18px 16px 0 18px; } .join { min-height: 40px; min-width: 44px; justify-content: center; } .join span { display: none; } .stats { flex-wrap: wrap; gap: 11px 17px; padding: 13px 18px 19px; } .meter { flex: 1 0 100%; }
   .detail { padding-inline: 18px; }
 }
+/* 触屏上输入控件小于 16px，iPhone 一点就会放大整页 */
+@media (pointer: coarse) { .filters select.chip { font-size: 16px; } }
 </style>

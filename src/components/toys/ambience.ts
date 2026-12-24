@@ -3,6 +3,7 @@
  * 与界面音效共用同一个 AudioContext，但走独立的总线，不受音效开关影响。
  */
 import { reactive } from 'vue'
+import { keepAudioAlive } from '../../design-system/audioSession'
 import { audioContext } from '../../design-system/sound'
 
 export const TRACKS = [
@@ -162,6 +163,7 @@ export function usePreset(mix: Partial<Mix>) { ambience.mix = { ...SILENT, ...mi
 function save() { try { localStorage.setItem(KEY, JSON.stringify(ambience.mix)) } catch { /* 仅本次生效 */ } }
 /** 锁屏和系统媒体键也能暂停 */
 function session(on: boolean) {
+  keepAudioAlive('ambience', on)
   if (!('mediaSession' in navigator)) return
   navigator.mediaSession.playbackState = on ? 'playing' : 'paused'
   if (controls) return

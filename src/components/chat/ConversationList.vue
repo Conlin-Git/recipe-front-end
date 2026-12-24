@@ -129,4 +129,6 @@ li:hover .remove, .remove:focus-visible { opacity: 1; }
   .item { min-height: 50px; }
 }
 @media (hover: none) { .remove { opacity: .7; } }
+/* 触屏上输入控件小于 16px，iPhone 一点就会放大整页 */
+@media (pointer: coarse) { .find input { font-size: 16px; } }
 </style>

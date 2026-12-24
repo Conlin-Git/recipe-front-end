@@ -8,8 +8,9 @@ import { reactive, shallowReactive } from 'vue'
 import type { DisconnectReason, LocalAudioTrack, Participant, RemoteParticipant, Room } from 'livekit-client'
 import { ApiError } from '../../api/request'
 import { getVoiceToken } from '../../api/rooms'
+import { setVoiceAudioMode } from '../../design-system/audioSession'
 import { audioContext, duck } from '../../design-system/sound'
-import type { RoomConnection, RoomInfo } from './connection'
+import type { RoomConnection } from './connection'
 
 type LiveKit = typeof import('livekit-client')
 type Signal = { k: 'ask' | 'here' | 'leave' }
@@ -64,11 +65,6 @@ function explainMic(error: unknown) {
   if (name === 'NotReadableError') return '麦克风正被其他程序占用'
   return '麦克风没有打开，请重试'
 }
-/** iPhone 只听时按媒体播放处理，侧边拨到静音也能听见；要用麦克风时换成通话模式。其他浏览器没有这个接口 */
-function audioSession(type: 'auto' | 'playback' | 'play-and-record') {
-  const session = (navigator as { audioSession?: { type: string } }).audioSession
-  if (session) try { session.type = type } catch { /* 不支持的取值，保持原样 */ }
-}
 
 export class VoiceRoom {
   readonly state = shallowReactive({
@@ -118,14 +114,18 @@ export class VoiceRoom {
       // 房间消息断线重连不影响已经连上的语音，只补报一次在不在
       conn.on('welcome', () => this.tell(this.state.phase === 'on' ? 'here' : 'ask')),
       conn.on('room', () => this.prune()),
-      conn.on('kicked', out), conn.on('replaced', out), conn.on('fatal', out),
+      conn.on('kicked', out), conn.on('replaced', out), conn.on('fatal', out), conn.on('closed', out),
     )
     window.addEventListener('pagehide', this.bye)
+    // 创建得比 welcome 晚：自己补问一次谁在语音里
+    if (conn.room.info) this.tell('ask')
   }
   private readonly bye = () => { if (this.state.phase === 'on') this.tell('leave') }
 
   // ---- 房主的设置，随房间消息下发 ----
-  private get rules() { return (this.conn.room.info as (RoomInfo & { voice?: { open: boolean; muted: string[] } }) | null)?.voice }
+  private get rules() { return this.conn.room.info?.voice }
+  /** 服务器没开语音时不显示入口；已经在语音里的不受影响，断不断由 LiveKit 说了算 */
+  get available() { return !!this.rules?.enabled || this.state.phase !== 'off' }
   get isHost() { return this.conn.isHost }
   get openFloor() { return !!this.rules?.open }
   /** 是否被房主禁麦；不传就是问自己 */
@@ -179,7 +179,7 @@ export class VoiceRoom {
     this.lk = lk
     this.room = room
     this.listen(room, lk)
-    audioSession('playback')
+    setVoiceAudioMode('listen')
     try { await room.connect(url, token) } catch (error) {
       if (this.room === room) this.room = null
       throw error
@@ -205,7 +205,7 @@ export class VoiceRoom {
     clearInterval(this.ticker)
     this.ticker = undefined
     this.unblock?.()
-    audioSession('auto')
+    setVoiceAudioMode('off')
     Object.assign(this.state, { phase: 'off', retrying: false, allowed: false, opening: false, speaking: false, quality: null })
     for (const p of this.peers.values()) p.linked = p.speaking = p.mic = false
     duck(CHANNEL, false)
@@ -326,7 +326,7 @@ export class VoiceRoom {
     this.state.opening = true
     let track: LocalAudioTrack | undefined
     try {
-      audioSession('play-and-record')
+      setVoiceAudioMode('talk')
       track = (await room.localParticipant.createTracks({ audio: CAPTURE }))[0] as LocalAudioTrack
       const gone = () => this.room !== room || !this.state.allowed
       if (gone()) return track.stop()
@@ -347,7 +347,7 @@ export class VoiceRoom {
     this.meter = null
     this.state.muted = true
     this.state.holding = this.state.speaking = false
-    if (room && this.state.phase === 'on') audioSession('playback')
+    if (room && this.state.phase === 'on') setVoiceAudioMode('listen')
     if (!track) return
     void room?.localParticipant.unpublishTrack(track, true).catch(() => {})
     track.stop()

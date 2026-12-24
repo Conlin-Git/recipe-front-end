@@ -7,7 +7,7 @@ import { createMemoryHistory, createRouter, RouterView } from 'vue-router'
 import type { SocialRoom } from '../../src/games/social/social'
 import type { VoiceRoom } from '../../src/games/core/voice'
 
-const made = vi.hoisted(() => ({ conns: [] as unknown[] }))
+const made = vi.hoisted(() => ({ conns: [] as Array<{ room: { info: { voice: unknown } } }>, voice: true }))
 vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} }))
 vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} })
 vi.mock('../../src/design-system/sound', async (load) => ({ ...(await load<object>()), play: () => {}, vibrate: () => {} }))
@@ -21,9 +21,9 @@ vi.mock('../../src/games/core/connection', async () => {
   const { reactive } = await import('vue')
   return { RoomConnection: class {
     code: string; chat: unknown[] = []; status = reactive({ phase: 'open', fatal: false, error: '' }); isHost = true; mySeat = 0
-    room = reactive({ you: 'u:1', info: { code: 'ABCDEF', host: 'u:1', status: 'playing', options: {}, spectators: [], voice: { open: false, muted: [] },
+    room = reactive({ you: 'u:1', info: { code: 'ABCDEF', host: 'u:1', status: 'playing', options: {}, spectators: [], voice: { enabled: made.voice, open: false, muted: [] },
       seats: [1, 2].map((n) => ({ seat: n - 1, id: `u:${n}`, kind: 'human', name: `P${n}`, avatar: null, connected: true })) } })
-    constructor(code: string) { this.code = code; made.conns.push(this) }
+    constructor(code: string) { this.code = code; made.conns.push(this as never) }
     on() { return () => {} } onRelay() { return () => {} } relay() { return true } send() { return true } now() { return 0 } dispose() {}
     token() { return 't' }
   } }
@@ -34,7 +34,7 @@ const settle = async () => { for (let i = 0; i < 5; i++) { await new Promise((r)
 const appear = <T extends Element>(selector: string) => vi.waitFor(() => { const el = document.querySelector<T>(selector); if (!el) throw new Error(`没有出现 ${selector}`); return el }, { timeout: 8000, interval: 5 })
 let app: ReturnType<typeof createApp> | null = null
 beforeEach(() => { HTMLMediaElement.prototype.load = () => {}; HTMLMediaElement.prototype.pause = () => {}; HTMLMediaElement.prototype.play = async () => {} })
-afterEach(() => { app?.unmount(); app = null; document.body.replaceChildren(); localStorage.clear(); made.conns.length = 0 })
+afterEach(() => { app?.unmount(); app = null; document.body.replaceChildren(); localStorage.clear(); made.conns.length = 0; made.voice = true })
 
 async function enter(kind: string) {
   location.hash = kind
@@ -56,6 +56,22 @@ describe.each(['nes', 'watch'])('%s 房间', (kind) => {
     const block = await appear<HTMLButtonElement>('#block')
     block.click(); block.click()
     expect(blocked.mock.calls).toEqual([['u:2', true], ['u:2', false]])
+  })
+  it('服务器没开语音时没有入口；中途恢复后自动出现，之前屏蔽的人仍然不听', async () => {
+    made.voice = false
+    const blocked = await enter(kind)
+    const block = await appear<HTMLButtonElement>('#block')
+    expect(document.querySelector('[aria-label="加入语音"]')).toBeNull()
+    block.click()
+    expect(blocked).not.toHaveBeenCalled()
+    const room = made.conns[0]!.room
+    room.info = { ...room.info, voice: { enabled: true, open: false, muted: [] } }
+    await settle()
+    expect(document.querySelectorAll('header [aria-label="加入语音"]')).toHaveLength(1)
+    expect(blocked.mock.calls).toEqual([['u:2', true]])
+    room.info = { ...room.info, voice: { enabled: false, open: false, muted: [] } }
+    await settle()
+    expect(document.querySelector('[aria-label="加入语音"]')).toBeNull()
   })
 })
 

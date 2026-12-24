@@ -181,8 +181,8 @@
 @layer base {
   html, body, #app { height: 100%; height: 100dvh; overflow-x: hidden; }
   html { overscroll-behavior: none; }
-  /* 手机上双击不再放大页面，双指缩放照常可用。要写给所有元素：iOS 遇到内部滚动容器会重新按默认手势处理，只写在根节点上不生效。
-     画板、棋盘等自己声明了 touch-action 的不受影响 */
+  /* 手机上双击不放大页面。要写给所有元素：iOS 遇到内部滚动容器会重新按默认手势处理，只写在根节点上不生效。
+     画板、棋盘等自己声明了 touch-action 的不受影响；样式管不到的情况由 design-system/touchGuard.ts 兜底 */
   * { touch-action: manipulation; }
   body { margin: 0; overflow: hidden; position: fixed; inset: 0; width: 100%; background: var(--canvas); }
   h1, h2, h3, h4 { color: var(--text-h); font-weight: 650; line-height: 1.45; margin: 0; text-wrap: balance; }
@@ -206,6 +206,7 @@
 
 /* ========== 可复用的小件 ========== */
 @layer components {
+  button, a, [role='button'], label, summary { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
   .page { width: 100%; max-width: 1152px; margin-inline: auto; padding: 32px max(16px, env(safe-area-inset-right)) 56px max(16px, env(safe-area-inset-left)); }
   @media (max-width: 767px) { .page { padding: 20px max(14px, env(safe-area-inset-right)) 32px max(14px, env(safe-area-inset-left)); } }
   .page-title { font-size: clamp(22px, 2.8vw, 28px); font-weight: 700; letter-spacing: -0.02em; }
@@ -245,6 +246,9 @@
   }
   .icon-button:hover { background: var(--surface-3); color: var(--text-h); }
   .icon-button:active { transform: scale(0.88); }
+  /* 游戏卡片底栏的榜首 */
+  .champ { display: block; margin-top: 6px; overflow: hidden; color: var(--amber); text-overflow: ellipsis; white-space: nowrap; }
+  .champ svg { display: inline-block; margin-right: 5px; vertical-align: -2px; }
   .press { transition: transform .28s var(--ease-spring), border-color 0.2s, box-shadow 0.25s; }
   .press:active { transform: scale(0.955); }
   .num { font-variant-numeric: tabular-nums; }

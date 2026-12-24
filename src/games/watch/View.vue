@@ -364,4 +364,6 @@ select { height: 34px; padding: 0 6px; border: 0; border-radius: 9px; background
   .say, .chat-btn { display: none; }
   .side { flex: 1; display: block; min-height: 0; margin: 0 12px; } .body:has(.pick form) .side { display: none; }
 }
+/* 触屏上输入控件小于 16px，iPhone 一点就会放大整页 */
+@media (pointer: coarse) { select { font-size: 16px; } }
 </style>

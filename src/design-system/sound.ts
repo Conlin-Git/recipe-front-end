@@ -5,6 +5,7 @@
  * 解锁前的调用直接忽略，不排队补播。
  */
 import { ref, watch } from 'vue'
+import { refreshAudioSession, setEffectsAudible, touchAudioSession } from './audioSession'
 
 const STORAGE_KEY = 'afu_sound'
 export const soundOn = ref(readSetting())
@@ -14,6 +15,7 @@ function readSetting() {
 }
 watch(soundOn, (on) => {
   try { localStorage.setItem(STORAGE_KEY, on ? 'on' : 'off') } catch { /* 隐私模式不可写时只在本次生效 */ }
+  setEffectsAudible(on && !!ctx)
 })
 
 let ctx: AudioContext | null = null
@@ -43,9 +45,17 @@ export function audioContext(): AudioContext {
     master = ctx.createGain()
     master.gain.value = talking.size ? DUCKED : LEVEL
     master.connect(limiter).connect(ctx.destination)
+    ctx.onstatechange = wake
+    setEffectsAudible(soundOn.value)
   }
   if (ctx.state !== 'running') void ctx.resume()
   return ctx
+}
+/** 来电、Siri、切后台会让 iPhone 的声音停在 interrupted，回来后要重新唤醒并声明会话 */
+function wake() {
+  if (!ctx || document.hidden) return
+  if (ctx.state !== 'running') void ctx.resume().catch(() => {})
+  refreshAudioSession()
 }
 
 export function installSoundUnlock() {
@@ -53,10 +63,9 @@ export function installSoundUnlock() {
   for (const type of ['pointerdown', 'keydown', 'touchend'] as const) {
     window.addEventListener(type, unlock, { once: true, passive: true, capture: true })
   }
-  // 切回前台时系统可能已挂起音频
-  document.addEventListener('visibilitychange', () => {
-    if (!document.hidden && ctx && ctx.state !== 'running') void ctx.resume()
-  })
+  // 切回前台时系统可能已挂起音频；有些打断结束后要等下一次触摸才允许恢复
+  document.addEventListener('visibilitychange', wake)
+  window.addEventListener('pointerdown', wake, { passive: true, capture: true })
 }
 
 function noise(ac: AudioContext) {
@@ -148,6 +157,7 @@ export type SoundName = keyof typeof sounds
 
 export function play<N extends SoundName>(name: N, ...args: Parameters<(typeof sounds)[N]>) {
   if (!soundOn.value || !ctx || ctx.state !== 'running') return
+  touchAudioSession()
   ;(sounds[name] as (...a: unknown[]) => void)(...args)
 }
 
