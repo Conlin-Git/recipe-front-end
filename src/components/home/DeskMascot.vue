@@ -115,7 +115,7 @@ const seasonHint = computed(() => (season.value ? SEASON_META[season.value].name
 
 <template>
   <section class="mascot-bar card" aria-label="桌灵方糖">
-    <button ref="figure" type="button" class="figure" data-silent aria-label="摸摸方糖的头" title="点我摸摸头，连摸 5 下有惊喜～" @click="pet"><span :key="bounced" :class="{ bounce: bounced }"><MascotFigure :size="46" :mood="happy ? 'happy' : 'calm'" :level="level" /></span></button>
+    <button ref="figure" type="button" class="figure" data-silent aria-label="摸摸方糖的头" title="点我摸摸头，连摸 5 下有惊喜～" @click="pet"><span :key="bounced" :class="{ bounce: bounced }"><MascotFigure :size="46" :mood="happy ? 'happy' : 'calm'" :level="level" look="pointer" /></span></button>
     <div class="say">
       <strong>方糖 · 桌灵 <i :title="tip">LV.{{ level }}</i><button type="button" class="feed" data-silent :title="tip" :aria-label="`投喂方糖。${tip}`" @click="feed">🍡 投喂</button></strong>
       <button v-if="line.go" type="button" class="line link" @click="line.go()">{{ line.text }}</button>
