@@ -43,6 +43,9 @@ const routes: RouteRecordRaw[] = [
   { path: '/life/beat', name: 'beat', component: () => import('../views/life/BeatPage.vue'), meta: { title: '8-bit 节拍器', auth: true } },
   { path: '/life/pixel', name: 'pixel', component: () => import('../views/life/PixelPage.vue'), meta: { title: '像素画板', auth: true } },
 
+  // 分享出去的菜谱，不用登录
+  { path: '/recipe/:id(\\d+)', name: 'recipe', component: () => import('../views/recipe/RecipePage.vue'), meta: { title: '菜谱' } },
+
   { path: '/me', name: 'me', component: () => import('../views/me/MePage.vue'), meta: { title: '我的', auth: true } },
   { path: '/:pathMatch(.*)*', name: 'not-found', component: () => import('../views/NotFound.vue'), meta: { title: '页面不存在' } },
 ]
