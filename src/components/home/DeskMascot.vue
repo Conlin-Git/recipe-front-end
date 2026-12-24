@@ -1,12 +1,18 @@
+<script lang="ts">
+/** 每次打开页面，方糖最多推两回杯子；离开首页再回来也接着算 */
+let cupsLeft = 2
+</script>
+
 <script setup lang="ts">
 /**
  * 客厅顶部的桌灵看板：摸头、投喂、说话，右侧是正在热玩的房间和今日抽签。
  * 等级和口粮是全站共用的；没登录时只在本页里玩，不记录。
  */
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch, type Component } from 'vue'
 import { useRouter } from 'vue-router'
 import { feedMascot, getMascot, listZines, pullSlot, type MascotState, type Snack } from '../../api/life'
 import { earn, trackAct } from '../../composables/useAchievements'
+import { useIdle } from '../../composables/useIdle'
 import { toast } from '../../composables/useToast'
 import { burstSparks, comicPop, confettiRain, pointOf, TINTS, type Point } from '../../design-system/comicPop'
 import { reducedMotion } from '../../design-system/motion'
@@ -69,6 +75,23 @@ function pet(e: Event) {
   trackAct('pet')
 }
 
+// ---- 发呆 40 秒，方糖开始推杯子。演的那一段等要用时才下载 ----
+const cupShow = shallowRef<Component | null>(null)
+/** 有弹窗、正在输入、系统减弱动效时不演 */
+const busy = () => document.hidden || reducedMotion() || !!document.querySelector('[role="dialog"]') || !!document.activeElement?.matches('input, textarea, select, [contenteditable]')
+const stopIdle = useIdle(40_000, () => {
+  if (cupsLeft < 1) stopIdle()
+  if (cupsLeft > 0 && !cupShow.value && !busy()) void playCup(Date.now())
+})
+async function playCup(asked: number) {
+  const act = await import('./CupPush.vue').catch(() => null)
+  // 下载太久的话，人可能已经回来了
+  if (!act || gone || busy() || Date.now() - asked > 3000) return
+  cupsLeft--
+  cupShow.value = act.default
+}
+function cupDone(text: string) { cupShow.value = null; if (text) say(text) }
+
 // ---- 投喂 ----
 const SNACKS: Array<[Snack, string]> = [['dango', '🍡'], ['berry', '🍓'], ['fish', '🐟'], ['cookie', '🍪'], ['cupcake', '🧁']]
 const pet_ = ref<MascotState | null>(null)
@@ -114,7 +137,7 @@ const seasonHint = computed(() => (season.value ? SEASON_META[season.value].name
 </script>
 
 <template>
-  <section class="mascot-bar card" aria-label="桌灵方糖">
+  <section class="mascot-bar card" :class="{ pushing: cupShow }" aria-label="桌灵方糖">
     <button ref="figure" type="button" class="figure" data-silent aria-label="摸摸方糖的头" title="点我摸摸头，连摸 5 下有惊喜～" @click="pet"><span :key="bounced" :class="{ bounce: bounced }"><MascotFigure :size="46" :mood="happy ? 'happy' : 'calm'" :level="level" /></span></button>
     <div class="say">
       <strong>方糖 · 桌灵 <i :title="tip">LV.{{ level }}</i><button type="button" class="feed" data-silent :title="tip" :aria-label="`投喂方糖。${tip}`" @click="feed">🍡 投喂</button></strong>
@@ -125,6 +148,7 @@ const seasonHint = computed(() => (season.value ? SEASON_META[season.value].name
       <button type="button" class="pill live" @click="go('/games')()"><i class="pulse" />{{ rooms ? `${rooms} 桌在玩` : '开一桌' }}</button>
       <button type="button" class="pill draw" @click="ui.omikujiOpen = true">🎋 今日抽签</button>
     </div>
+    <component :is="cupShow" v-if="cupShow && figure" :figure="figure" @done="cupDone" />
   </section>
 </template>
 
@@ -136,6 +160,8 @@ const seasonHint = computed(() => (season.value ? SEASON_META[season.value].name
 strong { display: flex; align-items: center; gap: 6px; color: var(--text-h); font-size: 14.5px; font-weight: 750; line-height: 1.25; white-space: nowrap; } strong i { padding: 2px 6px; border-radius: 99px; background: var(--sakura); color: #fffdf7; font-size: 10px; font-style: normal; font-weight: 700; line-height: 1.1; }
 .feed { position: relative; padding: 2px 7px; border: 1px solid var(--sakura); border-radius: 99px; background: var(--sakura-soft); color: var(--rose); font-size: 10.5px; font-weight: 700; line-height: 1.3; transition: transform .18s var(--ease-spring); } .feed:active { transform: scale(.9); } .feed::after { content: ''; position: absolute; inset: -9px -5px; }
 .line { display: -webkit-box; width: 100%; margin: 3px 0 0; padding: 0; overflow: hidden; border: 0; background: none; color: var(--text); font-size: 12px; font-weight: 500; line-height: 1.35; text-align: left; -webkit-box-orient: vertical; -webkit-line-clamp: 2; } .link { color: var(--accent); font-weight: 650; }
+/* 推杯子的时候把说话的地方腾出来，位置照旧占着，条的高度不变 */
+.say { transition: opacity .24s; } .pushing .say { opacity: 0; pointer-events: none; } .pushing .figure { position: relative; z-index: 1; }
 .pills { flex: none; display: grid; gap: 5px; }
 .pill { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-height: 26px; padding: 0 10px; border: 1px solid; border-radius: 99px; font-size: 11.5px; font-weight: 700; line-height: 1; white-space: nowrap; transition: transform .18s var(--ease-spring); } .pill:active { transform: scale(.94); }
 .live { border-color: color-mix(in srgb, var(--pine) 28%, transparent); background: var(--pine-soft); color: var(--pine); } .draw { border-color: color-mix(in srgb, var(--brass) 32%, transparent); background: var(--brass-soft); color: var(--amber); }
