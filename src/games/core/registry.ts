@@ -35,6 +35,11 @@ export interface GameModule {
   remoteOn?: (view: any) => boolean
   /** AI 出手前等多少毫秒，默认 650。全员同时暗选的环节给短一点，免得一桌 AI 排队思考；state 是完整局面 */
   aiDelay?: (state: any) => number
+  /**
+   * 联机时哪些动作可以不等确认、先在本机走给自己看。只能放结果不靠随机数的动作，而且引擎不能有隐藏信息（没有 view）。
+   * 声明了它，不合法的动作也会当场提示，不用等一个来回。
+   */
+  foresee?: (action: any) => boolean
   /** 开局前补充选项，例如向服务端要题目 */
   prepare?: (options: any, context: { room: string | null }) => Promise<any>
   /** 可选本地人数（单机时显示人数选择） */

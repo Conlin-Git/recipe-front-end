@@ -13,6 +13,7 @@ export default {
   ],
   explain,
   hint: true,
+  foresee: (action) => action?.type === 'place',
   guide,
   rules: [
     { title: '目标', items: ['黑白轮流落子，横、竖、斜任意方向先连成五颗的一方获胜。', '采用自由规则：没有禁手，超过五颗也算赢。'] },
