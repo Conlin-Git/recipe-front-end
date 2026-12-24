@@ -170,21 +170,42 @@ describe('没有回音时用同一编号重发', () => {
     expect(t.session.state).toEqual(t.state)
     t.done()
   })
-  it('积压时留着同一步稍后再发；其他错误和被拒都解锁', async () => {
+  it('积压是没被收下：直接解锁并提示，不再重发，下一次点是新的一步', async () => {
+    const t = await table('gomoku', ['dedupe'])
+    t.session.dispatch(PLACE)
+    last().push({ t: 'error', code: 'busy', message: '操作积压，请稍候' })
+    expect([t.session.busy, t.session.previewing, t.errors]).toEqual([false, false, ['操作积压，请稍候']])
+    expect(t.session.state).toEqual(t.state)
+    await vi.advanceTimersByTimeAsync(20_000)
+    expect(last().of('action')).toHaveLength(1)
+    t.session.dispatch(PLACE)
+    const [first, second] = last().of('action')
+    expect(second.cid).not.toBe(first.cid)
+    t.done()
+  })
+  it('重发后最后一步的回应带着结果和 ack：照样落实并结算', async () => {
     const t = await table('gomoku', ['dedupe'])
     t.session.dispatch(PLACE)
     const { cid } = last().of('action')[0]
-    last().push({ t: 'error', code: 'busy', message: '操作积压，请稍候' })
-    expect([t.session.busy, t.errors]).toEqual([true, ['操作积压，请稍候']])
     await vi.advanceTimersByTimeAsync(8000)
-    expect(last().of('action').map((m) => m.cid)).toEqual([cid, cid])
+    const state = { ...t.state, winner: 0 }
+    last().push({ t: 'state', version: 9, view: { state, events: [] }, result: { winners: [0] }, round: 1, ack: cid })
+    expect([t.session.busy, t.session.result, t.errors]).toEqual([false, { winners: [0] }, []])
+    await vi.advanceTimersByTimeAsync(20_000)
+    expect(last().of('action')).toHaveLength(2)
+    t.done()
+  })
+  it('无关的提示不解锁；被拒才解锁', async () => {
+    const t = await table('gomoku', ['dedupe'])
+    t.session.dispatch(PLACE)
+    const { cid } = last().of('action')[0]
     last().push({ t: 'error', code: 'too_fast', message: '说得太快啦' })
     expect(t.session.busy).toBe(true)
     last().push({ t: 'reject', cid, message: '这里已经有子了' })
     expect(t.session.busy).toBe(false)
     expect(t.session.state).toEqual(t.state)
     await vi.advanceTimersByTimeAsync(20_000)
-    expect(last().of('action')).toHaveLength(2)
+    expect(last().of('action')).toHaveLength(1)
     t.done()
   })
   it('这一局结束或重开：手里那一步作废，不带进下一局', async () => {

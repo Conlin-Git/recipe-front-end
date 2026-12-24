@@ -212,10 +212,8 @@ export class OnlineSession extends BaseSession {
       }),
       conn.on('reject', (m) => { if (m.cid === this.flight?.cid) this.land(); this.onError(m.message) }),
       conn.on('error', (m) => {
-        // 服务端积压：这一步没收下，留着过一会儿原样再发，不放手让人重点
-        if (m.code === 'busy' && this.dedupe && this.flight) this.flight.tries = 0
-        // 聊天太快、互动对象刚离开之类的提示与手头的动作无关，不能提前解锁
-        else if (m.code !== 'too_fast' && m.code !== 'bad_target') this.land()
+        // 聊天太快、互动对象刚离开之类的提示与手头的动作无关，不能提前解锁。积压（busy）是这一步没被收下，可以直接重点
+        if (m.code !== 'too_fast' && m.code !== 'bad_target') this.land()
         if (!conn.status.fatal) this.onError(m.message)
       }),
       conn.on('host', (m) => this.takeOver(m as unknown as HostHandover)),
