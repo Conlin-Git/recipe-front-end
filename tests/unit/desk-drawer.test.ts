@@ -239,7 +239,8 @@ describe('抽屉', () => {
     await open()
     cell('tapes')!.click()
     await settle()
-    expect(sheet()!.querySelectorAll('.strip circle')).toHaveLength(2)
+    // 挑中的那条直接交给播放组件，两步就是两个孔
+    expect(sheet()!.querySelectorAll('.tape-player .hole')).toHaveLength(2)
     document.querySelector<HTMLElement>('.toss')!.click()
     await settle()
     expect([loadTapes().length, sheet()!.textContent!.includes('还没有纸带')]).toEqual([0, true])
