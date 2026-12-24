@@ -1,7 +1,9 @@
 <script setup lang="ts">
 /** 开局设置：单人 / 同屏 / 联机三种方式。 */
 import { BookOpen, Link2, Monitor, Play, UsersRound } from 'lucide-vue-next'
-import { computed, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
+import { onBeforeRouteLeave } from 'vue-router'
+import { coverStyle, flyBack, seatCover } from '../../design-system/coverFlight'
 import type { GameMeta } from '../../games/catalog'
 import { isCustom, type GameModule, type RoomModule } from '../../games/core/registry'
 import type { Difficulty } from '../../games/core/types'
@@ -35,6 +37,10 @@ const difficulty = ref<Difficulty>('normal')
 const password = ref('')
 const options = reactive({ ...(engine.value?.engine.defaultOptions ?? {}) })
 
+// 从牌堆飞来的封面落在这里；回开桌页时再飞回去
+onMounted(() => seatCover(props.meta.id))
+onBeforeRouteLeave((to) => { if (to.name === 'games') flyBack(props.meta.id) })
+
 function start() {
   const size = seatChoices.value.includes(seats.value) ? seats.value : seatChoices.value[0] ?? max
   if (mode.value === 'online') emit('create', { size: engine.value ? size : max, password: password.value.trim(), options: { ...options } })
@@ -44,7 +50,7 @@ function start() {
 
 <template>
   <div class="setup" :style="{ '--hue': meta.hue }">
-    <section class="hero"><AssetImage :src="`covers/${meta.id}`" class="cover"><template #fallback><GameArt :kind="meta.id" class="big" /></template></AssetImage><h1>{{ meta.name }}</h1><p>{{ meta.tagline }}</p><UiButton size="sm" variant="ghost" @click="emit('rules')"><BookOpen :size="15" />怎么玩</UiButton></section>
+    <section class="hero"><AssetImage :src="`covers/${meta.id}`" class="cover" :style="coverStyle(meta.id)"><template #fallback><GameArt :kind="meta.id" class="big" :style="coverStyle(meta.id)" /></template></AssetImage><h1>{{ meta.name }}</h1><p>{{ meta.tagline }}</p><UiButton size="sm" variant="ghost" @click="emit('rules')"><BookOpen :size="15" />怎么玩</UiButton></section>
     <div v-if="meta.board !== 'none'" class="board"><GameLeaderboard :meta="meta" card /></div>
     <form class="card form" @submit.prevent="start">
       <SegmentedControl v-if="modes.length > 1" v-model="mode" block label="游戏方式" :options="modes" />

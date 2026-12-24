@@ -7,6 +7,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { trackAct } from '../../composables/useAchievements'
 import { toast } from '../../composables/useToast'
 import { burstSparks, echoAt, pointOf } from '../../design-system/comicPop'
+import { coverStyle } from '../../design-system/coverFlight'
 import { reducedMotion } from '../../design-system/motion'
 import { season } from '../../design-system/season'
 import { play, vibrate } from '../../design-system/sound'
@@ -206,7 +207,7 @@ defineExpose({ draw })
       <i :key="boom" class="flash" :class="{ boom }" aria-hidden="true" />
       <div class="cards">
         <article v-for="s in shown" :key="s.card.id" class="tcg season-paper" :class="{ center: s.center, dragging: dragging || (s.center && tilt) }" :data-i="s.i" :style="s.style" :aria-hidden="!s.center">
-          <div class="art">
+          <div class="art" :style="s.center ? coverStyle(s.card.id) : undefined">
             <AssetImage :src="`covers/${s.card.id}`" class="cover"><template #fallback><GameArt :kind="s.card.id" class="cover" /></template></AssetImage>
             <span class="rarity" :class="s.card.rarity.toLowerCase()">{{ s.card.rarity }}</span>
             <span v-if="seals[s.card.id]" class="seal">{{ seals[s.card.id] }}</span>
@@ -268,4 +269,16 @@ h3 { display: flex; align-items: center; justify-content: space-between; gap: 8p
 @media (min-width: 1024px) { .stage { margin-inline: 0; } .cards { height: 348px; } .tcg { width: 248px; height: 324px; padding: 14px; } .art { height: 140px; } @container (max-height: 356px) { .cards { transform: scale(calc(100cqh / 360px)); } } }
 @media (max-width: 359px) { .side-cta { padding: 0 10px; } }
 @media (max-height: 520px) { .stage { touch-action: pan-y; } }
+</style>
+
+<!-- 翻牌入座：封面飞向开局页时翻一面，飞回来时平着落进牌堆。转场的伪元素挂在根节点上，不能写在 scoped 里 -->
+<style>
+::view-transition-group(card-out) { animation-duration: .46s; animation-timing-function: cubic-bezier(.45, .05, .25, 1); }
+::view-transition-group(card-back) { animation-duration: .34s; animation-timing-function: var(--ease-out); }
+::view-transition-old(card-out) { animation: .46s linear both cover-turn-away; mix-blend-mode: normal; }
+::view-transition-new(card-out) { animation: .46s linear both cover-turn-up; mix-blend-mode: normal; }
+/* 对面没有落点（牌堆停在别的牌上、那一局的代码还没下完）：和整页一起淡出 */
+::view-transition-old(card-out):only-child, ::view-transition-old(card-back):only-child { animation: 120ms ease both page-out; }
+@keyframes cover-turn-away { from { transform: perspective(900px) rotateY(0); animation-timing-function: ease-in; } 42% { opacity: 1; transform: perspective(900px) rotateY(90deg) scale(1.06); } 42.1%, to { opacity: 0; transform: perspective(900px) rotateY(90deg); } }
+@keyframes cover-turn-up { from, 42% { opacity: 0; transform: perspective(900px) rotateY(-90deg) scale(1.06); animation-timing-function: var(--ease-out); } 42.1% { opacity: 1; transform: perspective(900px) rotateY(-90deg) scale(1.06); animation-timing-function: var(--ease-out); } to { opacity: 1; transform: perspective(900px) rotateY(0); } }
 </style>

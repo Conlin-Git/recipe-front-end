@@ -16,9 +16,11 @@ import GameArt from '../../components/games/GameArt.vue'
 import GameLeaderboard from '../../components/games/GameLeaderboard.vue'
 import EmptyState from '../../components/ui/EmptyState.vue'
 import { toast } from '../../composables/useToast'
+import { takeOff } from '../../design-system/coverFlight'
 import { play } from '../../design-system/sound'
 import { boardValue } from '../../games/boards'
 import { gameById, type GameMeta } from '../../games/catalog'
+import { loadGame } from '../../games/core/registry'
 import { DECK_CATEGORIES, deckOf, type DeckCard } from '../../games/deck'
 import { useUiStore } from '../../stores/ui'
 
@@ -62,7 +64,28 @@ function join() {
   // 房间码里不含游戏类型，交给对局页去查
   void router.push(`/games/${room?.kind ?? 'gomoku'}?room=${value}`)
 }
-const launch = (card: DeckCard) => void router.push(card.to)
+/** 停在一张牌上就先把这一局的代码下载好（多数二三十 KB），点开时封面有地方落；断网、省流量或网很慢时，等按下再说 */
+const warmed = new Map<string, Promise<unknown>>()
+function warm({ id, meta }: DeckCard) {
+  let job = warmed.get(id)
+  if (!job && meta) {
+    warmed.set(id, (job = loadGame(meta.id).then((m) => m.view())))
+    job.catch(() => warmed.delete(id)) // 断网没下成，下次再试
+  }
+  return job
+}
+const warmNow = () => { const card = cards.value[at.value]; if (card) void warm(card) }
+const net = (navigator as { connection?: { saveData?: boolean; effectiveType?: string } }).connection
+let settle: ReturnType<typeof setTimeout> | undefined
+const thrifty = () => !navigator.onLine || !!net?.saveData || /2g/.test(net?.effectiveType ?? '')
+watch([cards, at], () => { clearTimeout(settle); settle = setTimeout(() => { if (!thrifty()) warmNow() }, 600) }, { immediate: true })
+onBeforeUnmount(() => clearTimeout(settle))
+function launch(card: DeckCard) {
+  // 小玩具没有开局页；打字练习的开局设置收在「联机」那一页里，进去时看不到封面
+  const loaded = card.id === 'typing' ? undefined : warm(card)
+  if (loaded) takeOff(card.id, loaded)
+  void router.push(card.to)
+}
 const board = ref<GameMeta | null>(null)
 const boardOpen = ref(false)
 function openBoard(card: DeckCard) { board.value = card.meta ?? null; boardOpen.value = true }
@@ -85,7 +108,7 @@ const STATUS = (r: RoomPreview) => (r.status === 'waiting' ? `${r.seated}/${r.ca
         <button type="button" class="mini-btn" @click="friends = true">🏆 总榜</button>
       </div>
     </div>
-    <FanDeckSelector v-model="at" :cards="cards" :seals="seals" @launch="launch" @board="openBoard" />
+    <FanDeckSelector v-model="at" :cards="cards" :seals="seals" @pointerdown.passive="warmNow" @launch="launch" @board="openBoard" />
 
     <GameLeaderboard v-if="board" :key="board.id" v-model:open="boardOpen" :meta="board" />
     <BaseDialog :open="friends" title="🏆 全站亲友战绩总榜" wide @close="friends = false"><FriendBoard bare /></BaseDialog>

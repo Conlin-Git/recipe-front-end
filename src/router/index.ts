@@ -1,5 +1,6 @@
 import { nextTick } from 'vue'
 import { createRouter, createWebHistory, START_LOCATION, type RouteRecordRaw } from 'vue-router'
+import { coverLanding } from '../design-system/coverFlight'
 import { reducedMotion } from '../design-system/motion'
 import { useAuthStore } from '../stores/auth'
 import { useUiStore } from '../stores/ui'
@@ -68,6 +69,7 @@ router.beforeResolve((to, from) => {
       resolve()
       await settled
       await nextTick()
+      await coverLanding(to.params.kind) // 封面正飞向开局页时，等它的落点画出来
     })
     // 快速连点会跳过上一段转场，这不是错误
     transition.ready.catch(() => {})
