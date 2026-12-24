@@ -14,7 +14,7 @@ import { play } from '../../design-system/sound'
 import { freshSeed } from '../../games/core/rng'
 import { buildText, MODES, speedOf, unitOf, type TypingMode } from '../../games/typing/texts'
 import { useAuthStore } from '../../stores/auth'
-import { LATER, newScoreId, settleScore } from '../../utils/scoreBox'
+import { newScoreId, settleScore } from '../../utils/scoreBox'
 
 const side = ref<'solo' | 'online'>('solo')
 const auth = useAuthStore()
@@ -56,7 +56,7 @@ async function finish() {
   play('win')
   if (!progress.correct) return
   const r = await settleScore({ id: newScoreId(), game: 'typing', score: speed.value, detail: { mode: mode.value, seconds: seconds.value, accuracy: accuracy.value } })
-  if (!r.ok) { toast.error(r.kept ? `成绩${LATER}` : r.message); return }
+  if (!r.ok) { if (!r.kept) toast.error(r.message); return } // 会自动补交的不用说
   outcome.value = r
   if (r.record) void celebrate()
   announceUnlocked(r.unlocked)

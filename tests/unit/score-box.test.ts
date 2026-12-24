@@ -21,7 +21,6 @@ const jwt = (id: number) => `h.${btoa(JSON.stringify({ sub: String(id), exp: 9e9
 const saved = (over = {}) => ({ best: 80, record: false, unlocked: [], ...over })
 const box = () => JSON.parse(localStorage.getItem('fz_scores') ?? '[]') as Array<{ id: string; uid: number; score: number }>
 const settle = async (ms = 0) => { for (let i = 0; i < 8; i++) { await vi.advanceTimersByTimeAsync(i ? 0 : ms); await nextTick() } }
-const said = () => toastState.list.map((t) => t.text)
 let kit: typeof import('../../src/utils/scoreBox'), app: App | null = null
 const run = (over = {}) => ({ id: 'run-00000001', game: 'jump', score: 80, ...over })
 beforeEach(async () => {
@@ -47,7 +46,7 @@ describe('成绩小盒子', () => {
       localStorage.clear()
     }
   })
-  it('没交成的隔一会儿自动再交，带同一个编号，越等越久；成了说一声', async () => {
+  it('没交成的隔一会儿自动再交，带同一个编号，越等越久；补上了也不出声', async () => {
     api.submit.mockRejectedValueOnce(new TypeError()).mockRejectedValueOnce(new TypeError())
     await kit.settleScore(run())
     await settle(4900)
@@ -59,6 +58,7 @@ describe('成绩小盒子', () => {
     expect(box()).toEqual([])
     await settle(600_000)
     expect(api.submit).toHaveBeenCalledTimes(3)
+    expect((await import('../../src/composables/useToast')).toastState.list).toEqual([])
   })
   it('只补自己的；别人的留给他自己，一周以上的丢掉，坏数据不碍事', async () => {
     const at = Date.now()
@@ -116,14 +116,29 @@ describe('中途离开也记分', () => {
     await settle()
     return gone
   }
-  it('跳一跳：跳到 80 分点返回，80 分照记，并告诉他', async () => {
+  it('跳一跳：跳到 80 分点返回，80 分照记，不出声', async () => {
     await jump()
     world.on.score(30, 1); world.on.score(80, 3)
     expect(box()).toMatchObject([{ score: 80 }])
     app!.unmount(); app = null
     await settle()
     expect(api.submit.mock.calls).toEqual([['jump', 80, { jumps: 7 }, undefined, expect.any(String)]])
-    expect([await toasts(), box()]).toEqual([['跳一跳 80 分，记上了'], []])
+    expect([await toasts(), box()]).toEqual([[], []])
+  })
+  it('跳一跳：离开时断网也不出声，会自动补交；真的记不上才说', async () => {
+    api.submit.mockRejectedValueOnce(new TypeError())
+    await jump()
+    world.on.score(80, 3)
+    app!.unmount(); app = null
+    await settle()
+    expect([await toasts(), box().length]).toEqual([[], 1])
+    localStorage.clear()
+    api.submit.mockRejectedValueOnce(new (await import('../../src/api/request')).ApiError(400, '成绩超出合理范围'))
+    await jump()
+    world.on.score(80, 3)
+    app!.unmount(); app = null
+    await settle()
+    expect([await toasts(), box().length]).toEqual([['跳一跳 80 分没有记上：成绩超出合理范围'], 0])
   })
   it('跳一跳：掉下去照常结算，离开时不再交第二次；重来是新的一局', async () => {
     await jump()

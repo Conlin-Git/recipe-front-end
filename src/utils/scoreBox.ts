@@ -75,13 +75,11 @@ export async function settleScore(score: Score): Promise<Outcome> {
   }
 }
 
-/** 没打完就离开：按已经拿到的分数交。页面已经换走了，用一句话告诉他结果 */
+/** 没打完就离开：按已经拿到的分数交。记上了、会自动补交的都不打扰，只有真的记不上才说 */
 export async function leaveWithScore(score: Score, name: string) {
   const saved = await settleScore(score)
-  if (saved.ok) {
-    toast.success(saved.record ? `${name} ${score.score} 分，新纪录，记上了` : `${name} ${score.score} 分，记上了`)
-    announceUnlocked(saved.unlocked)
-  } else toast.error(saved.kept ? `${name} ${score.score} 分${LATER}` : `${name} ${score.score} 分没有记上：${saved.message}`)
+  if (saved.ok) announceUnlocked(saved.unlocked)
+  else if (!saved.kept) toast.error(`${name} ${score.score} 分没有记上：${saved.message}`)
 }
 
 let tries = 0
@@ -101,17 +99,13 @@ async function run() {
   clearTimeout(timer)
   const auth = useAuthStore(), token = auth.token, me = userIdOf(token)
   if (me === null) return // 登录后外壳会再来一次
-  let made = 0
   for (const s of read()) {
     if (s.uid !== me || live.has(s.id) || sending.has(s.id)) continue
     try {
       const saved = await send(s)
-      made++
+      tries = 0
       announceUnlocked(saved.unlocked)
     } catch (e) { if (!hopeless(e)) { if (auth.token) retryLater(); break } }
     if (auth.token !== token) break // 交到一半换了账号
   }
-  if (!made) return
-  tries = 0
-  toast.success(`补交了 ${made} 局没交上的成绩`)
 }
