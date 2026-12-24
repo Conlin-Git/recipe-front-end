@@ -13,6 +13,7 @@ import UiSwitch from '../../components/ui/UiSwitch.vue'
 import { toast } from '../../composables/useToast'
 import { play as sound } from '../../design-system/sound'
 import { useUiStore } from '../../stores/ui'
+import { copyText, inviteOf, inviteText } from '../../utils/share'
 import type { GameMeta } from '../catalog'
 import type { RoomConnection } from '../core/connection'
 import type { CustomModule, GameGuide } from '../core/registry'
@@ -220,7 +221,7 @@ const fullscreen = () => {
   // iPhone 只支持 video 元素全屏
   else (video.value as (HTMLVideoElement & { webkitEnterFullscreen?: () => void }) | null)?.webkitEnterFullscreen?.()
 }
-async function copyLink() { try { await navigator.clipboard.writeText(`${location.origin}/games/watch?room=${props.conn!.code}`); toast.success('邀请链接已复制') } catch { toast.error('复制失败，请手动复制地址栏') } }
+async function copyLink() { if (await copyText(inviteText(inviteOf(props.conn!.room.info!, props.meta)))) toast.success('邀请链接已复制'); else toast.error('复制失败，请手动复制地址栏') }
 function onKey(e: KeyboardEvent) {
   // 按住空格说话时，语音控件已经用掉了这次空格，不再顺带暂停影片
   if (e.defaultPrevented || (e.target as HTMLElement).closest('input, textarea, button, [role=dialog]') || !source.value || source.value.kind === 'share') return

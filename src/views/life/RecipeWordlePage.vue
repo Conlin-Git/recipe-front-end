@@ -10,6 +10,7 @@ import { useNow } from '../../composables/useCountdown'
 import { toast } from '../../composables/useToast'
 import { celebrate } from '../../design-system/motion'
 import { play } from '../../design-system/sound'
+import { copyText, sharePanel } from '../../utils/share'
 
 const game = ref<WordleState | null>(null)
 const error = ref('')
@@ -49,8 +50,9 @@ const rows = computed(() => game.value?.guesses.map((g) => [...g.text].map((c, i
 async function share() {
   const g = game.value!
   const text = [`猜猜这道菜 ${g.date.slice(5).replace('-', '/')} ${g.status === 'won' ? g.guesses.length : 'X'}/${g.max}`, ...g.guesses.map((x) => [...x.marks].map((m) => (m === '2' ? '🟩' : m === '1' ? '🟨' : '⬜')).join('')), `${location.origin}/life/wordle`].join('\n')
-  if (navigator.share && matchMedia('(pointer: coarse)').matches) { try { await navigator.share({ text }) } catch { /* 用户取消 */ } return }
-  try { await navigator.clipboard.writeText(text); toast.success('战绩已复制，去粘贴给朋友吧') } catch { toast.error('复制失败，请重试') }
+  if (await sharePanel({ text })) return
+  if (await copyText(text)) toast.success('战绩已复制，去粘贴给朋友吧')
+  else toast.error('复制失败，请重试')
 }
 </script>
 

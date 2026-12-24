@@ -37,7 +37,8 @@ const PROBE_MS = 3000
 
 export class RoomConnection {
   readonly code: string
-  readonly status = reactive({ phase: 'connecting' as ConnectionPhase, error: '', fatal: false })
+  /** gone：房间本身没了（过期、已关闭），和被移出、密码不对这些「进不去」分开 */
+  readonly status = reactive({ phase: 'connecting' as ConnectionPhase, error: '', fatal: false, gone: false })
   readonly room = shallowReactive<{ info: RoomInfo | null; you: string }>({ info: null, you: '' })
   readonly chat = reactive<ChatEntry[]>([])
   /** 本机时钟与服务端的差值，用于倒计时对齐 */
@@ -114,6 +115,7 @@ export class RoomConnection {
       if (this.disposed || this.status.fatal) { this.status.phase = 'closed'; return }
       if ([4001, 4003, 4004, 4010].includes(event.code)) {
         this.status.fatal = true
+        if (event.code === 4004 || event.code === 4010) this.status.gone = true
         this.status.phase = 'closed'
         this.status.error ||= event.code === 4010 ? '房间已关闭' : '已离开房间'
         this.emit({ t: 'fatal' })
@@ -175,7 +177,7 @@ export class RoomConnection {
       case 'replaced': this.fail('已在另一个窗口打开这个房间'); break
       case 'kicked': this.fail('你已被房主移出房间'); break
       case 'closed': this.fail(message.message); break
-      case 'error': if (['auth', 'gone', 'banned', 'full'].includes(message.code)) this.fail(message.message); break
+      case 'error': if (message.code === 'gone') this.status.gone = true; if (['auth', 'gone', 'banned', 'full'].includes(message.code)) this.fail(message.message); break
     }
     this.emit(message)
   }

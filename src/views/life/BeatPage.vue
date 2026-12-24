@@ -7,6 +7,7 @@ import UiButton from '../../components/ui/UiButton.vue'
 import { earn } from '../../composables/useAchievements'
 import { toast } from '../../composables/useToast'
 import { vibrate } from '../../design-system/sound'
+import { copyText, sharePanel } from '../../utils/share'
 
 const song = reactive<Song>(decode(location.hash) ?? structuredClone(DEMOS[0]!.song))
 const received = ref(!!decode(location.hash))
@@ -47,8 +48,9 @@ const onHash = () => { const next = decode(location.hash); if (next && encode(ne
 async function share() {
   const url = `${location.origin}/life/beat#${encode(song)}`
   void earn('composer')
-  if (navigator.share && matchMedia('(pointer: coarse)').matches) { try { await navigator.share({ title: '我写了一小段旋律', url }) } catch { /* 取消分享 */ } return }
-  try { await navigator.clipboard.writeText(url); toast.success('旋律链接已复制') } catch { toast.error('复制失败，可以直接复制地址栏') }
+  if (await sharePanel({ title: '我写了一小段旋律', url })) return
+  if (await copyText(url)) toast.success('旋律链接已复制')
+  else toast.error('复制失败，可以直接复制地址栏')
 }
 onMounted(() => { addEventListener('pointerup', up); addEventListener('pointercancel', up); addEventListener('hashchange', onHash) })
 onBeforeUnmount(() => { player.stop(); cancelAnimationFrame(raf); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); removeEventListener('hashchange', onHash) })

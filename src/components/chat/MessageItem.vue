@@ -6,6 +6,7 @@ import { play } from '../../design-system/sound'
 import type { Message } from '../../types/chat'
 import { createAnswerPresentation, presentAnswer } from '../../utils/answerPresentation'
 import { sanitizeHtml } from '../../utils/sanitize'
+import { copyText } from '../../utils/share'
 import UserAvatar from '../common/UserAvatar.vue'
 import MascotFigure from '../mascot/MascotFigure.vue'
 
@@ -47,15 +48,11 @@ const timers = new Set<ReturnType<typeof setTimeout>>()
 onBeforeUnmount(() => { cancelAnimationFrame(frame); timers.forEach(clearTimeout) })
 
 async function copy(text: string, onDone: (ok: boolean) => void) {
-  try {
-    await navigator.clipboard.writeText(text)
-    play('notify')
-    onDone(true)
-    const timer = setTimeout(() => { timers.delete(timer); onDone(false) }, 1500)
-    timers.add(timer)
-  } catch {
-    toast.error('浏览器不允许复制，请手动选择文字')
-  }
+  if (!(await copyText(text))) { toast.error('浏览器不允许复制，请手动选择文字'); return }
+  play('notify')
+  onDone(true)
+  const timer = setTimeout(() => { timers.delete(timer); onDone(false) }, 1500)
+  timers.add(timer)
 }
 function copyAnswer() { void copy(props.message.content, (ok) => { copied.value = ok }) }
 
