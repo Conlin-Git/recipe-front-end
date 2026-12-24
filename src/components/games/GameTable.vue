@@ -20,7 +20,7 @@ import { LocalSession, ReplaySession, type OnlineSession, type ReplayData } from
 import type { PlayerInfo } from '../../games/core/types'
 import type { VoiceRoom } from '../../games/core/voice'
 import { anchorOf } from '../../games/social/anchor'
-import { handsOn, hasHands } from '../../games/social/handZones'
+import { handsOn, hasHands, ownTurnOnly } from '../../games/social/handZones'
 import { SOCIAL } from '../../games/social/social'
 import { useAuthStore } from '../../stores/auth'
 import { useUiStore } from '../../stores/ui'
@@ -221,7 +221,7 @@ const leaving = ref(false)
 const alone = computed(() => !!props.conn && !props.conn.room.info?.spectators.length && !props.session.players.some((p) => p.kind === 'human' && p.connected && p.seat !== props.session.mySeat))
 /** 看得见对面的手：联机、这款游戏有公共区域、房规没关掉。没轮到单独一个人行动时（一起选、一起弃牌）谁的手都不发 */
 const handsLive = computed(() => !!props.conn && hasHands(props.meta.id) && handsOn(props.conn.room.info?.options) && !props.session.result && !replay.value)
-const handsOut = computed(() => props.session.mySeat !== null && props.session.active.length === 1 && !alone.value)
+const handsOut = computed(() => props.session.mySeat !== null && props.session.active.length === 1 && !alone.value && (props.session.isMyTurn || !ownTurnOnly(props.meta.id)))
 /** 方糖看向正在行动的人，别人优先 */
 const watched = shallowRef<HTMLElement | null>(null)
 watch(() => current.value.active.join(), () => nextTick(() => {

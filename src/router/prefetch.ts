@@ -32,8 +32,11 @@ export function shareRoutes(routes: RouteRecordRaw[]) {
 }
 const loadsOf = (to: { matched: RouteLocationNormalized['matched'] }) => to.matched.flatMap((record) => Object.values(record.components ?? {})).filter((c): c is Load & typeof c => shared.has(c as object))
 
+/** 规则或界面没下载成功的游戏。它们不是路由页面，由下载的人登记；不换新页面再取，会漏掉样式，棋盘整个是散的 */
+export const brokenGames = new Set<string>()
+
 /** 这个页面的代码之前没下载成功，得换一个新页面才能重来 */
-export const prefetchFailed = (to: { matched: RouteLocationNormalized['matched'] }) => loadsOf(to).some((load) => broken.has(load))
+export const prefetchFailed = (to: Pick<RouteLocationNormalized, 'matched' | 'name' | 'params'>) => loadsOf(to).some((load) => broken.has(load)) || (to.name === 'game' && brokenGames.has(String(to.params.kind)))
 
 /** 提前下载某个站内地址的页面代码。用按钮跳转的地方在 pointerdown 里调用；重复调用不会重复下载 */
 export async function prefetch(path: string): Promise<void> {

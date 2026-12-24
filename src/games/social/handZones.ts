@@ -18,6 +18,9 @@ const ZONES: Partial<Record<RoomKind, RegExp>> = {
 export const hasHands = (kind: string) => kind in ZONES
 export const isOpenZone = (kind: string, zone: unknown): zone is string => typeof zone === 'string' && !!ZONES[kind as RoomKind]?.test(zone)
 
+/** 车票之旅的地图上随手比划就是在规划路线：只在轮到自己时才发 */
+export const ownTurnOnly = (kind: string) => kind === 'ticket'
+
 /** 房规开关，和规则无关。以前开的房间没有这个键，按默认算开 */
 export const handsOn = (options?: Record<string, unknown> | null) => options?.hands !== false
 /** 传给引擎之前拿掉它：引擎只该看到规则选项。德州扑克自己有个数字的 hands（打几手），那个要留着 */

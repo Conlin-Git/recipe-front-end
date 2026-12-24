@@ -210,3 +210,29 @@ describe('方糖的眼神', () => {
     expect(made).not.toHaveBeenCalled()
   })
 })
+
+describe('看得见对面的手：什么时候往外发', () => {
+  it('车票只在轮到自己时发，免得在地图上比划出路线；别的游戏轮到别人时照发', async () => {
+    const layer = { sending: null as boolean | null }
+    vi.doMock('../../src/games/social/HandsLayer.vue', () => ({ __esModule: true, default: { props: ['sending'], render() { layer.sending = (this as any).sending; return null } } }))
+    vi.resetModules()
+    const GameTable = (await import('../../src/components/games/GameTable.vue')).default
+    const { gameById } = await import('../../src/games/catalog')
+    const players = [0, 1].map((seat) => ({ seat, id: `u:${seat}`, name: `P${seat}`, avatar: null, kind: 'human', difficulty: 'easy', connected: true, autopilot: false }))
+    const seen: Array<boolean | null> = []
+    for (const [kind, mine] of [['ticket', false], ['ticket', true], ['gomoku', false]] as const) {
+      const session = shallowReactive({ mode: 'online', state: {}, players, result: null, mySeat: 0, active: [mine ? 0 : 1], isMyTurn: mine, busy: false, thinking: null, epoch: 0, canUndo: false, onEvents: () => () => {} })
+      const info = { status: 'playing', round: 1, options: {}, seats: players, spectators: [], host: 'u:0' }
+      const conn = { isHost: true, code: 'ABC', chat: [], status: { phase: 'open' }, room: { you: 'u:0', info }, send() {}, on: () => () => {}, onRelay: () => () => {}, relay() {} }
+      const app = createApp({ render: () => h(GameTable as never, { meta: gameById(kind), module: { engine: {} }, view: defineComponent(() => () => h('div')), session, conn }) })
+      app.provide(SOCIAL, shallowRef(null))
+      app.use(createPinia()).mount(document.body.appendChild(document.createElement('div')))
+      layer.sending = null
+      await vi.waitFor(() => { if (layer.sending === null) throw new Error('还没画出来') }, { timeout: 4000 })
+      seen.push(layer.sending)
+      app.unmount()
+    }
+    vi.doUnmock('../../src/games/social/HandsLayer.vue'); vi.resetModules()
+    expect(seen).toEqual([false, true, true])
+  })
+})

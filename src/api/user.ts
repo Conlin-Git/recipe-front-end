@@ -17,6 +17,7 @@ export function uploadAvatar(file: File) {
   form.append('file', file)
   return request<User>('/users/me/avatar', {
     method: 'POST',
+    timeout: 300_000, // 原图直传，最大 10MB：慢网也要传得完
     body: form,
   })
 }

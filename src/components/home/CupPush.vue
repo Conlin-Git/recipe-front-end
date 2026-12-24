@@ -69,8 +69,7 @@ async function show() {
   await wait(430)
   const r = props.figure.parentElement!.getBoundingClientRect()
   comicPop({ x: r.left + box.value.left + box.value.width + 14, y: r.bottom + 14 }, '哐当！', TINTS.accent)
-  play('wood')
-  vibrate([14, 40, 10])
+  // 没人碰它时自己掉下去：只冒字，不出声、不震动，免得把旁边的人吓一跳
   const n = countCup(false)
   await wait(620)
   emit('done', n > 1 ? `杯子又自己掉下去了，真的。（第 ${n} 只）` : '杯子是自己掉下去的，真的。')

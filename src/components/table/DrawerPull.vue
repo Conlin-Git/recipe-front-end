@@ -2,12 +2,14 @@
 /** 客厅底边的抽屉把手，也负责把抽屉接到外壳上：⌘K 和「我的」打开的是同一只。把手浮在桌沿，不占首页的高度。 */
 import { computed, defineAsyncComponent } from 'vue'
 import { useRoute } from 'vue-router'
+import { toast } from '../../composables/useToast'
 import { play, vibrate } from '../../design-system/sound'
 import { useUiStore } from '../../stores/ui'
 
-const DeskDrawer = defineAsyncComponent(() => import('./DeskDrawer.vue'))
 const route = useRoute()
 const ui = useUiStore()
+// 没下载成功时收回打开状态并说一声，不然点了一直没反应
+const DeskDrawer = defineAsyncComponent({ loader: () => import('./DeskDrawer.vue'), onError: (_error, _retry, fail) => { ui.drawerOpen = false; toast.error('抽屉没有加载出来，刷新一下再试', { duration: 6000, action: { label: '刷新', run: () => location.reload() } }); fail() } })
 const home = computed(() => route.path === '/')
 function open() { play('wood'); vibrate(6); ui.drawerOpen = true }
 // 往上一提也算拉开；点按由 click 处理

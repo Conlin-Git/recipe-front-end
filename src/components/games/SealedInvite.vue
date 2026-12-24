@@ -48,7 +48,9 @@ onBeforeUnmount(() => timers.forEach(clearTimeout))
 </template>
 
 <style scoped>
-.sealed { display: grid; justify-items: center; align-content: center; gap: 14px; min-height: 100%; padding: 90px 20px 24px; overflow: hidden; }
+.sealed { display: grid; justify-items: center; align-content: safe center; gap: 14px; height: 100%; padding: 90px 20px 24px; overflow: hidden auto; }
+/* 手机横过来：信封缩小，下面的按钮也够得到 */
+@media (max-height: 520px) { .sealed { gap: 8px; padding-block: 34px 14px; } .sealed .envelope { width: min(220px, 40vw); } .sealed .seal { width: 64px; height: 64px; margin: -32px 0 0 -32px; } }
 .from { font-size: 14.5px; } .from b { margin-right: 6px; color: var(--text-h); font-size: 17px; font-weight: 800; }
 .envelope { position: relative; width: min(340px, 84vw); aspect-ratio: 340 / 220; perspective: 900px; transform: rotate(-1.5deg); }
 .envelope > * { position: absolute; }

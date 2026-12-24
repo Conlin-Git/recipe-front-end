@@ -153,6 +153,20 @@ describe('桌子散了', () => {
     expect(setup.size).toBe(5)
     expect(JSON.stringify(setup)).not.toContain('题目')
   })
+  it('关掉过「看得见对面的手」：再开一桌也关着，不会自己打开', async () => {
+    api.previewRoom.mockResolvedValue(invited({ kind: 'gomoku', capacity: 2 }))
+    await visit('/games/gomoku?room=ABCDEF', 'member')
+    await until(() => Socket.all.length)
+    const socket = Socket.all[0]!
+    socket.onopen?.()
+    socket.push({ t: 'welcome', you: 'u:1', room: info({ kind: 'gomoku', options: { hands: false } }), version: 0, view: null, result: null, chat: [], now: Date.now() })
+    socket.push({ t: 'error', code: 'gone', message: '房间不存在或已过期' })
+    socket.onclose?.({ code: 4004 })
+    await until(() => has('这桌已经散了'))
+    button('再开一桌同样的')!.click()
+    await until(() => Socket.all.length === 2)
+    expect(api.createRoom.mock.calls[0]![0].options.hands).toBe(false)
+  })
   it.each([
     ['被移出', { t: 'kicked' }, 4003, '你已被房主移出房间'], ['被禁', { t: 'error', code: 'banned', message: '你已被移出该房间' }, 4003, '你已被移出该房间'],
     ['人满', { t: 'error', code: 'full', message: '房间人数已满' }, 4003, '房间人数已满'], ['换了窗口', { t: 'replaced' }, 4001, '已在另一个窗口打开这个房间'],

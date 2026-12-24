@@ -3,7 +3,9 @@
  * 联机时的三种自救与抢跑：切回前台的探测、没有回音时用同一编号重发、五子棋和象棋先在本机走给自己看。
  * 用假的 WebSocket，不连服务器。
  */
+import { createPinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createApp, h, nextTick } from 'vue'
 import { GAMES } from '../../src/games/catalog'
 import { RoomConnection } from '../../src/games/core/connection'
 import { isCustom, loadGame, type GameModule } from '../../src/games/core/registry'
@@ -320,6 +322,34 @@ describe('先在本机走给自己看', () => {
     last().push({ t: 'reject', cid: last().of('action')[0].cid, message: '还没轮到你' })
     expect(t.session.state).toEqual(t.state)
     t.done()
+  })
+  it('象棋吃子后断线，重连时那一步已经走成：被吃的子收进吃子区，不留在半路', async () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
+    const t = await table('xiangqi', ['dedupe'])
+    vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} })
+    const { default: View } = await import('../../src/games/xiangqi/View.vue')
+    const app = createApp({ render: () => h(View, { session: t.session as never, conn: t.conn }) })
+    app.use(createPinia()).mount(document.body.appendChild(document.createElement('div')))
+    // 开局炮打对面的马：第一步就能吃子
+    const targets = t.state.board.flatMap((piece: number, to: number) => (piece ? [to] : []))
+    const move = t.state.board.flatMap((_: number, from: number) => targets.map((to: number) => ({ type: 'move', from, to }))).find((m: any) => t.module.engine.validate(t.state, 0, m) === null)
+    // 像真人一样在棋盘上点两下：把一格当成 100 像素
+    const board = document.querySelector<HTMLElement>('.board')!, [x, y, w, tall] = board.dataset.openFrame!.split(' ').map(Number) as [number, number, number, number]
+    Object.defineProperty(board, 'clientWidth', { value: 900 / w }); board.setPointerCapture = () => {}
+    const tap = async (at: number) => {
+      const cell = document.querySelector<HTMLElement>(`[data-at="${at}"]`)!.style
+      const init = { bubbles: true, button: 0, clientX: x * 900 / w + 50 + 100 * +cell.getPropertyValue('--x'), clientY: y * 1000 / tall + 50 + 100 * +cell.getPropertyValue('--y') }
+      for (const type of ['pointerdown', 'pointerup']) board.dispatchEvent(Object.defineProperties(new MouseEvent(type, init), { isPrimary: { value: true }, pointerType: { value: 'mouse' }, pointerId: { value: 1 } }))
+      await nextTick()
+    }
+    await tap(move.from); await tap(move.to)
+    expect([t.session.previewing, document.querySelectorAll('.victim').length]).toEqual([true, 1])
+    const { cid } = last().of('action')[0], next = t.module.engine.reduce(t.state, 0, move, { rand: 7, now: 0 }).state
+    greet(last(), { features: ['dedupe'], version: 1, view: { state: next, events: [] } })
+    last().push({ t: 'state', version: 1, view: { state: next, events: [] }, result: null, round: 1, ack: cid })
+    await nextTick()
+    expect([t.session.previewing, document.querySelectorAll('.victim, .mini.away').length, document.querySelectorAll('.mini').length]).toEqual([false, 0, 1])
+    app.unmount(); t.done()
   })
   it('只有五子棋和象棋开了，而且都没有隐藏信息、结果不看随机数', async () => {
     const opened: string[] = []

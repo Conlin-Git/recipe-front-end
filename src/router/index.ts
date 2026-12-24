@@ -3,7 +3,7 @@ import { createRouter, createWebHistory, START_LOCATION, type RouteRecordRaw } f
 import { coverLanding } from '../design-system/coverFlight'
 import { reducedMotion } from '../design-system/motion'
 import { useAuthStore } from '../stores/auth'
-import { useUiStore } from '../stores/ui'
+import { stashDraft, useUiStore } from '../stores/ui'
 import { prefetchFailed, shareRoutes, usePrefetch } from './prefetch'
 
 declare module 'vue-router' {
@@ -122,6 +122,7 @@ function reopen(path: string): boolean {
     if (sessionStorage.getItem(RELOAD_KEY) === path) return false
     sessionStorage.setItem(RELOAD_KEY, path)
   } catch { return false /* 记不住是否刷新过，宁可不刷，避免反复刷新 */ }
+  stashDraft(useUiStore().draft)
   // 离线缓存里的首页可能还是旧版：先换上新版再刷新，否则刷完还是引用不存在的代码块
   void Promise.race([renewWorker().catch(() => {}), new Promise((r) => setTimeout(r, 4000))]).then(() => location.assign(path))
   return true

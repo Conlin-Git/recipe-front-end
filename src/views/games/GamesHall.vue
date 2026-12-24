@@ -22,7 +22,7 @@ import { boardValue } from '../../games/boards'
 import { gameById, type GameMeta } from '../../games/catalog'
 import { loadGame } from '../../games/core/registry'
 import { DECK_CATEGORIES, deckOf, type DeckCard } from '../../games/deck'
-import { prefetch } from '../../router/prefetch'
+import { brokenGames, prefetch } from '../../router/prefetch'
 import { useUiStore } from '../../stores/ui'
 
 const route = useRoute()
@@ -68,10 +68,11 @@ function join() {
 /** 停在一张牌上就先把这一局的代码下载好（多数二三十 KB），点开时封面有地方落；断网、省流量或网很慢时，等按下再说 */
 const warmed = new Map<string, Promise<unknown>>()
 function warm({ id, meta }: DeckCard) {
+  if (brokenGames.has(id)) return // 没下成过的，点开时会换新页面重来
   let job = warmed.get(id)
   if (!job && meta) {
     warmed.set(id, (job = loadGame(meta.id).then((m) => m.view())))
-    job.catch(() => warmed.delete(id)) // 断网没下成，下次再试
+    job.catch(() => { warmed.delete(id); brokenGames.add(meta.id) })
   }
   return job
 }
@@ -79,7 +80,11 @@ const warmNow = () => { const card = cards.value[at.value]; if (card) { void war
 const net = (navigator as { connection?: { saveData?: boolean; effectiveType?: string } }).connection
 let settle: ReturnType<typeof setTimeout> | undefined
 const thrifty = () => !navigator.onLine || !!net?.saveData || /2g/.test(net?.effectiveType ?? '')
-watch([cards, at], () => { clearTimeout(settle); settle = setTimeout(() => { if (!thrifty()) warmNow() }, 600) }, { immediate: true })
+/** iPhone 不告诉网页是不是在用流量：手机上来回翻牌，最多替他先下三款 */
+const touch = matchMedia('(pointer: coarse)').matches
+let dwelt = 0
+watch([cards, at], () => { clearTimeout(settle); settle = setTimeout(() => { if (!thrifty() && (!touch || ++dwelt <= 3)) warmNow() }, 600) }, { immediate: true })
+const pressed = () => { if (!thrifty()) warmNow() }
 onBeforeUnmount(() => clearTimeout(settle))
 function launch(card: DeckCard) {
   // 小玩具没有开局页；打字练习的开局设置收在「联机」那一页里，进去时看不到封面
@@ -109,7 +114,7 @@ const STATUS = (r: RoomPreview) => (r.status === 'waiting' ? `${r.seated}/${r.ca
         <button type="button" class="mini-btn" @click="friends = true">🏆 总榜</button>
       </div>
     </div>
-    <FanDeckSelector v-model="at" :cards="cards" :seals="seals" @pointerdown.passive="warmNow" @launch="launch" @board="openBoard" />
+    <FanDeckSelector v-model="at" :cards="cards" :seals="seals" @pointerdown.passive="pressed" @launch="launch" @board="openBoard" />
 
     <GameLeaderboard v-if="board" :key="board.id" v-model:open="boardOpen" :meta="board" />
     <BaseDialog :open="friends" title="🏆 全站亲友战绩总榜" wide @close="friends = false"><FriendBoard bare /></BaseDialog>

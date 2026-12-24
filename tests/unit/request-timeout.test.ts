@@ -23,11 +23,16 @@ beforeEach(() => { vi.useFakeTimers(); setActivePinia(createPinia()); vi.stubGlo
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals() })
 
 it('按请求的性质到点放弃，提示重试', async () => {
-  const query = track(() => request('/rooms')), write = track(() => request('/life/notes', { method: 'POST', body: '{}' })), upload = track(() => uploadAvatar(new File(['x'], 'a.png')))
+  const query = track(() => request('/rooms')), write = track(() => request('/life/notes', { method: 'POST', body: '{}' })), form = new FormData(), upload = track(() => request('/life/checkins', { method: 'POST', body: form }))
   await vi.advanceTimersByTimeAsync(70_000)
   expect([query.ms, write.ms, upload.ms]).toEqual([12_000, 30_000, 60_000])
   expect(query.error).toBeInstanceOf(ApiError)
   expect((query.error as ApiError).message).toBe('网络有点慢，请重试')
+})
+it('头像是原图直传，慢网也给足时间传完', async () => {
+  const avatar = track(() => uploadAvatar(new File(['x'], 'a.png')))
+  await vi.advanceTimersByTimeAsync(200_000)
+  expect(avatar.ms).toBeNull()
 })
 it('大模型出题、判题和对话点火给足 60 秒，不掐断本来能成功的请求', async () => {
   const slow = [() => getUndercoverWords('', []), () => askSoup('1', '是人吗', false), () => startChat('你好', null)].map(track)

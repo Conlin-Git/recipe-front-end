@@ -181,8 +181,8 @@ function hold() {
 }
 watch(s, () => {
   if (props.session.previewing) { chosen.value = null; drag.value = null; sure.value = false; return }
-  // 没走成、退回来了：留在原地的那枚本来就在，不用再垫
-  if (flying.value !== null && flying.value >= s.value.moves.length) victim.value = flying.value = null
+  // 没走成、退回来了：留在原地的那枚本来就在，不用再垫。断线重连补回来的局面不带事件，没有演出在跑，也直接收进吃子区
+  if (flying.value !== null && (flying.value >= s.value.moves.length || !timers.size)) victim.value = flying.value = null
   pending.value = null; chosen.value = null; drag.value = null; sure.value = false
 })
 /** 每个子现在画在哪：拖动中的跟手，已发出的先摆到落点 */

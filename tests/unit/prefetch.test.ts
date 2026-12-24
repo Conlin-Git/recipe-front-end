@@ -34,6 +34,19 @@ describe('预加载一个页面', () => {
     await mod.prefetch('/kitchen')
     expect(load).toHaveBeenCalledTimes(1)
   })
+  it('游戏界面没下载成功：只有进这一款时才换新页面，别的游戏和页面不受影响', () => {
+    const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/', component: page }, { path: '/games/:kind', name: 'game', component: page }] })
+    mod.brokenGames.add('wingspan')
+    expect(['/games/wingspan?room=ABCDEF', '/games/uno', '/'].map((to) => mod.prefetchFailed(router.resolve(to)))).toEqual([true, false, false])
+  })
+  it('整页重开时，要带去对话页的问题不会丢，而且只取回一次', async () => {
+    const { stashDraft, useUiStore } = await import('../../src/stores/ui')
+    stashDraft('番茄炒蛋先放哪个？')
+    setActivePinia(createPinia())
+    expect(useUiStore().draft).toBe('番茄炒蛋先放哪个？')
+    setActivePinia(createPinia())
+    expect(useUiStore().draft).toBe('')
+  })
   it('失败安静忽略，记下来等跳转时补救；没有的地址不去下载「页面不存在」', async () => {
     const { router, lost } = site(async () => { throw new TypeError('Failed to fetch dynamically imported module') })
     await expect(mod.prefetch('/kitchen')).resolves.toBeUndefined()

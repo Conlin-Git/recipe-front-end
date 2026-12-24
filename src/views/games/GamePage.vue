@@ -24,7 +24,9 @@ import { isCustom, loadGame, type GameModule, type RoomModule } from '../../game
 import { LocalSession, OnlineSession } from '../../games/core/session'
 import type { Difficulty, PlayerInfo } from '../../games/core/types'
 import { VoiceRoom } from '../../games/core/voice'
+import { hasHands } from '../../games/social/handZones'
 import { SOCIAL, SocialRoom } from '../../games/social/social'
+import { brokenGames } from '../../router/prefetch'
 import { useAuthStore } from '../../stores/auth'
 import { useUiStore } from '../../stores/ui'
 import { letterOpened, rememberLetter } from '../../utils/letters'
@@ -122,8 +124,9 @@ watch([kind, code], async ([k, room]) => {
 }, { immediate: true })
 /** 下载这款游戏的规则和界面；等待期间换了页面就返回 false */
 async function prepare(own: number) {
-  const loaded = await loadGame(meta.value!.id)
-  const component = (await loaded.view()).default
+  const id = meta.value!.id
+  let loaded: RoomModule, component: Component
+  try { loaded = await loadGame(id); component = (await loaded.view()).default } catch (e) { brokenGames.add(id); throw e }
   if (own !== version) return false
   module.value = loaded
   view.value = component
@@ -208,6 +211,8 @@ async function reopen() {
   try { if (!module.value && !(await prepare(own))) return } catch (e) { toast.error(e instanceof Error ? e.message : '加载失败，请重试'); return } finally { creating.value = false }
   // 只带房规：开局时现出的题目、词语也存在选项里，不能带到新的一桌。不知道原来几个座位就开满，开局时空位会自动去掉
   const rulesOf = (engine.value?.options ?? []).filter((f) => table && f.key in table.options).map((f) => [f.key, table!.options[f.key]])
+  // 「看得见对面的手」不是规则，没登记在上面；关掉过的要接着关
+  if (table?.options.hands === false && hasHands(kind.value)) rulesOf.push(['hands', false])
   await create({ size: table?.size ?? meta.value!.players[1], password: '', options: Object.fromEntries(rulesOf) })
 }
 

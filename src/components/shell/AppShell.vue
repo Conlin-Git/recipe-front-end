@@ -24,8 +24,10 @@ import LampPullCord from './LampPullCord.vue'
 import { SPACES, spaceOf } from './spaces'
 
 const AuthDialog = defineAsyncComponent(() => import('../auth/AuthDialog.vue'))
-const loadSettings = shareLoad(() => import('../settings/SettingsDialog.vue')), SettingsDialog = defineAsyncComponent(loadSettings)
-const loadAbout = shareLoad(() => import('../common/AboutDialog.vue')), AboutDialog = defineAsyncComponent(loadAbout)
+/** 弹窗的代码没下载成功：收回打开状态并说一声，不然点了一直没反应。浏览器会记住这次失败，要刷新才能重来 */
+const lost = (reset: () => void) => (_error: Error, _retry: () => void, fail: () => void) => { reset(); toast.error('没有加载出来，刷新一下再试', { duration: 6000, action: { label: '刷新', run: () => location.reload() } }); fail() }
+const loadSettings = shareLoad(() => import('../settings/SettingsDialog.vue')), SettingsDialog = defineAsyncComponent({ loader: loadSettings, onError: lost(() => { ui.settingsOpen = usedSettings.value = false }) })
+const loadAbout = shareLoad(() => import('../common/AboutDialog.vue')), AboutDialog = defineAsyncComponent({ loader: loadAbout, onError: lost(() => { ui.aboutOpen = usedAbout.value = false }) })
 const CommandPalette = defineAsyncComponent(() => import('./CommandPalette.vue'))
 const TableHourglass = defineAsyncComponent(() => import('../table/TableHourglass.vue'))
 const DailyOmikuji = defineAsyncComponent(() => import('../table/DailyOmikuji.vue'))
