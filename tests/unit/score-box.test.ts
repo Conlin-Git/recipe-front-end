@@ -96,10 +96,73 @@ describe('成绩小盒子', () => {
     expect(await kit.settleScore(run())).toMatchObject({ ok: false, kept: false })
     set.mockRestore()
   })
+  it('正在补交旧的一份时，这一局又打出更高的分：高分留着，接着交', async () => {
+    const old = { ...run({ id: 'old-00001', score: 9 }), uid: 1, at: Date.now() }
+    localStorage.setItem('fz_scores', JSON.stringify([old]))
+    kit.draftScore(run({ score: 80 }))
+    let finish!: (v: object) => void
+    api.submit.mockImplementationOnce(() => new Promise((ok) => { finish = ok }))
+    const flushing = kit.flushScores()
+    await settle()
+    api.submit.mockRejectedValueOnce(new TypeError()) // 120 分打完，没交成
+    expect(await kit.settleScore(run({ score: 120 }))).toMatchObject({ ok: false, kept: true })
+    finish(saved()); await flushing; await settle(5_100)
+    expect([api.submit.mock.calls.map((c) => `${c[4]}=${c[1]}`), box()]).toEqual([['old-00001=9', 'run-00000001=120', 'run-00000001=120'], []])
+  })
+  it('另一个标签页正在补交 80，这边涨到了 120：120 不会被拿掉', async () => {
+    kit.draftScore(run({ score: 80 }))
+    vi.resetModules()
+    const other = await import('../../src/utils/scoreBox')
+    ;(await import('../../src/stores/auth')).useAuthStore().token = jwt(1)
+    let finish!: (v: object) => void
+    api.submit.mockImplementationOnce(() => new Promise((ok) => { finish = ok }))
+    const flushing = other.flushScores()
+    await settle()
+    kit.draftScore(run({ score: 120 }))
+    finish(saved()); await flushing
+    expect(box()).toMatchObject([{ score: 120 }])
+  })
+  it('局中登录过期：接着玩到的分照存，重新登录后补上', async () => {
+    kit.draftScore(run({ score: 80 }))
+    await login(null)
+    kit.draftScore(run({ score: 100 }))
+    expect(await kit.settleScore(run({ score: 120 }))).toEqual({ ok: false, kept: true, message: '登录过期了', later: '先存在这台设备上了，重新登录后自动补交' })
+    expect(await kit.settleScore(run({ id: 'board-0001', score: 50 }), 1)).toMatchObject({ kept: true }) // 桌游没有草稿，靠开局时记下的账号
+    expect(api.submit).not.toHaveBeenCalled()
+    await login(1); await kit.flushScores()
+    expect(api.submit.mock.calls.map((c) => c[1])).toEqual([120, 50])
+  })
+  it('服务器单单处理不了某一局时，不挡住后面的；接连三局不行就先停', async () => {
+    const at = Date.now(), Err = (await import('../../src/api/request')).ApiError
+    const fill = (n: number) => localStorage.setItem('fz_scores', JSON.stringify(Array.from({ length: n }, (_, i) => ({ ...run({ id: `run-0000000${i}` }), uid: 1, at }))))
+    fill(3); api.submit.mockRejectedValueOnce(new Err(500, '坏'))
+    await kit.flushScores()
+    expect(box().map((s) => s.id)).toEqual(['run-00000000'])
+    api.submit.mockReset().mockRejectedValue(new Err(502, '坏')); fill(6)
+    await kit.flushScores()
+    expect([api.submit.mock.calls.length, box().length]).toEqual([3, 6])
+  })
+  it('交到一半换了账号：新账号的过一会儿也会补', async () => {
+    const at = Date.now()
+    localStorage.setItem('fz_scores', JSON.stringify([{ ...run({ id: 'a-0000001' }), uid: 1, at }, { ...run({ id: 'a-0000002' }), uid: 1, at }, { ...run({ id: 'b-0000001' }), uid: 2, at }]))
+    let finish!: (v: object) => void
+    api.submit.mockImplementationOnce(() => new Promise((ok) => { finish = ok }))
+    const flushing = kit.flushScores()
+    await settle(); await login(2)
+    finish(saved()); await flushing; await settle(5_100)
+    expect([api.submit.mock.calls.map((c) => c[4]), box().map((s) => s.id)]).toEqual([['a-0000001', 'b-0000001'], ['a-0000002']])
+  })
+  it('本机满了只存下较低的那份：不说已经存好', async () => {
+    kit.draftScore(run({ score: 80 }))
+    const set = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('满了') })
+    api.submit.mockRejectedValueOnce(new TypeError())
+    expect(await kit.settleScore(run({ score: 120 }))).toMatchObject({ ok: false, kept: false })
+    set.mockRestore()
+  })
   it('没登录不存也不交', async () => {
     await login(null)
     kit.draftScore(run())
-    expect(await kit.settleScore(run())).toEqual({ ok: false, kept: false, message: '登录后才能记成绩' })
+    expect(await kit.settleScore(run())).toMatchObject({ ok: false, kept: false, message: '登录后才能记成绩' })
     expect([api.submit.mock.calls.length, box()]).toEqual([0, []])
   })
 })
@@ -175,7 +238,7 @@ describe('单机桌游离开前先问', () => {
     const GameTable = (await import('../../src/components/games/GameTable.vue')).default
     const { LocalSession } = await import('../../src/games/core/session')
     const players = [0, 1].map((seat) => ({ seat, id: `p${seat}`, name: `P${seat}`, avatar: null, kind: seat < (over.humans ?? 1) ? 'human' : 'ai', difficulty: 'easy', connected: true, autopilot: false }))
-    const session = Object.assign(shallowReactive(Object.create(LocalSession.prototype)), { data: { players, result: over.result ?? null, mySeat: 0, state: {}, thinking: null, epoch: 0, undoable: 0 }, replay: { log: over.log ?? [1], startedAt: 0, players, options: {} }, module: { engine: { active: () => [0] } }, onEvents: () => () => {} })
+    const session = Object.assign(shallowReactive(Object.create(LocalSession.prototype)), { data: { players, result: over.result ?? null, mySeat: 0, state: {}, thinking: null, epoch: 0, undoable: 0 }, replay: { log: over.log ?? [{ seat: 1 }, { seat: 0 }], startedAt: 0, players, options: {} }, module: { engine: { active: () => [0] } }, onEvents: () => () => {} })
     const emitted = vi.fn()
     const Page = defineComponent(() => () => h(GameTable as never, { meta: gameById((over.id ?? 'azul') as never), module: { engine: {}, ...over.module }, view: defineComponent(() => () => h('div')), session, conn: null, onExit: emitted }))
     const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/', component: { render: () => h('p', '首页') } }, { path: '/games', component: { render: () => h('p', '大厅') } }, { path: '/games/:kind', component: Page }] })
@@ -208,7 +271,7 @@ describe('单机桌游离开前先问', () => {
     await t.router.push('/games/uno'); await settle()
     expect([t.at(), !!t.asked()]).toEqual(['/games/azul', true])
   })
-  it.each([['还没动过', { log: [] }], ['已经打完', { result: { winners: [0] } }], ['方块自己会记分', { module: { realtime: { leave: '', leaveSolo: '' } } }]])('%s：直接走', async (_, over) => {
+  it.each([['还没动过', { log: [] }], ['只有电脑先走了', { log: [{ seat: 1 }] }], ['已经打完', { result: { winners: [0] } }], ['方块自己会记分', { module: { realtime: { leave: '', leaveSolo: '' } } }]])('%s：直接走', async (_, over) => {
     const t = await table(over)
     await t.router.push('/'); await settle()
     expect(t.at()).toBe('/')
@@ -217,6 +280,23 @@ describe('单机桌游离开前先问', () => {
     const t = await table(over)
     await t.router.push('/'); await settle()
     expect(t.asked()).toContain('单机对局不会保存进度。')
+  })
+  it('确认了离开但没走成（比如要先登录）：留在原地，下次还会问', async () => {
+    const t = await table()
+    await t.router.push('/'); await settle()
+    vi.spyOn(t.router, 'push').mockResolvedValueOnce(undefined as never)
+    await t.press('离开'); await settle(900)
+    expect(t.at()).toBe('/games/azul')
+    await t.router.push('/'); await settle() // 不复位的话，这一下会不问就走
+    expect([t.at(), !!t.asked()]).toEqual(['/games/azul', true])
+  })
+  it('确认离开以后，浏览器不再拦第二次', async () => {
+    const t = await table()
+    await t.router.push('/'); await settle()
+    vi.spyOn(t.router, 'push').mockResolvedValueOnce(undefined as never)
+    await t.press('离开')
+    const e = new Event('beforeunload', { cancelable: true }); dispatchEvent(e)
+    expect(e.defaultPrevented).toBe(false)
   })
   it('刷新或关页面：没打完才拦', async () => {
     await table()

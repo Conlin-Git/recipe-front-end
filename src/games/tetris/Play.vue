@@ -15,7 +15,7 @@ import { announceUnlocked } from '../../composables/useAchievements'
 import { celebrate, reducedMotion } from '../../design-system/motion'
 import { play, vibrate } from '../../design-system/sound'
 import { useAuthStore } from '../../stores/auth'
-import { draftScore, LATER, leaveWithScore, newScoreId, settleScore } from '../../utils/scoreBox'
+import { draftScore, leaveWithScore, newScoreId, settleScore } from '../../utils/scoreBox'
 import type { RoomConnection } from '../core/connection'
 import { freshSeed } from '../core/rng'
 import type { GameSession } from '../core/types'
@@ -213,7 +213,7 @@ async function finish() {
       await curtain
       if (game === mine && saved.record && !disposed) { play('win'); void celebrate() }
       announceUnlocked(saved.unlocked)
-    } else patch({ failed: saved.kept ? `${saved.message}。成绩${LATER}` : saved.message, saving: false })
+    } else patch({ failed: saved.kept ? `${saved.message}。成绩${saved.later}` : saved.message, saving: false })
   }
   try { board.value = (await getLeaderboard('tetris', { mode: 'solo' })).items } catch { /* 榜单取不到不影响游玩 */ }
 }

@@ -8,7 +8,8 @@ import { boardValue } from '../games/boards'
 import type { GameMeta } from '../games/catalog'
 import { LocalSession, type OnlineSession } from '../games/core/session'
 import { useAuthStore } from '../stores/auth'
-import { LATER, newScoreId, settleScore } from '../utils/scoreBox'
+import { userIdOf } from '../utils/jwt'
+import { newScoreId, settleScore } from '../utils/scoreBox'
 
 /** 服务端收到终局后还要写库，稍等再问 */
 const SETTLE_MS = 800
@@ -17,11 +18,13 @@ export function useStanding(source: () => { meta: GameMeta; session: LocalSessio
   const auth = useAuthStore()
   const standing = ref<{ fresh: boolean; text: string } | null>(null)
   let run = 0
+  /** 开局时是谁：局中登录过期了，打完的这一局先替他存着 */
+  const player = userIdOf(auth.token ?? '')
   watch(() => source().session.result, async (result) => {
     const own = ++run
     standing.value = null
     const { meta, session, realtime } = source(), seat = session.mySeat
-    if (!result || seat === null || !auth.isLoggedIn || meta.board === 'none') return
+    if (!result || seat === null || !(auth.isLoggedIn || (player !== null && session instanceof LocalSession)) || meta.board === 'none') return
     const alone = session.players.filter((p) => p.kind === 'human').length < 2
     const mode: BoardMode = alone ? 'solo' : 'online'
     if (alone && meta.board === 'wins') return
@@ -30,9 +33,9 @@ export function useStanding(source: () => { meta: GameMeta; session: LocalSessio
         // 同屏多人分不清是谁的成绩；方块这类实时游戏自己会交
         if (!alone || realtime) return
         const rival = session.players.find((p) => p.kind === 'ai')
-        const saved = await settleScore({ id: newScoreId(), game: meta.id, score: Math.round(result.scores?.[seat] ?? 0), detail: { duration_sec: Math.round((Date.now() - session.replay.startedAt) / 1000), players: session.players.length, difficulty: rival?.difficulty }, won: result.winners.includes(seat) })
+        const saved = await settleScore({ id: newScoreId(), game: meta.id, score: Math.round(result.scores?.[seat] ?? 0), detail: { duration_sec: Math.round((Date.now() - session.replay.startedAt) / 1000), players: session.players.length, difficulty: rival?.difficulty }, won: result.winners.includes(seat) }, player)
         // 没记上要说出来，不能悄悄没了
-        if (!saved.ok) { if (own === run) standing.value = { fresh: false, text: saved.kept ? `成绩${LATER}` : saved.message }; return }
+        if (!saved.ok) { if (own === run) standing.value = { fresh: false, text: saved.kept ? `成绩${saved.later}` : saved.message }; return }
       } else await new Promise((done) => setTimeout(done, SETTLE_MS))
       if (own !== run) return
       const board = await getLeaderboard(meta.id, { mode, limit: 1 }), me = board.me

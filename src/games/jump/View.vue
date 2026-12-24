@@ -12,7 +12,7 @@ import { play } from '../../design-system/sound'
 import { theme } from '../../design-system/theme'
 import { useAuthStore } from '../../stores/auth'
 import { useUiStore } from '../../stores/ui'
-import { draftScore, LATER, leaveWithScore, newScoreId, settleScore } from '../../utils/scoreBox'
+import { draftScore, leaveWithScore, newScoreId, settleScore } from '../../utils/scoreBox'
 import type { GameMeta } from '../catalog'
 import type { RoomConnection } from '../core/connection'
 import type { CustomModule, GameGuide } from '../core/registry'
@@ -52,7 +52,7 @@ async function finish(final: number, jumps: number) {
     record.value = result.record
     if (result.record) { play('win'); void celebrate() }
     announceUnlocked(result.unlocked)
-  } else failed.value = result.kept ? `${result.message}。成绩${LATER}` : result.message
+  } else failed.value = result.kept ? `${result.message}。成绩${result.later}` : result.message
   void loadBoard()
 }
 function restart() { over.value = false; run = newScoreId(); world?.reset() }

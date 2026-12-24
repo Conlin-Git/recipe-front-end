@@ -230,29 +230,37 @@ watch(() => current.value.active.join(), () => nextTick(() => {
   const { active, players, mySeat } = current.value, seat = active.find((s) => s !== mySeat) ?? active[0]
   watched.value = seat === undefined ? null : anchorOf(players.find((p) => p.seat === seat)?.id ?? null)
 }), { immediate: true })
-/** 单机桌游没打完：分数还没出来，走了就什么都没有。方块自己会按已经拿到的分记 */
-const wasted = computed(() => !props.conn && !props.module.realtime && !props.session.result && !replay.value && props.session instanceof LocalSession && props.session.replay.log.length > 0)
+/** 单机桌游自己动过手、还没打完：分数还没出来，走了就什么都没有。方块自己会按已经拿到的分记 */
+const wasted = computed(() => !props.conn && !props.module.realtime && !props.session.result && !replay.value && props.session instanceof LocalSession && props.session.replay.log.some((step) => props.session.players.some((p) => p.seat === step.seat && p.kind === 'human')))
 /** 对 AI 的分数局才会上榜；同屏多人和只比胜场的本来就不记 */
 const counts = computed(() => props.meta.board === undefined && props.session.players.filter((p) => p.kind === 'human').length === 1)
 // 返回手势、底部导航、快捷跳转都会离开这一页，先问一句；确认后去他原来想去的地方
-let bound = '', sureToLeave = false
+// 历史里的位置：按返回时浏览器已经先退过去了，和坐下时的差几步就是退了几步
+let bound = '', steps = 0, sureToLeave = false
+const position = () => Number(history.state?.position ?? NaN)
+const here = position()
 const guard = (to: RouteLocationNormalized) => {
   if (sureToLeave || !wasted.value) return
   bound = to.fullPath
+  steps = position() - here || 0
   leaving.value = true
   return false
 }
 onBeforeRouteLeave(guard)
 onBeforeRouteUpdate((to, from) => (to.params.kind === from.params.kind ? undefined : guard(to)))
 watch(leaving, (open) => { if (!open) bound = '' }, { flush: 'post' })
-function leaveNow() {
+let stuck: ReturnType<typeof setTimeout> | undefined
+async function leaveNow() {
+  if (!bound) return emit('exit')
   sureToLeave = true
-  if (bound) void router.replace(bound); else emit('exit')
+  if (steps) router.go(steps); else await router.push(bound)
+  // 走成了这里已经收掉；还在说明没走成（比如要先登录），留在原地，下次照样要问
+  stuck = setTimeout(() => { sureToLeave = false; leaving.value = false }, 800)
 }
 // 刷新、关页面只能用浏览器自带的提示；iPhone 上不会出现
-const beforeUnload = (e: BeforeUnloadEvent) => { if (wasted.value) e.preventDefault() }
+const beforeUnload = (e: BeforeUnloadEvent) => { if (wasted.value && !sureToLeave) e.preventDefault() }
 onMounted(() => addEventListener('beforeunload', beforeUnload))
-onBeforeUnmount(() => removeEventListener('beforeunload', beforeUnload))
+onBeforeUnmount(() => { clearTimeout(stuck); removeEventListener('beforeunload', beforeUnload) })
 const tryExit = () => { if (props.session.result || replay.value || watching.value) emit('exit'); else leaving.value = true }
 
 onMounted(() => { ui.immersive = true })
