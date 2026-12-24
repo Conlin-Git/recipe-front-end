@@ -6,6 +6,7 @@
  */
 import { ref, watch } from 'vue'
 import { refreshAudioSession, setEffectsAudible, touchAudioSession } from './audioSession'
+import { onWeChatReady } from './wechat'
 
 const STORAGE_KEY = 'afu_sound'
 export const soundOn = ref(readSetting())
@@ -15,7 +16,7 @@ function readSetting() {
 }
 watch(soundOn, (on) => {
   try { localStorage.setItem(STORAGE_KEY, on ? 'on' : 'off') } catch { /* 隐私模式不可写时只在本次生效 */ }
-  setEffectsAudible(on && !!ctx)
+  setEffectsAudible(on && claimed)
 })
 
 let ctx: AudioContext | null = null
@@ -37,8 +38,13 @@ export function duck(key: string, on: boolean) {
   if (talking.size) apply(); else release = setTimeout(apply, RELEASE_MS)
 }
 
-/** 供节拍器、白噪音等需要直接编排节点的模块使用；必须在用户手势里首次调用。 */
-export function audioContext(): AudioContext {
+/** 有没有向系统声明过「这一页要出声」 */
+let claimed = false
+/**
+ * 供节拍器、白噪音等需要直接编排节点的模块使用；必须在用户手势里首次调用。
+ * claim 为 false 时只把上下文备好，不向系统声明：声明会停掉用户正在听的歌，要等他真的碰了页面。
+ */
+export function audioContext(claim = true): AudioContext {
   if (!ctx) {
     ctx = new AudioContext({ latencyHint: 'interactive' })
     const limiter = ctx.createDynamicsCompressor()
@@ -46,8 +52,8 @@ export function audioContext(): AudioContext {
     master.gain.value = talking.size ? DUCKED : LEVEL
     master.connect(limiter).connect(ctx.destination)
     ctx.onstatechange = wake
-    setEffectsAudible(soundOn.value)
   }
+  if (claim && !claimed) { claimed = true; setEffectsAudible(soundOn.value) }
   if (ctx.state !== 'running') void ctx.resume()
   return ctx
 }
@@ -63,6 +69,8 @@ export function installSoundUnlock() {
   for (const type of ['pointerdown', 'keydown', 'touchend'] as const) {
     window.addEventListener(type, unlock, { once: true, passive: true, capture: true })
   }
+  // 微信里桥一就绪就能备好音频，不必等第一次触摸；关了音效就不碰
+  onWeChatReady(() => { if (soundOn.value) audioContext(false) })
   // 切回前台时系统可能已挂起音频；有些打断结束后要等下一次触摸才允许恢复
   document.addEventListener('visibilitychange', wake)
   window.addEventListener('pointerdown', wake, { passive: true, capture: true })

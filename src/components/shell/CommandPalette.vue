@@ -3,6 +3,7 @@ import { AudioLines, BookOpen, Camera, ChefHat, Disc3, Dices, Gamepad2, Graduati
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch, type Component } from 'vue'
 import { useRouter } from 'vue-router'
 import { toast } from '../../composables/useToast'
+import { useCover } from '../../design-system/rest'
 import { season, SEASON_META, SEASONS, setSeason } from '../../design-system/season'
 import { soundOn } from '../../design-system/sound'
 import { toggleTheme } from '../../design-system/theme'
@@ -78,6 +79,7 @@ const exit = ref<HTMLButtonElement | null>(null)
 /** 面板里只有输入框和关闭按钮能获得焦点，Tab 在两者之间循环，不跑到背后的页面 */
 function cycle() { (document.activeElement === input.value ? exit.value : input.value)?.focus() }
 let opener: HTMLElement | null = null
+useCover(() => true)
 onMounted(() => { opener = document.activeElement as HTMLElement | null; input.value?.focus() })
 onBeforeUnmount(() => opener?.focus?.({ preventScroll: true }))
 </script>

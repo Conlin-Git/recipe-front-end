@@ -5,6 +5,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { getFriendBoard, type FriendBoard } from '../../api/rooms'
 import { toast } from '../../composables/useToast'
 import { play } from '../../design-system/sound'
+import { imageUrl } from '../../design-system/wechat'
 import { gameById } from '../../games/catalog'
 import { useAuthStore } from '../../stores/auth'
 import { drawGamePoster } from '../../utils/gamePoster'
@@ -39,7 +40,7 @@ const canShare = computed(() => !!poster.value && !!navigator.canShare?.({ files
 async function draw() {
   if (!board.value || drawing.value) return
   drawing.value = true
-  try { const blob = await drawGamePoster(board.value, nameOf); if (gone) return; drop(); poster.value = { blob, url: URL.createObjectURL(blob) }; play('success') } catch (e) { toast.error(e instanceof Error ? e.message : '海报没有生成，请重试') } finally { drawing.value = false }
+  try { const blob = await drawGamePoster(board.value, nameOf), url = await imageUrl(blob); if (gone) return URL.revokeObjectURL(url); drop(); poster.value = { blob, url }; play('success') } catch (e) { toast.error(e instanceof Error ? e.message : '海报没有生成，请重试') } finally { drawing.value = false }
 }
 function drop() { if (poster.value) URL.revokeObjectURL(poster.value.url); poster.value = null }
 function save() { const a = document.createElement('a'); a.href = poster.value!.url; a.download = file().name; a.click() }

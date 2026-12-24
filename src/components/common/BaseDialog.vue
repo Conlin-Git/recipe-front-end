@@ -5,6 +5,7 @@
  */
 import { X } from 'lucide-vue-next'
 import { nextTick, onBeforeUnmount, ref, useId, watch } from 'vue'
+import { useCover } from '../../design-system/rest'
 
 const props = withDefaults(defineProps<{ title: string; open: boolean; wide?: boolean; persistent?: boolean }>(), {})
 const emit = defineEmits<{ close: [] }>()
@@ -41,6 +42,7 @@ watch(() => props.open, async (open) => {
   }
 }, { immediate: true })
 onBeforeUnmount(() => opener?.focus?.({ preventScroll: true }))
+useCover(() => props.open)
 </script>
 
 <template>

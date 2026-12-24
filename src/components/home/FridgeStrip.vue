@@ -11,6 +11,7 @@ import { useRouter } from 'vue-router'
 import { getFeaturedNotes, likeNote, type FeaturedNote } from '../../api/life'
 import { toast } from '../../composables/useToast'
 import { echoAt, TINTS } from '../../design-system/comicPop'
+import { useRest } from '../../design-system/rest'
 import { season } from '../../design-system/season'
 import { play } from '../../design-system/sound'
 import { useAuthStore } from '../../stores/auth'
@@ -56,6 +57,8 @@ async function posted(id: number) {
   if (i > 0) notes.value = [notes.value[i]!, ...notes.value.filter((n) => n.id !== id)]
   toast.success('新冰箱贴已贴到首页滚动墙！', { silent: true })
 }
+const fridge = ref<HTMLElement | null>(null)
+useRest(fridge)
 const writing = ref(false)
 const compose = () => { if (auth.isLoggedIn) writing.value = true; else ui.requireLogin('/life/wall?compose=1') }
 
@@ -109,7 +112,7 @@ const when = (iso: string) => (iso ? new Date(iso).toLocaleDateString('zh-CN', {
 </script>
 
 <template>
-  <section class="fridge card" aria-labelledby="fridge-title">
+  <section ref="fridge" class="fridge card" aria-labelledby="fridge-title">
     <header>
       <h2 id="fridge-title">📌 冰箱贴手账墙<small v-if="total" class="num"> · {{ total }} 条</small></h2>
       <div class="tools">

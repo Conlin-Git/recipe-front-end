@@ -7,8 +7,11 @@ import { listenShake, ringBell, ringing, useShake } from '../../composables/useD
 import { toast } from '../../composables/useToast'
 import { burstSparks, pointOf } from '../../design-system/comicPop'
 import { cycleSeason, festival, season, SEASON_META, seasonPref, setSeason } from '../../design-system/season'
+import { covered } from '../../design-system/rest'
 import { play, soundOn, vibrate } from '../../design-system/sound'
 import { theme, toggleTheme } from '../../design-system/theme'
+import { inWeChat } from '../../design-system/wechat'
+import { prefetch, prefetchLink, shareLoad, warmUp } from '../../router/prefetch'
 import { useAuthStore } from '../../stores/auth'
 import { useChatStore } from '../../stores/chat'
 import { useFeatureResults } from '../../stores/featureResults'
@@ -21,8 +24,8 @@ import LampPullCord from './LampPullCord.vue'
 import { SPACES, spaceOf } from './spaces'
 
 const AuthDialog = defineAsyncComponent(() => import('../auth/AuthDialog.vue'))
-const SettingsDialog = defineAsyncComponent(() => import('../settings/SettingsDialog.vue'))
-const AboutDialog = defineAsyncComponent(() => import('../common/AboutDialog.vue'))
+const loadSettings = shareLoad(() => import('../settings/SettingsDialog.vue')), SettingsDialog = defineAsyncComponent(loadSettings)
+const loadAbout = shareLoad(() => import('../common/AboutDialog.vue')), AboutDialog = defineAsyncComponent(loadAbout)
 const CommandPalette = defineAsyncComponent(() => import('./CommandPalette.vue'))
 const TableHourglass = defineAsyncComponent(() => import('../table/TableHourglass.vue'))
 const DailyOmikuji = defineAsyncComponent(() => import('../table/DailyOmikuji.vue'))
@@ -38,6 +41,21 @@ const reports = useFeatureResults()
 const active = computed(() => spaceOf(route.path)?.to)
 const isMac = /Mac|iPhone|iPad/.test(navigator.userAgent)
 const name = computed(() => auth.user?.nickname || auth.user?.username || '')
+/** 微信自己有一条标题栏，对局和等待室的顶栏收窄一档，把高度还给棋盘 */
+const snug = computed(() => inWeChat && route.name === 'game' && (ui.immersive || !!route.query.room))
+
+/**
+ * 设置和关于第一次打开才放进页面，之后一直留着，关闭动画照常放完。
+ * 打开的那一下要等弹窗先挂好再置为打开，否则没有弹入动画；对话框的 ref 在代码下载并挂载后才有值。
+ */
+const usedSettings = ref(ui.settingsOpen), usedAbout = ref(ui.aboutOpen)
+const settings = ref<unknown>(null), about = ref<unknown>(null)
+watch(() => ui.settingsOpen, (open) => { if (open) usedSettings.value = true })
+watch(() => ui.aboutOpen, (open) => { if (open) usedAbout.value = true })
+// 在首页闲下来时，把另外三个空间和这两个弹窗的代码先下载好
+watch(() => route.path, (path) => {
+  if (path === '/') warmUp([...SPACES.filter((s) => s.to !== '/').map((s) => () => prefetch(s.to)), loadSettings, loadAbout], () => route.path === '/')
+}, { immediate: true })
 
 // 换账号或退出时清空上一位用户的数据，避免串号
 watch(() => auth.token, (token) => {
@@ -109,8 +127,9 @@ function onKeydown(event: KeyboardEvent) {
     ui.commandOpen = !ui.commandOpen
   }
 }
-/** 全站按钮与链接统一的轻嗒声；自带音效的控件用 data-silent 关闭。 */
+/** 全站按钮与链接统一的轻嗒声；自带音效的控件用 data-silent 关闭。按下站内链接时顺便开始下载目标页。 */
 function onTap(event: PointerEvent) {
+  prefetchLink(event.target)
   const el = (event.target as Element | null)?.closest?.('button, a, [role="button"], [role="switch"], summary')
   if (el && !el.closest('[data-silent]') && !(el as HTMLButtonElement).disabled) play('tap')
 }
@@ -123,7 +142,7 @@ onBeforeUnmount(() => { drop(); removeEventListener('keydown', onKeydown); remov
 </script>
 
 <template>
-  <div class="shell" :class="{ immersive: ui.immersive }">
+  <div class="shell" :class="{ immersive: ui.immersive, snug }" :data-covered="covered || undefined">
     <a class="skip" href="#main">跳到正文</a>
     <div class="grain" aria-hidden="true" />
     <SeasonCanvas :paused="ui.immersive" />
@@ -168,8 +187,8 @@ onBeforeUnmount(() => { drop(); removeEventListener('keydown', onKeydown); remov
     <Transition name="net"><p v-if="offline" class="offline" role="status"><MascotFigure :size="34" mood="mend" plain />网络断了，方糖正在把线重新系上</p></Transition>
 
     <AuthDialog v-if="ui.authOpen" :open="ui.authOpen" @close="closeAuth" @success="onLoggedIn" />
-    <SettingsDialog :open="ui.settingsOpen" @close="ui.settingsOpen = false" @about="ui.aboutOpen = true" />
-    <AboutDialog :open="ui.aboutOpen" @close="ui.aboutOpen = false" />
+    <SettingsDialog v-if="usedSettings" ref="settings" :open="ui.settingsOpen && !!settings" @close="ui.settingsOpen = false" @about="ui.aboutOpen = true" />
+    <AboutDialog v-if="usedAbout" ref="about" :open="ui.aboutOpen && !!about" @close="ui.aboutOpen = false" />
     <CommandPalette v-if="ui.commandOpen" @close="ui.commandOpen = false" />
     <TableHourglass v-if="ui.hourglassOpen" @close="ui.hourglassOpen = false" />
     <DailyOmikuji v-if="ui.omikujiOpen" @close="ui.omikujiOpen = false" />
@@ -179,9 +198,9 @@ onBeforeUnmount(() => { drop(); removeEventListener('keydown', onKeydown); remov
 </template>
 
 <style scoped>
-/* 暖宣纸：淡日漫网点铺在底色上，纸纹另起一层 */
+/* 暖宣纸：淡日漫网点铺在底色上，纸纹另起一层。纸纹小图由 scripts/make-grain.mjs 生成 */
 .shell { position: relative; height: 100dvh; overflow: hidden; background-color: var(--canvas); background-image: radial-gradient(var(--halftone) 1px, transparent 1px); background-size: 14px 14px; transition: background-color .35s var(--ease-out); }
-.grain { position: absolute; inset: 0; pointer-events: none; opacity: .032; background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); background-size: 200px 200px; }
+.grain { position: absolute; inset: 0; pointer-events: none; opacity: .032; background: url('../../assets/grain.png') 0 0 / 96px; }
 .skip { position: absolute; z-index: 200; left: 12px; top: -60px; padding: 8px 14px; border-radius: 10px; background: var(--text-h); color: var(--surface); }
 .skip:focus { top: 8px; }
 .topbar { --gutter: max(20px, (100% - 1020px) / 2 + 24px); position: fixed; z-index: 40; inset: 0 0 auto; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; height: calc(var(--nav-h) + var(--safe-t)); padding: var(--safe-t) max(var(--gutter), env(safe-area-inset-right)) 0 max(var(--gutter), env(safe-area-inset-left)); background: var(--glass); border-bottom: 1px solid var(--border); view-transition-name: topbar; }
@@ -229,6 +248,13 @@ kbd { padding: 2px 5px; border-radius: 5px; background: var(--surface-2); color:
   .tabbar a[aria-current] { color: var(--accent); } .tabbar a[aria-current] i { transform: translateY(-2px) scale(1.12); }
   .tabbar a:active { transform: scale(.91); }
   .tabbar .thumb { border-radius: 12px; background: var(--accent-soft); box-shadow: none; }
+}
+/* 微信里的对局和等待室：条变窄，触控范围不变，多出来的往下探。
+   选择器都从 .topbar 写起、结尾不用 :is()：编译器会漏加作用域，.me 就改到游戏里的同名元素上了 */
+@media (max-width: 767px) {
+  .snug { --nav-h: 36px; } .snug .topbar :deep(.mark) { scale: .86; }
+  .snug .topbar .tactile-icon, .snug .topbar .me { height: 30px; } .snug .topbar .me { overflow: visible; } .snug .topbar .me:not(.login) { width: 30px; } .snug .topbar .me img { border-radius: 50%; }
+  .snug .topbar .tactile-icon::after { inset: -5px -4px -10px; } .snug .topbar .me::after, .snug .topbar .brand::after { content: ''; position: absolute; inset: -5px -6px -11px; }
 }
 @media (max-width: 400px) { .brand small { display: none; } }
 @media (max-width: 359px) { .season b { display: none; } .tools { gap: 4px; } }

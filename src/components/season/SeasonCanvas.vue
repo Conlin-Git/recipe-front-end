@@ -2,8 +2,10 @@
 /**
  * 全屏四季粒子：一块画布、最多 24 颗，永远不挡点击。
  * 切到后台、进入对局、弹出软键盘、系统减弱动态效果时停掉渲染循环，不只是跳过绘制。
+ * 手机上还会省着画：按 1 倍分辨率；页面滚动、被弹窗盖住时粒子原地停住，过后接着飘。
  */
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { covered } from '../../design-system/rest'
 import { season } from '../../design-system/season'
 import { theme } from '../../design-system/theme'
 
@@ -14,6 +16,10 @@ const hidden = ref(document.hidden)
 const media = matchMedia('(prefers-reduced-motion: reduce)')
 const calm = ref(media.matches)
 const active = computed(() => !!season.value && !props.paused && !hidden.value && !calm.value)
+const phone = matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 768
+const SETTLE_MS = 150
+const scrolling = ref(false)
+const held = computed(() => phone && (scrolling.value || covered.value))
 
 interface Speck { x: number; y: number; r: number; vx: number; vy: number; phase: number; rot: number; spin: number; alpha: number }
 let specks: Speck[] = []
@@ -67,7 +73,8 @@ function paint(p: Speck) {
   g.restore()
 }
 function tick(now: number) {
-  frame = requestAnimationFrame(tick)
+  // 停住时也画完这一帧，画面留着不清
+  frame = held.value ? 0 : requestAnimationFrame(tick)
   if (!g) return
   // 高刷屏上按时间推进，不会越刷越快
   const step = Math.min(3, (now - last) / 16.7)
@@ -88,7 +95,7 @@ function resize() {
   if (!el) return
   w = el.clientWidth
   h = el.clientHeight
-  const dpr = Math.min(2, devicePixelRatio || 1)
+  const dpr = phone ? 1 : Math.min(2, devicePixelRatio || 1)
   el.width = w * dpr
   el.height = h * dpr
   g = el.getContext('2d')
@@ -100,14 +107,24 @@ function run() {
   resize()
   softFlake(theme.value === 'dark')
   specks = Array.from({ length: COUNT }, () => speck(true))
+  resume()
+}
+function resume() {
+  cancelAnimationFrame(frame)
   last = performance.now()
   frame = requestAnimationFrame(tick)
 }
+/** 改尺寸会清空画布；停住期间没有下一帧来补，单独画一次 */
+const onResize = () => { resize(); if (active.value && held.value) resume() }
+watch(held, (still) => { if (!still && active.value) resume() })
+let settle: ReturnType<typeof setTimeout> | undefined
+let main: HTMLElement | null = null
+const onScroll = () => { scrolling.value = true; clearTimeout(settle); settle = setTimeout(() => { scrolling.value = false }, SETTLE_MS) }
 const onHide = () => { hidden.value = document.hidden }
 const onCalm = () => { calm.value = media.matches }
-onMounted(() => { run(); addEventListener('resize', resize); document.addEventListener('visibilitychange', onHide); media.addEventListener('change', onCalm) })
+onMounted(() => { run(); if (phone) { main = document.getElementById('main'); main?.addEventListener('scroll', onScroll, { passive: true }) } addEventListener('resize', onResize); document.addEventListener('visibilitychange', onHide); media.addEventListener('change', onCalm) })
 watch([active, season, theme], run)
-onBeforeUnmount(() => { cancelAnimationFrame(frame); removeEventListener('resize', resize); document.removeEventListener('visibilitychange', onHide); media.removeEventListener('change', onCalm) })
+onBeforeUnmount(() => { cancelAnimationFrame(frame); clearTimeout(settle); main?.removeEventListener('scroll', onScroll); removeEventListener('resize', onResize); document.removeEventListener('visibilitychange', onHide); media.removeEventListener('change', onCalm) })
 </script>
 
 <!-- 关掉季节时只清空、不隐藏：隐藏的画布量不到尺寸，再打开就没有粒子 -->

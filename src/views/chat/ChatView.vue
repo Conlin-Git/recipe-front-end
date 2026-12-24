@@ -16,6 +16,7 @@ import SeasonInputCap from '../../components/season/SeasonInputCap.vue'
 import { useChatStream } from '../../composables/useChatStream'
 import { toast } from '../../composables/useToast'
 import { play } from '../../design-system/sound'
+import { liftAboveKeyboard } from '../../design-system/wechat'
 import { useAuthStore } from '../../stores/auth'
 import { useChatStore } from '../../stores/chat'
 import { useUiStore } from '../../stores/ui'
@@ -131,6 +132,10 @@ onMounted(async () => {
   if (id) await load(id, list)
 })
 onBeforeUnmount(() => { flow.stopPolling(); flow.stopWatching() })
+const foot = ref<HTMLElement | null>(null)
+let letGo = () => {}
+onMounted(() => { letGo = liftAboveKeyboard(foot.value!, () => messageList.value?.settle()) })
+onBeforeUnmount(() => letGo())
 /** 书房右侧的志愿台可以把问题递过来 */
 defineExpose({ ask: (question: string) => { if (busy.value) toast.error('方糖还在写上一个回答，等它写完'); else ask(question) } })
 </script>
@@ -153,7 +158,7 @@ defineExpose({ ask: (question: string) => { if (busy.value) toast.error('方糖�
           </div>
         </template>
       </MessageList>
-      <div class="foot">
+      <div ref="foot" class="foot">
         <SeasonInputCap><ChatInput v-model="text" :busy="busy" :stoppable="streaming || pending" @send="ask" @stop="flow.stop" /></SeasonInputCap>
         <p>{{ messages.length ? '回答由 AI 生成，请核实重要信息' : '方糖会记住同一会话里的上下文' }}</p>
       </div>
