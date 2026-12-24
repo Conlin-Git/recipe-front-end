@@ -10,6 +10,7 @@ import NoteComposer from '../../components/life/NoteComposer.vue'
 import NotePickBar from '../../components/life/NotePickBar.vue'
 import NotePicker, { boxOf, hasAll, hitNotes, invertPick, matchNotes, putBack, toggleAll, type Box } from '../../components/life/NotePicker.vue'
 import NoteTrash from '../../components/life/NoteTrash.vue'
+import { hang, still, type Swing } from '../../components/life/noteSwing'
 import { artUrl } from '../../components/life/pixelNote'
 import TapeNote from '../../components/life/TapeNote.vue'
 import EmptyState from '../../components/ui/EmptyState.vue'
@@ -30,15 +31,20 @@ const front = ref<number[]>([])
 
 /** 批量揭掉或撤销后加一：在那之前发出的列表请求已经过时，不再写进来 */
 let epoch = 0
-async function load(quiet = false) {
+/** 墙上这份列表的版本号。自己动过便条就清空，下一次照旧拿完整的；旧后端不给版本号，一直是空 */
+let version = '', fullAt = 0
+const FULL_EVERY = 300_000
+/** light 只给定时刷新用：带上版本号，墙没变就什么都不动 */
+async function load(quiet = false, light = false) {
   const own = epoch
   try {
-    const data = await listNotes()
+    const data = await listNotes(light && Date.now() - fullAt < FULL_EVERY ? version : '')
     if (own !== epoch) return
-    admin.value = data.admin
-    // 正在拖动时不覆盖位置
-    if (!drag) notes.value = data.notes
     failed.value = ''
+    if ('unchanged' in data) return
+    admin.value = data.admin
+    // 正在拖动时不覆盖位置；没写进来的那份不能记版本号，否则会一直以为没变
+    if (!drag) { notes.value = data.notes; version = data.version ?? ''; fullAt = Date.now() }
   } catch (e) { if (!quiet) failed.value = e instanceof Error ? e.message : '留言加载失败' } finally { loading.value = false }
 }
 let timer: ReturnType<typeof setInterval> | undefined
@@ -49,11 +55,11 @@ onMounted(() => {
   // 从首页点「贴一张」过来：直接打开写便条，并去掉参数，刷新时不再弹
   if (route.query.compose) { writing.value = true; void router.replace({ query: {} }) }
   void load()
-  timer = setInterval(() => { if (!document.hidden && !managing.value) void load(true) }, 20_000)
+  timer = setInterval(() => { if (!document.hidden && !managing.value) void load(true, true) }, 20_000)
   observer = new ResizeObserver(([e]) => { width.value = e!.contentRect.width })
   observer.observe(board.value!)
 })
-onBeforeUnmount(() => { clearInterval(timer); observer?.disconnect(); lassoEnd(); removeEventListener('keydown', onKey) })
+onBeforeUnmount(() => { clearInterval(timer); observer?.disconnect(); lassoEnd(); still(); removeEventListener('keydown', onKey) })
 
 const noteWidth = computed(() => (width.value < 560 ? 132 : 184))
 /** 墙的高度随张数增长，窄屏自动更高 */
@@ -61,14 +67,15 @@ const height = computed(() => Math.max(560, Math.ceil((notes.value.length * note
 const place = (n: Note) => ({ left: `calc((100% - ${noteWidth.value}px) * ${n.x / 100})`, top: `calc((100% - ${noteWidth.value}px) * ${n.y / 100})`, width: `${noteWidth.value}px`, zIndex: front.value.indexOf(n.id) + 2, '--r': `${n.rotate}deg`, background: COLORS[n.color] ?? COLORS.yellow })
 const canMove = (n: Note) => n.mine || admin.value
 
-let drag: { note: Note; dx: number; dy: number; moved: boolean; x: number; y: number } | null = null
+let drag: { note: Note; dx: number; dy: number; moved: boolean; x: number; y: number; el: HTMLElement; swing?: Swing } | null = null
 const dragging = ref(0)
 function raise(id: number) { front.value = [...front.value.filter((x) => x !== id), id].slice(-60) }
 function down(n: Note, e: PointerEvent) {
   if (managing.value || !canMove(n) || e.button > 0 || (e.target as HTMLElement).closest('button')) return
   const el = e.currentTarget as HTMLElement
+  still(el) // 上一次还没晃停就又拿起来：先摆正再量
   const r = el.getBoundingClientRect()
-  drag = { note: n, dx: e.clientX - r.left, dy: e.clientY - r.top, moved: false, x: n.x, y: n.y }
+  drag = { note: n, dx: e.clientX - r.left, dy: e.clientY - r.top, moved: false, x: n.x, y: n.y, el }
   el.setPointerCapture(e.pointerId)
   raise(n.id)
 }
@@ -77,8 +84,10 @@ function move(e: PointerEvent) {
   const r = board.value.getBoundingClientRect(), w = noteWidth.value
   const x = ((e.clientX - drag.dx - r.left) / (r.width - w)) * 100, y = ((e.clientY - drag.dy - r.top) / (r.height - w)) * 100
   if (!drag.moved && Math.hypot(x - drag.x, y - drag.y) < 0.6) return
-  if (!drag.moved) { drag.moved = true; dragging.value = drag.note.id; play('card') }
+  if (!drag.moved) { drag.moved = true; dragging.value = drag.note.id; drag.swing = hang(drag.el); play('card') }
+  const from = drag.note.x
   drag.note.x = Math.min(100, Math.max(0, x))
+  drag.swing?.pull(((drag.note.x - from) / 100) * (r.width - w))
   drag.note.y = Math.min(100, Math.max(0, y))
 }
 async function up() {
@@ -86,6 +95,8 @@ async function up() {
   drag = null
   dragging.value = 0
   if (!d?.moved) return
+  d.swing?.drop()
+  version = ''
   play('wood')
   vibrate(8)
   try { await moveNote(d.note.id, Math.round(d.note.x * 10) / 10, Math.round(d.note.y * 10) / 10) } catch (e) { d.note.x = d.x; d.note.y = d.y; toast.error(e instanceof Error ? e.message : '没有移动成功') }
@@ -99,11 +110,13 @@ async function nudge(n: Note, e: KeyboardEvent) {
   const step = { ArrowLeft: [-2, 0], ArrowRight: [2, 0], ArrowUp: [0, -2], ArrowDown: [0, 2] }[e.key]
   if (!step || !canMove(n)) return
   e.preventDefault()
+  version = ''
   n.x = Math.min(100, Math.max(0, n.x + step[0]!))
   n.y = Math.min(100, Math.max(0, n.y + step[1]!))
   try { await moveNote(n.id, n.x, n.y) } catch { /* 下次刷新会回到原位 */ }
 }
 async function like(n: Note, e: Event) {
+  version = ''
   n.liked = !n.liked
   n.likes += n.liked ? 1 : -1
   play(n.liked ? 'pop' : 'wood')
@@ -123,7 +136,7 @@ async function posted(id: number) {
 async function remove() {
   const n = removing.value!
   removing.value = null
-  try { await deleteNote(n.id); notes.value = notes.value.filter((x) => x.id !== n.id); play('card') } catch (e) { toast.error(e instanceof Error ? e.message : '没有揭掉，请重试') }
+  try { await deleteNote(n.id); version = ''; notes.value = notes.value.filter((x) => x.id !== n.id); play('card') } catch (e) { toast.error(e instanceof Error ? e.message : '没有揭掉，请重试') }
 }
 
 // ---- 管理员：批量管理。期间暂停轮询和拖拽，点便条就是勾选 ----
@@ -142,6 +155,7 @@ const chosen = computed(() => notes.value.filter((n) => picked.value.has(n.id)))
 const faded = (n: Note) => managing.value && matched.value.length > 0 && !picked.value.has(n.id) && !matched.value.includes(n.id)
 
 function enter() {
+  still()
   managing.value = true
   picked.value = new Set()
   keyword.value = ''
@@ -225,6 +239,7 @@ async function peel() {
   try {
     const { ids } = await batchDeleteNotes(asked.map((n) => n.id))
     epoch++
+    version = ''
     confirming.value = false
     // 没处理到的是别人刚揭掉的，同样不在墙上了
     const gone = new Set(asked.map((n) => n.id)), done = asked.filter((n) => ids.includes(n.id))
@@ -239,6 +254,7 @@ async function undo(done: Note[]) {
   try {
     const { ids } = await batchRestoreNotes(done.map((n) => n.id))
     epoch++
+    version = ''
     notes.value = putBack(notes.value, done.filter((n) => ids.includes(n.id)))
     play('stamp')
     // 录音进过回收站就换了地址，手里的旧地址放不出来：重新取一次
