@@ -43,6 +43,8 @@ export interface StreamCallbacks {
     confidence?: number,
     userMessageId?: number,
   ) => void
+  /** 大模型忙，这一轮在排队：前面还有几位，轮到时为 0 */
+  onQueue?: (ahead: number, turnId?: string) => void
   /** 原始 Markdown 增量；兼容旧事件中的 HTML 快照 */
   onToken: (token: string, html?: string, turnId?: string) => void
   /** 服务端发来的业务错误事件（流随后正常结束） */

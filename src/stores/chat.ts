@@ -22,6 +22,8 @@ interface ChatState {
   detachedGenerating: boolean
   /** 后端有生成任务在跑的会话（从列表接口的 generating 标志同步） */
   generatingIds: number[]
+  /** 当前这一轮前面还排着几位，0 表示没在排队 */
+  queueAhead: number
   /** 当前订阅的断点（流 entry id），断线重连/继续输出用 */
   lastStreamEventId: string
   /** 当前会话是否还有更早的历史可下拉加载 */
@@ -42,6 +44,7 @@ export const useChatStore = defineStore('chat', {
     streaming: false,
     detachedGenerating: false,
     generatingIds: [],
+    queueAhead: 0,
     lastStreamEventId: '0',
     hasMoreConversations: false,
     hasMoreHistory: false,
@@ -115,6 +118,9 @@ export const useChatStore = defineStore('chat', {
     removeGeneratingId(id: number) {
       this.generatingIds = this.generatingIds.filter((g) => g !== id)
     },
+    setQueueAhead(ahead: number) {
+      this.queueAhead = ahead > 0 ? ahead : 0
+    },
     setLastStreamEventId(id: string) {
       this.lastStreamEventId = id
     },
@@ -128,6 +134,7 @@ export const useChatStore = defineStore('chat', {
       this.currentConversationId = null
       this.messages = []
       this.detachedGenerating = false
+      this.queueAhead = 0
       this.lastStreamEventId = '0'
       this.hasMoreHistory = false
       this.routeDomain = ''

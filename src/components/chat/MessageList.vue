@@ -9,7 +9,7 @@ import MessageItem from './MessageItem.vue'
 
 const props = defineProps<{ avatarUrl?: string | null; loadMore?: () => Promise<void> }>()
 const emit = defineEmits<{ resume: []; retry: [text: string] }>()
-const { messages, pending, streaming, detachedGenerating, loadingHistory, currentConversationId, hasMoreHistory } = storeToRefs(useChatStore())
+const { messages, pending, streaming, detachedGenerating, loadingHistory, currentConversationId, hasMoreHistory, queueAhead } = storeToRefs(useChatStore())
 
 const FOLLOW_THRESHOLD = 80
 const TOP_THRESHOLD = 60
@@ -85,7 +85,9 @@ function onImgError(e: Event) {
   if (img.src.includes('/200_') || next === img.src) img.style.display = 'none'
   else img.src = next
 }
-defineExpose({ resumeFollow })
+/** 输入区被键盘顶起、列表变矮之后：原来停在底部的还停在底部 */
+const settle = () => { if (following.value) toBottom() }
+defineExpose({ resumeFollow, settle })
 </script>
 
 <template>
@@ -101,6 +103,7 @@ defineExpose({ resumeFollow })
           <MessageItem
             v-for="(msg, index) in messages" :key="msg.key" :message="msg" :avatar-url="avatarUrl"
             :streaming="streaming && index === messages.length - 1 && msg.role === 'assistant'"
+            :ahead="streaming && index === messages.length - 1 && msg.role === 'assistant' ? queueAhead : 0"
             :can-retry="!busy && index === messages.length - 1 && msg.role === 'assistant'"
             @retry="index > 0 && emit('retry', messages[index - 1]?.content ?? '')"
           />
