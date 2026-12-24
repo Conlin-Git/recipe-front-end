@@ -436,7 +436,7 @@ html.theme-reveal * { view-transition-name: none !important; }
 /* 滚出屏幕的区块（data-rest）和被弹窗盖住的首页（data-covered）里，循环动画暂停，见 design-system/rest.ts。
    只点名循环的：进场这类只放一次的停住会卡在半路，甚至一直透明 */
 [data-rest] :is(.bulbs circle, .track, .windchime, .steam),
-.shell[data-covered] :is(.cord, .sky i, .vapour .steam, .leaves, .ember, .night-moth *, .home :is(.bulbs circle, .track, .windchime, .steam, .mascot, .mascot *, .pulse)) { animation-play-state: paused !important; }
+.shell[data-covered] :is(.cord, .sky i, .vapour .steam, .leaves, .ember, .night-moth *, .peel-flap, .home :is(.bulbs circle, .track, .windchime, .steam, .mascot, .mascot *, .pulse)) { animation-play-state: paused !important; }
 
 /* ========== 漫画拟声词、星芒、撒花（由 design-system/comicPop.ts 挂到 body 上） ========== */
 .comic-pop { position: fixed; z-index: 1250; pointer-events: none; color: var(--accent); font-size: 13px; font-weight: 900; line-height: 1; white-space: nowrap; text-shadow: 0 1.5px 0 #fffdf7, 0 -1.5px 0 #fffdf7, 1.5px 0 0 #fffdf7, -1.5px 0 0 #fffdf7; animation: comic-float .7s var(--ease-out) forwards; }

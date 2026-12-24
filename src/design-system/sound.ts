@@ -182,6 +182,10 @@ const sounds = {
   pencil: (pitch = 1) => hit((1900 + Math.random() * 1700) * pitch * (0.85 + Math.random() * 0.3), { dur: 0.022, gain: 0.07, q: 1.5 }),
   /** 撕胶带：拖得越快越尖，拖着的时候接连放 */
   tapeRip: (speed = 0.4) => { for (let k = 0; k < 6; k++) hit(1100 + speed * 2400 + k * 60, { at: k * 0.02, dur: 0.018, gain: 0.13, q: 1.4 }) },
+  /** 翻手账纸页：柔和的纸面起落沙沙声 */
+  pageFlip: () => { hit(820, { type: 'lowpass', dur: 0.19, gain: 0.22, to: 2100 }); hit(540, { type: 'lowpass', at: 0.09, dur: 0.13, gain: 0.14, to: 380 }) },
+  /** 轻柔提示不可操作（如不能给自己点赞） */
+  nope: () => { tone(175, { to: 135, dur: 0.09, gain: 0.12 }) },
   /** 小木鱼：空腔里圆圆的一声 */
   woodfish: () => { tone(520, { to: 440, dur: 0.14, gain: 0.34 }); tone(1040, { to: 900, dur: 0.07, gain: 0.08 }); hit(900, { dur: 0.012, gain: 0.16, q: 2 }) },
   notify: () => { tone(784, { dur: 0.14, gain: 0.1 }); tone(1175, { at: 0.09, dur: 0.22, gain: 0.1 }) },

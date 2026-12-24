@@ -85,7 +85,7 @@ const CARDS = computed(() => [
   { to: '/life/fridge', icon: '🥬', title: '冰箱清道夫', text: '点几样剩菜，秒查能直接做的菜谱', tag: '50,000+ 菜谱', tone: '' },
   { to: '/life/wordle', icon: '🕵️', title: '猜猜这道菜', text: '看食材线索猜菜名，每日一题', tag: today.value?.wordle_done ? '今天猜过了' : '今日待猜', tone: today.value?.wordle_done ? '' : 'accent' },
   { to: '/life/checkins', icon: '📸', title: '美食打卡', text: '拍照打分，看家人怎么改良同一道菜', tag: today.value?.checkins_week ? `本周 ${today.value.checkins_week} 条动态` : '记一笔今天的菜', tone: '' },
-  { to: '/life/wall', icon: '📌', title: '冰箱贴手账墙', text: '自由拖拽便条、和纸胶带与点赞', tag: notes.value ? `墙上 ${notes.value} 条` : '来贴第一张', tone: 'sakura' },
+  { to: '/life/wall', icon: '📖', title: '亲友手账本', text: '100 页自由张贴、主题手绘贴纸与翻页', tag: notes.value ? `手账 ${notes.value} 条` : '来贴第一张', tone: 'sakura' },
 ])
 const issueName = computed(() => (zine.value.includes('-') ? `${Number(zine.value.slice(5))} 月刊` : zine.value ? `${zine.value} 年度纪念册` : ''))
 </script>

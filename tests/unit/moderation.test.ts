@@ -9,7 +9,7 @@ import { toastState } from '../../src/composables/useToast'
 
 const life = vi.hoisted(() => ({
   listNotes: vi.fn(), createNote: vi.fn(), deleteNote: vi.fn(), likeNote: vi.fn(), moveNote: vi.fn(), batchDeleteNotes: vi.fn(), batchRestoreNotes: vi.fn(),
-  getNoteTrash: vi.fn(), reportNote: vi.fn(), reportCheckin: vi.fn(), deleteCheckin: vi.fn(), likeCheckin: vi.fn(),
+  getNoteTrash: vi.fn(), reportNote: vi.fn(), reportCheckin: vi.fn(), deleteCheckin: vi.fn(), likeCheckin: vi.fn(), getNotePages: vi.fn(),
 }))
 const admin = vi.hoisted(() => ({ getReports: vi.fn(), dismissReport: vi.fn(), findAccounts: vi.fn(), muteAccount: vi.fn(), banAccount: vi.fn() }))
 const account = vi.hoisted(() => ({ deleteAccount: vi.fn() }))
@@ -18,6 +18,7 @@ vi.mock('../../src/api/life', () => life)
 vi.mock('../../src/api/admin', () => admin)
 vi.mock('../../src/api/auth', async (load) => ({ ...(await load<object>()), ...account }))
 vi.mock('vue-router', () => ({ useRoute: () => nav, useRouter: () => nav }))
+vi.mock('../../src/design-system/sound', () => ({ play: () => {}, vibrate: () => {}, audioContext: () => ({}), duck: () => {} }))
 vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} })
 vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
 
@@ -36,14 +37,14 @@ async function show(component: Component, props: object = {}) {
 const all = (label: string) => [...document.querySelectorAll('button')].filter((b) => (b.getAttribute('aria-label') ?? b.textContent)?.trim() === label)
 const press = async (label: string, i = 0) => { const b = all(label)[i]; if (!b) throw new Error(`没有「${label}」：${document.body.textContent}`); b.click(); await settle() }
 const text = () => document.body.textContent ?? ''
-beforeEach(() => { setActivePinia(createPinia()); for (const f of [...Object.values(life), ...Object.values(admin), ...Object.values(account)]) f.mockReset().mockResolvedValue(undefined); admin.getReports.mockResolvedValue(bad()); admin.findAccounts.mockResolvedValue([person(3), person(9, { admin: true })]) })
+beforeEach(() => { setActivePinia(createPinia()); for (const f of [...Object.values(life), ...Object.values(admin), ...Object.values(account)]) f.mockReset().mockResolvedValue(undefined); admin.getReports.mockResolvedValue(bad()); admin.findAccounts.mockResolvedValue([person(3), person(9, { admin: true })]); life.getNotePages.mockResolvedValue({ total_pages: 100, latest: 1, counts: { 1: 2 } }) })
 afterEach(() => { app?.unmount(); app = null; document.body.innerHTML = ''; toastState.list.length = 0; vi.useRealTimers() })
 
 describe('举报', () => {
   it('别人的便条能举报，自己的不能；确认了才发，发完有回应', async () => {
     life.listNotes.mockResolvedValue({ admin: false, notes: [note(1), note(2, { mine: true })] })
     await show((await import('../../src/views/life/WallPage.vue')).default)
-    expect([all('举报').length, all('揭掉').length, all('管理台').length]).toEqual([1, 1, 0])
+    expect([all('举报').length, all('撕掉这张便条').length, all('管理台').length]).toEqual([1, 1, 0])
     expect(admin.getReports).not.toHaveBeenCalled()
     await press('举报')
     expect(text()).toContain('不会告诉对方是谁举报的')
@@ -73,11 +74,11 @@ describe('管理台', () => {
     await settle()
     return props
   }
-  it('墙上的按钮标着还有几条；普通人没有这个按钮', async () => {
+  it('手账本上的按钮标着还有几条；普通人没有这个按钮', async () => {
     life.listNotes.mockResolvedValue({ admin: true, notes: [note(1)] })
     await show((await import('../../src/views/life/WallPage.vue')).default)
     expect(document.querySelector('.waiting')?.textContent).toBe('2')
-    expect(all('举报')).toHaveLength(0) // 管理员直接揭掉就行
+    expect([all('举报').length, all('撕掉这张便条').length]).toEqual([0, 1]) // 管理员直接撕掉就行
   })
   it('没问题的放过；便条直接揭，进回收站；打卡删了找不回，要再确认', async () => {
     const props = await open()

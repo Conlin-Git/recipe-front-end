@@ -37,18 +37,48 @@ export const getWordle = () => request<WordleState>('/life/wordle')
 export const guessWordle = (guess: string) => request<WordleState>('/life/wordle', { method: 'POST', body: JSON.stringify({ guess }) })
 
 export type NoteColor = 'yellow' | 'pink' | 'blue' | 'green' | 'purple' | 'orange'
-/** 像素冰箱贴：每格一个字符，见 components/life/pixelNote.ts */
+export type NotePaper = 'grid' | 'kraft' | 'stamp' | 'ticket' | 'polaroid'
+export type NoteTape = 'white' | 'plaid' | 'sakura' | 'clip'
+export type NoteDoodle = '' | 'ramen' | 'egg' | 'melon' | 'dice' | 'gem' | 'crown' | 'lamp' | 'tea' | 'book' | 'sakura' | 'ginkgo' | 'snow'
+/** 像素手账贴纸：每格一个字符，见 components/life/pixelNote.ts */
 export interface NoteArt { size: number; palette: string; cells: string }
 /** 留声便条：wave 是 24 段 0–9 的响度 */
 export interface NoteVoice { url: string; ms: number; wave: string }
-export interface Note { id: number; text: string; color: NoteColor; emoji: string; x: number; y: number; rotate: number; likes: number; liked: boolean; mine: boolean; author: string; art?: NoteArt | null; voice?: NoteVoice | null; /** 只有管理员能拿到，昵称重名时用来区分作者 */ author_id?: number; avatar: string | null; created_at: string }
+export interface Note {
+  id: number
+  text: string
+  color: NoteColor
+  emoji: string
+  page?: number
+  paper?: NotePaper
+  tape?: NoteTape
+  doodle?: NoteDoodle
+  x: number
+  y: number
+  rotate: number
+  likes: number
+  liked: boolean
+  mine: boolean
+  author: string
+  art?: NoteArt | null
+  voice?: NoteVoice | null
+  /** 只有管理员能拿到，昵称重名时用来区分作者 */
+  author_id?: number
+  avatar: string | null
+  created_at: string
+}
 export interface NoteWall { admin: boolean; notes: Note[]; /** 旧后端不给 */ version?: string }
-/** 带上手里那份的版本号，墙没变时只回一句没变 */
-export const listNotes = (version = '') => request<NoteWall | { unchanged: true; version: string }>(`/life/notes${version ? `?v=${encodeURIComponent(version)}` : ''}`)
-/** 首页冰箱门上的便条：近一周获赞多的在前 */
-export type FeaturedNote = Pick<Note, 'id' | 'text' | 'color' | 'emoji' | 'rotate' | 'likes' | 'liked' | 'author' | 'created_at' | 'art' | 'voice'>
+/** 带上手里那份的版本号，手账本没变时只回一句没变。给了 pages 就只取从 from 起的 span 页，不给就是整本 */
+export function listNotes(version = '', pages?: { from: number; span: number }) {
+  const query = [version && `v=${encodeURIComponent(version)}`, pages && `page=${pages.from}&span=${pages.span}`].filter(Boolean).join('&')
+  return request<NoteWall | { unchanged: true; version: string }>(`/life/notes${query && `?${query}`}`)
+}
+/** 目录：有便条的页各几张；latest 是最近有新留言的那一页，整本都空时没有 */
+export const getNotePages = () => request<{ total_pages: number; latest: number | null; counts: Record<string, number> }>('/life/notes/pages')
+/** 首页手账条上的便条：近一周获赞多的在前 */
+export type FeaturedNote = Pick<Note, 'id' | 'text' | 'color' | 'emoji' | 'page' | 'paper' | 'tape' | 'doodle' | 'rotate' | 'likes' | 'liked' | 'author' | 'created_at' | 'art' | 'voice'> & { mine?: boolean }
 export const getFeaturedNotes = (limit = 16) => request<{ total: number; notes: FeaturedNote[] }>(`/life/notes/featured?limit=${limit}`)
-export type NoteDraft = Pick<Note, 'text' | 'color' | 'emoji' | 'x' | 'y' | 'rotate'>
+export type NoteDraft = Pick<Note, 'text' | 'color' | 'emoji' | 'x' | 'y' | 'rotate'> & { page?: number; paper?: NotePaper; tape?: NoteTape; doodle?: NoteDoodle }
 export const createNote = (data: NoteDraft & { art?: NoteArt }) => request<{ id: number; unlocked: Unlocked[] }>('/life/notes', { method: 'POST', body: JSON.stringify(data) })
 export function createVoiceNote(data: NoteDraft, audio: Blob) {
   const form = new FormData()
@@ -56,7 +86,7 @@ export function createVoiceNote(data: NoteDraft, audio: Blob) {
   form.append('audio', audio, 'note.wav')
   return request<{ id: number; unlocked: Unlocked[] }>('/life/notes/voice', { method: 'POST', body: form })
 }
-export const moveNote = (id: number, x: number, y: number) => request<void>(`/life/notes/${id}`, { method: 'PATCH', body: JSON.stringify({ x, y }) })
+export const moveNote = (id: number, x: number, y: number, page?: number) => request<void>(`/life/notes/${id}`, { method: 'PATCH', body: JSON.stringify(page === undefined ? { x, y } : { x, y, page }) })
 export const deleteNote = (id: number) => request<void>(`/life/notes/${id}`, { method: 'DELETE' })
 export const likeNote = (id: number) => request<{ liked: boolean; likes: number }>(`/life/notes/${id}/like`, { method: 'POST' })
 

@@ -1,10 +1,10 @@
 <script setup lang="ts">
 /**
- * 写便条：首页现场贴和留言墙共用。quick 是首页的精简版，只留四种纸色。
- * 也可以按住录 5 秒语音贴一盘小磁带；有录音时可以不写字。
+ * 写手账便条：首页现场贴和亲友手账本共用。
+ * 支持选纸色、手账纸材、胶带/回形针、主题手绘 SVG 贴纸，也可按住录 5 秒语音贴一盘小磁带。
  */
 import { computed, reactive, ref, watch } from 'vue'
-import { createNote, createVoiceNote, type NoteColor } from '../../api/life'
+import { createNote, createVoiceNote, getNotePages, type NoteColor, type NoteDoodle, type NotePaper, type NoteTape } from '../../api/life'
 import { announceUnlocked, trackAct } from '../../composables/useAchievements'
 import { useInkTyping } from '../../composables/useInkTyping'
 import { MAX_RECORD_MS, useRecorder } from '../../composables/useRecorder'
@@ -13,20 +13,72 @@ import { echoAt, TINTS } from '../../design-system/comicPop'
 import { play, vibrate } from '../../design-system/sound'
 import BaseDialog from '../common/BaseDialog.vue'
 import UiButton from '../ui/UiButton.vue'
+import { CLIP_SVG, DOODLE_MAP, JOURNAL_DOODLES, JOURNAL_PAPERS, JOURNAL_TAPES, TOTAL_JOURNAL_PAGES as TOTAL } from './journalAssets'
 import { NOTE_COLORS } from './noteColors'
 
-const props = defineProps<{ open: boolean; quick?: boolean; /** 贴在哪儿；不给就随机挑个位置 */ spot?: () => { x: number; y: number } }>()
-const emit = defineEmits<{ close: []; posted: [id: number] }>()
-const EMOJIS = ['', '❤️', '🌟', '🍀', '🎂', '🐱', '🍜', '☕️', '🌈', '🎮', '💪', '😴']
+const props = defineProps<{
+  open: boolean
+  quick?: boolean
+  /** 默认贴在哪一页（1–100） */
+  page?: number
+  /** 桌面双页时供用户二选一（如 [1, 2]） */
+  pageChoices?: number[]
+  /** 贴在哪儿；不给就随机挑个位置 */
+  spot?: () => { x: number; y: number }
+}>()
+const emit = defineEmits<{ close: []; posted: [id: number, page: number] }>()
+
 const QUICK: NoteColor[] = ['yellow', 'pink', 'blue', 'green']
 const NAMES: Record<NoteColor, string> = { yellow: '奶油黄', pink: '樱花粉', blue: '晴空蓝', green: '抹茶绿', purple: '香芋紫', orange: '蜜橘橙' }
 const colors = computed(() => (props.quick ? QUICK : (Object.keys(NOTE_COLORS) as NoteColor[])))
-const draft = reactive({ text: '', color: 'yellow' as NoteColor, emoji: '' })
+
+const targetPage = ref(props.page ?? 1)
+let looking: Promise<void> | undefined
+const draft = reactive({
+  text: '',
+  color: 'yellow' as NoteColor,
+  paper: 'grid' as NotePaper,
+  tape: 'white' as NoteTape,
+  doodle: '' as NoteDoodle,
+})
 const saving = ref(false)
 const ink = useInkTyping()
 const { state, elapsed, clip, failed, start, stop, drop } = useRecorder()
 watch(failed, (text) => { if (text) toast.error(text) })
-watch(() => props.open, (open) => { if (!open) { stop(); drop() } })
+// ---- 首页现场贴：没有翻开的页，默认贴到最近有新留言的那页；写明是第几页，也能改 ----
+/** 每页已有几张；没取到是 null */
+const counts = ref<Record<string, number> | null>(null)
+const finding = ref(false)
+/** 自己改过页码，就不再替他挑 */
+let chosen = false
+async function suggest() {
+  finding.value = true
+  chosen = false
+  try {
+    const data = await getNotePages()
+    counts.value = data.counts
+    if (!chosen) targetPage.value = data.latest ?? 1
+  } catch { /* 取不到就从第 1 页开始，照样能改 */ } finally { finding.value = false }
+}
+function turn(page: number) {
+  chosen = true
+  targetPage.value = Math.min(TOTAL, Math.max(1, page))
+  play('tick')
+}
+/** 直接输页码：不是 1–100 的整数就还原成原来那页 */
+function typed(e: Event) {
+  const input = e.target as HTMLInputElement, page = Number(input.value)
+  if (input.value !== '' && Number.isInteger(page) && page >= 1 && page <= TOTAL) turn(page)
+  else toast.error(`请输入 1 到 ${TOTAL} 之间的页码`)
+  input.value = String(targetPage.value)
+}
+
+watch(() => props.open, (open, was) => {
+  if (open) { targetPage.value = props.page ?? props.pageChoices?.[0] ?? 1; if (props.quick) looking = suggest() }
+  else if (was) { stop(); drop() }
+}, { immediate: true })
+
+const dialogTitle = computed(() => (props.quick ? '📖 贴一张新手账' : `📖 贴在第 ${targetPage.value} 页`))
 
 async function hold(e: PointerEvent) {
   if (e.button > 0) return
@@ -44,17 +96,30 @@ async function post(e: Event) {
   if (!ready.value || saving.value) return
   saving.value = true
   const target = (e as SubmitEvent).submitter ?? (e.currentTarget as Element)
-  const spot = props.spot?.() ?? { x: Math.round(8 + Math.random() * 84), y: Math.round(4 + Math.random() * 40) }
-  const data = { text: draft.text.trim(), color: draft.color, emoji: draft.emoji, ...spot, rotate: Math.round((Math.random() * 10 - 5) * 10) / 10 }
+  // 手快、页码还没挑好就点了：等一下，别贴到没说过的页上
+  if (finding.value && !chosen) await looking
+  const spot = props.spot?.() ?? { x: Math.round(8 + Math.random() * 72), y: Math.round(10 + Math.random() * 60) }
+  const data = {
+    text: draft.text.trim(),
+    color: draft.color,
+    emoji: '',
+    page: targetPage.value,
+    paper: draft.paper,
+    tape: draft.tape,
+    doodle: draft.doodle,
+    ...spot,
+    rotate: Math.round((Math.random() * 8 - 4) * 10) / 10,
+  }
   try {
     const { id, unlocked } = clip.value ? await createVoiceNote(data, clip.value.blob) : await createNote(data)
     play('stamp')
     setTimeout(() => play('win'), 120)
     echoAt(target, '啪！贴好啦', TINTS.accent, TINTS.brass)
     trackAct('note')
-    draft.text = draft.emoji = ''
+    draft.text = ''
+    draft.doodle = ''
     drop()
-    emit('posted', id)
+    emit('posted', id, targetPage.value)
     emit('close')
     announceUnlocked(unlocked)
   } catch (err) { toast.error(err instanceof Error ? err.message : '没有贴上，请重试') } finally { saving.value = false }
@@ -62,29 +127,103 @@ async function post(e: Event) {
 </script>
 
 <template>
-  <BaseDialog :open="open" title="📌 贴一张新冰箱贴" @close="emit('close')">
+  <BaseDialog :open="open" :title="dialogTitle" @close="emit('close')">
     <form class="compose" @submit.prevent="post">
-      <div class="paper" :style="{ background: NOTE_COLORS[draft.color] }"><textarea v-model="draft.text" v-on="ink" maxlength="140" :rows="quick ? 3 : 5" placeholder="写点给家人的留言吧，比如：晚上带杯奶茶～" aria-label="便条内容" /><span class="num">{{ draft.text.length }}/140</span><b v-if="draft.emoji">{{ draft.emoji }}</b></div>
-      <div class="row"><small>纸色</small><div class="swatches" role="radiogroup" aria-label="纸色"><button v-for="k in colors" :key="k" type="button" role="radio" data-silent :aria-checked="draft.color === k" :aria-label="NAMES[k]" :style="{ background: NOTE_COLORS[k] }" @click="draft.color = k; play('tick', colors.indexOf(k))" /></div></div>
-      <div v-if="!quick" class="emojis" role="radiogroup" aria-label="贴纸"><button v-for="e in EMOJIS" :key="e" type="button" role="radio" :aria-checked="draft.emoji === e" :aria-label="e || '不贴'" @click="draft.emoji = e">{{ e || '无' }}</button></div>
+      <div v-if="pageChoices && pageChoices.length > 1" class="row">
+        <small>贴在哪页</small>
+        <div class="chips" role="radiogroup" aria-label="选择页码">
+          <button v-for="p in pageChoices" :key="p" type="button" role="radio" :aria-checked="targetPage === p" @click="targetPage = p; play('tick')">
+            第 {{ p }} 页
+          </button>
+        </div>
+      </div>
+
+      <div class="paper" :class="`paper-${draft.paper}`" :style="{ backgroundColor: draft.paper === 'kraft' ? '#e6cca8' : draft.paper === 'polaroid' ? '#fffdf8' : NOTE_COLORS[draft.color] }">
+        <span v-if="draft.tape === 'clip'" class="fix tape-clip" aria-hidden="true" v-html="CLIP_SVG" />
+        <span v-else class="fix" :class="`tape-${draft.tape}`" aria-hidden="true" />
+        <textarea v-model="draft.text" v-on="ink" maxlength="140" :rows="quick ? 3 : 4" placeholder="写点给亲友的留言吧，比如：晚上带杯奶茶～" aria-label="手账内容" />
+        <span class="num">{{ draft.text.length }}/140</span>
+        <span v-if="draft.doodle && DOODLE_MAP[draft.doodle]" class="preview-doodle" aria-hidden="true" v-html="DOODLE_MAP[draft.doodle]" />
+      </div>
+
+      <!-- 牛皮纸、拍立得有自己的底色，选了纸色也看不出来 -->
+      <div v-if="draft.paper !== 'kraft' && draft.paper !== 'polaroid'" class="row">
+        <small>纸色</small>
+        <div class="swatches" role="radiogroup" aria-label="纸色">
+          <button v-for="k in colors" :key="k" type="button" role="radio" data-silent :aria-checked="draft.color === k" :aria-label="NAMES[k]" :style="{ background: NOTE_COLORS[k] }" @click="draft.color = k; play('tick', colors.indexOf(k))" />
+        </div>
+      </div>
+
+      <div class="row">
+        <small>纸材</small>
+        <div class="chips" role="radiogroup" aria-label="手账纸材">
+          <button v-for="p in JOURNAL_PAPERS" :key="p.id" type="button" role="radio" :aria-checked="draft.paper === p.id" @click="draft.paper = p.id; play('tick')">{{ p.name }}</button>
+        </div>
+      </div>
+
+      <div v-if="!quick" class="row">
+        <small>固定</small>
+        <div class="chips" role="radiogroup" aria-label="胶带与回形针">
+          <button v-for="t in JOURNAL_TAPES" :key="t.id" type="button" role="radio" :aria-checked="draft.tape === t.id" @click="draft.tape = t.id; play('tick')">{{ t.name }}</button>
+        </div>
+      </div>
+
+      <div v-if="!quick" class="doodle-wrap">
+        <small>手绘贴纸</small>
+        <div class="doodles" role="radiogroup" aria-label="主题手绘贴纸">
+          <button type="button" role="radio" :aria-checked="draft.doodle === ''" aria-label="不贴贴纸" @click="draft.doodle = ''">无</button>
+          <button v-for="d in JOURNAL_DOODLES" :key="d.id" type="button" role="radio" :aria-checked="draft.doodle === d.id" :aria-label="d.name" :title="d.name" @click="draft.doodle = d.id; play('tick')">
+            <span class="d-svg" aria-hidden="true" v-html="d.svg" />
+          </button>
+        </div>
+      </div>
+
       <div class="voice">
         <template v-if="clip"><button type="button" class="mini-btn" @click="listen">▶ 试听 {{ Math.max(1, Math.round(clip.ms / 1000)) }} 秒</button><button type="button" class="mini-btn" @click="drop">重录</button><small>贴上去会变成一盘小磁带</small></template>
         <template v-else><button type="button" class="mini-btn mic" :class="{ on: state === 'recording' }" data-silent :aria-label="state === 'recording' ? '松手结束录音' : '按住录音'" @pointerdown.prevent="hold" @pointerup="stop" @pointercancel="stop" @contextmenu.prevent @keydown.enter.prevent="press" @keydown.space.prevent="press">🎙️ {{ state === 'recording' ? `松手结束 ${Math.ceil((MAX_RECORD_MS - elapsed) / 1000)}″` : state === 'working' ? '正在处理…' : '按住说 5 秒' }}<i :style="{ transform: `scaleX(${state === 'recording' ? elapsed / MAX_RECORD_MS : 0})` }" /></button><small>不想打字，就留句话</small></template>
       </div>
-      <UiButton type="submit" variant="primary" size="lg" block :loading="saving" :disabled="!ready">啪！贴上去</UiButton>
+      <div v-if="quick" class="row">
+        <small>贴在哪页</small>
+        <div class="pager" role="group" aria-label="贴在哪页">
+          <button type="button" data-silent aria-label="往前一页" :disabled="targetPage <= 1" @click="turn(targetPage - 1)">‹</button>
+          <label>第<input class="num" type="number" inputmode="numeric" min="1" :max="TOTAL" :value="targetPage" aria-label="页码" @change="typed" @keydown.enter.prevent="typed" />页</label>
+          <button type="button" data-silent aria-label="往后一页" :disabled="targetPage >= TOTAL" @click="turn(targetPage + 1)">›</button>
+        </div>
+        <small role="status">{{ finding ? '正在看哪页有新留言…' : !counts ? '' : counts[targetPage] ? `已有 ${counts[targetPage]} 张` : '还空着' }}</small>
+      </div>
+      <UiButton type="submit" variant="primary" size="lg" block :loading="saving" :disabled="!ready">啪！贴到第 {{ targetPage }} 页</UiButton>
     </form>
   </BaseDialog>
 </template>
 
 <style scoped>
-.compose { display: grid; gap: 14px; }
-.paper { position: relative; padding: 13px; border: 1.5px solid rgba(43, 35, 22, .14); border-radius: 5px 5px 20px 5px; box-shadow: 0 2.5px 0 var(--edge-3d); transition: background-color .2s; }
-.paper::before { content: ''; position: absolute; left: 50%; top: -7px; width: 58px; height: 14px; margin-left: -29px; border-radius: 2px; background: rgba(255, 255, 255, .62); box-shadow: 0 1px 2px rgba(0, 0, 0, .1); transform: rotate(-2deg); }
-.paper textarea { width: 100%; border: 0; outline: 0; resize: none; background: none; color: #2b2316; font-size: 16px; line-height: 1.5; } .paper textarea::placeholder { color: #2b231680; } .paper span { font-size: 12px; color: #2b2316a0; } .paper b { position: absolute; right: 12px; bottom: 8px; font-size: 30px; }
-.row, .voice { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; } small { font-size: 12px; }
-.swatches, .emojis { display: flex; flex-wrap: wrap; gap: 9px; }
-.swatches button { width: 36px; height: 36px; border: 1.5px solid rgba(43, 35, 22, .18); border-radius: 10px; box-shadow: 0 2px 0 var(--edge-3d); transition: transform .2s var(--ease-spring); } .swatches [aria-checked='true'] { border: 2.5px solid var(--text-h); transform: scale(1.1); }
-.emojis button { width: 40px; height: 40px; padding: 0; border: 1.5px solid transparent; border-radius: 11px; background: var(--surface-2); font-size: 19px; } .emojis button:first-child { font-size: 13px; } .emojis [aria-checked='true'] { border-color: var(--accent); background: var(--accent-soft); }
-.mic { position: relative; min-height: 42px; padding: 0 16px; overflow: hidden; font-size: 13.5px; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; } .mic.on { border-color: var(--accent); color: var(--accent); }
+.compose { display: grid; gap: 12px; }
+.paper { position: relative; padding: 18px 13px 12px; border: 1.5px solid rgba(43, 35, 22, .14); border-radius: 5px 5px 18px 5px; box-shadow: 0 2.5px 0 var(--edge-3d); transition: background-color .2s; }
+.paper-grid { background-image: linear-gradient(rgba(80, 62, 40, .06) 1px, transparent 1px), linear-gradient(90deg, rgba(80, 62, 40, .06) 1px, transparent 1px); background-size: 14px 14px; }
+.paper-kraft { border-top: 2px dashed rgba(120, 82, 42, .3); border-bottom: 2px dashed rgba(120, 82, 42, .3); border-radius: 3px; }
+.paper-stamp { border: 3px dotted rgba(255, 253, 247, .92); outline: 1px solid rgba(38, 30, 22, .16); border-radius: 3px; }
+.paper-ticket { border-left: 3px dotted rgba(38, 30, 22, .25); border-right: 3px dotted rgba(38, 30, 22, .25); border-radius: 8px; }
+.paper-polaroid { border: 1.5px solid rgba(38, 30, 22, .14); border-radius: 5px; }
+.fix { position: absolute; left: 50%; top: -7px; width: 58px; height: 14px; margin-left: -29px; border-radius: 2px; box-shadow: 0 1px 2px rgba(0, 0, 0, .1); transform: rotate(-2deg); pointer-events: none; }
+.tape-white { background: rgba(255, 255, 255, .64); }
+.tape-plaid { background: repeating-linear-gradient(45deg, rgba(217, 74, 43, .45) 0 5px, rgba(240, 196, 110, .45) 5px 10px); }
+.tape-sakura { background: radial-gradient(circle at 12px 7px, #ff8da8 2.5px, transparent 3px), radial-gradient(circle at 32px 9px, #ff8da8 2px, transparent 2.5px), radial-gradient(circle at 46px 6px, #ff8da8 2.5px, transparent 3px), rgba(255, 230, 238, .82); }
+.tape-clip { width: 17px; height: 32px; margin-left: -8.5px; top: -12px; background: none; box-shadow: none; transform: rotate(8deg); }
+.paper textarea { width: 100%; border: 0; outline: 0; resize: none; background: none; color: #2b2316; font-size: 16px; line-height: 1.5; } .paper textarea::placeholder { color: #2b231680; } .paper .num { font-size: 12px; color: #2b2316a0; }
+.preview-doodle { position: absolute; right: 12px; bottom: 8px; width: 34px; height: 34px; pointer-events: none; }
+.row, .voice { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; } small { flex: none; font-size: 12px; color: var(--text); }
+.swatches, .chips { display: flex; flex-wrap: wrap; gap: 7px; }
+.swatches button { width: 32px; height: 32px; border: 1.5px solid rgba(43, 35, 22, .18); border-radius: 9px; box-shadow: 0 2px 0 var(--edge-3d); transition: transform .2s var(--ease-spring); } .swatches [aria-checked='true'] { border: 2.5px solid var(--text-h); transform: scale(1.1); }
+.chips button { padding: 5px 10px; border: 1.5px solid var(--border-strong); border-radius: 9px; background: var(--surface-2); color: var(--text-h); font-size: 12px; font-weight: 700; }
+.chips [aria-checked='true'] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+@media (pointer: coarse) { .chips button { min-height: 40px; padding: 0 13px; } .swatches button { width: 40px; height: 40px; } .doodles button { height: 42px; } }
+.pager { display: flex; align-items: center; gap: 6px; } .pager button { width: 40px; height: 40px; padding: 0; border: 1.5px solid var(--border-strong); border-radius: 11px; background: var(--surface-2); color: var(--text-h); font-size: 19px; font-weight: 700; line-height: 1; } .pager button:disabled { opacity: .4; }
+.pager label { display: flex; align-items: center; gap: 5px; color: var(--text-h); font-size: 14px; font-weight: 700; } .pager input { width: 58px; height: 40px; padding: 0 4px; border: 1.5px solid var(--border-strong); border-radius: 11px; background: var(--surface); color: var(--accent); font-size: 16px; font-weight: 800; text-align: center; appearance: textfield; -moz-appearance: textfield; } .pager input::-webkit-inner-spin-button { appearance: none; }
+.doodle-wrap { display: grid; gap: 6px; }
+.doodles { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+.doodles button { height: 38px; padding: 0; border: 1.5px solid transparent; border-radius: 10px; background: var(--surface-2); color: var(--text-h); font-size: 12px; font-weight: 700; display: grid; place-items: center; }
+.doodles [aria-checked='true'] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+.d-svg { width: 26px; height: 26px; display: block; }
+.mic { position: relative; min-height: 40px; padding: 0 14px; overflow: hidden; font-size: 13px; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; } .mic.on { border-color: var(--accent); color: var(--accent); }
 .mic i { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: var(--accent); transform-origin: left; }
 </style>

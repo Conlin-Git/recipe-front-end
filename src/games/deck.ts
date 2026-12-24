@@ -19,7 +19,7 @@ const EX = new Set(['nes', 'watch', 'tetris', 'jump', 'wheel', 'typing'])
 const TOYS: DeckCard[] = [
   { id: 'ambience', name: '白噪音调音台', tag: '雨声、壁炉与海浪，配番茄钟', category: 'toy', rarity: 'TOY', hue: '#2d7353', players: '单人 · 专注', to: '/life/ambience' },
   { id: 'beat', name: '8-bit 节拍器', tag: '点亮方格写旋律，分享给朋友', category: 'toy', rarity: 'TOY', hue: '#e66487', players: '单人 · 创作', to: '/life/beat' },
-  { id: 'pixel', name: '像素画板', tag: '一格一格画，还能做成冰箱贴', category: 'toy', rarity: 'TOY', hue: '#2d6699', players: '单人 · 创作', to: '/life/pixel' },
+  { id: 'pixel', name: '像素画板', tag: '一格一格画，还能贴进手账本', category: 'toy', rarity: 'TOY', hue: '#2d6699', players: '单人 · 创作', to: '/life/pixel' },
 ]
 const cardOf = (g: GameMeta): DeckCard => ({
   id: g.id, name: g.name, tag: g.tagline, category: g.category, rarity: SSR.has(g.id) ? 'SSR' : EX.has(g.id) ? 'EX' : 'SR', hue: g.hue,

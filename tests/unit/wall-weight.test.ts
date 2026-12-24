@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-/** 便条墙：带版本号的刷新（没变就不动列表、旧后端照旧）；拖动时的摆动只加在被拖的那一张上，停稳后不再要帧，落点不变。 */
+/** 手账本：带版本号的刷新（没变就不动列表、旧后端照旧）；拖动时的摆动只加在被拖的那一张上，停稳后不再要帧，落点不变。 */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp, h, nextTick, type App } from 'vue'
 import * as api from '../../src/api/life'
@@ -10,8 +10,9 @@ import WallPage from '../../src/views/life/WallPage.vue'
 vi.mock('../../src/api/life', async (load) => ({
   real: await load<object>(),
   listNotes: vi.fn(), createNote: vi.fn(), deleteNote: vi.fn(), likeNote: vi.fn(), moveNote: vi.fn(),
-  batchDeleteNotes: vi.fn(), batchRestoreNotes: vi.fn(), getNoteTrash: vi.fn(),
+  batchDeleteNotes: vi.fn(), batchRestoreNotes: vi.fn(), getNoteTrash: vi.fn(), getNotePages: vi.fn(),
 }))
+vi.mock('../../src/design-system/sound', () => ({ play: () => {}, vibrate: () => {}, audioContext: () => ({}), duck: () => {} }))
 vi.mock('vue-router', () => ({ useRoute: () => ({ query: {} }), useRouter: () => ({ replace: vi.fn() }) }))
 
 const note = (id: number, over: Partial<Note> = {}): Note => ({
@@ -21,19 +22,25 @@ let app: App | null = null
 let host: HTMLElement
 let calm = false
 const settle = async () => { for (let i = 0; i < 10; i++) await Promise.resolve(); await nextTick() }
-const noteEl = (id: number) => host.querySelector<HTMLElement>(`.note[data-id="${id}"]`)!
+const noteEl = (id: number) => host.querySelector<HTMLElement>(`.note-shell[data-id="${id}"]`)!
 const asked = () => vi.mocked(api.listNotes).mock.calls.map(([v]) => v || '')
 const poll = async () => { vi.advanceTimersByTime(20_000); await settle() }
-/** 服务端：墙没变且带对了版本号就回一句没变 */
+/** 服务端：手账本没变且带对了版本号就回一句没变。目录里只有第 1 页有便条，邻页不用预取 */
 const server = { notes: [] as Note[], version: 'v1' as string | undefined }
 async function open(version: string | undefined = 'v1') {
   Object.assign(server, { notes: [note(1), note(2)], version })
   vi.mocked(api.listNotes).mockImplementation((async (v = '') => (server.version && v === server.version ? { unchanged: true, version: v } : { admin: false, notes: structuredClone(server.notes), ...(server.version ? { version: server.version } : {}) })) as typeof api.listNotes)
+  vi.mocked(api.getNotePages).mockImplementation(async () => ({ total_pages: 100, latest: 1, counts: { 1: server.notes.length } }))
   host = document.body.appendChild(document.createElement('div'))
   app = createApp({ render: () => h(WallPage) })
   app.mount(host)
   await settle()
+  vi.advanceTimersByTime(1) // Vue 会把和挂载同一毫秒的事件当成旧的，里层听不到
 }
+/** 一页纸、一张便条多大 */
+const PAGE = { width: 600, height: 700 }, TALL = 160
+/** 便条横着、竖着能挪多少像素。留白和便条宽度从样式里读，以后调了不用改用例 */
+const room = (el: HTMLElement) => { const kept = (css: string) => Number(css.match(/100% - ([\d.]+)px/)![1]); return { wide: PAGE.width - kept(el.style.left), tall: PAGE.height - kept(el.style.top) - TALL } }
 const fire = (el: HTMLElement, type: string, x: number, y = 0) => { el.dispatchEvent(new PointerEvent(type, { bubbles: true, clientX: x, clientY: y })); return settle() }
 
 beforeEach(() => {
@@ -43,11 +50,8 @@ beforeEach(() => {
   vi.stubGlobal('matchMedia', (q: string) => ({ matches: calm && q.includes('reduced-motion') }))
   vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} })
   Element.prototype.setPointerCapture = () => {}
-  Object.defineProperty(HTMLElement.prototype, 'offsetHeight', { configurable: true, value: 160 })
-  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
-    const w = this.classList.contains('board') ? 1184 : 184
-    return { left: 0, top: 0, right: w, bottom: w, width: w, height: w } as DOMRect
-  })
+  Object.defineProperty(HTMLElement.prototype, 'offsetHeight', { configurable: true, value: TALL })
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ left: 0, top: 0, right: PAGE.width, bottom: PAGE.height, ...PAGE } as DOMRect)
 })
 afterEach(() => { app?.unmount(); app = null; still(); document.body.innerHTML = ''; vi.useRealTimers(); vi.unstubAllGlobals(); vi.restoreAllMocks() })
 
@@ -59,7 +63,7 @@ describe('带版本号的刷新', () => {
     await poll()
     expect(asked()).toEqual(['', 'v1'])
     expect(noteEl(1)).toBe(before)
-    expect(host.querySelectorAll('.note')).toHaveLength(2)
+    expect(host.querySelectorAll('.note-shell')).toHaveLength(2)
     Object.assign(server, { notes: [note(1, { text: '改过了' }), note(2), note(3)], version: 'v2' })
     await poll()
     expect(noteEl(1).textContent).toContain('改过了')
@@ -90,6 +94,8 @@ describe('带版本号的刷新', () => {
     await poll()
     app!.unmount()
     vi.mocked(api.listNotes).mockClear()
+    await poll()
+    expect(asked()).toEqual([]) // 走了就不再问
     await open()
     expect(asked()).toEqual([''])
   })
@@ -98,46 +104,54 @@ describe('带版本号的刷新', () => {
     for (let i = 0; i < 16; i++) await poll()
     expect(asked().slice(1)).toEqual([...Array(14).fill('v1'), '', 'v1'])
   })
-  it('自己点赞、移动、揭掉之后，下一次刷新拿完整的', async () => {
+  it('自己点赞、移动、撕掉之后，下一次刷新拿完整的', async () => {
     await open()
-    vi.mocked(api.likeNote).mockResolvedValue({ liked: true, likes: 1 })
-    noteEl(1).querySelector<HTMLElement>('.heart')!.click()
+    server.notes.push(note(3, { mine: false, likes: 1 }))
+    server.version = 'v2'
     await poll()
-    await poll()
-    expect(asked()).toEqual(['', '', 'v1'])
-    await fire(noteEl(2), 'pointerdown', 5)
-    await fire(noteEl(2), 'pointermove', 305)
-    await fire(noteEl(2), 'pointerup', 305)
-    await poll()
-    expect(asked().at(-1)).toBe('')
-    host.querySelector<HTMLElement>('[aria-label="揭掉"]')!.click()
+    vi.mocked(api.likeNote).mockResolvedValue({ liked: true, likes: 2 })
+    noteEl(3).querySelector<HTMLElement>('.like-seal')!.click()
     await settle()
-    ;[...document.querySelectorAll<HTMLElement>('[role=dialog] button')].find((b) => b.textContent!.trim() === '揭掉')!.click()
+    await poll()
+    await poll()
+    expect(asked()).toEqual(['', 'v1', '', 'v2'])
+    await fire(noteEl(2), 'pointerdown', 5)
+    await fire(noteEl(2), 'pointermove', 205)
+    await fire(noteEl(2), 'pointerup', 205)
+    expect(api.moveNote).toHaveBeenCalledTimes(1)
+    await poll()
+    await poll()
+    expect(asked().slice(4)).toEqual(['', 'v2'])
+    noteEl(1).querySelector<HTMLElement>('[aria-label="撕掉这张便条"]')!.click()
+    await settle()
+    ;[...document.querySelectorAll<HTMLElement>('[role=dialog] button')].find((b) => b.textContent!.trim() === '撕掉')!.click()
     await settle()
     expect(api.deleteNote).toHaveBeenCalledWith(1)
     await poll()
-    expect(asked().at(-1)).toBe('')
+    expect(asked().slice(6)).toEqual([''])
   })
   it('方向键挪动没存上：下一次刷新回到原位，不会因为“没变”一直错着', async () => {
     await open()
     vi.mocked(api.moveNote).mockRejectedValue(new Error('断网'))
-    noteEl(1).dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }))
+    noteEl(1).dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }))
     await settle()
-    expect(noteEl(1).style.left).toContain('(0.12 ')
+    expect(noteEl(1).style.left).toContain(' 0.12 ')
     await poll()
-    expect(noteEl(1).style.left).toContain('(0.1 ')
+    expect(noteEl(1).style.left).toContain(' 0.1 ')
   })
   it('拖动途中来的新列表没有写进去，就不能记下它的版本号', async () => {
     await open()
     await fire(noteEl(1), 'pointerdown', 5)
+    await fire(noteEl(1), 'pointermove', 105)
+    const held = noteEl(1).style.left
     Object.assign(server, { notes: [note(1), note(2), note(3)], version: 'v2' })
     await poll()
-    expect(noteEl(3)).toBeNull()
-    await fire(noteEl(1), 'pointerup', 5)
+    expect([noteEl(3), noteEl(1).style.left]).toEqual([null, held])
+    await fire(noteEl(1), 'pointercancel', 105) // 放回原处，没有存过，也就没有清过版本号
     await poll()
     expect(noteEl(3)).toBeTruthy()
   })
-  it('请求地址：没有版本号时和以前完全一样', async () => {
+  it('请求地址：取整本时和以前完全一样，按页取时带上从哪页起、取几页', async () => {
     const { listNotes } = (api as unknown as { real: typeof api }).real
     const { createPinia, setActivePinia } = await import('pinia')
     setActivePinia(createPinia())
@@ -145,7 +159,9 @@ describe('带版本号的刷新', () => {
     vi.stubGlobal('fetch', async (url: string) => { seen.push(url); return { status: 200, ok: true, json: async () => ({ code: 0, data: {} }) } })
     await listNotes()
     await listNotes('a b')
-    expect(seen).toEqual(['/api/v1/life/notes', '/api/v1/life/notes?v=a%20b'])
+    await listNotes('', { from: 3, span: 2 })
+    await listNotes('a b', { from: 100, span: 1 })
+    expect(seen).toEqual(['/api/v1/life/notes', '/api/v1/life/notes?v=a%20b', '/api/v1/life/notes?page=3&span=2', '/api/v1/life/notes?v=a%20b&page=100&span=1'])
   })
 })
 
@@ -175,14 +191,17 @@ describe('便条的重量', () => {
       calm = quiet
       await open()
       vi.mocked(api.moveNote).mockImplementation(async (...args) => { saved.push(args) })
+      const { wide, tall } = room(noteEl(1)), end = [20 + wide / 2, 30 + tall / 5] as const // 往右挪一半，往下挪五分之一
       await fire(noteEl(1), 'pointerdown', 20, 30)
-      for (const x of [120, 300, 523]) { await fire(noteEl(1), 'pointermove', x, x / 2); vi.advanceTimersByTime(16) }
+      for (const part of [0.3, 0.7]) { await fire(noteEl(1), 'pointermove', 20 + (end[0] - 20) * part, 30 + (end[1] - 30) * part); vi.advanceTimersByTime(16) }
+      await fire(noteEl(1), 'pointermove', ...end)
+      vi.advanceTimersByTime(16)
       expect(!!noteEl(1).style.rotate).toBe(!quiet)
-      await fire(noteEl(1), 'pointerup', 523, 261)
+      await fire(noteEl(1), 'pointerup', ...end)
       app!.unmount(); app = null
       document.body.innerHTML = ''
     }
-    expect(saved).toEqual([[1, 50.3, 23.2], [1, 50.3, 23.2]])
+    expect(saved).toEqual([[1, 60, 30, 1], [1, 60, 30, 1]])
   })
   it('还没晃停又拿起来：先摆正再量位置', async () => {
     const el = document.body.appendChild(document.createElement('div'))

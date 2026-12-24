@@ -160,8 +160,8 @@ async function stick(e: Event) {
   try {
     const { unlocked } = await createNote({ text: '', color: 'green', emoji: '', x: Math.round(8 + Math.random() * 84), y: Math.round(4 + Math.random() * 40), rotate: Math.round((Math.random() * 10 - 5) * 10) / 10, art: encodeArt(cells.value, size.value, palette.value) })
     play('stamp')
-    echoAt(from, '啪！吸住了', TINTS.pine)
-    toast.success('像素贴纸已经贴到首页的冰箱门上', { silent: true })
+    echoAt(from, '啪！贴好了', TINTS.pine)
+    toast.success('像素画已经贴在手账本第 1 页', { silent: true })
     announceUnlocked(unlocked)
     void earn('pixel')
   } catch (err) { toast.error(err instanceof Error ? err.message : '没有贴上，请重试') } finally { sticking.value = false }
@@ -192,7 +192,7 @@ const TOOLS = [{ id: 'pen', icon: Pencil, name: '画笔 B' }, { id: 'erase', ico
         <div class="colors" role="radiogroup" aria-label="颜色"><button v-for="(c, i) in colors" :key="c" type="button" role="radio" data-silent :aria-checked="color === i" :aria-label="c" :style="{ background: c }" @click="color = i; if (tool === 'erase' || tool === 'pick') tool = 'pen'; play('tick')" /></div>
         <div class="set"><SegmentedControl :model-value="palette" small block label="调色板" :options="(Object.keys(PALETTES) as PaletteId[]).map((k) => ({ value: k, label: PALETTES[k].name }))" @update:model-value="setPalette($event)" />
           <SegmentedControl :model-value="size" small block label="画布大小" :options="SIZES.map((n) => ({ value: n as number, label: `${n} × ${n}` }))" @update:model-value="resize($event)" /></div>
-        <div class="out"><UiButton variant="primary" :disabled="isEmpty" :loading="saving" @click="setAvatar"><UserRound v-if="!saving" :size="17" />设为头像</UiButton><UiButton :disabled="isEmpty" :loading="sticking" @click="stick"><StickyNote v-if="!sticking" :size="17" />做成冰箱贴</UiButton><UiButton class="wide-btn" :disabled="isEmpty" @click="download"><Download :size="17" />导出 PNG</UiButton></div>
+        <div class="out"><UiButton variant="primary" :disabled="isEmpty" :loading="saving" @click="setAvatar"><UserRound v-if="!saving" :size="17" />设为头像</UiButton><UiButton :disabled="isEmpty" :loading="sticking" @click="stick"><StickyNote v-if="!sticking" :size="17" />贴进手账本</UiButton><UiButton class="wide-btn" :disabled="isEmpty" @click="download"><Download :size="17" />导出 PNG</UiButton></div>
         <p class="tip">空白格子导出后是透明的，画会自动保存在这台设备上。</p>
       </section>
     </div>

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-/** 冰箱贴批量管理：选择规则、普通用户无感、批量揭掉与撤销、框选、键盘、带按钮的提示。 */
+/** 手账本批量管理：选择规则、普通用户无感、批量揭掉与撤销、框选、键盘、带按钮的提示。 */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp, h, nextTick, type App } from 'vue'
 import * as api from '../../src/api/life'
@@ -11,8 +11,10 @@ import WallPage from '../../src/views/life/WallPage.vue'
 
 vi.mock('../../src/api/life', () => ({
   listNotes: vi.fn(), createNote: vi.fn(), deleteNote: vi.fn(), likeNote: vi.fn(), moveNote: vi.fn(),
-  batchDeleteNotes: vi.fn(), batchRestoreNotes: vi.fn(), getNoteTrash: vi.fn(),
+  batchDeleteNotes: vi.fn(), batchRestoreNotes: vi.fn(), getNoteTrash: vi.fn(), getNotePages: vi.fn(),
 }))
+vi.mock('../../src/api/admin', () => ({ getReports: async () => [], dismissReport: vi.fn(), findAccounts: vi.fn(), muteAccount: vi.fn(), banAccount: vi.fn() }))
+vi.mock('../../src/design-system/sound', () => ({ play: () => {}, vibrate: () => {}, audioContext: () => ({}), duck: () => {} }))
 
 const nav = vi.hoisted(() => ({ query: {} as Record<string, string>, replace: vi.fn() }))
 vi.mock('vue-router', () => ({ useRoute: () => nav, useRouter: () => nav }))
@@ -50,7 +52,7 @@ describe('选择规则', () => {
     expect(sorted(picked)).toEqual([1, 9])
     expect(hasAll(picked, [])).toBe(false)
   })
-  it('撤销放回原来的层次，已经在墙上的不重复', () => {
+  it('撤销放回原来的层次，已经在本子上的不重复', () => {
     expect(putBack([note(1), note(4)], [note(3), note(2), note(4)]).map((n) => n.id)).toEqual([1, 2, 3, 4])
   })
 })
@@ -60,17 +62,18 @@ let host: HTMLElement
 const settle = async () => { for (let i = 0; i < 10; i++) await Promise.resolve(); await nextTick() }
 const button = (label: string) => [...document.querySelectorAll('button')].find((b) => b.textContent!.trim().startsWith(label) || b.getAttribute('aria-label') === label)
 const click = async (label: string) => { const b = button(label); expect(b, label).toBeTruthy(); b!.click(); await settle() }
-const onWall = () => [...host.querySelectorAll<HTMLElement>('.note:not(.note-leave-active)')].map((el) => Number(el.dataset.id))
-const checked = () => [...host.querySelectorAll<HTMLElement>('.note[aria-checked="true"]')].map((el) => Number(el.dataset.id))
-const noteEl = (id: number) => host.querySelector<HTMLElement>(`.note[data-id="${id}"]`)!
+const onPage = () => [...host.querySelectorAll<HTMLElement>('.note-shell[data-id]')].map((el) => Number(el.dataset.id))
+const checked = () => [...host.querySelectorAll<HTMLElement>('.note-shell[aria-checked="true"]')].map((el) => Number(el.dataset.id))
+const noteEl = (id: number) => host.querySelector<HTMLElement>(`.note-shell[data-id="${id}"]`)!
 async function open(admin: boolean, notes: Note[]) {
   vi.mocked(api.listNotes).mockImplementation(async () => ({ admin, notes: structuredClone(notes) }))
+  vi.mocked(api.getNotePages).mockResolvedValue({ total_pages: 100, latest: 1, counts: { 1: notes.length } })
   host = document.body.appendChild(document.createElement('div'))
   app = createApp({ render: () => [h(WallPage), h(BaseToast)] })
   app.mount(host)
   await settle()
 }
-const wall = () => [note(1), note(2, { author: '阿花', author_id: 2, text: '广告' }), note(3), note(4, { text: '广告二' }), note(5)]
+const journal = () => [note(1), note(2, { author: '阿花', author_id: 2, text: '广告' }), note(3), note(4, { text: '广告二' }), note(5)]
 
 beforeEach(() => {
   vi.useFakeTimers()
@@ -80,31 +83,33 @@ beforeEach(() => {
   Element.prototype.setPointerCapture = () => {}
   toastState.list.length = 0
 })
-afterEach(() => { app?.unmount(); app = null; document.body.innerHTML = ''; vi.useRealTimers(); vi.unstubAllGlobals(); vi.restoreAllMocks() })
+afterEach(() => { app?.unmount(); app = null; nav.query = {}; document.body.innerHTML = ''; vi.useRealTimers(); vi.unstubAllGlobals(); vi.restoreAllMocks() })
 
-describe('冰箱贴管理模式', () => {
+describe('手账本管理模式', () => {
   it('从首页点「贴一张」过来直接打开写便条，并去掉地址里的参数', async () => {
     nav.query = { compose: '1' }
-    await open(false, wall())
-    expect(document.querySelector('[role="dialog"]')?.textContent).toContain('贴一张新冰箱贴')
+    await open(false, journal())
+    expect(document.querySelector('[role="dialog"] h2')?.textContent).toContain('贴在第 1 页')
     expect(nav.replace).toHaveBeenCalledWith({ query: {} })
-    nav.query = {}
   })
   it('普通用户看不到任何管理入口', async () => {
     await open(false, [note(1, { mine: true }), note(2)])
     expect(button('批量管理')).toBeUndefined()
     expect(button('回收站')).toBeUndefined()
-    expect(noteEl(1).getAttribute('role')).toBeNull()
-    expect([noteEl(1).tabIndex, noteEl(2).hasAttribute('tabindex')]).toEqual([0, false])
-    expect(host.querySelectorAll('[aria-label="揭掉"]')).toHaveLength(1)
+    // 别人的便条也能选中：按回车盖小红花。能撕的只有自己的
+    expect([1, 2].map((id) => [noteEl(id).getAttribute('role'), noteEl(id).tabIndex, noteEl(id).hasAttribute('aria-checked')])).toEqual([['group', 0, false], ['group', 0, false]])
+    expect([1, 2].map((id) => !!noteEl(id).querySelector('.peel-hit'))).toEqual([true, false])
   })
 
   it('进入后暂停轮询与拖拽，点便条、按空格切换勾选，Esc 退出后马上刷新', async () => {
-    await open(true, wall())
+    await open(true, journal().map((n) => ({ ...n, likes: 1 })))
+    expect(host.querySelectorAll('.peel-hit, button.like-seal')).toHaveLength(10)
     await click('批量管理')
+    expect(vi.mocked(api.listNotes).mock.calls).toEqual([['', { from: 1, span: 2 }], []]) // 进来时把整本取一次，之后不再问
     vi.advanceTimersByTime(65_000)
-    expect(api.listNotes).toHaveBeenCalledTimes(1)
-    expect(host.querySelector('[aria-label="揭掉"], .heart')).toBeNull()
+    await settle()
+    expect(api.listNotes).toHaveBeenCalledTimes(2)
+    expect(host.querySelector('.peel-hit, .flag, button.like-seal')).toBeNull()
     noteEl(1).dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'mouse' }))
     noteEl(1).dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: 300, clientY: 300 }))
     noteEl(1).dispatchEvent(new PointerEvent('pointerup', { bubbles: true }))
@@ -125,13 +130,15 @@ describe('冰箱贴管理模式', () => {
     await settle()
     expect(host.querySelector('[role=checkbox], .picker')).toBeNull()
     expect(button('批量管理')).toBeTruthy()
-    expect(api.listNotes).toHaveBeenCalledTimes(2)
-    vi.advanceTimersByTime(20_000)
     expect(api.listNotes).toHaveBeenCalledTimes(3)
+    expect(api.listNotes).toHaveBeenLastCalledWith('', { from: 1, span: 2 })
+    vi.advanceTimersByTime(20_000)
+    await settle()
+    expect(api.listNotes).toHaveBeenCalledTimes(4)
   })
 
   it('作者全选、关键词选中，筛选时全选与反选只作用于匹配的便条', async () => {
-    await open(true, wall())
+    await open(true, journal())
     await click('批量管理')
     await click('小明 的 4 张')
     expect(checked()).toEqual([1, 3, 4, 5])
@@ -146,10 +153,13 @@ describe('冰箱贴管理模式', () => {
     expect(checked()).toEqual([1, 2, 3, 4, 5])
     await click('取消全选')
     expect(checked()).toEqual([1, 3, 5])
+    noteEl(1).click()
+    await settle()
+    expect([...host.querySelectorAll<HTMLElement>('.faded')].map((el) => el.dataset.id)).toEqual(['1']) // 不匹配又没选中的压暗
   })
 
   it('确认框列出总数和前 3 条；揭掉后可以撤销，便条回到原位', async () => {
-    await open(true, wall())
+    await open(true, journal())
     await click('批量管理')
     await click('全选')
     noteEl(5).click()
@@ -159,22 +169,22 @@ describe('冰箱贴管理模式', () => {
     expect(dialog.textContent).toContain('揭掉这 4 张便条？')
     expect(dialog.querySelectorAll('li')).toHaveLength(3)
     expect(dialog.textContent).toContain('还有 1 张')
-    // 2 号刚被别人揭掉：照样离开墙面，但撤销只管自己处理的那几张
+    // 2 号刚被别人揭掉：照样离开本子，但撤销只管自己处理的那几张
     vi.mocked(api.batchDeleteNotes).mockResolvedValue({ deleted: 3, ids: [1, 3, 4] })
     vi.mocked(api.batchRestoreNotes).mockResolvedValue({ restored: 3, ids: [1, 3, 4] })
     await click('揭掉 4 张')
     expect(api.batchDeleteNotes).toHaveBeenCalledWith([1, 2, 3, 4])
-    expect(onWall()).toEqual([5])
+    expect(onPage()).toEqual([5])
     expect(toastState.list.map((t) => t.text)).toEqual(['揭掉了 3 张便条'])
     vi.advanceTimersByTime(4900)
     await click('撤销')
     expect(api.batchRestoreNotes).toHaveBeenCalledWith([1, 3, 4])
-    expect(onWall()).toEqual([1, 3, 4, 5])
+    expect(onPage()).toEqual([1, 3, 4, 5])
     expect(toastState.list.map((t) => t.text)).toEqual(['放回了 3 张便条'])
   })
 
   it('揭掉失败时便条和勾选都还在', async () => {
-    await open(true, wall())
+    await open(true, journal())
     await click('批量管理')
     await click('全选')
     await click('批量揭掉')
@@ -185,36 +195,39 @@ describe('冰箱贴管理模式', () => {
   })
 
   it('揭掉之前发出的列表请求，晚到也不会让便条又冒出来', async () => {
-    await open(true, wall())
+    await open(true, journal())
     let late = (_: Awaited<ReturnType<typeof api.listNotes>>) => {}
     vi.mocked(api.listNotes).mockImplementationOnce(() => new Promise((r) => { late = r }))
     vi.advanceTimersByTime(20_000)
+    await settle()
+    expect(api.listNotes).toHaveBeenCalledTimes(2)
     await click('批量管理')
     await click('全选')
     await click('批量揭掉')
     vi.mocked(api.batchDeleteNotes).mockResolvedValue({ deleted: 5, ids: [1, 2, 3, 4, 5] })
     await click('揭掉 5 张')
-    late({ admin: true, notes: wall() })
+    late({ admin: true, notes: journal() })
     await settle()
-    expect(onWall()).toEqual([])
+    expect(onPage()).toEqual([])
   })
 
   it('空白处拖动框选：页面滚动后仍对得上，Shift 追加，Esc 取消，轻点不清空', async () => {
-    await open(true, wall())
+    await open(true, journal())
     await click('批量管理')
-    const board = host.querySelector<HTMLElement>('.board')!
+    const board = host.querySelector<HTMLElement>('.spread')!, paper = host.querySelector<HTMLElement>('.sheet')!
     Object.defineProperties(board, { clientWidth: { value: 1000 }, clientHeight: { value: 2000 } })
     let scrolled = 0
     // 1–5 号竖着排，每张 100 高、间隔 300
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
       const at = (left: number, top: number, w: number, hgt: number) => ({ left, top: top - scrolled, right: left + w, bottom: top - scrolled + hgt, width: w, height: hgt }) as DOMRect
-      return this.classList.contains('note') ? at(100, 100 + (Number(this.dataset.id) - 1) * 300, 100, 100) : at(0, 100, 1000, 2000)
+      return this.classList.contains('note-shell') ? at(100, 100 + (Number(this.dataset.id) - 1) * 300, 100, 100) : at(0, 100, 1000, 2000)
     })
-    const fire = async (type: string, x: number, y: number, init: PointerEventInit = {}) => { board.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerType: 'mouse', clientX: x, clientY: y, ...init })); await settle() }
+    // 时间往前走一点：Vue 会把和挂载同一毫秒的事件当成旧的，外层听不到
+    const fire = async (type: string, x: number, y: number, init: PointerEventInit = {}) => { vi.advanceTimersByTime(16); paper.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerType: 'mouse', clientX: x, clientY: y, ...init })); await settle() }
     await fire('pointerdown', 50, 110)
     await fire('pointermove', 150, 150)
     expect(checked()).toEqual([1])
-    scrolled = 600 // 拖动途中滚了 600，光标没动：起点跟着板面走，选框变大
+    scrolled = 600 // 拖动途中滚了 600，光标没动：起点跟着纸面走，选框变大
     await fire('pointermove', 150, 151)
     expect(checked()).toEqual([1, 2, 3])
     await fire('pointerup', 150, 151)
@@ -240,7 +253,7 @@ describe('冰箱贴管理模式', () => {
 describe('回收站', () => {
   const trash = (...ids: number[]) => ({ days: 30, total: ids.length, notes: ids.map((id) => ({ ...note(id), deleted_at: '2026-12-23T18:00:00', deleted_by: '管理员' })) })
   it('可以勾选恢复；彻底清除要再确认一次；按钮换掉后焦点仍留在弹窗里', async () => {
-    await open(true, wall())
+    await open(true, journal())
     vi.mocked(api.getNoteTrash).mockResolvedValue(trash(7, 8, 9))
     await click('回收站')
     const dialog = document.querySelector<HTMLElement>('[role=dialog]')!
