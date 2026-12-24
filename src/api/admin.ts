@@ -2,7 +2,7 @@
 import type { NoteArt, NoteColor, NoteVoice } from './life'
 import { request } from './request'
 
-interface ReportBase { id: number; times: number; last: string; created_at: string; author: string; author_id: number; text: string }
+interface ReportBase { id: number; times: number; last: string; created_at: string; author: string; author_id: number; /** 管理员自己发的：便条揭掉不进回收站 */ mine: boolean; text: string }
 export interface NoteReport extends ReportBase { kind: 'note'; emoji: string; color: NoteColor; art: NoteArt | null; voice: NoteVoice | null }
 export interface CheckinReport extends ReportBase { kind: 'checkin'; dish: string; photo: string }
 export type Report = NoteReport | CheckinReport

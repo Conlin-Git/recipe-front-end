@@ -69,7 +69,7 @@ const remove = (r: Report) => act(keyOf(r), async () => {
   settle(r)
   play('card')
   emit('removed')
-  toast.success(r.kind === 'note' ? '揭掉了，30 天内可以在回收站找回' : '打卡已删除')
+  toast.success(r.kind === 'checkin' ? '打卡已删除' : r.mine ? '揭掉了' : '揭掉了，30 天内可以在回收站找回')
 })
 function visit(r: Report) { keyword.value = r.author; tab.value = 'people' }
 const put = (next: Account) => { people.value = people.value.map((a) => (a.id === next.id ? next : a)) }
@@ -98,8 +98,8 @@ const day = (iso: string) => new Date(iso).toLocaleDateString('zh-CN', { year: '
             <small>{{ r.author }} {{ when(r.created_at) }} 发的，{{ r.times }} 人举报</small>
           </div>
           <div class="acts">
-            <template v-if="asking === keyOf(r)"><span role="alert">照片和笔记会一起删掉，不能恢复。</span><UiButton size="sm" @click="asking = ''">留着</UiButton><UiButton size="sm" variant="danger" :loading="busy === keyOf(r)" @click="remove(r)">删除</UiButton></template>
-            <template v-else><UiButton size="sm" variant="ghost" @click="visit(r)">看作者</UiButton><UiButton size="sm" :disabled="!!busy" @click="pass(r)">没问题</UiButton><UiButton size="sm" variant="danger" :disabled="!!busy" @click="r.kind === 'note' ? remove(r) : (asking = keyOf(r))">{{ r.kind === 'note' ? '揭掉' : '删除' }}</UiButton></template>
+            <template v-if="asking === keyOf(r)"><span role="alert">{{ r.kind === 'note' ? '自己的便条揭掉就找不回了。' : '照片和笔记会一起删掉，不能恢复。' }}</span><UiButton size="sm" @click="asking = ''">留着</UiButton><UiButton size="sm" variant="danger" :loading="busy === keyOf(r)" @click="remove(r)">{{ r.kind === 'note' ? '揭掉' : '删除' }}</UiButton></template>
+            <template v-else><UiButton size="sm" variant="ghost" @click="visit(r)">看作者</UiButton><UiButton size="sm" :disabled="!!busy" @click="pass(r)">没问题</UiButton><UiButton size="sm" variant="danger" :disabled="!!busy" @click="r.kind === 'note' && !r.mine ? remove(r) : (asking = keyOf(r))">{{ r.kind === 'note' ? '揭掉' : '删除' }}</UiButton></template>
           </div>
         </li>
       </ul>
@@ -111,7 +111,7 @@ const day = (iso: string) => new Date(iso).toLocaleDateString('zh-CN', { year: '
           <UserAvatar role="user" :avatar-url="a.avatar_url" :size="40" />
           <div class="what"><b>{{ nameOf(a) }}<i v-if="a.admin">管理员</i><i v-if="a.banned" class="bad">已停用</i><i v-else-if="a.muted_until" class="bad">禁言到 {{ when(a.muted_until) }}</i></b><small>@{{ a.username }}，{{ day(a.created_at) }} 加入</small></div>
           <div v-if="!a.admin" class="acts">
-            <template v-if="asking === `mute${a.id}`"><UiButton v-for="d in DAYS" :key="d" size="sm" :disabled="!!busy" @click="mute(a, d)">{{ d }} 天</UiButton><UiButton size="sm" variant="ghost" @click="asking = ''">算了</UiButton></template>
+            <template v-if="asking === `mute${a.id}`"><span>还能看和玩，不能发内容、打字说话。</span><UiButton v-for="d in DAYS" :key="d" size="sm" :disabled="!!busy" @click="mute(a, d)">{{ d }} 天</UiButton><UiButton size="sm" variant="ghost" @click="asking = ''">算了</UiButton></template>
             <template v-else-if="asking === `ban${a.id}`"><span role="alert">马上下线，不能再登录。发过的内容还在。</span><UiButton size="sm" @click="asking = ''">算了</UiButton><UiButton size="sm" variant="danger" :loading="busy === `u${a.id}`" @click="ban(a, true)">停用</UiButton></template>
             <UiButton v-else-if="a.banned" size="sm" :disabled="!!busy" @click="ban(a, false)">恢复账号</UiButton>
             <template v-else><UiButton v-if="a.muted_until" size="sm" :disabled="!!busy" @click="mute(a, 0)">解除禁言</UiButton><UiButton v-else size="sm" :disabled="!!busy" @click="asking = `mute${a.id}`">禁言</UiButton><UiButton size="sm" variant="ghost" :disabled="!!busy" @click="asking = `ban${a.id}`">停用账号</UiButton></template>

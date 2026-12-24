@@ -22,7 +22,7 @@ vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect()
 vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
 
 const note = (id: number, over: Partial<Note> = {}): Note => ({ id, text: `便条${id}`, color: 'yellow', emoji: '', x: 0, y: 0, rotate: 0, likes: 0, liked: false, mine: false, author: '小明', avatar: null, created_at: '2026-12-01T10:00:00', art: null, voice: null, ...over })
-const base = { times: 2, last: '2026-12-02T10:00:00', created_at: '2026-12-01T10:00:00', author: '小红', author_id: 2 }
+const base = { times: 2, last: '2026-12-02T10:00:00', created_at: '2026-12-01T10:00:00', author: '小红', author_id: 2, mine: false }
 const bad = (): Report[] => [{ ...base, kind: 'note', id: 7, text: '难听的话', emoji: '', color: 'pink', art: null, voice: null }, { ...base, kind: 'checkin', id: 8, text: '难看', dish: '番茄炒蛋', photo: '/uploads/checkins/a.webp' }]
 const person = (id: number, over: Partial<Account> = {}): Account => ({ id, username: `u${id}`, nickname: `成员${id}`, avatar_url: null, created_at: '2026-12-01T10:00:00', muted_until: null, banned: false, admin: false, ...over })
 
@@ -92,6 +92,15 @@ describe('管理台', () => {
     await press('没问题')
     expect(admin.dismissReport.mock.calls[0]![0]).toMatchObject({ kind: 'checkin', id: 8 })
     expect(text()).toContain('没有要处理的举报')
+  })
+  it('自己的便条揭掉不进回收站：先问清楚，也不说能找回', async () => {
+    admin.getReports.mockResolvedValue([{ ...bad()[0]!, mine: true }])
+    await open()
+    await press('揭掉')
+    expect(life.deleteNote).not.toHaveBeenCalled()
+    expect(text()).toContain('自己的便条揭掉就找不回了')
+    await press('揭掉')
+    expect([life.deleteNote.mock.calls, toastState.list.at(-1)?.text]).toEqual([[[7]], '揭掉了'])
   })
   it('没成功就留在列表里，说明原因', async () => {
     life.deleteNote.mockRejectedValue(new Error('网络断了'))
