@@ -81,7 +81,7 @@ defineExpose({ start, stop, playing })
 <template>
   <div class="tape-player" :class="{ playing }">
     <div ref="view" class="view" role="img" :aria-label="`《${name}》这一局的八音盒纸带，${tape.notes.length} 个孔，放完约 ${Math.round(song.total)} 秒`">
-      <svg ref="strip" class="strip" :width="width" :height="H" :viewBox="`0 0 ${width} ${H}`" aria-hidden="true">
+      <svg ref="strip" class="paper" :width="width" :height="H" :viewBox="`0 0 ${width} ${H}`" aria-hidden="true">
         <rect x=".75" y=".75" :width="width - 1.5" :height="H - 1.5" rx="4" fill="#fffdf7" stroke="#211b16" stroke-width="1.5" />
         <path :d="PITCHES.map((_, i) => `M0 ${y(i)}H${width}`).join('')" stroke="#211b16" opacity=".09" />
         <g v-for="(d, i) in dots" :key="i" :data-i="i" class="hole" :class="{ now: step === i }" stroke="#211b16" stroke-width="1.3"><circle v-for="r in d.rows" :key="r" :cx="d.x" :cy="y(r)" :r="d.key ? 5.6 : 4.4" :fill="inkOf(d.seat)" /></g>
@@ -105,7 +105,7 @@ defineExpose({ start, stop, playing })
 <style scoped>
 .tape-player { --comb: 30%; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .view { position: relative; height: 168px; overflow: hidden; border: 1.5px solid var(--border-strong); border-radius: 14px; background: var(--surface-3); box-shadow: inset 0 2px 5px rgba(38, 28, 16, .16); contain: paint; }
-.strip { position: absolute; left: var(--comb); top: 18px; max-width: none; } .playing .strip { will-change: transform; }
+.paper { position: absolute; left: var(--comb); top: 18px; max-width: none; } .playing .paper { will-change: transform; }
 .hole { transform-box: fill-box; transform-origin: center; } .now { stroke-width: 3.4; }
 .case { position: absolute; left: 0; top: 0; width: calc(var(--comb) - 7px); height: 100%; }
 .crank { position: absolute; left: calc(var(--comb) / 2 - 27px); top: 60px; width: 48px; height: 48px; }

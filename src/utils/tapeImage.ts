@@ -53,7 +53,7 @@ export function paintTape(c: CanvasRenderingContext2D, tape: Tape, name: string,
   })
   c.fillStyle = '#7a6d5e'
   font(19, 600)
-  c.fillText(`${tape.notes.length} 步 · ${Math.round(total)} 秒 · 方桌`, PAD, height - 24)
+  c.fillText(`方桌 · ${tape.notes.length} 步 · ${Math.round(total)} 秒${tape.notes.some(([, , key]) => key) ? ' · 三孔并排是关键一步' : ''}`, PAD, height - 24)
   drawSeal(c, W - 100, height - 86, 84)
 }
 
