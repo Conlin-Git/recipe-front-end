@@ -91,4 +91,6 @@ scripts/voice_studio/       方言语音包的离线制作工具，不参与构�
   npm run build && rsync -az --delete dist/ server:/var/www/recipe/
   ```
 
+构建时带上 `VITE_SITE_URL=https://你的域名`，链接发到 QQ、飞书、iMessage 时才有预览图；不带也能构建，只是少这几条标签。产物里的 `.br` 是预压缩文件，Nginx 装了 brotli 模块就直接发，没装会忽略。
+
 换了 `public/game-assets/` 里的图片也要重新构建。服务器配置见后端仓库的 [docs/DEPLOYMENT.md](https://github.com/Conlin-Git/recipe-back-end/blob/main/docs/DEPLOYMENT.md)。

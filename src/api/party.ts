@@ -1,6 +1,6 @@
 /** 聚会游戏的主持接口。游客没有登录态，用房间凭证调用。 */
 import { useAuthStore } from '../stores/auth'
-import { request } from './request'
+import { request, SLOW_MS, type RequestOptions } from './request'
 
 export interface SoupPuzzle { id: string; title: string; surface: string; level: string }
 export type Verdict = 'yes' | 'no' | 'both' | 'irrelevant' | 'close' | 'solved' | 'invalid'
@@ -10,9 +10,10 @@ function guestToken() {
   const room = new URLSearchParams(location.search).get('room')?.toUpperCase()
   try { return room ? localStorage.getItem(`afu_guest_${room}`) ?? '' : '' } catch { return '' }
 }
-function call<T>(path: string, body?: object, init: RequestInit = {}) {
+function call<T>(path: string, body?: object, init: RequestOptions = {}) {
   const guest = guestToken()
-  return request<T>(`/party${path}`, { ...init, ...(body ? { method: 'POST', body: JSON.stringify(body) } : {}), ...(guest ? { headers: { Authorization: `Bearer ${guest}` } } : {}) })
+  // 服务端每次问大模型最多等 20 秒，高峰还要排队
+  return request<T>(`/party${path}`, { timeout: body ? SLOW_MS : undefined, ...init, ...(body ? { method: 'POST', body: JSON.stringify(body) } : {}), ...(guest ? { headers: { Authorization: `Bearer ${guest}` } } : {}) })
 }
 /** 行动代号的大模型队长与队员，最多等 4 秒。既没登录也没有房间凭证（如未登录单机）时必然 401，直接抛错交给本地 AI。 */
 function codenames<T>(path: string, body: object) {

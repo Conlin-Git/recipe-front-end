@@ -6,12 +6,14 @@
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { trackAct } from '../../composables/useAchievements'
 import { burstSparks, echoAt } from '../../design-system/comicPop'
+import { useRest } from '../../design-system/rest'
 import { season } from '../../design-system/season'
 import { drawLand } from '../../design-system/seasonTexture'
 import { play, type SoundName } from '../../design-system/sound'
 
 const land = ref<HTMLCanvasElement | null>(null)
 const root = ref<HTMLElement | null>(null)
+useRest(root)
 const paint = () => { if (land.value && season.value) drawLand(land.value, season.value) }
 let observer: ResizeObserver | null = null
 onMounted(() => { paint(); if ('ResizeObserver' in window) { observer = new ResizeObserver(paint); observer.observe(root.value!) } })

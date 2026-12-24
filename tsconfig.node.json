@@ -19,5 +19,5 @@
     "erasableSyntaxOnly": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["vite.config.ts", "vitest.config.ts", "vite.game-assets.ts"]
+  "include": ["vite.config.ts", "vitest.config.ts", "vite.game-assets.ts", "vite.icons.ts", "vite.site.ts"]
 }

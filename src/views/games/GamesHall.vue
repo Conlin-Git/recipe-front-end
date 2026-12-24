@@ -22,6 +22,7 @@ import { boardValue } from '../../games/boards'
 import { gameById, type GameMeta } from '../../games/catalog'
 import { loadGame } from '../../games/core/registry'
 import { DECK_CATEGORIES, deckOf, type DeckCard } from '../../games/deck'
+import { prefetch } from '../../router/prefetch'
 import { useUiStore } from '../../stores/ui'
 
 const route = useRoute()
@@ -74,7 +75,7 @@ function warm({ id, meta }: DeckCard) {
   }
   return job
 }
-const warmNow = () => { const card = cards.value[at.value]; if (card) void warm(card) }
+const warmNow = () => { const card = cards.value[at.value]; if (card) { void warm(card); void prefetch(card.to) } }
 const net = (navigator as { connection?: { saveData?: boolean; effectiveType?: string } }).connection
 let settle: ReturnType<typeof setTimeout> | undefined
 const thrifty = () => !navigator.onLine || !!net?.saveData || /2g/.test(net?.effectiveType ?? '')
@@ -113,7 +114,7 @@ const STATUS = (r: RoomPreview) => (r.status === 'waiting' ? `${r.seated}/${r.ca
     <GameLeaderboard v-if="board" :key="board.id" v-model:open="boardOpen" :meta="board" />
     <BaseDialog :open="friends" title="🏆 全站亲友战绩总榜" wide @close="friends = false"><FriendBoard bare /></BaseDialog>
     <BaseDialog :open="lobby" title="🃏 正在进行的桌子" @close="lobby = false">
-      <ul v-if="rooms.length" class="rooms"><li v-for="r in rooms" :key="r.code"><button type="button" class="card pressable" @click="router.push(`/games/${r.kind}?room=${r.code}`)"><GameArt v-if="gameById(r.kind)" :kind="gameById(r.kind)!.id" /><span><b>{{ gameById(r.kind)?.name ?? r.title }}</b><small>{{ r.host }} 的房间 · <span class="num">{{ r.code }}</span></small></span><em :class="r.status">{{ STATUS(r) }}</em></button></li></ul>
+      <ul v-if="rooms.length" class="rooms"><li v-for="r in rooms" :key="r.code"><button type="button" class="card pressable" @pointerdown="prefetch(`/games/${r.kind}`)" @click="router.push(`/games/${r.kind}?room=${r.code}`)"><GameArt v-if="gameById(r.kind)" :kind="gameById(r.kind)!.id" /><span><b>{{ gameById(r.kind)?.name ?? r.title }}</b><small>{{ r.host }} 的房间 · <span class="num">{{ r.code }}</span></small></span><em :class="r.status">{{ STATUS(r) }}</em></button></li></ul>
       <EmptyState v-else mood="sleepy" title="大家都散场了" description="挑一张牌，自己开一桌吧。" />
     </BaseDialog>
   </div>

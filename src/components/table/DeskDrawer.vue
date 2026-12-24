@@ -13,6 +13,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { getAchievements, type Achievement } from '../../api/rooms'
 import { reducedMotion } from '../../design-system/motion'
+import { useCover } from '../../design-system/rest'
 import { play, vibrate } from '../../design-system/sound'
 import { gameById } from '../../games/catalog'
 import { useAuthStore } from '../../stores/auth'
@@ -60,6 +61,7 @@ const cells = computed(() => ([
 
 // ---- 开合、焦点 ----
 const shown = ref(false)
+useCover(() => shown.value)
 const sheet = ref<HTMLElement | null>(null)
 const view = ref<Cell | null>(null)
 let opener: HTMLElement | null = null

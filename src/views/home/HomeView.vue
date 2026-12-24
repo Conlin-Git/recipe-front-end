@@ -12,6 +12,7 @@ import { useKonami } from '../../composables/useKonami'
 import { celebrate } from '../../design-system/motion'
 import { play } from '../../design-system/sound'
 import { GAMES } from '../../games/catalog'
+import { prefetch } from '../../router/prefetch'
 import { useAuthStore } from '../../stores/auth'
 import { useUiStore } from '../../stores/ui'
 import { useVolunteerStore } from '../../stores/volunteer'
@@ -63,12 +64,12 @@ watch(() => auth.token, (token) => {
     <SeasonInputCap class="ask">
       <form class="ask-bar season-paper" @submit.prevent="submit">
         <input v-model="question" aria-label="问方糖" placeholder="问菜谱、查志愿、聊代码，直接告诉方糖…" maxlength="4000" enterkeyhint="send" />
-        <button type="submit" class="play-cta">提问</button>
+        <button type="submit" class="play-cta" @pointerdown="prefetch('/study?tab=chat')">提问</button>
       </form>
     </SeasonInputCap>
     <FridgeStrip />
     <div class="space-grid">
-      <button v-for="(t, i) in TILES" :key="t.title" type="button" class="card pressable halftone tile stagger-item" :style="`--si: ${i + 1}; ${TONES[t.tone]}`" @click="open(t.to)">
+      <button v-for="(t, i) in TILES" :key="t.title" type="button" class="card pressable halftone tile stagger-item" :style="`--si: ${i + 1}; ${TONES[t.tone]}`" @pointerdown="prefetch(t.to)" @click="open(t.to)">
         <span class="badge-num">{{ t.badge }}</span>
         <span class="copy"><b>{{ t.title }}</b><small>{{ t.text }}</small></span>
         <span class="watermark" aria-hidden="true">{{ t.icon }}</span>

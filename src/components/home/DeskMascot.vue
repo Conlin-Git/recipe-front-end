@@ -18,6 +18,7 @@ import { burstSparks, comicPop, confettiRain, pointOf, TINTS, type Point } from 
 import { reducedMotion } from '../../design-system/motion'
 import { festival, night, season, SEASON_META } from '../../design-system/season'
 import { play, vibrate } from '../../design-system/sound'
+import { prefetch } from '../../router/prefetch'
 import { useAuthStore } from '../../stores/auth'
 import { useUiStore } from '../../stores/ui'
 import MascotFigure from '../mascot/MascotFigure.vue'
@@ -145,7 +146,7 @@ const seasonHint = computed(() => (season.value ? SEASON_META[season.value].name
       <p v-else class="line" aria-live="polite" :title="line.text" :data-season="seasonHint">{{ line.text }}</p>
     </div>
     <div class="pills">
-      <button type="button" class="pill live" @click="go('/games')()"><i class="pulse" />{{ rooms ? `${rooms} 桌在玩` : '开一桌' }}</button>
+      <button type="button" class="pill live" @pointerdown="prefetch('/games')" @click="go('/games')()"><i class="pulse" />{{ rooms ? `${rooms} 桌在玩` : '开一桌' }}</button>
       <button type="button" class="pill draw" @click="ui.omikujiOpen = true">🎋 今日抽签</button>
     </div>
     <component :is="cupShow" v-if="cupShow && figure" :figure="figure" @done="cupDone" />

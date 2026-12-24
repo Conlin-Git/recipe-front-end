@@ -32,6 +32,9 @@ const MAX_RETRY = 3
 /** 后台生成轮询间隔：有会话在生成时同步列表（生成中动画/未读红点） */
 const POLL_INTERVAL = 5000
 
+/** 刷新页面会把排队事件从头重放一遍：攒这么久只取最后一条，提示不跟着来回闪 */
+const QUEUE_SETTLE = 120
+
 export function useChatStream() {
   const chatStore = useChatStore()
   const auth = useAuthStore()
@@ -50,6 +53,13 @@ export function useChatStream() {
     const version = viewVersion
     const token = auth.token
     return () => viewVersion === version && auth.token === token
+  }
+  let queueTimer: ReturnType<typeof setTimeout> | undefined
+  /** 前面还有几位；0 是轮到了或不再排队，立刻收起 */
+  function showQueue(ahead: number) {
+    clearTimeout(queueTimer)
+    if (ahead > 0) queueTimer = setTimeout(() => chatStore.setQueueAhead(ahead), QUEUE_SETTLE)
+    else chatStore.setQueueAhead(0)
   }
   let abortController: AbortController | null = null
   let pollTimer: ReturnType<typeof setInterval> | null = null
@@ -142,6 +152,7 @@ export function useChatStream() {
     abortController?.abort()
     abortController = null
     chatStore.setStreaming(false)
+    showQueue(0)
   }
 
   /** ready：需要先等的列表请求（刷新进来时，是否正在生成要看列表），与历史并行，不会拒绝 */
@@ -218,6 +229,8 @@ export function useChatStream() {
     abortController = controller
     chatStore.setStreaming(true)
     chatStore.setDetachedGenerating(false)
+    // 从头看起时等服务端重新报位置；从断点续看只会补发之后的变化，先沿用断开前的
+    if (fromId === '0') showQueue(0)
     const viewActive = currentView()
     const active = () => viewActive() && !controller.signal.aborted
     let receivedAny = false
@@ -232,6 +245,7 @@ export function useChatStream() {
           onId: (id) => { if (active()) chatStore.setLastStreamEventId(id) },
           onMeta: (_cid, rag, question, turnId, domain, confidence, userMessageId) => {
             if (!active() || _cid !== chatStore.currentConversationId) return
+            showQueue(0)
             chatStore.setRouteMeta(domain ?? '', rag, confidence ?? 0)
             const last = chatStore.messages[chatStore.messages.length - 1]
             if (last?.role === 'assistant' && !last.turn_id && turnId) {
@@ -250,19 +264,23 @@ export function useChatStream() {
               rebuildUserBubble = false
             }
           },
+          onQueue: (ahead) => { if (active()) showQueue(ahead) },
           onToken: (token, html, turnId) => {
             if (!active()) return
+            showQueue(0)
             if (alreadySaved) return
             receivedAny = true
             chatStore.appendToTurnMessage(turnId, token, html)
           },
           onDone: (turnId, html, stopped) => {
             if (!active()) return
+            showQueue(0)
             reconcile ||= !!stopped
             if (html !== undefined) chatStore.appendToTurnMessage(turnId, '', html)
           },
           onError: (message, turnId) => {
             if (!active()) return
+            showQueue(0)
             receivedAny = true
             reconcile = false
             chatStore.appendToTurnMessage(turnId, `⚠️ ${message}`)
@@ -272,6 +290,7 @@ export function useChatStream() {
       )
       if (!active()) return
       // 正常到 [DONE]：本轮生成结束
+      showQueue(0)
       chatStore.removeGeneratingId(cid)
       if (chatStore.currentConversationId === cid) {
         // 生成事件可能在连接收尾前已落库；如果占位气泡仍为空，

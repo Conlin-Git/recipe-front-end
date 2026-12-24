@@ -3,7 +3,10 @@ import vue from '@vitejs/plugin-vue'
 import { defineConfig } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
 import { gameAssets } from './vite.game-assets.ts'
+import { iconGroups } from './vite.icons.ts'
+import { brotli, shellPrecache, sitePreview } from './vite.site.ts'
 
+const shell = shellPrecache()
 const backend = process.env.VITE_BACKEND ?? 'http://127.0.0.1:8000'
 
 // https://vite.dev/config/
@@ -12,6 +15,8 @@ export default defineConfig({
     vue(),
     tailwindcss(),
     gameAssets(),
+    sitePreview(),
+    shell.plugin,
     VitePWA({
       registerType: 'autoUpdate',
       manifest: {
@@ -31,18 +36,21 @@ export default defineConfig({
       },
       workbox: {
         // 只预缓存首屏骨架；游戏、图表、模拟器等大块按需进运行时缓存
-        globPatterns: ['index.html', 'assets/index-*.{js,css}', '*.{svg,png}'],
+        globPatterns: ['index.html', 'assets/*.{js,css}', '*.{svg,png}'],
+        globIgnores: ['share-cover.png'], // 只给聊天软件抓取用
+        manifestTransforms: [shell.transform],
         navigateFallbackDenylist: [/^\/api\//, /^\/uploads\//],
         runtimeCaching: [
-          { urlPattern: ({ url }) => url.pathname.startsWith('/assets/'), handler: 'CacheFirst', options: { cacheName: 'assets', expiration: { maxEntries: 200, maxAgeSeconds: 60 * 86400 } } },
+          { urlPattern: ({ url }) => url.pathname.startsWith('/assets/'), handler: 'CacheFirst', options: { cacheName: 'assets', expiration: { maxEntries: 600, maxAgeSeconds: 60 * 86400 } } },
         ],
       },
     }),
+    brotli(),
   ],
   build: {
     chunkSizeWarningLimit: 900,
     // 图表库单独成块。不指定的话，打包器会把自己的公共小函数塞进这一块，结果进任何房间都要顺带下载整个图表库
-    rolldownOptions: { output: { codeSplitting: { groups: [{ name: 'echarts', test: /node_modules[\\/](echarts|zrender|tslib)[\\/]/ }] } } },
+    rolldownOptions: { output: { codeSplitting: { groups: [{ name: 'echarts', test: /node_modules[\\/](echarts|zrender|tslib)[\\/]/ }, ...iconGroups(import.meta.dirname)] } } },
   },
   worker: { format: 'es' },
   server: {

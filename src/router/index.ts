@@ -4,6 +4,7 @@ import { coverLanding } from '../design-system/coverFlight'
 import { reducedMotion } from '../design-system/motion'
 import { useAuthStore } from '../stores/auth'
 import { useUiStore } from '../stores/ui'
+import { prefetchFailed, shareRoutes, usePrefetch } from './prefetch'
 
 declare module 'vue-router' {
   interface RouteMeta {
@@ -15,7 +16,7 @@ declare module 'vue-router' {
   }
 }
 
-const routes: RouteRecordRaw[] = [
+const routes: RouteRecordRaw[] = shareRoutes([
   { path: '/', name: 'home', component: () => import('../views/home/HomeView.vue'), meta: { title: '' } },
   { path: '/kitchen', name: 'kitchen', component: () => import('../views/kitchen/KitchenHub.vue'), meta: { title: '厨房', auth: true } },
   { path: '/study', name: 'study', component: () => import('../views/study/StudyHub.vue'), meta: { title: '书房', auth: true } },
@@ -46,9 +47,10 @@ const routes: RouteRecordRaw[] = [
 
   { path: '/me', name: 'me', component: () => import('../views/me/MePage.vue'), meta: { title: '我的', auth: true } },
   { path: '/:pathMatch(.*)*', name: 'not-found', component: () => import('../views/NotFound.vue'), meta: { title: '页面不存在' } },
-]
+])
 
 export const router = createRouter({ history: createWebHistory(), routes })
+usePrefetch(router)
 
 router.beforeEach((to, from) => {
   const auth = useAuthStore()
@@ -58,6 +60,8 @@ router.beforeEach((to, from) => {
   useUiStore().requireLogin(to.fullPath)
   return from === START_LOCATION ? { name: 'home', replace: true } : false
 })
+// 预加载时没下载成功的页面：原地再试只会得到同一个失败，直接用新页面打开
+router.beforeEach((to) => { if (prefetchFailed(to) && reopen(to.fullPath)) return false })
 
 /** 路由切换走原生 View Transitions；不支持或偏好减弱动效时直接切换。 */
 let finishTransition: (() => void) | null = null
@@ -107,14 +111,18 @@ router.onError((error, to) => {
   finishTransition?.()
   finishTransition = null
   const stale = /dynamically imported module|Importing a module script failed|error loading dynamically|Failed to fetch/i.test(String(error))
-  if (!stale) return
-  try {
-    if (sessionStorage.getItem(RELOAD_KEY) === to.fullPath) return
-    sessionStorage.setItem(RELOAD_KEY, to.fullPath)
-  } catch { return /* 记不住是否刷新过，宁可不刷，避免反复刷新 */ }
-  // 离线缓存里的首页可能还是旧版：先换上新版再刷新，否则刷完还是引用不存在的代码块
-  void Promise.race([renewWorker().catch(() => {}), new Promise((r) => setTimeout(r, 4000))]).then(() => location.assign(to.fullPath))
+  if (stale) reopen(to.fullPath)
 })
+/** 返回是否真的会重新打开 */
+function reopen(path: string): boolean {
+  try {
+    if (sessionStorage.getItem(RELOAD_KEY) === path) return false
+    sessionStorage.setItem(RELOAD_KEY, path)
+  } catch { return false /* 记不住是否刷新过，宁可不刷，避免反复刷新 */ }
+  // 离线缓存里的首页可能还是旧版：先换上新版再刷新，否则刷完还是引用不存在的代码块
+  void Promise.race([renewWorker().catch(() => {}), new Promise((r) => setTimeout(r, 4000))]).then(() => location.assign(path))
+  return true
+}
 async function renewWorker() {
   const registration = await navigator.serviceWorker?.getRegistration()
   if (!registration) return

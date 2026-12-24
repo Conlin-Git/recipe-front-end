@@ -1,10 +1,10 @@
-import { BASE_URL, request } from './request'
+import { BASE_URL, request, SLOW_MS } from './request'
 import { useAuthStore } from '../stores/auth'
 import type { Conversation, MessagePage, StreamCallbacks } from '../types/chat'
 import { SseParser } from '../utils/sse'
 
 interface StreamEvent {
-  type: 'meta' | 'delta' | 'error' | 'done' | 'stopped'
+  type: 'meta' | 'queue' | 'delta' | 'error' | 'done' | 'stopped'
   id?: string
   conversation_id: number
   turn_id?: string
@@ -16,6 +16,7 @@ interface StreamEvent {
   delta?: string
   html?: string
   message?: string
+  ahead?: number
 }
 
 export const conversationPageSize = 40
@@ -56,7 +57,7 @@ export function markConversationRead(conversationId: number) {
  * 停止观看，后端继续生成。
  */
 export function stopChat(conversationId: number) {
-  return request<void>(`/chat/${conversationId}/stop`, { method: 'POST' })
+  return request<void>(`/chat/${conversationId}/stop`, { method: 'POST', timeout: SLOW_MS })
 }
 
 /**
@@ -70,6 +71,7 @@ export function startChat(
 ) {
   return request<{ conversation_id: number; turn_id: string }>('/chat', {
     method: 'POST',
+    timeout: SLOW_MS,
     body: JSON.stringify({
       message,
       conversation_id: conversationId,
@@ -135,6 +137,8 @@ export async function subscribeStream(
     if (event.id) callbacks.onId?.(event.id)
     if (event.type === 'meta') {
       callbacks.onMeta?.(event.conversation_id, !!event.rag, event.question, event.turn_id, event.domain, event.confidence, event.user_message_id)
+    } else if (event.type === 'queue') {
+      callbacks.onQueue?.(event.ahead ?? 0, event.turn_id)
     } else if (event.type === 'delta') {
       callbacks.onToken(event.delta ?? '', event.html, event.turn_id)
     } else if (event.type === 'error') {

@@ -15,6 +15,8 @@ const props = defineProps<{
   /** SSE 流式输出中：内容尾部显示闪烁光标 */
   streaming?: boolean
   canRetry?: boolean
+  /** 还在排队：前面有几位 */
+  ahead?: number
 }>()
 const emit = defineEmits<{ retry: [] }>()
 
@@ -79,7 +81,7 @@ function onBubbleClick(event: MouseEvent) {
         <!-- 服务端已消毒，这里用 DOMPurify 再清洗一次 -->
         <div v-if="html" class="message-html" v-html="html" />
         <span v-else-if="message.content" class="message-text">{{ message.content }}</span>
-        <span v-else class="typing" role="status"><MascotFigure :size="42" mood="write" />方糖沙沙写字中…</span>
+        <span v-else class="typing" role="status"><MascotFigure :size="42" :mood="ahead ? 'calm' : 'write'" />{{ ahead ? `前面还有 ${ahead} 位，轮到了方糖马上写` : '方糖沙沙写字中…' }}</span>
         <span v-if="streaming && (html || message.content)" class="cursor" />
         <div v-if="message.role === 'assistant' && message.content && !streaming" class="actions">
           <button type="button" data-silent :class="{ done: copied }" @click="copyAnswer"><Check v-if="copied" :size="14" /><Copy v-else :size="14" />{{ copied ? '已复制' : '复制' }}</button>

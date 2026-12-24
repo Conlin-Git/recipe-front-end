@@ -9,6 +9,11 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="方桌" />
     <meta name="description" content="方桌，个人开发的亲友小站：围着一张桌子玩桌游、选菜谱、查高考志愿，还有桌灵方糖陪聊。回答由 AI 生成，请核实重要信息。" />
+    <!-- 发到 QQ、飞书、iMessage 时的预览卡片。要写绝对地址的 og:url、og:image 在构建时按 VITE_SITE_URL 补上，见 vite.site.ts -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="方桌" />
+    <meta property="og:title" content="方桌 · 围着一张桌子玩桌游、选菜谱" />
+    <meta property="og:description" content="和亲友围着一张桌子：免下载的联机桌游、今天吃什么摇一摇、冰箱贴留言墙，还有桌灵方糖陪聊。" />
     <title>方桌</title>
     <script>
       // 首帧前定好主题，避免深色用户看到白屏闪烁
@@ -25,9 +30,40 @@
     <style>
       html { background: #f5efe4; }
       html[data-theme='dark'] { background: #171412; }
+      /* 一笔成桌：代码还在路上时先画一张桌子，--p 是真实进度。不挡点击；0.2 秒内就加载完的话根本不会出现 */
+      #boot { position: fixed; z-index: 2000; inset: 0; display: grid; place-items: center; pointer-events: none; color: #211b16; animation: boot-in .3s .2s backwards, boot-out .4s 60s forwards; }
+      html[data-theme='dark'] #boot { color: #f7f1e6; }
+      #boot svg { width: min(58vw, 250px); overflow: visible; }
+      #boot .s { fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: clamp(0px, 1px - var(--p, .06) * 1.25px, 1px); transition: stroke-dashoffset .6s ease-out; }
+      #boot .t { stroke-dashoffset: clamp(0px, 5px - var(--p, 0) * 5px, 1px); }
+      #boot .w { opacity: 0; transform: scale(.86); transform-origin: center; transform-box: fill-box; transition: opacity .2s, transform .4s cubic-bezier(.22, 1, .36, 1); }
+      #boot.done { opacity: 0; transition: opacity .3s .16s; }
+      #boot.done .w { opacity: .9; transform: none; }
+      @keyframes boot-in { from { opacity: 0; } }
+      @keyframes boot-out { to { opacity: 0; } }
     </style>
+    <noscript><style>#boot { display: none; }</style></noscript>
   </head>
   <body>
+    <div id="boot" aria-hidden="true"><svg viewBox="88 72 248 138"><path class="w" fill="#e2b574" d="M92 118 156 82h118l58 36Z" /><path class="w" fill="#c98f4c" d="M92 118h240v14H92Z" /><path class="w" fill="#fffdf7" d="m170 104 26-8 12 10-27 8Z" /><path class="w" fill="#d94a2b" d="m198 94 27-3 6 12-27 3Z" /><path class="w" fill="#2d7353" d="M262 78h24v14q0 7-7 7h-10q-7 0-7-7Z" /><path class="s" pathLength="1" d="M108 206V132H92v-14l64-36h106V78h24v14q0 7-7 7h-10q-7 0-7-7V82h12l58 36v14H92h240v74" /><path class="s t" pathLength="1" d="m170 104 26-8 12 10-27 8Zm28-10 27-3 6 12-27 3Z" /></svg></div>
+    <script>
+      // 画到哪一笔跟着真实节点走：每下载完一个入口文件进一步，脚本跑起来、页面挂好由 main.ts 报
+      !(function () {
+        var el = document.getElementById('boot'), since = performance.now(), got = 0, drawn = 0
+        var total = document.querySelectorAll('link[rel=modulepreload], link[rel=stylesheet], script[type=module]').length || 1
+        window.__boot = function (p) {
+          if (!el) return
+          el.style.setProperty('--p', drawn = Math.max(drawn, Math.min(p, 1)))
+          if (p < 1) return
+          // 还没露面、减弱动效、加载失败：直接收走
+          if (p > 1 || performance.now() - since < 300 || matchMedia('(prefers-reduced-motion: reduce)').matches) el.remove()
+          else { el.className = 'done'; setTimeout(function (e) { e.remove() }, 480, el) }
+          el = null
+        }
+        document.addEventListener('load', function (e) { if (/LINK|SCRIPT/.test(e.target.tagName)) __boot(Math.min(.7, .1 + .6 * ++got / total)) }, true)
+        addEventListener('error', function () { __boot(2) }, true)
+      })()
+    </script>
     <div id="app"></div>
     <script type="module" src="/src/main.ts"></script>
   </body>
