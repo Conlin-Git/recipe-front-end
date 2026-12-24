@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /** 等待室：座位、AI 补位、房规与邀请链接。 */
-import { Bot, Copy, Crown, Eye, Play, Share2, UserPlus, X } from 'lucide-vue-next'
+import { Bot, Copy, Crown, DoorOpen, Eye, Play, Share2, Trash2, UserPlus, X } from 'lucide-vue-next'
 import { computed, inject, reactive, ref, watch } from 'vue'
 import { toast } from '../../composables/useToast'
 import { play } from '../../design-system/sound'
@@ -18,7 +18,7 @@ import GameOptions from './GameOptions.vue'
 import VoiceControl from './VoiceControl.vue'
 
 const props = defineProps<{ conn: RoomConnection; meta: GameMeta; module: RoomModule; starting: boolean; voice?: VoiceRoom | null }>()
-const emit = defineEmits<{ start: [] }>()
+const emit = defineEmits<{ start: []; exit: []; dissolve: [] }>()
 const info = computed(() => props.conn.room.info!)
 const social = inject(SOCIAL, null)
 const engine = computed(() => (isCustom(props.module) ? null : (props.module as GameModule)))
@@ -76,6 +76,7 @@ const share = () => navigator.share({ title: `来玩${props.meta.name}`, text: `
       <GameOptions v-if="engine?.options?.length" v-model="options" :fields="engine.options" :disabled="!conn.isHost" class="opts" />
       <UiButton v-if="conn.isHost" size="lg" variant="primary" block :loading="starting" :disabled="!enough" @click="emit('start')"><Play :size="18" />{{ enough ? '开始' : `还差 ${least - filled} 人` }}</UiButton>
       <p v-else class="tip wait">等房主 {{ info.seats.find((s) => s.id === info.host)?.name }} 开始</p>
+      <div class="quit"><UiButton size="sm" variant="ghost" @click="emit('exit')"><DoorOpen :size="15" />离开房间</UiButton><UiButton v-if="conn.isHost" size="sm" variant="ghost" @click="emit('dissolve')"><Trash2 :size="15" />解散房间</UiButton></div>
     </section>
     <section class="card talk" aria-label="聊天"><ChatPanel :conn="conn" /></section>
   </div>
@@ -105,6 +106,7 @@ li.empty { border-style: dashed; background: none; }
 .watchers { display: flex; align-items: center; gap: 6px; font-size: 13px; }
 .opts { padding-top: 12px; border-top: 1px solid var(--border); }
 .seats > .ui-button { margin-top: auto; }
+.quit { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 .tip { font-size: 13px; } .wait { text-align: center; font-size: 15px; }
 .talk { grid-column: 2; grid-row: 1 / 3; min-height: 0; padding: 20px; }
 .seat-enter-active { transition: transform .34s var(--ease-spring), opacity .2s; }

@@ -5,7 +5,7 @@
  */
 import { ArrowLeftRight, Pause, Play as PlayIcon, RotateCcw, Settings2, Trophy } from 'lucide-vue-next'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowReactive, shallowRef, watch } from 'vue'
-import { getLeaderboard, submitScore } from '../../api/rooms'
+import { getLeaderboard, submitScore, type BoardRow } from '../../api/rooms'
 import BaseDialog from '../../components/common/BaseDialog.vue'
 import UserAvatar from '../../components/common/UserAvatar.vue'
 import RollingNumber from '../../components/ui/RollingNumber.vue'
@@ -174,9 +174,8 @@ function react(e: SimEvent) {
 }
 
 // ---------------- 单人收场 ----------------
-type Row = Awaited<ReturnType<typeof getLeaderboard>>[number]
 const result = ref<{ score: number; lines: number; level: number; ms: number; record: boolean; best: number; failed: string; saving: boolean } | null>(null)
-const board = ref<Row[]>([])
+const board = ref<BoardRow[]>([])
 const myRank = computed(() => board.value.findIndex((r) => r.user_id === auth.user?.id) + 1)
 /** 后端接受的上限，超过也按上限存 */
 const MAX_SCORE = 5_000_000
@@ -195,7 +194,7 @@ async function finish() {
       announceUnlocked(saved.unlocked)
     } catch (e) { patch({ failed: e instanceof Error ? e.message : '成绩没有保存成功', saving: false }) }
   }
-  try { board.value = await getLeaderboard('tetris') } catch { /* 榜单取不到不影响游玩 */ }
+  try { board.value = (await getLeaderboard('tetris', { mode: 'solo' })).items } catch { /* 榜单取不到不影响游玩 */ }
 }
 
 // ---------------- 联机收场 ----------------

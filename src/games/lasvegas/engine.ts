@@ -2,7 +2,7 @@
 import { randInt, rngFrom, rollDie, shuffle } from '../core/rng'
 import type { GameEngine, GameEvent, Seat } from '../core/types'
 import { chooseAction } from './ai'
-import { BILLS, CASINOS, cash, DICE, handLeft, MIN_POT, neutralEach, rolled, ROUNDS, settleCasino, sum, type LvAction, type LvOptions, type LvState } from './rules'
+import { BILLS, CASINOS, cash, CHIPS, DICE, handLeft, MIN_POT, neutralEach, passBlock, rolled, ROUNDS, settleCasino, sum, type LvAction, type LvOptions, type LvState } from './rules'
 
 /**
  * 给六座赌场发钞票，直接改传入的副本。
@@ -49,7 +49,7 @@ function settle(s: LvState, events: GameEvent[]) {
 
 /** 胜负：现金，再比张数，仍相同则并列 */
 function ranking(s: LvState) {
-  const best = Math.max(...s.wallets.map(sum))
+  const best = Math.max(...s.wallets.map((_, i) => cash(s, i)))
   const rich = s.wallets.map((_, i) => i).filter((i) => cash(s, i) === best)
   const most = Math.max(...rich.map((i) => s.wallets[i]!.length))
   const winners = rich.filter((i) => s.wallets[i]!.length === most)
@@ -58,7 +58,7 @@ function ranking(s: LvState) {
 }
 
 export const engine: GameEngine<LvState, LvAction, LvOptions> = {
-  defaultOptions: { neutral: true },
+  defaultOptions: { neutral: true, chips: true },
   init(players, seed, options) {
     const rng = rngFrom(seed)
     const n = players.length
@@ -67,6 +67,7 @@ export const engine: GameEngine<LvState, LvAction, LvOptions> = {
       n, neutral: neutralEach(n, options.neutral !== false), round: 1, first, turn: first, phase: 'roll',
       deck: shuffle(rng, BILLS.flatMap(([value, count]) => Array<number>(count).fill(value))), deckLeft: 0, discard: [],
       casinos: [], hands: [], roll: null, wallets: Array.from({ length: n }, () => []), income: [], last: null,
+      chips: options.chips !== false ? Array<number>(n).fill(CHIPS) : [], passStreak: 0,
     }
     deal(s)
     return s
@@ -76,6 +77,7 @@ export const engine: GameEngine<LvState, LvAction, LvOptions> = {
     if (s.phase === 'over') return '对局已经结束'
     if (seat !== s.turn) return '还没轮到你'
     if (!action || typeof action !== 'object') return '动作格式不正确'
+    if (action.type === 'pass') return passBlock(s, seat)
     if (action.type === 'roll') return s.phase === 'roll' ? null : '已经掷过了，请选一个点数押下'
     if (action.type !== 'place') return '动作格式不正确'
     if (s.phase !== 'place') return '请先掷骰子'
@@ -93,6 +95,15 @@ export const engine: GameEngine<LvState, LvAction, LvOptions> = {
       s.phase = 'place'
       return { state: s, events: [{ type: 'roll', seat, own: [...own], neutral: [...neutral] }] }
     }
+    const next = () => Array.from({ length: s.n }, (_, i): Seat => (seat + 1 + i) % s.n).find((i) => handLeft(s.hands[i]!) > 0)
+    if (action.type === 'pass') {
+      s.chips[seat]!--
+      s.passStreak++
+      s.roll = null
+      s.phase = 'roll'
+      s.turn = next()!
+      return { state: s, events: [{ type: 'pass', seat }] }
+    }
     const { own, neutral } = rolled(s, action.face)
     const { dice } = s.casinos[action.face - 1]!
     dice[seat]! += own
@@ -101,14 +112,15 @@ export const engine: GameEngine<LvState, LvAction, LvOptions> = {
     hand.neutral -= neutral
     s.roll = null
     s.phase = 'roll'
+    s.passStreak = 0
     const events: GameEvent[] = [{ type: 'place', seat, face: action.face, own, neutral }]
-    const next = Array.from({ length: s.n }, (_, i): Seat => (seat + 1 + i) % s.n).find((i) => handLeft(s.hands[i]!) > 0)
-    if (next === undefined) settle(s, events)
-    else s.turn = next
+    const after = next()
+    if (after === undefined) settle(s, events)
+    else s.turn = after
     return { state: s, events }
   },
   result(s) {
-    return s.phase === 'over' ? { ...ranking(s), scores: s.wallets.map(sum) } : null
+    return s.phase === 'over' ? { ...ranking(s), scores: s.wallets.map((_, i) => cash(s, i)) } : null
   },
   ai: chooseAction,
   /** 牌堆顺序谁都不知道，只告诉还剩几张；事件里没有秘密 */

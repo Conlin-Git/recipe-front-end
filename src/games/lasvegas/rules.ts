@@ -10,9 +10,12 @@ export const MIN_POT = 5
 /** [面额, 张数]，合计 54 张 */
 export const BILLS: ReadonlyArray<readonly [number, number]> = [[1, 6], [2, 8], [3, 8], [4, 6], [5, 6], [6, 5], [7, 5], [8, 5], [9, 5]]
 export const BILL_COUNT = 54
+/** 筹码跳过（皇家版规则）：开局每人几枚，终局每枚折几万 */
+export const CHIPS = 2
+export const CHIP_VALUE = 1
 
-export type LvOptions = { neutral: boolean }
-export type LvAction = { type: 'roll' } | { type: 'place'; face: number }
+export type LvOptions = { neutral: boolean; chips: boolean }
+export type LvAction = { type: 'roll' } | { type: 'place'; face: number } | { type: 'pass' }
 
 export interface CasinoState {
   /** 面额从大到小 */
@@ -48,6 +51,10 @@ export interface LvState {
   hands: Hand[]
   roll: { own: number[]; neutral: number[] } | null
   wallets: number[][]
+  /** 每人剩余的筹码；没开这条房规时是空数组 */
+  chips: number[]
+  /** 上一次有人押骰子之后，连续跳过了几次 */
+  passStreak: number
   /** income[轮][座位] */
   income: number[][]
   /** 最近一次结算，终局画面与解说用 */
@@ -56,8 +63,19 @@ export interface LvState {
 
 export const neutralEach = (n: number, on: boolean) => (!on || n > 4 ? 0 : n === 2 ? 4 : 2)
 export const sum = (list: readonly number[]) => list.reduce((a, b) => a + b, 0)
-export const cash = (s: LvState, seat: Seat) => sum(s.wallets[seat]!)
+/** 更新前就开着的对局里没有筹码这一项，按没有算 */
+export const chipsOf = (s: LvState, seat: Seat) => s.chips?.[seat] ?? 0
+/** 总现金：钞票加上剩余筹码折的钱 */
+export const cash = (s: LvState, seat: Seat) => sum(s.wallets[seat]!) + chipsOf(s, seat) * CHIP_VALUE
 export const handLeft = (h: Hand) => h.own + h.neutral
+/** 现在为什么不能花筹码跳过，能跳就返回 null。其他人都跳过一圈后必须有人押，免得一直空转 */
+export function passBlock(s: LvState, seat: Seat): string | null {
+  if (!s.chips?.length) return '这局没有开启筹码跳过'
+  if (!chipsOf(s, seat)) return '筹码已经用完了'
+  const alive = s.hands.filter((h) => handLeft(h) > 0).length
+  if (alive < 2) return '只剩你手上还有骰子，不能跳过'
+  return s.passStreak >= alive - 1 ? '其他人刚刚都跳过了，这次必须押下' : null
+}
 /** 掷出的骰子里有几颗是这个点数 */
 export function rolled(s: LvState, face: number): Hand {
   const count = (list: number[]) => list.filter((v) => v === face).length

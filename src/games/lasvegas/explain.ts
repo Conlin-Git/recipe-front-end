@@ -27,6 +27,7 @@ export function explain(s: LvState, seat: Seat, a: LvAction): Explained {
     const left = handLeft(s.hands[seat]!)
     return { text: `掷出手上的 ${left} 颗骰子`, why: left > 1 ? '掷出后选一个点数，整组押下' : '最后一颗，掷到几就押几号', targets: ['.lv .act button'] }
   }
+  if (a.type === 'pass') return { text: '花 1 枚筹码跳过，骰子留着下次再掷', why: s.roll ? '这次怎么押都不划算，不如少拿 1 万，换一次重掷' : '等别人先押，自己再出手', targets: ['.lv [data-pass]'] }
   const { own, neutral } = rolled(s, a.face)
   const pack = [own ? `${own} 颗 ${a.face} 点` : '', neutral ? `${neutral} 颗搅局骰` : ''].filter(Boolean).join('和 ')
   return { text: `把${pack ? ` ${pack}` : '骰子'}押到 ${a.face} 号「${casinoName(a.face)}」`, why: outlook(s, seat, a.face), targets: [`.lv [data-group="${a.face}"]`, `.lv [data-casino="${a.face}"]`] }

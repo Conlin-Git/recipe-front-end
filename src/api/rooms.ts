@@ -12,8 +12,22 @@ export const joinAsGuest = (code: string, nickname: string, password = '') => re
 export const getVoiceToken = (code: string, token: string) => request<{ url: string; token: string }>(`/rooms/${encodeURIComponent(code)}/voice-token`, { method: 'POST', headers: { Authorization: `Bearer ${token}` } })
 export const getRoomLog = (code: string) => request<{ seed: number; options: object; startedAt?: number; seats: never[]; log: Array<{ version: number; seat: number | null; action: unknown; rand: number; now: number }> }>(`/rooms/${code}/log`)
 
-export const submitScore = (game: string, score: number, detail?: object) => request<{ best: number; record: boolean; unlocked: Unlocked[] }>('/games/scores', { method: 'POST', body: JSON.stringify({ game, score, detail }) })
-export const getLeaderboard = (game: string, limit = 20) => request<Array<{ user_id: number; name: string; avatar: string | null; score: number; plays: number }>>(`/games/leaderboard/${game}?limit=${limit}`)
+export const submitScore = (game: string, score: number, detail?: object, won = false) => request<{ best: number; record: boolean; unlocked: Unlocked[] }>('/games/scores', { method: 'POST', body: JSON.stringify({ game, score, won, detail }) })
+
+/** 比最高分、比最低分、比胜场 */
+export type BoardMetric = 'high_score' | 'low_score' | 'wins'
+/** 联机榜只算至少两位真人的局；单人榜是单机和对 AI 的成绩 */
+export type BoardMode = 'online' | 'solo'
+export interface BoardRow { rank: number; user_id: number; name: string; avatar: string | null; score: number; wins: number; plays: number; rate: number; best_at: string }
+export interface Leaderboard {
+  game: string; metric: BoardMetric; unit: string; mode: BoardMode; modes: BoardMode[]; period: 'all' | 'month'; total_players: number; items: BoardRow[]
+  /** 没上榜时为空；fresh 表示最好成绩是刚刚打出来的 */
+  me: { rank: number; score: number; wins: number; plays: number; rate: number; fresh: boolean; gap_to_top: number; gap_to_prev: number } | null
+}
+export interface Champion { metric: BoardMetric; unit: string; score: number; name: string; avatar: string | null }
+/** 不指定 mode 时由服务端按游戏默认：桌游看联机榜，跳一跳、打字、方块看单人榜 */
+export const getLeaderboard = (game: string, { mode, period = 'all', limit = 20 }: { mode?: BoardMode; period?: 'all' | 'month'; limit?: number } = {}) => request<Leaderboard>(`/games/leaderboard/${game}?${new URLSearchParams({ period, limit: String(limit), ...(mode ? { mode } : {}) })}`)
+export const getBoardOverview = () => request<Record<string, Champion>>('/games/leaderboard-overview')
 export const getStats = () => request<Array<{ game: string; mode: string; plays: number; wins: number; best: number }>>('/games/stats')
 export const getAchievements = () => request<Achievement[]>('/games/achievements')
 export const unlockAchievement = (code: string) => request<Unlocked[]>('/games/achievements', { method: 'POST', body: JSON.stringify({ code }) })

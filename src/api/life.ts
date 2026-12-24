@@ -39,6 +39,9 @@ export const guessWordle = (guess: string) => request<WordleState>('/life/wordle
 export type NoteColor = 'yellow' | 'pink' | 'blue' | 'green' | 'purple' | 'orange'
 export interface Note { id: number; text: string; color: NoteColor; emoji: string; x: number; y: number; rotate: number; likes: number; liked: boolean; mine: boolean; author: string; /** 只有管理员能拿到，昵称重名时用来区分作者 */ author_id?: number; avatar: string | null; created_at: string }
 export const listNotes = () => request<{ admin: boolean; notes: Note[] }>('/life/notes')
+/** 首页冰箱门上的便条：近一周获赞多的在前 */
+export type FeaturedNote = Pick<Note, 'id' | 'text' | 'color' | 'emoji' | 'rotate' | 'likes' | 'liked' | 'author' | 'created_at'>
+export const getFeaturedNotes = (limit = 16) => request<{ total: number; notes: FeaturedNote[] }>(`/life/notes/featured?limit=${limit}`)
 export const createNote = (data: Pick<Note, 'text' | 'color' | 'emoji' | 'x' | 'y' | 'rotate'>) => request<{ id: number; unlocked: Unlocked[] }>('/life/notes', { method: 'POST', body: JSON.stringify(data) })
 export const moveNote = (id: number, x: number, y: number) => request<void>(`/life/notes/${id}`, { method: 'PATCH', body: JSON.stringify({ x, y }) })
 export const deleteNote = (id: number) => request<void>(`/life/notes/${id}`, { method: 'DELETE' })

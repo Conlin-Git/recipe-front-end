@@ -7,8 +7,10 @@ import { createRoom, previewRoom, type RoomPreview } from '../../api/rooms'
 import GameSetup from '../../components/games/GameSetup.vue'
 import GameTable from '../../components/games/GameTable.vue'
 import GuestJoin from '../../components/games/GuestJoin.vue'
+import RoomClosing from '../../components/games/RoomClosing.vue'
 import RoomLobby from '../../components/games/RoomLobby.vue'
 import RulesDialog from '../../components/games/RulesDialog.vue'
+import BaseDialog from '../../components/common/BaseDialog.vue'
 import EmptyState from '../../components/ui/EmptyState.vue'
 import UiButton from '../../components/ui/UiButton.vue'
 import { toast } from '../../composables/useToast'
@@ -104,14 +106,19 @@ function connect(room: string, guest = '', password = '') {
   endSocial()
   social.value = new SocialRoom(next)
   social.value.onMute = (id, on) => voice.value?.setBlocked(id, on)
-  const talk = (voice.value = new VoiceRoom(next))
-  talk.onError = (message) => toast.error(message)
   if (engine.value) {
     const online = new OnlineSession(kind.value, engine.value, next)
     online.onError = (message) => toast.error(message)
     session.value = online
   }
   next.on('room', () => { starting.value = false })
+  // 房主解散，或太久没人用：说明原因并回大厅，不再重连
+  next.on('closed', (m) => {
+    try { localStorage.removeItem(guestKey(room)) } catch { /* 忽略 */ }
+    cleanup()
+    toast.success(m.message, { duration: 4000 })
+    goHome()
+  })
   next.on('error', (m) => {
     if (!next.status.fatal) { toast.error(m.message); starting.value = false; return }
     voice.value?.leave()
@@ -124,6 +131,14 @@ function connect(room: string, guest = '', password = '') {
     }
   })
 }
+/** 服务器开着语音才建：没开的服务器不显示入口，也不监听、不转发任何语音消息 */
+watch(() => conn.value?.room.info?.voice?.enabled === true, (enabled) => {
+  if (!enabled || !conn.value || voice.value) return
+  const talk = (voice.value = new VoiceRoom(conn.value))
+  talk.onError = (message) => toast.error(message)
+  // 晚于互动面板创建：之前屏蔽过的人在语音里也不听
+  social.value?.muted.forEach((id) => talk.setBlocked(id, true))
+})
 function onGuest(token: string) {
   try { localStorage.setItem(guestKey(code.value), token) } catch { /* 不可写时刷新后需重新填昵称 */ }
   connect(code.value, token)
@@ -178,27 +193,45 @@ function again() {
   if (conn.value) conn.value.send({ t: 'lobby' })
   else if (lastSolo) void solo(lastSolo)
 }
+const goHome = () => void router.push(auth.isLoggedIn ? '/games' : '/')
 function exit() {
-  if (conn.value) conn.value.send({ t: 'seat', op: 'leave' })
+  // 和掉线不同：服务端马上让出位置，最后一个人离开时房间随即关闭
+  conn.value?.send({ t: 'leave' })
   const online = !!conn.value
   cleanup()
-  if (online) void router.push(auth.isLoggedIn ? '/games' : '/')
+  if (online) goHome()
+}
+/** 房主解散房间：还有别人在时先确认一次；真正退出等服务端的 closed 消息 */
+const dissolving = ref(false)
+const company = computed(() => {
+  const info = conn.value?.room.info
+  return info ? info.seats.filter((s) => s.kind === 'human' && s.connected && s.id !== conn.value!.room.you).length + info.spectators.filter((s) => s.id !== conn.value!.room.you).length : 0
+})
+function dissolve(sure = false) {
+  if (!sure && company.value) { dissolving.value = true; return }
+  dissolving.value = false
+  if (!conn.value?.send({ t: 'dissolve' })) toast.error('网络已断开，正在重连')
 }
 const waiting = computed(() => conn.value?.room.info?.status === 'waiting')
 </script>
 
 <template>
   <div class="game">
-    <div v-if="error" class="center"><EmptyState :icon="Gamepad2" title="进不去这个房间" :description="error"><UiButton variant="primary" @click="router.push(auth.isLoggedIn ? '/games' : '/')">返回</UiButton></EmptyState></div>
+    <div v-if="error" class="center"><EmptyState :icon="Gamepad2" title="进不去这个房间" :description="error"><UiButton variant="primary" @click="goHome">返回</UiButton></EmptyState></div>
     <div v-else-if="conn?.status.fatal" class="center"><EmptyState :icon="Gamepad2" title="已离开房间" :description="conn.status.error"><UiButton variant="primary" @click="router.go(0)">重新进入</UiButton><UiButton @click="exit">回大厅</UiButton></EmptyState></div>
     <div v-else-if="!module || !view || !meta" class="center"><div class="skeleton load" /></div>
     <GuestJoin v-else-if="preview && !conn" :preview="preview" :meta="meta" @guest="onGuest" @member="connect(code, '', $event)" />
     <component :is="view" v-else-if="isCustom(module) && (customSolo || conn?.room.info)" :conn="conn" :meta="meta" :rules="module.rules" :guide="module.guide" :voice="voice" @exit="exit" />
-    <GameTable v-else-if="session?.state && !waiting" :meta="meta" :module="engine!" :view="view" :session="session" :conn="conn" :voice="voice" @again="again" @exit="exit" />
-    <RoomLobby v-else-if="conn?.room.info" :conn="conn" :meta="meta" :module="module" :starting="starting" :voice="voice" @start="start" />
+    <GameTable v-else-if="session?.state && !waiting" :meta="meta" :module="engine!" :view="view" :session="session" :conn="conn" :voice="voice" @again="again" @exit="exit" @dissolve="dissolve" />
+    <RoomLobby v-else-if="conn?.room.info" :conn="conn" :meta="meta" :module="module" :starting="starting" :voice="voice" @start="start" @exit="exit" @dissolve="dissolve" />
     <div v-else-if="conn" class="center"><p>正在进入房间…</p></div>
     <div v-else class="setup-scroll"><GameSetup :key="kind" :meta="meta" :module="module" :creating="creating" @solo="solo" @create="create" @rules="rules = true" /></div>
     <template v-if="social && conn?.room.info && !conn.status.fatal"><InteractionStage :key="conn.code" :social="social" /><RoomSocialDock :social="social" :home="kind === 'nes' ? 0.3 : undefined" /></template>
+    <RoomClosing v-if="conn?.room.info && !conn.status.fatal" :conn="conn" />
+    <BaseDialog :open="dissolving && !!conn" title="解散房间？" @close="dissolving = false">
+      <p>房间里还有 {{ company }} 个人，解散后所有人都会离开，这个房间码也不能再用。</p>
+      <div class="sure"><UiButton @click="dissolving = false">再等等</UiButton><UiButton variant="danger" @click="dissolve(true)">解散房间</UiButton></div>
+    </BaseDialog>
     <RulesDialog v-if="module && meta" :open="rules" :name="meta.name" :rules="module.rules" :guide="module.guide" @close="rules = false" />
   </div>
 </template>
@@ -208,5 +241,6 @@ const waiting = computed(() => conn.value?.room.info?.status === 'waiting')
 @media (max-height: 500px) and (orientation: landscape) { .game { padding-inline: max(12px, env(safe-area-inset-left)) max(12px, env(safe-area-inset-right)); } }
 .center { display: grid; place-items: center; height: 100%; padding: 20px; }
 .load { width: min(420px, 80vw); height: 260px; border-radius: 24px; }
+.sure { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; margin-top: 20px; }
 .setup-scroll { height: 100%; overflow: auto; }
 </style>

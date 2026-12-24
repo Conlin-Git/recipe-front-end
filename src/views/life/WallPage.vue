@@ -2,8 +2,10 @@
 /** 冰箱贴留言墙：自由拖拽、点赞、贴 emoji。内容一律纯文本渲染；位置用百分比，手机和电脑看到的是同一面墙。管理员另有批量管理与回收站。 */
 import { ArchiveRestore, Check, Heart, ListChecks, Plus, Trash2 } from 'lucide-vue-next'
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { batchDeleteNotes, batchRestoreNotes, createNote, deleteNote, likeNote, listNotes, moveNote, type Note, type NoteColor } from '../../api/life'
 import BaseDialog from '../../components/common/BaseDialog.vue'
+import { NOTE_COLORS as COLORS } from '../../components/life/noteColors'
 import NotePickBar from '../../components/life/NotePickBar.vue'
 import NotePicker, { boxOf, hasAll, hitNotes, invertPick, matchNotes, putBack, toggleAll, type Box } from '../../components/life/NotePicker.vue'
 import NoteTrash from '../../components/life/NoteTrash.vue'
@@ -13,7 +15,6 @@ import { announceUnlocked } from '../../composables/useAchievements'
 import { toast } from '../../composables/useToast'
 import { play, vibrate } from '../../design-system/sound'
 
-const COLORS: Record<NoteColor, string> = { yellow: '#ffe27a', pink: '#ffb8d2', blue: '#aee0f5', green: '#c3ecb0', purple: '#d8c7fb', orange: '#ffc58f' }
 const EMOJIS = ['', '❤️', '🌟', '🍀', '🎂', '🐱', '🍜', '☕️', '🌈', '🎮', '💪', '😴']
 const notes = ref<Note[]>([])
 const admin = ref(false)
@@ -42,7 +43,11 @@ async function load(quiet = false) {
 }
 let timer: ReturnType<typeof setInterval> | undefined
 let observer: ResizeObserver | null = null
+const route = useRoute()
+const router = useRouter()
 onMounted(() => {
+  // 从首页点「贴一张」过来：直接打开写便条，并去掉参数，刷新时不再弹
+  if (route.query.compose) { writing.value = true; void router.replace({ query: {} }) }
   void load()
   timer = setInterval(() => { if (!document.hidden && !managing.value) void load(true) }, 20_000)
   observer = new ResizeObserver(([e]) => { width.value = e!.contentRect.width })

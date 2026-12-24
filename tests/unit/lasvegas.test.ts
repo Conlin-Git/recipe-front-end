@@ -4,7 +4,7 @@ import type { Difficulty } from '../../src/games/core/types'
 import { engine } from '../../src/games/lasvegas/engine'
 import { explain } from '../../src/games/lasvegas/explain'
 import lasvegas from '../../src/games/lasvegas/index'
-import { BILL_COUNT, BILLS, neutralEach, settleCasino, standing, sum, type CasinoState, type LvAction, type LvState } from '../../src/games/lasvegas/rules'
+import { BILL_COUNT, BILLS, cash, neutralEach, passBlock, settleCasino, standing, sum, type CasinoState, type LvAction, type LvState } from '../../src/games/lasvegas/rules'
 import { settleMs, SETTLE_LIMIT } from '../../src/games/lasvegas/timing'
 import { playToEnd, seats, start } from './helpers'
 
@@ -138,7 +138,7 @@ describe('拉斯维加斯：结算', () => {
     expect(state.wallets).toEqual([[], []])
     expect(state.deck).toEqual([...deck, 7, 1, 6])
     expect(state.last!.casinos[1]!.tied).toEqual([0, 1])
-    expect(engine.result(state)).toMatchObject({ winners: [0, 1], scores: [0, 0] })
+    expect(engine.result(state)).toMatchObject({ winners: [0, 1], scores: [2, 2] }) // 各剩 2 枚筹码
   })
   it('搅局骰参与抵消，让持平的玩家出局', () => {
     const s = table(2, { 3: { bills: [9], dice: [2, 1, 1] } }, { round: 4 })
@@ -175,11 +175,14 @@ describe('拉斯维加斯：结算', () => {
     }
   })
   it('同额比张数，再相同则并列', () => {
-    const end = (wallets: number[][]) => engine.result({ ...table(3, {}), phase: 'over', wallets })!
+    const end = (wallets: number[][], chips: number[] = []) => engine.result({ ...table(3, {}), phase: 'over', wallets, chips })!
     expect(end([[9], [5, 4], [8]])).toMatchObject({ winners: [1], scores: [9, 9, 8] })
     expect(end([[9], [5, 4], [8]]).reason).toContain('张数')
     expect(end([[6, 3], [5, 4], [8]]).winners).toEqual([0, 1])
     expect(end([[9, 9], [5, 4], [8]])).toMatchObject({ winners: [0], reason: expect.stringContaining('18 万') })
+    // 剩余筹码算钱、不算钞票张数
+    expect(end([[9], [5, 4], [8]], [0, 0, 2])).toMatchObject({ winners: [2], scores: [9, 9, 10] })
+    expect(end([[9], [5, 3], [8]], [0, 1, 0])).toMatchObject({ winners: [1], scores: [9, 9, 8] })
   })
 })
 
@@ -203,7 +206,7 @@ describe('拉斯维加斯：完整对局', () => {
     for (const s of finals) {
       const { scores } = engine.result(s)!
       const rows = lasvegas.summarize(s).breakdown!
-      expect(rows.filter((r) => !r.plain)).toHaveLength(4)
+      expect(rows.filter((r) => !r.plain).map((r) => r.label).slice(4)).toEqual(['剩余筹码（万）'])
       expect(scores!.map((_, i) => sum(rows.filter((r) => !r.plain).map((r) => r.values[i]!)))).toEqual(scores)
       expect(scores!.map((v, i) => engine.score!(s, i) === `${v} 万`)).not.toContain(false)
     }
@@ -240,6 +243,59 @@ describe('拉斯维加斯：完整对局', () => {
     const s = lastDie(table(2, { 1: { bills: [9], dice: [0, 0, 0] } }), 0, 1).state
     expect(lasvegas.aiDelay(s)).toBeGreaterThan(settleMs(s.last!.casinos))
     expect(lasvegas.aiDelay(start(engine, 2).state)).toBeLessThan(1000)
+  })
+})
+
+describe('拉斯维加斯：筹码跳过', () => {
+  const hands = (...own: number[]) => own.map((n) => ({ own: n, neutral: 0 }))
+  it('掷骰前后都能跳过：扣一枚，骰子一颗不少，赌场不变，轮到下一位还有骰子的人', () => {
+    for (const patch of [{ phase: 'roll' as const, roll: null }, { phase: 'place' as const, roll: { own: [2, 5, 5], neutral: [] } }]) {
+      const s = table(3, {}, { turn: 0, hands: hands(3, 0, 1), ...patch })
+      const { state, events } = go(s, { type: 'pass' })
+      expect([state.chips, state.hands, state.turn, state.phase, state.roll, state.passStreak]).toEqual([[1, 2, 2], s.hands, 2, 'roll', null, 1])
+      expect(state.casinos).toEqual(s.casinos)
+      expect(events).toEqual([{ type: 'pass', seat: 0 }])
+    }
+  })
+  it('筹码用完、只剩自己有骰子、其他人刚跳过一圈时必须押；有人押下后重新计', () => {
+    const at = (patch: Partial<LvState>) => why(table(3, {}, { turn: 0, hands: hands(3, 2, 1), ...patch }), { type: 'pass' })
+    expect(at({ chips: [0, 2, 2] })).toContain('用完')
+    expect(at({ hands: hands(3, 0, 0) })).toContain('只剩你')
+    expect(at({ passStreak: 2 })).toContain('都跳过了')
+    expect(at({ passStreak: 1 })).toBeNull()
+    expect(at({ hands: hands(3, 0, 1), passStreak: 1 })).toContain('都跳过了')
+    let s = table(2, {}, { turn: 0, hands: hands(3, 3) })
+    s = go(s, { type: 'pass' }).state
+    expect(why(s, { type: 'pass' })).toContain('都跳过了')
+    const rolledState = go(s, { type: 'roll' }).state
+    s = go(rolledState, { type: 'place', face: rolledState.roll!.own[0]! }).state
+    expect([s.passStreak, why(s, { type: 'pass' })]).toEqual([0, null])
+  })
+  it('关掉房规退回经典版：没有筹码、不能跳过、得分只看钞票', () => {
+    const s = start(engine, 3, { chips: false }).state
+    expect([s.chips, why(s, { type: 'pass' }), cash(s, 0)]).toEqual([[], '这局没有开启筹码跳过', 0])
+    for (const x of playToEnd(engine, 3, { seeds: 3, options: { chips: false } })) {
+      expect(engine.result(x)!.scores).toEqual(x.wallets.map(sum))
+      expect(lasvegas.summarize(x).breakdown!.some((r) => r.label.includes('筹码'))).toBe(false)
+    }
+  })
+  it('更新前就开着的对局没有这两项：照常打完，按没有筹码算', () => {
+    const { chips: _c, passStreak: _p, ...old } = start(engine, 2).state
+    let s = old as LvState
+    const rng = rngFrom(3)
+    expect(passBlock(s, 0)).toContain('没有开启')
+    while (!engine.result(s)) s = engine.reduce(s, s.turn, engine.ai(engine.view!(s, s.turn), s.turn, 'normal', rng), { rand: Math.floor(rng() * 2 ** 32), now: 0 }).state
+    expect(engine.result(s)!.scores).toEqual(s.wallets.map(sum))
+  })
+  it('普通和大师会在太亏时跳过，轻松从不跳过；每人整局最多用 2 枚', () => {
+    const used = (difficulty: Difficulty, seeds: number) => {
+      let passes = 0
+      for (const s of playToEnd(engine, 3, { seeds, difficulty, check: (x, a) => { if (a.type === 'pass') passes++; expect(Math.min(...x.chips)).toBeGreaterThanOrEqual(0) } })) expect(s.chips.every((c) => c <= 2)).toBe(true)
+      return passes
+    }
+    expect(used('easy', 6)).toBe(0)
+    expect(used('normal', 20)).toBeGreaterThan(0)
+    expect(used('hard', 3)).toBeGreaterThan(0)
   })
 })
 

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Banknote, Dices, Flame, HandCoins } from 'lucide-vue-next'
+import { Banknote, Coins, Dices, Flame, HandCoins } from 'lucide-vue-next'
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import FloatingDelta from '../../components/ui/FloatingDelta.vue'
 import RollingNumber from '../../components/ui/RollingNumber.vue'
@@ -10,7 +10,7 @@ import type { GameEvent, GameSession, Seat } from '../core/types'
 import CasinoCard from './CasinoCard.vue'
 import { outlook } from './explain'
 import FlatDie from './FlatDie.vue'
-import { cash, CASINOS, handLeft, rolled, ROUNDS, type CasinoResult, type LvAction, type LvState, type Payout } from './rules'
+import { cash, CASINOS, CHIP_VALUE, chipsOf, handLeft, passBlock, rolled, ROUNDS, type CasinoResult, type LvAction, type LvState, type Payout } from './rules'
 import { casinoName, diceVars } from './theme'
 import { fresh, settlePace, STEP } from './timing'
 import TumbleDie from './TumbleDie.vue'
@@ -34,6 +34,8 @@ const clashMs = ref(STEP.clash)
 /** 正在结算的赌场里已经飞走的钞票 */
 const gone = ref<number[]>([])
 const news = ref('')
+/** 刚刚谁花筹码跳过 */
+const passed = ref('')
 const banner = ref('')
 const gains = ref<Array<{ id: number; seat: Seat; amount: number }>>([])
 const root = ref<HTMLElement | null>(null)
@@ -64,7 +66,7 @@ async function run() {
     stage.value = clash.value = returning.value = leaving.value = spin.value = 0
     rolling.value = false
     gone.value = []
-    news.value = banner.value = ''
+    news.value = banner.value = passed.value = ''
     shown.value = state
   }
   animating.value = false
@@ -116,6 +118,16 @@ async function perform(e: GameEvent, state: LvState) {
       stage.value = 0
       break
     }
+    case 'pass':
+      picked.value = 0
+      play('coin')
+      if (mine) vibrate(10)
+      passed.value = `${nameOf(e.seat)}花 1 枚筹码跳过，骰子留着`
+      edit((s) => { s.chips[e.seat]!--; s.roll = null; s.phase = 'roll' })
+      gain(e.seat, -CHIP_VALUE)
+      await wait(900)
+      passed.value = ''
+      break
     case 'settle': await settle(e.casinos, e.round); break
     case 'round':
       shown.value = state
@@ -211,6 +223,8 @@ function choose(face: number) {
   picked.value = face
   play('tick')
 }
+/** 开了筹码房规才显示跳过；不能跳时说明原因 */
+const passing = computed(() => (ready.value && shown.value.chips?.length ? { left: chipsOf(shown.value, shown.value.turn), blocked: passBlock(shown.value, shown.value.turn) } : null))
 function place() { if (picked.value) act({ type: 'place', face: picked.value }) }
 
 // ---------------- 展示 ----------------
@@ -220,11 +234,12 @@ const settling = computed(() => !!news.value)
 const standingOf = (seat: Seat) => shown.value.income.map((round) => round[seat]!)
 const walletTip = (seat: Seat) => {
   const rounds = standingOf(seat), h = shown.value.hands[seat]!
-  return `${nameOf(seat)} · ${cash(shown.value, seat)} 万|手上还有 ${h.own} 颗骰子${h.neutral ? `和 ${h.neutral} 颗搅局骰` : ''}，共 ${shown.value.wallets[seat]!.length} 张钞票。${rounds.length ? rounds.map((v, i) => `第 ${i + 1} 轮 ${v} 万`).join('，') : '还没有进账'}`
+  return `${nameOf(seat)} · ${cash(shown.value, seat)} 万|手上还有 ${h.own} 颗骰子${h.neutral ? `和 ${h.neutral} 颗搅局骰` : ''}，共 ${shown.value.wallets[seat]!.length} 张钞票${shown.value.chips?.length ? `、${chipsOf(shown.value, seat)} 枚筹码（每枚算 1 万）` : ''}。${rounds.length ? rounds.map((v, i) => `第 ${i + 1} 轮 ${v} 万`).join('，') : '还没有进账'}`
 }
 const tip = computed(() => {
   const s = shown.value
   if (news.value) return news.value
+  if (passed.value) return passed.value
   if (banner.value) return `${banner.value}，新的钞票已经摆好`
   if (s.phase === 'over') return '四轮结束，赌场上留着最后一次结算的结果'
   if (props.session.mode === 'replay') return fresh(s) ? `第 ${s.last!.round} 轮进账：${s.income.at(-1)!.map((v, i) => `${nameOf(i)} ${v} 万`).join('，')}` : `${nameOf(s.turn)}${s.phase === 'roll' ? '准备掷骰子' : '选择押哪个点数'}`
@@ -249,6 +264,7 @@ const roundCells = (seat: Seat) => Array.from({ length: ROUNDS }, (_, i) => show
           <span class="left num" :class="{ out: !handLeft(shown.hands[seat]!) }">
             <FlatDie :value="5" />{{ shown.hands[seat]!.own }}
             <span v-if="shown.neutral" class="white" :style="diceVars(shown.n, shown.n)"><FlatDie :value="5" />{{ shown.hands[seat]!.neutral }}</span>
+            <span v-if="shown.chips?.length" class="chips"><Coins :size="13" />{{ chipsOf(shown, seat) }}</span>
           </span>
           <span class="rounds num" aria-hidden="true"><i v-for="(v, i) in roundCells(seat)" :key="i" :class="{ now: v === null && i === shown.round - 1 }"><small>{{ i + 1 }} 轮</small>{{ v ?? '·' }}</i></span>
         </div>
@@ -282,6 +298,7 @@ const roundCells = (seat: Seat) => Array.from({ length: ROUNDS }, (_, i) => show
 
       <footer class="act">
         <p aria-live="polite">{{ tip }}</p>
+        <span v-if="passing" class="pass" data-pass data-tip-tap :data-tip="passing.blocked ? `不能跳过|${passing.blocked}` : '花 1 枚筹码跳过|这次不押骰子，手上的骰子留着；筹码终局时每枚算 1 万'"><UiButton :disabled="!!passing.blocked" :aria-label="`花 1 枚筹码跳过，剩 ${passing.left} 枚`" @click="act({ type: 'pass' })"><Coins :size="16" /><span class="long">花 1 筹码</span>跳过<small class="num">剩 {{ passing.left }}</small></UiButton></span>
         <UiButton v-if="ready && shown.phase === 'roll'" variant="primary" @click="act({ type: 'roll' })"><Dices :size="18" />掷 {{ idle.length }} 颗</UiButton>
         <UiButton v-else-if="placing" variant="primary" :disabled="!picked" @click="place">{{ picked ? `押下 ${handLeft(option(picked) ?? { own: 0, neutral: 0 })} 颗` : '先选一堆' }}</UiButton>
       </footer>
@@ -333,6 +350,8 @@ const roundCells = (seat: Seat) => Array.from({ length: ROUNDS }, (_, i) => show
 .act { grid-area: act; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; }
 .act p { flex: 1; min-width: 0; display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: 14px; line-height: 1.45; color: var(--text-h); }
 .act :deep(button) { flex: none; min-width: 112px; }
+.act .pass :deep(button) { min-width: 0; padding-inline: 13px; } .act .pass :deep(button:disabled) { pointer-events: none; } .pass small { font-size: 12px; font-weight: 400; color: var(--text); } .long { display: none; }
+.chips { display: inline-flex; align-items: center; gap: 3px; margin-left: 5px; color: var(--amber); }
 
 .banner { position: absolute; z-index: 6; left: 50%; top: 42%; padding: 14px 30px; border: 1.5px solid #fbbf24; border-radius: 16px; background: #14101fF2; color: #ffe9b0; font-size: 20px; font-weight: 750; text-shadow: 0 0 14px #f59e0b; white-space: nowrap; pointer-events: none; translate: -50% -50%; box-shadow: 0 0 34px -6px #f59e0b, var(--shadow-3); }
 @media (prefers-reduced-motion: no-preference) { .banner { animation: flash 1.3s var(--ease-out) both; } }
@@ -407,6 +426,8 @@ const roundCells = (seat: Seat) => Array.from({ length: ROUNDS }, (_, i) => show
   .act { min-height: 50px; }
   .act p { font-size: 16px; }
   .act :deep(button) { min-width: 148px; }
+  .act .pass :deep(button) { padding-inline: 18px; } .long { display: inline; margin-right: -5px; }
+  .chips { gap: 5px; margin-left: 9px; }
   .banner { padding: 20px 46px; font-size: 28px; }
 }
 /* 桌面但偏窄：十二颗骰子排不下一行时缩小一档 */

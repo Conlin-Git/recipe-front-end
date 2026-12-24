@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { ChevronRight, Hash, RefreshCw } from 'lucide-vue-next'
+import { ChevronRight, Hash, RefreshCw, Trophy } from 'lucide-vue-next'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { getStats, listRooms, type RoomPreview } from '../../api/rooms'
+import { getBoardOverview, getStats, listRooms, type Champion, type RoomPreview } from '../../api/rooms'
 import AssetImage from '../../components/games/AssetImage.vue'
 import FriendBoard from '../../components/games/FriendBoard.vue'
 import FamicomSpotlight from '../../components/games/FamicomSpotlight.vue'
@@ -11,6 +11,7 @@ import PlayableTile from '../../components/games/PlayableTile.vue'
 import BentoCard from '../../components/ui/BentoCard.vue'
 import SegmentedControl from '../../components/ui/SegmentedControl.vue'
 import UiButton from '../../components/ui/UiButton.vue'
+import { championText } from '../../games/boards'
 import { CATEGORIES, GAMES, gameById, playersText, type GameCategory } from '../../games/catalog'
 import { hasModule } from '../../games/core/registry'
 
@@ -29,10 +30,12 @@ const playable = computed(() => games.value.filter((g) => PLAYABLE.includes(g.id
 const others = computed(() => games.value.filter((g) => !PLAYABLE.includes(g.id) && !(g.id === 'nes' && category.value === 'all')))
 const labelOf = (c: GameCategory) => CATEGORIES.find((x) => x.value === c)!.label
 const best = ref<number>()
+/** 各游戏榜首，一次取完；取不到时卡片上只是少一行 */
+const champions = ref<Record<string, Champion>>({})
 
 async function refresh() { try { rooms.value = await listRooms() } catch { /* 列表取不到时只是不显示，不影响开局 */ } }
 let timer: ReturnType<typeof setInterval> | undefined
-onMounted(() => { getStats().then((s) => { best.value = s.find((x) => x.game === 'jump')?.best }, () => {}); void refresh(); timer = setInterval(() => { if (!document.hidden) void refresh() }, 12_000) })
+onMounted(() => { getBoardOverview().then((data) => { champions.value = data }, () => {}); getStats().then((s) => { best.value = s.find((x) => x.game === 'jump')?.best }, () => {}); void refresh(); timer = setInterval(() => { if (!document.hidden) void refresh() }, 12_000) })
 onBeforeUnmount(() => clearInterval(timer))
 function join() {
   const value = code.value.trim().toUpperCase()
@@ -52,13 +55,13 @@ function join() {
     </section>
     <div class="bar"><SegmentedControl v-model="category" label="游戏分类" :options="CATEGORIES" class="cats" />
       <form class="join" @submit.prevent="join"><Hash :size="16" /><input v-model="code" maxlength="6" placeholder="输入房间码" aria-label="房间码" autocapitalize="characters" spellcheck="false" /><UiButton type="submit" size="sm" variant="primary" :disabled="code.trim().length !== 6">加入</UiButton></form></div>
-    <div v-if="playable.length" :key="`play-${category}`" class="grid two" :class="{ stagger: switched }"><PlayableTile v-for="(g, i) in playable" :key="g.id" :game="g" :best="best" :style="{ '--i': i }" /></div>
+    <div v-if="playable.length" :key="`play-${category}`" class="grid two" :class="{ stagger: switched }"><PlayableTile v-for="(g, i) in playable" :key="g.id" :game="g" :best="best" :champion="champions[g.id]" :style="{ '--i': i }" /></div>
     <div :key="category" class="grid" :class="{ stagger: switched }">
       <BentoCard v-for="(g, i) in others" :key="g.id" :to="`/games/${g.id}`" class="game" :style="{ '--hue': g.hue, '--i': playable.length + i }">
         <div class="preview"><AssetImage :src="`covers/${g.id}`" class="cover"><template #fallback><GameArt :kind="g.id" /></template></AssetImage></div>
         <div class="title"><h3>{{ g.name }}</h3><span class="tag pill" :class="g.id === 'nes' ? 'rose' : TONES[g.category]">{{ labelOf(g.category) }}</span></div>
         <p>{{ g.tagline }}</p>
-        <small>{{ playersText(g.players) }}<template v-if="g.minutes !== '∞'"> · 约 {{ g.minutes }} 分钟</template></small>
+        <small>{{ playersText(g.players) }}<template v-if="g.minutes !== '∞'"> · 约 {{ g.minutes }} 分钟</template><span v-if="champions[g.id]" class="champ"><Trophy :size="13" />{{ championText(champions[g.id]!) }}</span></small>
       </BentoCard>
     </div>
     <FriendBoard />

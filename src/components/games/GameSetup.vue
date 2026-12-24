@@ -9,6 +9,7 @@ import SegmentedControl from '../ui/SegmentedControl.vue'
 import UiButton from '../ui/UiButton.vue'
 import AssetImage from './AssetImage.vue'
 import GameArt from './GameArt.vue'
+import GameLeaderboard from './GameLeaderboard.vue'
 import GameOptions from './GameOptions.vue'
 
 const props = defineProps<{ meta: GameMeta; module: RoomModule; creating: boolean }>()
@@ -44,6 +45,7 @@ function start() {
 <template>
   <div class="setup" :style="{ '--hue': meta.hue }">
     <section class="hero"><AssetImage :src="`covers/${meta.id}`" class="cover"><template #fallback><GameArt :kind="meta.id" class="big" /></template></AssetImage><h1>{{ meta.name }}</h1><p>{{ meta.tagline }}</p><UiButton size="sm" variant="ghost" @click="emit('rules')"><BookOpen :size="15" />怎么玩</UiButton></section>
+    <div v-if="meta.board !== 'none'" class="board"><GameLeaderboard :meta="meta" card /></div>
     <form class="card form" @submit.prevent="start">
       <SegmentedControl v-if="modes.length > 1" v-model="mode" block label="游戏方式" :options="modes" />
       <div v-if="engine && seatChoices.length > 1" class="row seats"><span>{{ mode === 'online' ? '座位数' : '总人数' }}</span><SegmentedControl v-model="seats" small label="人数" :options="seatChoices.map((n) => ({ value: n, label: `${n}` }))" /></div>
@@ -57,17 +59,18 @@ function start() {
 </template>
 
 <style scoped>
-.setup { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 420px); align-items: center; gap: 24px 56px; max-width: 920px; min-height: 100%; margin: 0 auto; padding: 32px 24px; }
+.setup { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 420px); align-items: center; align-content: center; gap: 24px 56px; max-width: 920px; min-height: 100%; margin: 0 auto; padding: 32px 24px; }
 .hero { display: grid; justify-items: start; gap: 8px; }
+.board { grid-column: 1; align-self: start; } .board:empty { display: none; }
 .big { width: 176px; height: 132px; margin-bottom: 18px; } .cover { width: min(320px, 100%); aspect-ratio: 16 / 10; margin-bottom: 18px; border-radius: 18px; object-fit: cover; box-shadow: var(--shadow-2); }
 h1 { font-size: clamp(30px, 5vw, 44px); letter-spacing: -.03em; }
 .hero p { font-size: 17px; margin-bottom: 8px; }
-.form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; padding: 30px; }
+.form { grid-column: 2; grid-row: 1 / span 2; display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; padding: 30px; }
 .row { display: flex; align-items: center; justify-content: space-between; gap: 14px; font-size: 15px; color: var(--text-h); }
 .row > span:first-child { flex: none; } .row .segmented { min-width: 0; }
 .row small { margin-left: 6px; color: var(--text-faint); }
 .pw { width: 170px; }
 .tip { display: flex; gap: 11px; font-size: 13px; line-height: 1.7; }
 .tip svg { margin-top: 3px; }
-@media (max-width: 760px) { .setup { grid-template-columns: minmax(0, 1fr); align-content: center; padding: 20px 18px; } .hero { justify-items: center; text-align: center; } .big { width: 124px; height: 93px; margin-bottom: 8px; } .hero p { font-size: 15px; } .form { padding: 22px 20px; } .seats .segmented { gap: 0; } .seats :deep(button) { padding-inline: 11px; } }
+@media (max-width: 760px) { .setup { grid-template-columns: minmax(0, 1fr); align-content: center; padding: 20px 18px; } .hero { justify-items: center; text-align: center; } .big { width: 124px; height: 93px; margin-bottom: 8px; } .hero p { font-size: 15px; } .form { grid-column: 1; grid-row: auto; padding: 22px 20px; } .board { order: 1; } .seats .segmented { gap: 0; } .seats :deep(button) { padding-inline: 11px; } }
 </style>

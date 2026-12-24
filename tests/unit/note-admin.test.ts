@@ -14,6 +14,9 @@ vi.mock('../../src/api/life', () => ({
   batchDeleteNotes: vi.fn(), batchRestoreNotes: vi.fn(), getNoteTrash: vi.fn(),
 }))
 
+const nav = vi.hoisted(() => ({ query: {} as Record<string, string>, replace: vi.fn() }))
+vi.mock('vue-router', () => ({ useRoute: () => nav, useRouter: () => nav }))
+
 const note = (id: number, over: Partial<Note> = {}): Note => ({
   id, text: `便条${id}`, color: 'yellow', emoji: '', x: 0, y: 0, rotate: 0, likes: 0, liked: false, mine: false, author: '小明', author_id: 1, avatar: null, created_at: `2026-12-0${id}T10:00:00`, ...over,
 })
@@ -80,6 +83,13 @@ beforeEach(() => {
 afterEach(() => { app?.unmount(); app = null; document.body.innerHTML = ''; vi.useRealTimers(); vi.unstubAllGlobals(); vi.restoreAllMocks() })
 
 describe('冰箱贴管理模式', () => {
+  it('从首页点「贴一张」过来直接打开写便条，并去掉地址里的参数', async () => {
+    nav.query = { compose: '1' }
+    await open(false, wall())
+    expect(document.querySelector('[role="dialog"]')?.textContent).toContain('写张便条')
+    expect(nav.replace).toHaveBeenCalledWith({ query: {} })
+    nav.query = {}
+  })
   it('普通用户看不到任何管理入口', async () => {
     await open(false, [note(1, { mine: true }), note(2)])
     expect(button('批量管理')).toBeUndefined()

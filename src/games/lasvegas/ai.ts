@@ -3,10 +3,11 @@
  * 轻松：多半凭感觉，偶尔把数量最多的一组押下去。
  * 普通：逐个点数估算押下后的收益变化，扣掉被反超的风险和用掉的骰子。
  * 大师：在估算的基础上把这一轮快速模拟到底，比较自己与对手的平均进账。
+ * 普通和大师掷得太差时会花一枚筹码跳过，把骰子留到下次。
  */
 import { randInt } from '../core/rng'
 import type { Difficulty, Seat } from '../core/types'
-import { CASINOS, cash, handLeft, rolled, ROUNDS, sum, type LvAction, type LvState } from './rules'
+import { CASINOS, cash, CHIP_VALUE, handLeft, passBlock, rolled, ROUNDS, sum, type LvAction, type LvState } from './rules'
 
 type Rng = () => number
 
@@ -91,6 +92,7 @@ const RUNS = [0, 0, 200, 240, 240, 240]
 /** 小而快的随机序列，让每个候选点数面对同样的骰运 */
 function lcg(seed: number): Rng { let a = seed >>> 0; return () => { a = (Math.imul(a, 1664525) + 1013904223) >>> 0; return a / 4294967296 } }
 
+/** 候选里的 0 表示花一枚筹码跳过 */
 function simulate(s: LvState, seat: Seat, faces: number[], rng: Rng): number {
   const { n } = s
   const wealth = s.wallets.map((_, i) => cash(s, i))
@@ -101,15 +103,18 @@ function simulate(s: LvState, seat: Seat, faces: number[], rng: Rng): number {
     const seed = Math.floor(rng() * 2 ** 32)
     faces.forEach((face, k) => {
       const t: Table = { n, dice: s.casinos.map((c) => [...c.dice]), bills: s.casinos.map((c) => c.bills), own: s.hands.map((h) => h.own), neutral: s.hands.map((h) => h.neutral) }
-      const put = rolled(s, face)
-      t.dice[face - 1]![seat]! += put.own
-      t.dice[face - 1]![n]! += put.neutral
-      t.own[seat]! -= put.own
-      t.neutral[seat]! -= put.neutral
+      if (face) {
+        const put = rolled(s, face)
+        t.dice[face - 1]![seat]! += put.own
+        t.dice[face - 1]![n]! += put.neutral
+        t.own[seat]! -= put.own
+        t.neutral[seat]! -= put.neutral
+      }
       playOut(t, (seat + 1) % n, lcg(seed))
       income.length = 0
       for (let i = 0; i < n; i++) income.push(0)
       for (let f = 0; f < CASINOS; f++) { payout(t.dice[f]!, t.bills[f]!, out); for (let i = 0; i < n; i++) income[i]! += out[i]! }
+      if (!face) income[seat]! -= CHIP_VALUE
       let rival = 0, lead = 0
       for (let i = 0; i < n; i++) if (i !== seat) { rival += income[i]!; lead = Math.max(lead, wealth[i]! + income[i]!) }
       const total = wealth[seat]! + income[seat]!
@@ -124,8 +129,14 @@ export function chooseAction(s: LvState, seat: Seat, difficulty: Difficulty, rng
   if (s.phase === 'roll') return { type: 'roll' }
   const faces = Array.from({ length: CASINOS }, (_, i) => i + 1).filter((f) => handLeft(rolled(s, f)) > 0)
   const best = (value: (face: number) => number) => faces.reduce((a, b) => (value(b) > value(a) ? b : a))
-  if (faces.length === 1) return { type: 'place', face: faces[0]! }
+  const canPass = difficulty !== 'easy' && !passBlock(s, seat)
+  if (faces.length === 1 && !canPass) return { type: 'place', face: faces[0]! }
   if (difficulty === 'easy') return { type: 'place', face: rng() < 0.6 ? faces[randInt(rng, faces.length)]! : best((f) => rolled(s, f).own) }
-  if (difficulty === 'normal') { const noise = faces.map(() => rng() * 0.6); return { type: 'place', face: best((f) => estimate(s, seat, f) + noise[faces.indexOf(f)]!) } }
-  return { type: 'place', face: simulate(s, seat, faces, rng) }
+  if (difficulty === 'normal') {
+    const noise = faces.map(() => rng() * 0.6), value = (f: number) => estimate(s, seat, f) + noise[faces.indexOf(f)]!, face = best(value)
+    // 最好的一手也比白扔一枚筹码还亏，就跳过
+    return canPass && value(face) < -CHIP_VALUE ? { type: 'pass' } : { type: 'place', face }
+  }
+  const face = simulate(s, seat, canPass ? [...faces, 0] : faces, rng)
+  return face ? { type: 'place', face } : { type: 'pass' }
 }

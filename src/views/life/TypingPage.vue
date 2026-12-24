@@ -2,7 +2,7 @@
 import { RotateCcw, Swords, Trophy } from 'lucide-vue-next'
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { getLeaderboard, submitScore } from '../../api/rooms'
+import { getLeaderboard, submitScore, type BoardRow } from '../../api/rooms'
 import UserAvatar from '../../components/common/UserAvatar.vue'
 import TypingBoard, { type TypingProgress } from '../../components/games/TypingBoard.vue'
 import SegmentedControl from '../../components/ui/SegmentedControl.vue'
@@ -28,13 +28,13 @@ const progress = reactive<TypingProgress>({ index: 0, correct: 0, keys: 0, wrong
 /** 每秒一个采样点：累计速度与准确率 */
 const samples = ref<Array<{ t: number; speed: number; acc: number }>>([])
 const outcome = ref<{ best: number; record: boolean } | null>(null)
-const ranking = ref<Awaited<ReturnType<typeof getLeaderboard>>>([])
+const ranking = ref<BoardRow[]>([])
 
 const elapsed = computed(() => (phase.value === 'idle' ? 0 : Math.min(seconds.value * 1000, now.value - startAt.value)))
 const left = computed(() => Math.ceil(seconds.value - elapsed.value / 1000))
 const speed = computed(() => speedOf(mode.value, progress.correct, Math.max(1000, elapsed.value)))
 const accuracy = computed(() => (progress.keys ? Math.round(((progress.keys - progress.wrong) / progress.keys) * 100) : 100))
-const loadRanking = async () => { try { ranking.value = await getLeaderboard('typing', 8) } catch { ranking.value = [] } }
+const loadRanking = async () => { try { ranking.value = (await getLeaderboard('typing', { mode: 'solo', limit: 8 })).items } catch { ranking.value = [] } }
 onMounted(loadRanking)
 
 let timer: ReturnType<typeof setInterval> | undefined

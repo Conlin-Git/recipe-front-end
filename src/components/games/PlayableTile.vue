@@ -1,12 +1,15 @@
 <script setup lang="ts">
 /** 可以先摸一把再进游戏的四张卡：试跳、落子、掷骰、拿筹码。只有手感，没有规则。 */
+import { Trophy } from 'lucide-vue-next'
 import { computed, ref } from 'vue'
 import { play, vibrate } from '../../design-system/sound'
 import { toast } from '../../composables/useToast'
+import type { Champion } from '../../api/rooms'
+import { championText } from '../../games/boards'
 import { playersText, type GameMeta } from '../../games/catalog'
 import BentoCard from '../ui/BentoCard.vue'
 
-const props = defineProps<{ game: GameMeta; best?: number }>()
+const props = defineProps<{ game: GameMeta; best?: number; champion?: Champion }>()
 const jumping = ref(false)
 const stones = ref<Array<'b' | 'w'>>(['b', 'w', 'b'])
 const die = ref(6)
@@ -37,7 +40,7 @@ function gem(i: number) { play('gem', i); toast.success(`拿了 1 枚${GEMS[i]![
       <template v-else-if="game.id === 'machikoro'"><div class="dice"><span class="die" :class="{ rolling }" aria-hidden="true"><i v-for="n in 9" :key="n" :class="{ on: PIPS[die - 1]!.includes(n - 1) }" /></span><div><b class="num">掷出 {{ die }} 点</b><small>{{ PAYOUT[die - 1] }}</small></div></div><button type="button" class="try green" data-on-card data-silent @click="roll">掷骰子</button></template>
       <template v-else><div class="gems"><button v-for="(g, i) in GEMS" :key="g[0]" type="button" :class="`gem-${g[0]}`" data-on-card data-silent :aria-label="`试拿${g[1]}`" @click="gem(i)" /></div><small>点筹码试手感</small></template>
     </div>
-    <small class="meta">{{ playersText(game.players) }}<template v-if="game.minutes !== '∞'"> · 约 {{ game.minutes }} 分钟</template><template v-if="game.online"> · 可联机</template></small>
+    <small class="meta">{{ playersText(game.players) }}<template v-if="game.minutes !== '∞'"> · 约 {{ game.minutes }} 分钟</template><template v-if="game.online"> · 可联机</template><span v-if="champion" class="champ"><Trophy :size="13" />{{ championText(champion) }}</span></small>
   </BentoCard>
 </template>
 

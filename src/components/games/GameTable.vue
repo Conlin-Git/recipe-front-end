@@ -6,6 +6,7 @@
 import { BookOpen, ChevronLeft, Crown, Eye, Lightbulb, MessageCircle, Pause, Play, RotateCcw, SkipBack, SkipForward, Smartphone, Trophy, Undo2, X } from 'lucide-vue-next'
 import { computed, inject, onBeforeUnmount, onMounted, ref, shallowRef, watch, type Component } from 'vue'
 import { getRoomLog } from '../../api/rooms'
+import { useStanding } from '../../composables/useStanding'
 import { toast } from '../../composables/useToast'
 import { celebrate } from '../../design-system/motion'
 import { play } from '../../design-system/sound'
@@ -16,11 +17,13 @@ import { LocalSession, ReplaySession, type OnlineSession } from '../../games/cor
 import type { PlayerInfo } from '../../games/core/types'
 import type { VoiceRoom } from '../../games/core/voice'
 import { SOCIAL } from '../../games/social/social'
+import { useAuthStore } from '../../stores/auth'
 import { useUiStore } from '../../stores/ui'
 import BaseDialog from '../common/BaseDialog.vue'
 import UserAvatar from '../common/UserAvatar.vue'
 import UiButton from '../ui/UiButton.vue'
 import ChatPanel from './ChatPanel.vue'
+import GameLeaderboard from './GameLeaderboard.vue'
 import HintOverlay from './HintOverlay.vue'
 import OnboardingTour from './OnboardingTour.vue'
 import PlayerStrip from './PlayerStrip.vue'
@@ -29,9 +32,14 @@ import TipLayer from './TipLayer.vue'
 import VoiceControl from './VoiceControl.vue'
 
 const props = defineProps<{ meta: GameMeta; module: GameModule; view: Component; session: LocalSession | OnlineSession; conn: RoomConnection | null; voice?: VoiceRoom | null }>()
-const emit = defineEmits<{ again: []; exit: [] }>()
+const emit = defineEmits<{ again: []; exit: []; dissolve: [sure?: boolean] }>()
 const ui = useUiStore()
 const rules = ref(false)
+/** 全站排行榜要登录才能看，游客不显示入口 */
+const auth = useAuthStore()
+const hasBoard = computed(() => auth.isLoggedIn && props.meta.board !== 'none')
+const board = ref(false)
+const standing = useStanding(() => ({ meta: props.meta, session: props.session, realtime: !!props.module.realtime }))
 const chat = ref(false)
 const showResult = ref(false)
 const manage = ref<PlayerInfo | null>(null)
@@ -175,6 +183,8 @@ const breakdown = computed(() => {
 const bestOf = (row: { values: number[]; plain?: boolean }) => { const top = Math.max(...row.values); return row.plain || top <= 0 || row.values.every((v) => v === top) ? null : top }
 function act(message: Record<string, unknown> & { t: string }) { props.conn?.send(message); manage.value = null }
 const leaving = ref(false)
+/** 联机房间里除了自己，没有别的真人在线 */
+const alone = computed(() => !!props.conn && !props.conn.room.info?.spectators.length && !props.session.players.some((p) => p.kind === 'human' && p.connected && p.seat !== props.session.mySeat))
 const tryExit = () => { if (props.session.result || replay.value || watching.value) emit('exit'); else leaving.value = true }
 
 onMounted(() => { ui.immersive = true })
@@ -190,6 +200,7 @@ onBeforeUnmount(() => { ui.immersive = false; clearInterval(timer); clearTimeout
         <button v-if="local && module.undo && !session.result" class="icon-button" type="button" aria-label="悔棋，回到上一步操作之前" title="悔棋" :disabled="!local.canUndo" @click="undo"><Undo2 :size="19" /></button>
         <button v-if="canHint" class="icon-button bulb" type="button" aria-label="让 AI 提示一步" title="提示一步" :class="{ busy: pondering }" :aria-pressed="!!hint" :disabled="!session.isMyTurn" @click="askHint"><Lightbulb :size="19" /></button>
         <button class="icon-button" type="button" aria-label="规则" @click="rules = true"><BookOpen :size="19" /></button>
+        <button v-if="hasBoard" class="icon-button" type="button" aria-label="全站排行榜" title="全站排行榜" @click="board = true"><Trophy :size="19" /></button>
         <VoiceControl v-if="voice" :voice="voice" />
         <button v-if="conn" class="icon-button chat-toggle" type="button" aria-label="聊天" @click="chat = true"><MessageCircle :size="19" /><i v-if="unread" class="num">{{ unread > 9 ? '9+' : unread }}</i></button>
       </div>
@@ -226,18 +237,20 @@ onBeforeUnmount(() => { ui.immersive = false; clearInterval(timer); clearTimeout
     </div>
 
     <RulesDialog :open="rules" :name="meta.name" :rules="module.rules" :guide="module.guide" :tour="!!module.guide?.tour.length && !replay" @close="rules = false" @tour="tour?.start()" />
+    <GameLeaderboard v-if="hasBoard" v-model:open="board" :meta="meta" />
     <OnboardingTour v-if="module.guide && !replay" ref="tour" :id="meta.id" :steps="module.guide.tour" :auto="!watching && !session.result && !(conn && module.realtime)" />
     <HintOverlay v-if="hint" :hint="hint" :root="stage" @close="hint = null" />
     <TipLayer />
     <BaseDialog v-if="conn" :open="chat" title="聊天" @close="chat = false"><div class="sheet"><ChatPanel :conn="conn" /></div></BaseDialog>
     <BaseDialog :open="showResult" :title="headline" :wide="breakdown.length > 0" @close="showResult = false">
       <p v-if="session.result?.reason" class="reason">{{ session.result.reason }}</p>
+      <p v-if="standing" class="standing" :class="{ fresh: standing.fresh }" aria-live="polite"><Trophy :size="16" />{{ standing.text }}</p>
       <ol class="rank"><li v-for="(p, i) in ranking" :key="p.seat" :class="{ win: p.win }"><span class="num">{{ i + 1 }}</span><UserAvatar role="user" :avatar-url="p.avatar" :size="34" /><b>{{ p.name }}</b><Trophy v-if="p.win" :size="16" /><em v-if="p.score !== undefined" class="num">{{ p.score }}</em></li></ol>
       <div v-if="breakdown.length" class="detail"><table><caption>得分构成</caption>
         <thead><tr><th scope="col">项目</th><th v-for="p in session.players" :key="p.seat" scope="col">{{ p.name }}</th></tr></thead>
         <tbody><tr v-for="row in breakdown" :key="row.label" :class="{ plain: row.plain }"><th scope="row">{{ row.label }}</th><td v-for="p in session.players" :key="p.seat" class="num" :class="{ best: bestOf(row) === row.values[p.seat], minus: (row.values[p.seat] ?? 0) < 0 }"><Crown v-if="bestOf(row) === row.values[p.seat]" :size="13" aria-label="这一项最高" />{{ row.values[p.seat] ?? 0 }}</td></tr></tbody>
       </table></div>
-      <div class="result-acts"><UiButton @click="startReplay"><RotateCcw :size="16" />复盘</UiButton><UiButton v-if="!conn || conn.isHost" variant="primary" @click="emit('again')">再来一局</UiButton><span v-else class="hint">等房主再开一局</span><UiButton variant="ghost" @click="emit('exit')">离开</UiButton></div>
+      <div class="result-acts"><UiButton @click="startReplay"><RotateCcw :size="16" />复盘</UiButton><UiButton v-if="!conn || conn.isHost" variant="primary" @click="emit('again')">再来一局</UiButton><span v-else class="hint">等房主再开一局</span><UiButton v-if="conn?.isHost" variant="ghost" aria-label="解散房间" @click="showResult = false; emit('dissolve')">解散</UiButton><UiButton variant="ghost" @click="emit('exit')">离开</UiButton></div>
     </BaseDialog>
     <BaseDialog :open="!!manage" :title="manage?.name ?? ''" @close="manage = null">
       <div v-if="manage" class="manage">
@@ -248,8 +261,8 @@ onBeforeUnmount(() => { ui.immersive = false; clearInterval(timer); clearTimeout
       </div>
     </BaseDialog>
     <BaseDialog :open="leaving" title="离开这局？" @close="leaving = false">
-      <p>{{ conn ? module.realtime?.leave ?? '你的座位会由 AI 接着打，用同一个链接可以随时回来。' : module.realtime?.leaveSolo ?? '单机对局不会保存进度。' }}</p>
-      <div class="result-acts"><UiButton @click="leaving = false">继续玩</UiButton><UiButton variant="danger" @click="emit('exit')">离开</UiButton></div>
+      <p>{{ conn ? (alone ? '房间里没有别人了，离开后 1 分钟内没人回来就会关闭。' : module.realtime?.leave ?? '你的座位会由 AI 接着打，用同一个链接可以随时回来。') : module.realtime?.leaveSolo ?? '单机对局不会保存进度。' }}</p>
+      <div class="result-acts"><UiButton @click="leaving = false">继续玩</UiButton><UiButton v-if="conn?.isHost" variant="ghost" @click="leaving = false; emit('dissolve', alone)">解散房间</UiButton><UiButton variant="danger" @click="emit('exit')">{{ conn?.isHost ? '仅自己离开' : '离开' }}</UiButton></div>
     </BaseDialog>
   </div>
 </template>
@@ -282,6 +295,7 @@ onBeforeUnmount(() => { ui.immersive = false; clearInterval(timer); clearTimeout
 .reopen { position: absolute !important; z-index: 20; left: 50%; bottom: max(14px, env(safe-area-inset-bottom)); translate: -50% 0; }
 .sheet { height: min(60dvh, 480px); }
 .reason { margin-bottom: 14px; }
+.standing { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; padding: 10px 14px; border-radius: 12px; background: var(--surface-2); color: var(--text-h); font-size: 14px; } .standing svg { flex: none; color: var(--amber); } .fresh { background: var(--amber-bg); color: var(--amber); font-weight: 600; }
 .rank { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .rank li { display: flex; align-items: center; gap: 12px; padding: 8px 14px; border-radius: 14px; background: var(--surface-2); }
 .rank .win { background: var(--accent-bg); }
@@ -292,7 +306,7 @@ onBeforeUnmount(() => { ui.immersive = false; clearInterval(timer); clearTimeout
 .detail { margin-top: 18px; overflow-x: auto; } .detail table { width: 100%; border-collapse: collapse; font-size: 14px; } .detail caption { padding-bottom: 8px; color: var(--text-h); font-size: 14px; font-weight: 650; text-align: left; }
 .detail th, .detail td { padding: 8px 12px; border-top: 1px solid var(--border); text-align: right; white-space: nowrap; } .detail tr > :first-child { padding-left: 4px; text-align: left; } .detail thead th { max-width: 110px; overflow: hidden; border: 0; font-size: 12.5px; font-weight: 500; color: var(--text); text-overflow: ellipsis; }
 .detail tbody th { font-weight: 500; color: var(--text-h); } .detail td { color: var(--text-h); font-weight: 600; } .detail .best { color: var(--warning); } .detail .best svg { display: inline-block; margin-right: 4px; vertical-align: -1px; } .detail .minus { color: var(--danger); } .detail .plain > * { color: var(--text); font-weight: 400; }
-.result-acts { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; margin-top: 20px; }
+.result-acts { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 20px; }
 .hint { font-size: 14px; }
 .manage { display: grid; gap: 10px; }
 @media (max-width: 767px) and (orientation: portrait) {
@@ -308,4 +322,6 @@ onBeforeUnmount(() => { ui.immersive = false; clearInterval(timer); clearTimeout
   .solo-tip { padding: 0 6px; font-size: 13px; color: var(--text-faint); }
 }
 @media (max-height: 480px) and (orientation: landscape) { .bar { padding-block: 2px; } }
+/* 触屏上输入控件小于 16px，iPhone 一点就会放大整页 */
+@media (pointer: coarse) { .eye select { font-size: 16px; } }
 </style>

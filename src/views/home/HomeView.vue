@@ -1,12 +1,13 @@
 <script setup lang="ts">
 /** 首页 Bento 门户：卡片内嵌真实数据的微缩预览；取不到数据时退回说明文案，不展示编造的数字。 */
-import { ChefHat, ChevronRight, Dices, MessageCircle, Play, Send, StickyNote, ToyBrick } from 'lucide-vue-next'
+import { ChefHat, ChevronRight, Dices, MessageCircle, Play, Send, ToyBrick } from 'lucide-vue-next'
 import { computed, defineAsyncComponent, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { listConversations } from '../../api/chat'
 import { getToday, type TodayInfo } from '../../api/life'
 import FilingLinks from '../../components/common/FilingLinks.vue'
 import GameArt from '../../components/games/GameArt.vue'
+import FridgeStrip from '../../components/home/FridgeStrip.vue'
 import BentoCard from '../../components/ui/BentoCard.vue'
 import { earn } from '../../composables/useAchievements'
 import { useKonami } from '../../composables/useKonami'
@@ -92,6 +93,8 @@ watch(() => auth.token, (token) => {
     </section>
 
     <div class="grid">
+      <FridgeStrip class="w12" />
+
       <BentoCard to="/gaokao" class="w7">
         <div class="top"><div><span class="tag">完整志愿工作台</span><h2>高考志愿工作台 Pro</h2><p>分数位次跨年换算 · 动态冲稳保 · 志愿草稿表体检 · AI 诊断</p></div><span class="go round" aria-hidden="true"><ChevronRight :size="15" /></span></div>
         <div class="tiers"><div v-for="t in TIERS" :key="t.tier" :class="`tier-${t.tier}`"><small>{{ t.name }}</small><b v-if="drafted" class="num">{{ drafted[t.tier] }}<i>个</i></b><span v-else>{{ t.note }}</span></div></div>
@@ -116,9 +119,8 @@ watch(() => auth.token, (token) => {
         </div>
       </BentoCard>
 
-      <BentoCard to="/life/wordle" class="w4 mini"><span class="glyph"><ChefHat :size="19" /></span><div><h3>猜猜这道菜</h3><p>{{ today?.wordle_done ? '今天已经猜过，明天再来' : '每日一题，看食材猜菜名' }}</p></div></BentoCard>
-      <BentoCard to="/life/wall" class="w4 mini"><span class="glyph"><StickyNote :size="19" /></span><div><h3>冰箱贴</h3><p class="clip">{{ today?.note || '给家人朋友留张便条' }}</p></div></BentoCard>
-      <BentoCard to="/life" class="w4 mini"><span class="glyph"><ToyBrick :size="19" /></span><div><h3>解压小玩具</h3><p>白噪音、节拍器、打字、像素画</p></div></BentoCard>
+      <BentoCard to="/life/wordle" class="w6 mini"><span class="glyph"><ChefHat :size="19" /></span><div><h3>猜猜这道菜</h3><p>{{ today?.wordle_done ? '今天已经猜过，明天再来' : '每日一题，看食材猜菜名' }}</p></div></BentoCard>
+      <BentoCard to="/life" class="w6 mini"><span class="glyph"><ToyBrick :size="19" /></span><div><h3>解压小玩具</h3><p>白噪音、节拍器、打字、像素画</p></div></BentoCard>
     </div>
 
     <RetroTerminal v-if="terminal" :open="terminal" @close="terminal = false" />
@@ -139,7 +141,7 @@ form button:hover:enabled { transform: translateY(-1px); } form button:active:en
 .quick { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; } .quick .chip { min-height: 38px; padding: 0 16px; font-size: 13px; } .emoji { font-size: 1.1em; line-height: 1; }
 
 .grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 20px; }
-.w7 { grid-column: span 7; } .w5 { grid-column: span 5; } .w8 { grid-column: span 8; } .w4 { grid-column: span 4; }
+.w7 { grid-column: span 7; } .w5 { grid-column: span 5; } .w8 { grid-column: span 8; } .w4 { grid-column: span 4; } .w6 { grid-column: span 6; } .w12 { grid-column: 1 / -1; min-width: 0; }
 .bento:not(.mini) { display: flex; flex-direction: column; justify-content: space-between; gap: 22px; }
 .top { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; } .top > div { min-width: 0; }
 h2 { margin-top: 13px; font-size: 18px; letter-spacing: -.01em; } .small-title { margin: 0; font-size: 16px; } .bento.chats { justify-content: flex-start; }
@@ -159,9 +161,8 @@ h2 { margin-top: 13px; font-size: 18px; letter-spacing: -.01em; } .small-title {
 .foods button:active, .games button:active, .recent button:active { transform: scale(.955); }
 .mini { display: flex; align-items: center; gap: 17px; padding: 20px 22px; } .mini > div { min-width: 0; } h3 { font-size: 15px; } .mini p { margin-top: 3px; line-height: 1.6; }
 .glyph { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 13px; background: var(--accent-bg); color: var(--accent); }
-.clip { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 24px; margin-top: 44px; font-size: 12px; color: var(--text); }
-@media (max-width: 900px) { .w7, .w5, .w8, .w4 { grid-column: span 12; } .mini { grid-column: span 4; flex-direction: column; align-items: flex-start; gap: 10px; } }
+@media (max-width: 900px) { .w7, .w5, .w8, .w4 { grid-column: span 12; } }
 @media (max-width: 640px) {
   .hero { gap: 20px; margin-bottom: 30px; padding-top: 14px; } .grid { gap: 16px; }
   .quick { gap: 9px 8px; } .quick .chip { min-height: 40px; padding: 0 12px; font-size: 12.5px; gap: 6px; }

@@ -15,8 +15,12 @@ export interface RoomInfo {
   options: Record<string, unknown>
   round: number
   hasPassword: boolean
+  /** 没有变化的话，房间会在这个时刻自动关闭（服务端时间，毫秒） */
+  closesAt?: number
   seats: PlayerInfo[]
   spectators: Array<{ id: string; name: string; avatar: string | null }>
+  /** enabled：这台服务器现在能用语音；open：观战的人可以发言；muted：被房主禁麦的人 */
+  voice?: { enabled: boolean; open: boolean; muted: string[] }
 }
 export interface ChatEntry { id: string; from: string; name: string; avatar: string | null; text: string; at: number; emote: boolean }
 export interface ActionRequest { seq: number; seat: Seat; action: unknown; rand: number; now: number; cid?: string; from: string }
@@ -102,10 +106,10 @@ export class RoomConnection {
       if (this.socket !== socket) return
       clearInterval(this.heartbeat)
       if (this.disposed || this.status.fatal) { this.status.phase = 'closed'; return }
-      if (event.code === 4003 || event.code === 4004 || event.code === 4001) {
+      if ([4001, 4003, 4004, 4010].includes(event.code)) {
         this.status.fatal = true
         this.status.phase = 'closed'
-        this.status.error ||= '已离开房间'
+        this.status.error ||= event.code === 4010 ? '房间已关闭' : '已离开房间'
         this.emit({ t: 'fatal' })
         return
       }
@@ -141,6 +145,7 @@ export class RoomConnection {
       case 'chatcleared': this.chat.splice(0); break
       case 'replaced': this.fail('已在另一个窗口打开这个房间'); break
       case 'kicked': this.fail('你已被房主移出房间'); break
+      case 'closed': this.fail(message.message); break
       case 'error': if (['auth', 'gone', 'banned', 'full'].includes(message.code)) this.fail(message.message); break
     }
     this.emit(message)

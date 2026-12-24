@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { BookOpen, ChevronLeft, RotateCcw, Trophy } from 'lucide-vue-next'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { getLeaderboard, submitScore } from '../../api/rooms'
+import { getLeaderboard, submitScore, type BoardRow } from '../../api/rooms'
 import UserAvatar from '../../components/common/UserAvatar.vue'
 import OnboardingTour from '../../components/games/OnboardingTour.vue'
 import RulesDialog from '../../components/games/RulesDialog.vue'
@@ -30,14 +30,14 @@ const combo = ref(0)
 const over = ref(false)
 const best = ref(0)
 const record = ref(false)
-const board = ref<Awaited<ReturnType<typeof getLeaderboard>>>([])
+const board = ref<BoardRow[]>([])
 const failed = ref('')
 const hint = ref(true)
 const myRank = computed(() => board.value.findIndex((r) => r.user_id === auth.user?.id) + 1)
 let world: JumpWorld | null = null
 let observer: ResizeObserver | null = null
 
-async function loadBoard() { try { board.value = await getLeaderboard('jump') } catch { /* 榜单取不到不影响游玩 */ } }
+async function loadBoard() { try { board.value = (await getLeaderboard('jump')).items } catch { /* 榜单取不到不影响游玩 */ } }
 async function finish(final: number, jumps: number) {
   over.value = true
   failed.value = ''
