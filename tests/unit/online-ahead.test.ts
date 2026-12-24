@@ -170,6 +170,14 @@ describe('没有回音时用同一编号重发', () => {
     expect(t.session.state).toEqual(t.state)
     t.done()
   })
+  it('出手时服务端还不认编号、重连后才认（正好赶上升级重启）：不重发，照旧解锁', async () => {
+    const t = await table('gomoku')
+    t.session.dispatch(PLACE)
+    greet(last(), { ...t.hello, features: ['dedupe'] })
+    expect(last().of('action')).toHaveLength(1)
+    expect(t.session.busy).toBe(false)
+    t.done()
+  })
   it('积压是没被收下：直接解锁并提示，不再重发，下一次点是新的一步', async () => {
     const t = await table('gomoku', ['dedupe'])
     t.session.dispatch(PLACE)

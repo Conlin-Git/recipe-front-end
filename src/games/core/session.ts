@@ -194,10 +194,12 @@ export class OnlineSession extends BaseSession {
     this.conn = conn
     this.offs.push(
       conn.on('welcome', (m) => {
+        // 出手时连的服务端还不会记编号（正好赶上它升级重启）：分不清走没走过，不能重发
+        const known = this.dedupe
         this.dedupe = Array.isArray(m.features) && m.features.includes('dedupe')
         this.sync()
         this.data.result = m.result
-        const flight = this.dedupe && m.view && !m.result ? this.flight : null
+        const flight = known && this.dedupe && m.view && !m.result ? this.flight : null
         if (!flight) this.land()
         this.withdraw()
         if (m.view) this.publish(m.view.state, []); else this.data.state = null
