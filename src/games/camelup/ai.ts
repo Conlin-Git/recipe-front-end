@@ -6,7 +6,7 @@
 import { pick, randInt } from '../core/rng'
 import type { Difficulty, Seat } from '../core/types'
 import { legBranches, legOdds, raceOdds, type LegOdds } from './odds'
-import { finalHand, nextTicket, PRIZES, RACERS, ranking, SPACES, tileReason, type CamelAction, type CamelState, type Pile, type TileKind } from './rules'
+import { finalHand, nextTicket, PRIZES, RACERS, ranking, SPACES, takenOf, ticketsOf, tileReason, type CamelAction, type CamelState, type Pile, type TileKind } from './rules'
 
 /** 一张票的期望收支 */
 export const ticketValue = (odds: Pick<LegOdds, 'first' | 'second'>, camel: number, value: number) => {
@@ -22,7 +22,7 @@ function bestTicket(s: CamelState, odds: LegOdds, tookOne = -1): number {
   }
   return best
 }
-const after = (s: CamelState, camel: number) => { const v = nextTicket(s, camel); return v === 5 ? 3 : v === 3 ? 2 : null }
+const after = (s: CamelState, camel: number) => ticketsOf(s)[takenOf(s, camel) + 1] ?? null
 /** 一位玩家手里所有票的期望 */
 const held = (s: CamelState, seat: Seat, odds: LegOdds) => s.players[seat]!.bets.reduce((n, b) => n + ticketValue(odds, b.camel, b.value), 0)
 

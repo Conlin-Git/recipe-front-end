@@ -97,8 +97,8 @@ export const engine: GameEngine<AvalonState, AvalonAction, AvalonOptions> = {
         if (s.roles[seat] !== 'assassin') return '只有刺客能指认'
         if (!seated(s, action.seat)) return '没有这个人'
         if (action.seat === seat) return '不能指认自己'
-        // 此时坏人已经互相亮明，挡住同伙不会透露新信息
-        return isEvil(s.roles[action.seat]) ? '他是你的同伙，不会是梅林' : null
+        // 只挡刺客认识的同伙。奥伯伦照样能选：挡下来就等于告诉刺客他是谁
+        return sightOf(s.roles, seat)[action.seat] === 'ally' ? '他是你的同伙，不会是梅林' : null
       }
       case 'time':
         if (s.phase !== 'team' || !s.options.seconds || s.leader !== seat) return '现在没有限时'
@@ -145,7 +145,7 @@ export const engine: GameEngine<AvalonState, AvalonAction, AvalonOptions> = {
       ...s, viewer: seat ?? -1,
       // 刺杀时刺客亮明身份，这是规则允许的
       roles: s.roles.map((role, i) => (open || i === seat || (late && role === 'assassin') ? role : null)),
-      marks: seat === null ? s.marks : sightOf(s.roles, seat, late || open),
+      marks: seat === null ? s.marks : sightOf(s.roles, seat, open),
       votes: seal(s.votes, seat), cards: seal(s.cards, seat),
     }
   },

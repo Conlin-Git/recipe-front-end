@@ -89,7 +89,7 @@ describe('人数与身份', () => {
 
 describe('夜晚视野', () => {
   const all: Role[] = ['merlin', 'percival', 'loyal', 'loyal', 'loyal', 'loyal', 'assassin', 'morgana', 'mordred', 'oberon']
-  const sees = (role: Role, roles = all, late = false) => sightOf(roles, roles.indexOf(role), late).map((m, i) => [roles[i], m] as [Role, Mark | null]).filter(([, m]) => m)
+  const sees = (role: Role, roles = all, open = false) => sightOf(roles, roles.indexOf(role), open).map((m, i) => [roles[i], m] as [Role, Mark | null]).filter(([, m]) => m)
   it('梅林看到除莫德雷德外的所有坏人，包括奥伯伦', () => { expect(sees('merlin')).toEqual([['assassin', 'evil'], ['morgana', 'evil'], ['oberon', 'evil']]) })
   it('派西维尔看到梅林和莫甘娜，标记完全一样', () => { expect(sees('percival')).toEqual([['merlin', 'merlin'], ['morgana', 'merlin']]) })
   it('忠臣什么都看不到', () => { expect(sees('loyal')).toEqual([]) })
@@ -104,7 +104,7 @@ describe('夜晚视野', () => {
     expect(sees('minion', eight)).toEqual([['morgana', 'ally'], ['assassin', 'ally']])
     expect(sees('merlin', eight)).toEqual([['minion', 'evil'], ['morgana', 'evil'], ['assassin', 'evil']])
   })
-  it('进入刺杀后坏人全部互相亮明，好人的视野不变', () => {
+  it('终局公开后坏人才全部相认，好人的视野不变', () => {
     expect(sees('assassin', all, true)).toEqual([['morgana', 'ally'], ['mordred', 'ally'], ['oberon', 'ally']])
     expect(sees('oberon', all, true)).toEqual([['assassin', 'ally'], ['morgana', 'ally'], ['mordred', 'ally']])
     for (const role of ['merlin', 'percival', 'loyal'] as const) expect(sees(role, all, true)).toEqual(sees(role))
@@ -201,7 +201,7 @@ describe('任务与刺杀', () => {
     }
   })
   const threeWins = () => { let s = setup(FIVE); for (const team of [[0, 1], [0, 1, 2], [0, 1]]) s = mission(s, team).state; return s }
-  it('三次成功后进入刺杀：只公开谁是刺客，坏人互相亮明', () => {
+  it('三次成功后进入刺杀：只公开谁是刺客，刺客仍认得同伙', () => {
     const s = threeWins()
     expect(s).toMatchObject({ phase: 'stab', winner: null })
     expect(tallyOf(s)).toEqual({ good: 3, evil: 0 })
@@ -223,6 +223,41 @@ describe('任务与刺杀', () => {
     expect(reject(s, 3, { type: 'stab', seat: 0 })).toContain('只有刺客')
     expect(reject(s, 4, { type: 'stab', seat: 9 })).toContain('没有这个人')
     expect(reject(hit, 4, { type: 'stab', seat: 1 })).toContain('已经结束')
+  })
+  /** 7 人局，5 号是刺客、6 号是奥伯伦，已经进入刺杀 */
+  const hunted = () => { let s = setup(['merlin', 'percival', 'loyal', 'loyal', 'morgana', 'assassin', 'oberon']); for (const team of [[0, 1], [0, 1, 2], [0, 1, 2]]) s = mission(s, team).state; expect(s.phase).toBe('stab'); return s }
+  it('刺杀阶段奥伯伦和其他坏人仍互不认识，终局才公开', () => {
+    const s = hunted()
+    expect(engine.view!(s, 5).marks).toEqual([null, null, null, null, 'ally', null, null])
+    expect(engine.view!(s, 4).marks).toEqual([null, null, null, null, null, 'ally', null])
+    expect(engine.view!(s, 6).marks.filter(Boolean)).toEqual([])
+    for (const v of viewers(7)) if (v !== 6) expect(engine.view!(s, v).roles[6]).toBeNull()
+    const end = act(s, 5, { type: 'stab', seat: 0 }).state
+    for (const v of viewers(7)) expect(engine.view!(end, v).roles).toEqual(s.roles)
+    expect(engine.view!(end, 5).marks[6]).toBe('ally')
+  })
+  it('刺客可以误指奥伯伦，好人获胜；校验不透露谁是奥伯伦', () => {
+    const s = hunted()
+    expect(reject(s, 5, { type: 'stab', seat: 4 })).toContain('同伙')
+    // 除了自己和认识的同伙，其他人的校验结果完全一样
+    for (const seat of [0, 1, 2, 3, 6]) expect(reject(s, 5, { type: 'stab', seat })).toBeNull()
+    const miss = act(s, 5, { type: 'stab', seat: 6 }).state
+    expect(miss).toMatchObject({ phase: 'over', winner: 'good', cause: 'stab', stab: { target: 6, hit: false } })
+    expect(engine.result(miss)).toMatchObject({ winners: [0, 1, 2, 3], reason: expect.stringContaining('认错了人，好人获胜') })
+  })
+  it('AI 刺客不偷看：对调奥伯伦和忠臣，选的人不变，也会误指到奥伯伦', () => {
+    const s = hunted(), other = { ...s, roles: s.roles.map((r, i) => (i === 6 ? 'loyal' : i === 3 ? 'oberon' : r)) as Role[] }
+    for (const level of ['easy', 'normal', 'hard'] as const) {
+      const targets = new Set<Seat>()
+      for (let seed = 1; seed <= 300; seed++) {
+        const a = engine.ai(engine.view!(s, 5), 5, level, rngFrom(seed)), b = engine.ai(engine.view!(other, 5), 5, level, rngFrom(seed))
+        expect(b).toEqual(a)
+        expect(reject(s, 5, a)).toBeNull()
+        if (a.type === 'stab') targets.add(a.seat)
+      }
+      expect(targets.has(5) || targets.has(4)).toBe(false)
+      expect(targets.has(6), level).toBe(true)
+    }
   })
   it('三次失败直接结束，没有刺杀', () => {
     let s = setup(FIVE)
@@ -249,7 +284,7 @@ describe('隐藏信息', () => {
   }
   /** 在 viewer 眼里分不出区别的换身份方式：两两对调后，他的身份、视野、已公开的刺客都不变 */
   function* swaps(s: AvalonState, viewer: Seat | null): Generator<[AvalonState, Seat, Seat]> {
-    const late = s.phase === 'stab', know = (roles: Array<Role | null>) => json([viewer === null ? null : sightOf(roles, viewer, late), late ? roles.indexOf('assassin') : null])
+    const late = s.phase === 'stab', know = (roles: Array<Role | null>) => json([viewer === null ? null : sightOf(roles, viewer), late ? roles.indexOf('assassin') : null])
     for (let i = 0; i < s.roles.length; i++) for (let j = i + 1; j < s.roles.length; j++) {
       if (i === viewer || j === viewer || s.roles[i] === s.roles[j]) continue
       const roles = [...s.roles]

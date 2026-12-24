@@ -10,7 +10,7 @@ export const ROWS = 4
 export const FULL = 5
 
 export interface NimmtOptions {
-  /** 累计多少个牛头整场结束；0 表示只打一局 */
+  /** 一局打完时，有人累计到这么多牛头就整场结束；0 表示只打一局 */
   limit: number
   /** 精简牌库：只用 1 到 人数 × 10 + 4 */
   lean: boolean

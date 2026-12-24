@@ -4,7 +4,7 @@ import type { Difficulty, GameEvent, Seat } from '../../src/games/core/types'
 import { buildDeck, engine } from '../../src/games/incan/engine'
 import { explain } from '../../src/games/incan/explain'
 import incan from '../../src/games/incan/index'
-import { endText, gemsLeft, GEMS, insiders, percent, relicPoints, risk, ROUNDS, totalOf, trapLeft, TRAPS, unseen, type Card, type Choice, type IncanAction, type IncanState, type Tile, type Trap } from '../../src/games/incan/rules'
+import { endText, gemsLeft, GEMS, insiders, percent, relicPoints, relicPrize, relicsHidden, risk, ROUNDS, totalOf, trapLeft, TRAPS, unseen, type Card, type Choice, type IncanAction, type IncanState, type Tile, type Trap } from '../../src/games/incan/rules'
 import { openPicks } from '../../src/games/shared/simultaneous'
 import { playToEnd, seats, start } from './helpers'
 
@@ -42,6 +42,10 @@ describe('印加宝藏：牌库与开局', () => {
     expect(deck.flatMap((c) => (c.kind === 'gem' ? [c.value] : [])).sort((a, b) => a - b)).toEqual([...GEMS])
     expect(TRAPS.map((t) => deck.filter((c) => c.kind === 'trap' && c.trap === t).length)).toEqual([2, 3, 3, 3, 1])
     expect(deck.filter((c) => c.kind === 'relic')).toEqual([{ kind: 'relic', id: 1 }])
+    // 前几轮没翻到的遗物跟着一起洗
+    const more = buildDeck(rngFrom(1), 4, ['fire'], [0, 2])
+    expect(more).toHaveLength(31 - 1 + 2)
+    expect(more.flatMap((c) => (c.kind === 'relic' ? [c.id] : [])).sort()).toEqual([0, 2, 3])
   })
   it('开局全员在洞里，已经翻好第一张并平分', () => {
     for (let seed = 1; seed < 30; seed++) {
@@ -117,11 +121,56 @@ describe('印加宝藏：遗物', () => {
       expect(state.relics[1]).toEqual([{ id: 4, points }])
     }
   })
-  it('每轮只洗入自己那一件，上一轮没人带走的不再出现', () => {
-    for (const s of playToEnd(engine, 5, { seeds: 6, seedFrom: 40, check: (now) => {
-      const ids = [...now.deck, ...now.path].flatMap((c) => (c.kind === 'relic' ? [c.id] : []))
-      expect(ids).toEqual([now.round - 1])
-    } })) expect(new Set(s.relics.flat().map((r) => r.id)).size).toBe(s.relics.flat().length)
+  const relicIds = (cards: readonly Card[]) => cards.flatMap((c) => (c.kind === 'relic' ? [c.id] : [])).sort()
+  it('没翻到的留在牌堆里进下一轮；翻出来没人带走的、被带走的都不再出现', () => {
+    // 遗物还埋着就全员回营
+    const missed = choose(table(3, [gem(5, 2)], [], { hand: [1, 1, 1] }), all(3, 'back')).state
+    expect([missed.round, missed.carried]).toEqual([2, [0]])
+    expect(relicIds([...missed.deck, ...missed.path])).toEqual([0, 1])
+    expect([...missed.deck, ...missed.path]).toHaveLength(32)
+    // 翻出来了，两人以上同时回营没人拿走
+    const lost = choose(table(3, [relic(0), gem(5, 2)], [], { hand: [1, 1, 1] }), all(3, 'back')).state
+    expect([lost.carried, relicIds([...lost.deck, ...lost.path])]).toEqual([[], [1]])
+    // 塌方时也一样：路上的移除，埋着的留下
+    const fall = choose(table(3, [relic(1), trap('fire')], [trap('fire')], { round: 3, carried: [0, 1], hand: [1, 1, 1] }), all(3, 'go')).state
+    expect([fall.round, fall.carried, relicIds([...fall.deck, ...fall.path])]).toEqual([4, [0, 2], [0, 2, 3]])
+    // 独自带走的归玩家
+    const taken = choose(table(3, [relic(0), gem(5, 2)], [], { inside: [false, true, false], hand: [0, 1, 0] }), { 1: 'back' }).state
+    expect([taken.relics[1]!.map((r) => r.id), relicIds([...taken.deck, ...taken.path])]).toEqual([[0], [1]])
+  })
+  it('整局里：翻开过的遗物不再回牌堆，没翻开的不会凭空消失', () => {
+    let most = 0
+    for (let seed = 40; seed < 46; seed++) {
+      const shown = new Set<number>()
+      let last: number[] = []
+      playToEnd(engine, 5, { seeds: 1, seedFrom: seed, check: (now) => {
+        const buried = relicIds(now.deck), path = relicIds(now.path)
+        expect(buried).toEqual(relicsHidden(now))
+        path.forEach((id) => shown.add(id))
+        expect(buried.filter((id) => shown.has(id))).toEqual([])
+        expect(last.filter((id) => !buried.includes(id) && !path.includes(id))).toEqual([])
+        last = buried
+        most = Math.max(most, buried.length + path.length)
+      } })
+    }
+    // 确实有遗物留到了后面几轮
+    expect(most).toBeGreaterThan(1)
+  })
+  it('路上不止一件时，第 4 件起按 10 分算', () => {
+    const owned = [0, 1].map((id) => ({ id, points: 5 }))
+    const s = table(3, [relic(2), relic(3)], [trap('snake')], { round: 4, carried: [2], relics: [owned, [], []], hand: [0, 0, 0] })
+    expect(relicPrize(s)).toBe(15)
+    expect(choose(s, { 0: 'go', 1: 'back', 2: 'go' }).state.relics[1]).toEqual([{ id: 2, points: 5 }, { id: 3, points: 10 }])
+  })
+  it('留下来的遗物算进剩余张数，塌方概率跟着降；更新前开的局没有这个字段也能接着玩', () => {
+    const s = table(3, [trap('snake')], [], { round: 3, carried: [0, 1] })
+    expect(s.deckLeft).toBe(32)
+    expect(risk(s).chance).toBe(2 / 32)
+    expect(risk(engine.view!(s, 0)).chance).toBe(2 / 32)
+    const { carried: _, ...old } = table(3, [gem(5, 2)], [], { round: 3, carried: [], hand: [1, 1, 1] })
+    expect(unseen(old)).toHaveLength(old.deckLeft)
+    for (const level of ['easy', 'normal', 'hard'] as Difficulty[]) expect(engine.validate(old, 0, engine.ai(engine.view!(old, 0), 0, level, rngFrom(1)), { rand: 1, now: 0 })).toBeNull()
+    expect(choose(old, all(3, 'back')).state).toMatchObject({ round: 4, carried: [2] })
   })
 })
 
@@ -135,7 +184,8 @@ describe('印加宝藏：塌方', () => {
     expect(state.round).toBe(2)
     expect(state.inside).toEqual([true, true, true, true])
     expect([...state.deck, ...state.path].filter((c) => c.kind === 'trap' && c.trap === 'spider')).toHaveLength(2)
-    expect([...state.deck, ...state.path]).toHaveLength(30)
+    // 少了 1 张蜘蛛，多了第 1 轮没翻到的那件遗物
+    expect([...state.deck, ...state.path]).toHaveLength(31 - 1 + 1)
     expect(events.map((e) => e.type)).toEqual(['pick', 'reveal', 'flip', 'collapse', 'end', 'round', 'flip'])
     expect(events.find((e) => e.type === 'collapse')).toMatchObject({ trap: 'spider', seats: [0, 1, 2], lost: [6, 6, 6, 0] })
   })

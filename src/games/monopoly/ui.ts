@@ -2,7 +2,7 @@
 import { Car, Cat, Crown, HatGlasses, Rocket, Sailboat } from 'lucide-vue-next'
 import type { Component } from 'vue'
 import { BOARD, lotAt, type Effect } from './data'
-import type { Bundle, MonopolyState } from './rules'
+import { takeoverFee, type Bundle, type MonopolyState } from './rules'
 
 /** 座位配色与棋子图形；颜色之外再用图形区分，照顾色觉差异 */
 export const SEAT_COLORS = ['#d3423a', '#2c6bd1', '#23935a', '#d98a10', '#8649cf', '#12909c'] as const
@@ -30,6 +30,11 @@ export const levelText = (n: number) => (n === 5 ? '酒店' : n ? `${n} 栋房` 
 export const fill = (text: string, names: string[]) => text.replace(/@(\d)/g, (_, seat: string) => names[Number(seat)] ?? '')
 export function bundleText(b: Bundle): string {
   return [...b.lots.map((at) => lotAt(at).name), ...(b.cash ? [money(b.cash)] : []), ...(b.pardons ? [`出狱卡 ×${b.pardons}`] : [])].join('、')
+}
+/** 交易里有抵押地时，写明谁要付多少利息；没有则为空 */
+export function feeText(s: MonopolyState, from: string, to: string, give: Bundle, want: Bundle): string {
+  const fees = [[from, takeoverFee(s, want.lots)], [to, takeoverFee(s, give.lots)]].filter(([, fee]) => fee)
+  return fees.length ? `接手抵押地要付利息：${fees.map(([who, fee]) => `${who} ${money(Number(fee))}`).join('，')}` : ''
 }
 /** 机会、命运卡的一句话标题 */
 export function effectTitle(e: Effect): string {

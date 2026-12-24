@@ -12,7 +12,7 @@ import { CAMP_ART, FLAME_ART, RELIC_ART, TORCH_ART, TRAP_ART } from './art'
 import CaveTile from './CaveTile.vue'
 import Gem from './Gem.vue'
 import Meeple from './Meeple.vue'
-import { endText, gemsLeft, goneBefore, insiders, pending, percent, RELIC_NAME, relicPoints, relicPrize, relicScore, relicsTaken, risk, ROUNDS, seatsOf, seen, TRAP_COPIES, TRAP_NAME, trapLeft, TRAPS, type Choice, type IncanAction, type IncanState, type Trap } from './rules'
+import { endText, gemsLeft, goneBefore, insiders, pending, percent, RELIC_NAME, relicPoints, relicPrize, relicScore, relicsLeft, relicsTaken, risk, ROUNDS, seatsOf, seen, TRAP_COPIES, TRAP_NAME, trapLeft, TRAPS, type Choice, type IncanAction, type IncanState, type Trap } from './rules'
 
 const props = defineProps<{ session: GameSession<IncanState, IncanAction>; conn: RoomConnection | null }>()
 
@@ -197,7 +197,8 @@ const riskTip = computed(() => fallen.value ? '本轮塌方|同一种陷阱出�
 const torch = computed(() => Math.max(0.4, 1 - shown.value.path.length * 0.05))
 const dim = (at: number) => Math.max(0.62, 1 - (shown.value.path.length - 1 - at) * (0.03 + shown.value.path.length * 0.003))
 const nth = (at: number) => { const t = shown.value.path[at]!; return t.kind === 'trap' ? seen(shown.value.path.slice(0, at + 1), t.trap) : 1 }
-const nextRelic = computed(() => relicPoints(relicsTaken(shown.value) + 1))
+/** 路上第 i 张遗物带走时值几分：从洞口往里依次计件 */
+const relicAt = (i: number) => relicPoints(relicsTaken(shown.value) + relicsLeft(shown.value.path.slice(0, i)) + 1)
 /** 三个小点从左到右：已永久移除、本轮已翻开、还在牌堆里 */
 const pips = (trap: Trap) => Array.from({ length: TRAP_COPIES }, (_, i) => { const lost = goneBefore(shown.value, trap); return i < lost ? 'lost' : i < lost + seen(shown.value.path, trap) ? 'lit' : '' })
 const trapTip = (trap: Trap) => `${TRAP_NAME[trap]}|本轮翻出 ${seen(shown.value.path, trap)} 张，牌堆里还剩 ${trapLeft(shown.value, trap)} 张${goneBefore(shown.value, trap) ? `，已永久移除 ${goneBefore(shown.value, trap)} 张` : ''}`
@@ -278,7 +279,7 @@ const tip = computed(() => {
         <div ref="scroller" class="path" data-tour="step-1">
           <div class="trail">
             <div v-for="(tile, i) in shown.path" :key="`${shown.round}-${i}`" class="stone" :data-tile="i" :style="{ '--dim': dim(i) }">
-              <CaveTile :tile="tile" :nth="nth(i)" :points="nextRelic" :fresh="fresh === i" :dealing="dealing === i" />
+              <CaveTile :tile="tile" :nth="nth(i)" :points="relicAt(i)" :fresh="fresh === i" :dealing="dealing === i" />
             </div>
             <div v-if="!over" class="next">
               <i class="glow" />

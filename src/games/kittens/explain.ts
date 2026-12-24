@@ -1,15 +1,16 @@
 import type { Explained, Summary } from '../core/registry'
 import type { Seat } from '../core/types'
-import { isBomb, isCat, type Kind, kindOf, nameOf } from './data'
+import { isBomb, type Kind, kindOf, nameOf } from './data'
 import { attackTurns, bombOdds, type KittensAction, type KittensState, type Move, moveOf, nextAlive, type Pending, standing } from './rules'
 
-export const MOVE_NAMES: Record<Move, string> = { attack: '攻击', favor: '索取', shuffle: '洗牌', skip: '跳过', future: '透视未来', pair: '两张猫牌', triple: '三张猫牌' }
+export const MOVE_NAMES: Record<Move, string> = { attack: '攻击', favor: '索取', shuffle: '洗牌', skip: '跳过', future: '透视未来', pair: '两张同名牌', triple: '三张同名牌', five: '五张不同的牌' }
 /** 「对谁用了什么」；人名由 who 给出。hit：这次攻击生效后由谁连续进行几个回合 */
 export function phrase(p: Pick<Pending, 'what' | 'target' | 'want'>, who: (seat: Seat) => string, hit?: { seat: Seat; turns: number }): string {
   switch (p.what) {
     case 'favor': return `向${who(p.target!)}索取一张牌`
-    case 'pair': return `用两张猫牌偷${who(p.target!)}一张牌`
-    case 'triple': return `用三张猫牌点名要${who(p.target!)}的${nameOf(p.want!)}`
+    case 'pair': return `用两张同名牌偷${who(p.target!)}一张牌`
+    case 'triple': return `用三张同名牌点名要${who(p.target!)}的${nameOf(p.want!)}`
+    case 'five': return `用五张不同的牌，从弃牌堆拿${nameOf(p.want!)}`
     case 'attack': return hit ? `攻击${who(hit.seat)}，要${who(hit.seat)}连续进行 ${hit.turns} 个回合` : '打出攻击，把回合推给下家'
     case 'skip': return '打出跳过，这回合不摸牌'
     case 'shuffle': return '打出洗牌'
@@ -50,15 +51,16 @@ function explainPlay(s: KittensState, seat: Seat, cards: number[], target: Seat 
   const move = moveOf(cards), odds = bombOdds(s, seat), top = s.known[seat]?.[0] ?? null
   if ('why' in move) return { text: '打出手牌', targets }
   const risk = top !== null && isBomb(top) ? '你知道最上面就是炸弹猫' : `下一张是炸弹的概率 ${percent(odds)}`
-  const cat = isCat(kindOf(cards[0]!)) ? nameOf(kindOf(cards[0]!)) : ''
+  const name = nameOf(kindOf(cards[0]!))
   switch (move.what) {
     case 'attack': { const total = attackTurns(s); return { text: `打出攻击，让${at(nextAlive(s, seat))}连续进行 ${total} 个回合`, why: `${risk}，不摸牌还能把危险送给下家`, targets } }
     case 'skip': return { text: '打出跳过，这回合不摸牌', why: s.turns > 1 ? `${risk}；跳过之后还剩 ${s.turns - 1} 个回合` : `${risk}，躲开这一次`, targets }
     case 'shuffle': return { text: '打出洗牌，把牌堆洗混', why: top !== null && isBomb(top) ? '最上面是炸弹猫，洗开它' : '打乱别人看过或记住的顺序', targets }
     case 'future': return { text: '打出透视未来，看最上面 3 张', why: `${risk}，先看清楚再决定摸不摸`, targets }
     case 'favor': return { text: `向${at(target!)}索取一张牌`, why: s.counts[target!]! <= 2 ? '他手牌很少，挑不出没用的牌' : '用一张换一张，还能让对方少一张', targets }
-    case 'pair': return { text: `打出两张${cat}，偷${at(target!)}一张牌`, why: `他有 ${s.counts[target!]} 张手牌，随机偷一张`, targets }
-    case 'triple': return { text: `打出三张${cat}，点名要${at(target!)}的${nameOf(want!)}`, why: want === 'defuse' ? '每人开局都有一张拆弹，拿过来就是多一条命' : '他有就必须给', targets }
+    case 'pair': return { text: `打出两张${name}，偷${at(target!)}一张牌`, why: `他有 ${s.counts[target!]} 张手牌，随机偷一张`, targets }
+    case 'triple': return { text: `打出三张${name}，点名要${at(target!)}的${nameOf(want!)}`, why: want === 'defuse' ? '每人开局都有一张拆弹，拿过来就是多一条命' : '他有就必须给', targets }
+    case 'five': return { text: `打出五张不同的牌，从弃牌堆拿${nameOf(want!)}`, why: want === 'defuse' ? '弃牌堆里有拆弹，拿回来就是多一条命' : '这张比打出去的几张更有用', targets: [...targets, '.kit [data-pile]'] }
   }
 }
 

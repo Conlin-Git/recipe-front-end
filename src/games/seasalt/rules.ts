@@ -66,12 +66,12 @@ export const sumOf = (t: Tally) => t.pair + t.set + t.mult + t.mermaid + t.bonus
 
 // ---------------- 计分 ----------------
 
-/** 按种类、按颜色数张数；白色排在最后一格，不参与颜色计分 */
+/** 按种类、按颜色数张数；白色排在最后一格，只有美人鱼是白色 */
 export interface Bag { k: number[]; c: number[] }
 /** 计分在推演里要调用几十万次，常用的序号和表先取成本模块的常量 */
 const KIND_AT = CARDS.map((x) => x.k), COLOR_AT = CARDS.map((x) => x.c)
 const { crab: CRAB, boat: BOAT, fish: FISH, swimmer: SWIMMER, shark: SHARK, shell: SHELL, octopus: OCTOPUS, penguin: PENGUIN, sailor: SAILOR, lighthouse: LIGHTHOUSE, shoal: SHOAL, colony: COLONY, captain: CAPTAIN, mermaid: MERMAID } = K
-const { shell: SHELLS, octopus: OCTOPI, penguin: PENGUINS, sailor: SAILORS } = LADDER
+const { shell: SHELLS, octopus: OCTOPI, penguin: PENGUINS, sailor: SAILORS } = LADDER, HUES = COLORS.length
 export const put = (bag: Bag, id: number) => { bag.k[KIND_AT[id]!]!++; bag.c[COLOR_AT[id]!]!++ }
 export const pull = (bag: Bag, id: number) => { bag.k[KIND_AT[id]!]!--; bag.c[COLOR_AT[id]!]!-- }
 export function bagOf(cards: readonly number[]): Bag {
@@ -84,19 +84,19 @@ export const pairsIn = ({ k }: Bag) => (k[CRAB]! >> 1) + (k[BOAT]! >> 1) + (k[FI
 const setsIn = ({ k }: Bag) => SHELLS[k[SHELL]!]! + OCTOPI[k[OCTOPUS]!]! + PENGUINS[k[PENGUIN]!]! + SAILORS[k[SAILOR]!]!
 const EACH = { boat: FACTOR.lighthouse.each, fish: FACTOR.shoal.each, penguin: FACTOR.colony.each, sailor: FACTOR.captain.each }
 const multIn = ({ k }: Bag) => k[LIGHTHOUSE]! * k[BOAT]! * EACH.boat + k[SHOAL]! * k[FISH]! * EACH.fish + k[COLONY]! * k[PENGUIN]! * EACH.penguin + k[CAPTAIN]! * k[SAILOR]! * EACH.sailor
-/** 每张美人鱼依次取张数最多的颜色，白色不算。逐个挑最大的，不整体排序 */
+/** 每张美人鱼依次取张数最多的颜色，美人鱼自己算白色牌。逐个挑最大的，不整体排序 */
 function mermaidIn({ k, c }: Bag) {
   let sum = 0, used = 0
   for (let n = k[MERMAID]!; n > 0; n--) {
     let best = -1
-    for (let i = 0; i < 10; i++) if (!(used & (1 << i)) && (best < 0 || c[i]! > c[best]!)) best = i
+    for (let i = 0; i < HUES; i++) if (!(used & (1 << i)) && (best < 0 || c[i]! > c[best]!)) best = i
     used |= 1 << best
     sum += c[best]!
   }
   return sum
 }
-/** 花色奖励：最多的那种颜色有几张 */
-export function bonusIn({ c }: Bag) { let top = 0; for (let i = 0; i < 10; i++) if (c[i]! > top) top = c[i]!; return top }
+/** 花色奖励：最多的那种颜色有几张，白色也算 */
+export function bonusIn({ c }: Bag) { let top = 0; for (let i = 0; i < HUES; i++) if (c[i]! > top) top = c[i]!; return top }
 export const pointsIn = (bag: Bag) => pairsIn(bag) + setsIn(bag) + multIn(bag) + mermaidIn(bag)
 
 export interface Line { group: Group; label: string; detail: string; points: number }
@@ -114,7 +114,7 @@ export function scoreOf(cards: readonly number[]): Score {
     const { of, each } = FACTOR[kind], n = k[K[of]]!
     add('mult', KIND_NAME[kind], `${n} ${UNIT[of]}${KIND_NAME[of]}`, n * each)
   }
-  const order = c.slice(0, 10).map((n, i) => ({ n, i })).sort((a, b) => b.n - a.n || a.i - b.i)
+  const order = c.map((n, i) => ({ n, i })).sort((a, b) => b.n - a.n || a.i - b.i)
   for (let i = 0; i < k[K.mermaid]!; i++) { const top = order[i]; if (top?.n) add('mermaid', k[K.mermaid]! > 1 ? `美人鱼 ${i + 1}` : '美人鱼', `${COLOR_NAME[COLORS[top.i]!]} ${top.n} 张`, top.n) }
   const parts: Tally = { pair: pairsIn(bag), set: setsIn(bag), mult: multIn(bag), mermaid: mermaidIn(bag), bonus: bonusIn(bag) }
   return { parts, points: parts.pair + parts.set + parts.mult + parts.mermaid, bonus: parts.bonus, bonusColor: order[0]?.n ? COLOR_NAME[COLORS[order[0].i]!] : '', lines }
@@ -315,7 +315,9 @@ function settle(s: SeaState, how: Exclude<How, 'mermaid'>, now: number, events: 
   s.voids = how === 'void' ? s.voids + 1 : 0
   s.queue = []
   const top = Math.max(...s.totals)
-  s.winners = top >= s.goal || s.round >= ROUND_CAP ? s.totals.flatMap((t, i) => (t === top ? [i] : [])) : []
+  // 累计同分时，最后一局得分高的人赢，仍相同才并列
+  const lead = s.totals.flatMap((t, i) => (t === top ? [i] : [])), late = s.recap.gains.map(sumOf), most = Math.max(...lead.map((i) => late[i]!))
+  s.winners = top >= s.goal || s.round >= ROUND_CAP ? lead.filter((i) => late[i] === most) : []
   s.phase = s.winners.length ? 'over' : 'rest'
   // 只有一位真人时由他自己决定什么时候继续；人多才限时，免得一直等掉线的人
   s.restUntil = s.phase === 'rest' && s.humans.filter(Boolean).length > 1 ? now + REST_MS : 0

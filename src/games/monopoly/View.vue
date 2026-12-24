@@ -142,7 +142,7 @@ const inspect = ref<number | null>(null)
 const act = (action: MonopolyAction) => { if (can.value && !props.session.busy) { inspect.value = null; props.session.dispatch(action) } }
 const viewing = ref<Seat>(me.value ?? 0)
 watch(me, (seat) => { if (seat !== null) viewing.value = seat })
-watch(() => can.value && s.value.phase === 'debt', (on) => { if (on && me.value !== null) viewing.value = me.value })
+watch(() => can.value && (s.value.phase === 'debt' || s.value.phase === 'claim'), (on) => { if (on && me.value !== null) viewing.value = me.value })
 const trading = ref(false)
 /** 刚在地契上盖房、抵押过：动画放完后让地契继续开着，方便接着操作 */
 let keep = false

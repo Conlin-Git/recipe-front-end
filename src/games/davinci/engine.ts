@@ -2,7 +2,7 @@
 import { rngFrom, randInt, shuffle } from '../core/rng'
 import type { GameEngine, GameEvent, Seat } from '../core/types'
 import { think } from './ai'
-import { arrange, COLOR_NAMES, COLORS, conceal, gapsFor, HAND, hiddenCount, JOKER, rankOf, type Color, type DavinciAction, type DavinciOptions, type DavinciState, type Tile } from './rules'
+import { arrange, COLOR_NAMES, COLORS, conceal, gapsFor, handSize, hiddenCount, JOKER, rankOf, type Color, type DavinciAction, type DavinciOptions, type DavinciState, type Tile } from './rules'
 
 const copy = (s: DavinciState): DavinciState => ({
   ...s, rows: s.rows.map((row) => row.map((t) => ({ ...t }))), pool: [[...s.pool[0]], [...s.pool[1]]], left: [...s.left], ready: [...s.ready],
@@ -57,11 +57,11 @@ export const engine: GameEngine<DavinciState, DavinciAction, DavinciOptions> = {
   defaultOptions: { joker: false },
 
   init(players, seed, options) {
-    const rng = rngFrom(seed), joker = !!options.joker
+    const rng = rngFrom(seed), joker = !!options.joker, hand = handSize(players.length)
     const deck = shuffle(rng, COLORS.flatMap((c) => Array.from({ length: joker ? 13 : 12 }, (_, n) => ({ c, n }))))
     const size = (t: { c: Color; n: number | null }) => (t.n === JOKER ? 99 : rankOf(t.c, t.n!))
-    const rows = players.map((_, seat) => deck.slice(seat * HAND, (seat + 1) * HAND).map((t, i): Tile => ({ k: seat * HAND + i, ...t, up: false })).sort((a, b) => size(a) - size(b)))
-    const dealt = players.length * HAND
+    const rows = players.map((_, seat) => deck.slice(seat * hand, (seat + 1) * hand).map((t, i): Tile => ({ k: seat * hand + i, ...t, up: false })).sort((a, b) => size(a) - size(b)))
+    const dealt = players.length * hand
     const pool = COLORS.map((c) => deck.slice(dealt).filter((t) => t.c === c).map((t) => t.n)) as [number[], number[]]
     return {
       options: { joker }, rows, pool, left: [pool[0].length, pool[1].length], phase: joker ? 'ready' : 'draw', ready: players.map(() => !joker),

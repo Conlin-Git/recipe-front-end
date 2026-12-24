@@ -39,13 +39,14 @@ function deal(s: RummiState, first: Seat, rng: () => number, now: number) {
 }
 
 /**
- * 一局的得分：输家记负的剩牌点数，赢家收下所有输家之和，全桌相加为 0。
+ * 一局的得分：输家记负的「自己剩牌点数 - 赢家剩牌点数」，赢家收下所有输家之和，全桌相加为 0。
+ * 有人出完手牌时赢家剩 0 点，差值就是输家自己的点数；牌池摸空时赢家手里也有牌，要先扣掉。
  * 并列的赢家平分；除不尽的零头从本局先手起按座位顺序各多得 1 分。
  */
 export function settle(pips: readonly number[], winners: readonly Seat[], first: Seat): number[] {
-  const n = pips.length, pot = pips.reduce((sum, p, i) => sum + (winners.includes(i) ? 0 : p), 0)
+  const n = pips.length, low = pips[winners[0]!]!, pot = pips.reduce((sum, p, i) => sum + (winners.includes(i) ? 0 : p - low), 0)
   const order = Array.from({ length: n }, (_, i) => (first + i) % n).filter((i) => winners.includes(i)), each = Math.floor(pot / order.length)
-  const scores = pips.map((p) => (p ? -p : 0))
+  const scores = pips.map((p) => low - p)
   order.forEach((seat, i) => { scores[seat] = each + (i < pot % order.length ? 1 : 0) })
   return scores
 }
@@ -154,7 +155,7 @@ export const engine: GameEngine<RummiState, RummiAction, RummiOptions> = {
     const pot = last.pips.reduce((sum, p, i) => sum + (last.winners.includes(i) ? 0 : p), 0)
     return {
       winners: last.winners, scores,
-      reason: last.how === 'out' ? `最先出完手牌，收下其他人剩牌的 ${pot} 分` : `牌池摸空，所有人都过了一次，手里剩 ${Math.min(...last.pips)} 点的人最少`,
+      reason: last.how === 'out' ? `最先出完手牌，收下其他人剩牌的 ${pot} 分` : `牌池摸空，所有人都过了一次，手里剩 ${Math.min(...last.pips)} 点的人最少，其他人按多出的点数记负分`,
     }
   },
   ai: think,

@@ -2,7 +2,7 @@ import { pick } from '../core/rng'
 import type { Difficulty, Seat } from '../core/types'
 import { BOARD, GROUPS, isLot, lotAt, LOTS, STATION, UTILITY } from './data'
 import {
-  alive, BAIL, buildProblem, canOffer, groupOf, hasSet, liquid, minBid, mortgageProblem, mortgageValue, ownedBy, redeemCost, redeemProblem, rentOf, sellProblem, tradable, tradeProblem,
+  alive, BAIL, buildProblem, canOffer, claimsOf, groupOf, hasSet, liquid, minBid, mortgageProblem, mortgageValue, ownedBy, redeemCost, redeemProblem, rentOf, sellProblem, takeoverFee, tradable, tradeProblem,
   type Bundle, type MonopolyAction, type MonopolyState,
 } from './rules'
 
@@ -61,6 +61,7 @@ export function decide(s: MonopolyState, seat: Seat, level: Difficulty, rng: () 
   switch (s.phase) {
     case 'trade': return { type: likes(s, seat, level, rng) ? 'accept' : 'reject' }
     case 'auction': return bid(s, seat, level, rng)
+    case 'claim': return takeOver(s, seat, level)
     case 'debt': return liquid(s, seat) < s.debts[0]!.amount ? { type: 'bankrupt' } : raise(s, seat, level, rng) ?? { type: 'bankrupt' }
     case 'buy': return shop(s, seat, level, rng)
     case 'roll': return s.players[seat]!.jail ? escape(s, seat, level, rng) : { type: 'roll' }
@@ -107,6 +108,14 @@ function bid(s: MonopolyState, seat: Seat, level: Difficulty, rng: () => number)
   if (limit < least) return { type: 'pass' }
   // 起步低、小步加：既不多花钱，也不至于拖太久
   return { type: 'bid', amount: Math.max(least, Math.min(Math.floor(limit), round10(a.bid ? a.bid + price * 0.08 : price * 0.3))) }
+}
+
+/** 接手抵押地：10% 反正要付，现金宽裕就当场赎回，省得以后再付一次。留多少现金参照 develop 里的赎回 */
+function takeOver(s: MonopolyState, seat: Seat, level: Difficulty): MonopolyAction {
+  const lots = claimsOf(s, seat), { cash } = s.players[seat]!
+  const reserve = (at: number) => (level === 'normal' ? 500 : cushion(s, seat) + (hasSet(s, at) ? 60 : 700))
+  const at = level === 'easy' ? undefined : lots.find((i) => cash - redeemCost(i) - takeoverFee(s, lots.filter((o) => o !== i)) >= reserve(i))
+  return at === undefined ? { type: 'hold' } : { type: 'redeem', at }
 }
 
 /** 抵押代价最小的一块散地；没有可抵押的返回 null */
@@ -169,16 +178,16 @@ const fairness = (s: MonopolyState) => (alive(s).length === 2 ? 0.6 : 0.35)
 function swing(s: MonopolyState, from: Seat, to: Seat, give: Bundle, want: Bundle): [number, number] {
   const owner = withOwner(s, [...give.lots.map((at): [number, Seat] => [at, to]), ...want.lots.map((at): [number, Seat] => [at, from])])
   const cash = want.cash - give.cash + (want.pardons - give.pardons) * PARDON_VALUE
-  return [holdings(s, from, owner) - holdings(s, from, s.owner) + cash, holdings(s, to, owner) - holdings(s, to, s.owner) - cash]
+  return [holdings(s, from, owner) - holdings(s, from, s.owner) + cash - takeoverFee(s, want.lots), holdings(s, to, owner) - holdings(s, to, s.owner) - cash - takeoverFee(s, give.lots)]
 }
 function likes(s: MonopolyState, seat: Seat, level: Difficulty, rng: () => number): boolean {
-  const t = s.trade!
+  const t = s.trade!, fee = takeoverFee(s, t.give.lots)
   if (level === 'easy') {
     const sum = (b: Bundle) => b.cash + b.pardons * PARDON_VALUE + b.lots.reduce((n, at) => n + (s.mortgaged[at] ? mortgageValue(at) : lotAt(at).price), 0)
-    return sum(t.give) >= sum(t.want) * 0.95 && rng() < 0.9
+    return sum(t.give) - fee >= sum(t.want) * 0.95 && rng() < 0.9
   }
   const [theirs, mine] = swing(s, t.from, t.to, t.give, t.want)
-  if (s.players[seat]!.cash - t.want.cash + t.give.cash < 40) return false
+  if (s.players[seat]!.cash - t.want.cash + t.give.cash - fee < 40) return false
   return mine >= 10 && mine >= theirs * (level === 'normal' ? 0.3 : fairness(s))
 }
 /** 找一笔能让自己成组、对方也有理由接受的交易。每回合最多提一次，刚被拒绝过的人先不打扰 */

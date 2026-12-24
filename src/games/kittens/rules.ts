@@ -1,7 +1,7 @@
 /** 炸弹猫规则：状态、开局、结算。纯逻辑，随机与时间都由外面传进来。 */
 import { randInt, shuffle } from '../core/rng'
 import type { GameEvent, Seat } from '../core/types'
-import { CARDS, idsOf, isBomb, type Kind, kindOf } from './data'
+import { CARDS, idsOf, isBomb, type Kind, kindOf, WANTED } from './data'
 
 /** 否决窗口 */
 export const WINDOW = 3500
@@ -16,12 +16,13 @@ const LOG = 40
 
 type Rng = () => number
 /** 一次可以被否决的行动 */
-export type Move = 'attack' | 'favor' | 'shuffle' | 'skip' | 'future' | 'pair' | 'triple'
+export type Move = 'attack' | 'favor' | 'shuffle' | 'skip' | 'future' | 'pair' | 'triple' | 'five'
 export interface Pending {
   seat: Seat
   what: Move
   cards: number[]
   target: Seat | null
+  /** 三张点名要的牌，或五张组合要从弃牌堆拿的牌 */
   want: Kind | null
   /** 依次打出的否决；张数为单数时这次行动无效 */
   nopes: Array<{ seat: Seat; card: number }>
@@ -117,14 +118,17 @@ export function moveOf(cards: number[]): { what: Move } | { why: string } {
   if (cards.length === 1) {
     if (first === 'defuse') return { why: '拆弹不用主动打，摸到炸弹猫时会自动用掉' }
     if (first === 'nope') return { why: '否决要等有人出牌时才能用' }
-    if (first.startsWith('cat-')) return { why: '单张猫牌没有效果，凑两张或三张相同的再打' }
+    if (first.startsWith('cat-')) return { why: '单张猫牌没有效果，要和别的牌凑成组合再打' }
     return { what: first as Move }
   }
-  if (cards.length > 3) return { why: '一次最多打三张相同的猫牌' }
-  if (!kinds.every((k) => k === first)) return { why: '一起打出的牌必须是同一只猫' }
-  if (!first.startsWith('cat-')) return { why: '只有猫牌能成对、成三张打出，这种牌要一张一张打' }
-  return { what: cards.length === 2 ? 'pair' : 'triple' }
+  // 组合只看牌名，不执行牌面效果：行动牌、否决、拆弹都能拿来凑
+  if (cards.length < 4) return kinds.every((k) => k === first) ? { what: cards.length === 2 ? 'pair' : 'triple' } : { why: '两张或三张一起打，必须是同名牌' }
+  if (cards.length === 4) return { why: '四张凑不成组合：要么两三张同名，要么五张各不相同' }
+  if (cards.length > 5) return { why: '一次最多打五张牌' }
+  return new Set(kinds).size === 5 ? { what: 'five' } : { why: '五张一起打，每张都要不同名' }
 }
+/** 弃牌堆里有哪几种牌，五张组合从里面挑。炸过的炸弹猫直接移出游戏，不会在里面 */
+export const pileKinds = (s: KittensState): Kind[] => WANTED.filter((kind) => s.pile.some((c) => kindOf(c) === kind))
 /** 现在打出攻击，下家要连续进行几个回合：被攻击的人把剩下的回合数加 2 一起推走 */
 export const attackTurns = (s: KittensState) => (s.attacked ? s.turns : 0) + 2
 export const needsTarget = (what: Move) => what === 'favor' || what === 'pair' || what === 'triple'
@@ -173,7 +177,7 @@ export function playCards(s: KittensState, seat: Seat, a: PlayAction, now: numbe
   const what = (moveOf(a.cards) as { what: Move }).what
   toPile(s, seat, a.cards)
   s.stats.played[seat]! += a.cards.length
-  s.pending = { seat, what, cards: [...a.cards], target: needsTarget(what) ? a.target! : null, want: what === 'triple' ? a.want! : null, nopes: [], until: now + WINDOW, passed: s.alive.map(() => false), renewed: false }
+  s.pending = { seat, what, cards: [...a.cards], target: needsTarget(what) ? a.target! : null, want: what === 'triple' || what === 'five' ? a.want! : null, nopes: [], until: now + WINDOW, passed: s.alive.map(() => false), renewed: false }
   s.phase = 'nope'
   events.push({ type: 'play', seat, what, cards: [...a.cards], target: s.pending.target, want: s.pending.want })
 }
@@ -230,6 +234,15 @@ export function settle(s: KittensState, now: number, rng: Rng, events: GameEvent
       if (card === undefined) events.push({ type: p.what === 'pair' ? 'empty' : 'miss', seat: p.seat, target: p.target, want: p.want })
       else moveCard(s, p.target!, p.seat, card, p.what === 'pair' ? 'steal' : 'name', events)
       return
+    }
+    case 'five': {
+      // 出牌时弃牌堆里就有这种牌，否决窗口里弃牌堆只增不减，一定拿得到
+      const card = s.pile.find((c) => kindOf(c) === p.want)!
+      s.pile = s.pile.filter((c) => c !== card)
+      s.hands[p.seat]!.push(card)
+      sync(s)
+      events.push({ type: 'take', seat: p.seat, card })
+      break
     }
   }
   note(s, p.seat, p.what, entry)

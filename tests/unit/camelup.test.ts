@@ -7,7 +7,7 @@ import { explain } from '../../src/games/camelup/explain'
 import game from '../../src/games/camelup/index'
 import { encode, hop, legBranches, legOdds, raceOdds } from '../../src/games/camelup/odds'
 import {
-  advance, BLACK, diceLeft, FINISH, finalDeltas, finalHand, nextTicket, PALE, RACERS, ranking, SPACES, spaceOf, START_COINS, ticketDelta,
+  advance, BLACK, crossed, diceLeft, FINISH, finalDeltas, finalHand, nextTicket, PALE, RACERS, ranking, SPACES, spaceOf, START_COINS, ticketDelta,
   type CamelAction, type CamelState, type FinalBet, type Tile,
 } from '../../src/games/camelup/rules'
 import { playToEnd, seats, start } from './helpers'
@@ -92,14 +92,15 @@ describe('骆驼大赛：移动', () => {
   it('自己踩到自己的地形板也拿 1 枚', () => {
     expect(coins(roll(table(2, SPREAD, { tiles: [{ at: 2, kind: 1 }, null] }), RED, 1).state)).toEqual([5, 3])
   })
-  it('疯狂骆驼逆行，背着身上的骆驼走，绿洲沙漠按自己的方向算，退到第 1 格停住', () => {
+  it('疯狂骆驼逆行，背着身上的骆驼走，绿洲沙漠按自己的方向算，越过终点线后都记在 0', () => {
     const track = lay({ 10: [WHITE, BLACK, RED], 8: [YELLOW], 6: [GREEN], 2: [PALE], 4: [BLUE] })
     expect(advance(track, [], BLACK, 2)).toMatchObject({ to: 8, unit: [BLACK, RED] })
     expect(advance(track, [], BLACK, 2).track[8]).toEqual([YELLOW, BLACK, RED])
     expect(advance(track, [{ at: 9, kind: 1 }], BLACK, 1).track[8]).toEqual([YELLOW, BLACK, RED])
     expect(advance(track, [{ at: 9, kind: -1 }], BLACK, 1).track[10]).toEqual([BLACK, RED, WHITE])
-    expect(advance(track, [], PALE, 3)).toMatchObject({ from: 2, to: 1 })
-    expect(advance(lay({ 1: [PALE, RED] }), [], PALE, 3)).toMatchObject({ from: 1, to: 1, owner: null })
+    expect(advance(track, [], PALE, 1)).toMatchObject({ from: 2, to: 1 })
+    expect(advance(track, [], PALE, 3)).toMatchObject({ from: 2, to: 0, owner: null })
+    expect(advance(lay({ 1: [PALE, RED] }), [], PALE, 1).track[0]).toEqual([PALE, RED])
   })
   it('灰骰子每赛段只出黑白其中一只，仍然是掷满 5 颗结束', () => {
     let s = table(2, { 1: [RED, YELLOW, GREEN, BLUE, WHITE], 16: [BLACK], 15: [PALE] }, {}, true)
@@ -118,6 +119,16 @@ describe('骆驼大赛：押注票与赛段结算', () => {
     expect(s.players.map((p) => p.bets.map((b) => b.value))).toEqual([[5, 2], [3]])
     expect(why(s, { type: 'bet', camel: WHITE })).toContain('拿光')
     expect(nextTicket(s, RED)).toBe(5)
+  })
+  it('带疯狂骆驼时每色四张 5 / 3 / 2 / 2，同一个人可以拿走两张 2；AI 也会去拿第四张', () => {
+    let s = table(2, { 1: [RED], 2: [YELLOW], 3: [GREEN], 4: [BLUE], 12: [WHITE], 15: [BLACK], 16: [PALE] }, {}, true)
+    for (const value of [5, 3, 2]) { expect(nextTicket(s, WHITE)).toBe(value); s = go(s, { type: 'bet', camel: WHITE }).state }
+    // 剩一张 2 元票，白骆驼几乎必定第一，比摇骰子的 1 枚划算（终局牌都用完了，不会改去押终局）
+    const spent = { ...s, finals: { win: [0, 1].flatMap((seat) => RACERS.map((camel) => ({ seat, camel, delta: null }))), lose: [] } }
+    for (const level of ['normal', 'hard'] as const) expect(engine.ai(engine.view!(spent, s.turn), s.turn, level, rngFrom(3))).toEqual({ type: 'bet', camel: WHITE })
+    s = go(go(s, { type: 'roll' }).state, { type: 'bet', camel: WHITE }).state
+    expect(s.players.map((p) => p.bets.map((b) => b.value))).toEqual([[5, 2, 2], [3]])
+    expect(why(s, { type: 'bet', camel: WHITE })).toContain('拿光')
   })
   it('押中第一得票面，押中第二每张得 1，其余每张扣 1；然后全部收回，从下家开始', () => {
     expect([5, 3, 2].map((value) => ticketDelta({ camel: WHITE, value }, WHITE, BLUE))).toEqual([5, 3, 2])
@@ -204,6 +215,35 @@ describe('骆驼大赛：终局', () => {
     expect(roll(table(2, map), WHITE, 3).state.over).toBe(true)
     expect(roll(table(2, map, { tiles: [null, { at: 16, kind: 1 }] }), WHITE, 2).state).toMatchObject({ over: true, players: [{ coins: 4 }, { coins: 4 }] })
   })
+  it('疯狂骆驼逆行越过终点线，比赛也立即结束，被背过线的参赛骆驼算最落后', () => {
+    const map = { 1: [GREEN], 2: [BLACK, RED, YELLOW], 7: [BLUE], 9: [WHITE], 15: [PALE] }
+    expect(roll(table(2, map, {}, true), BLACK, 1).state).toMatchObject({ over: false })
+    const s = table(2, map, {}, true)
+    s.finals = { win: [{ seat: 1, camel: WHITE, delta: null }], lose: [{ seat: 0, camel: GREEN, delta: null }, { seat: 1, camel: RED, delta: null }] }
+    const { state, events } = roll(s, BLACK, 3)
+    expect(state.track[0]).toEqual([BLACK, RED, YELLOW])
+    expect(ranking(state.track)).toEqual([WHITE, BLUE, GREEN, YELLOW, RED])
+    expect([state.over, engine.active(state)]).toEqual([true, []])
+    expect(types(events)).toEqual(['roll', 'walk', 'leg', 'finish', 'reveal', 'reveal', 'reveal'])
+    expect(coins(state)).toEqual([3 + 1 - 1, 3 + 8 + 8])
+    expect(engine.result(state)!.reason).toContain('白骆驼夺冠，红骆驼垫底')
+    balanced(state)
+  })
+  it('终局押注两堆合起来先收后付：没有金币的人押错的先翻开，也不会少扣', () => {
+    const s = table(2, { 1: [RED], 3: [YELLOW], 5: [GREEN], 7: [BLUE], 16: [WHITE] }, { turn: 1 })
+    s.players[0]!.coins = 0
+    s.players[0]!.ledger.leg = -3
+    s.finals = { win: [{ seat: 0, camel: BLUE, delta: null }], lose: [{ seat: 0, camel: YELLOW, delta: null }, { seat: 0, camel: RED, delta: null }] }
+    const { state, events } = roll(s, WHITE, 1)
+    expect([state.players[0]!.coins, state.players[0]!.ledger.waived]).toEqual([8 - 2, 0])
+    expect(events.filter((e) => e.type === 'reveal').map((e) => e.coins)).toEqual([0, 0, 6])
+    balanced(state)
+    // 收入不够扣的部分仍然免掉
+    s.finals.lose.pop()
+    const poor = roll(s, WHITE, 1).state
+    expect([poor.players[0]!.coins, poor.players[0]!.ledger.waived]).toEqual([0, 2])
+    balanced(poor)
+  })
   it('每种颜色整局只能押一次，冠军堆和垫底堆合起来算', () => {
     let s = table(2, SPREAD)
     s = go(s, { type: 'final', camel: RED, pile: 'win' }).state
@@ -252,10 +292,10 @@ function sample(s: CamelState, rounds: number, seed: number) {
   for (let i = 0; i < rounds; i++) {
     let track = s.track
     const bag = diceLeft(s)
-    for (let n = 5 - s.dice.length; n > 0 && !track[FINISH]!.length; n--) {
+    for (let n = 5 - s.dice.length; n > 0 && !crossed(track); n--) {
       const die = bag.splice(Math.floor(rng() * bag.length), 1)[0]!
       const move = advance(track, s.tiles, die === BLACK && rng() < 0.5 ? PALE : die, 1 + Math.floor(rng() * 3))
-      if (move.stop !== move.from) hits[move.stop] += 1 / rounds
+      if (move.stop) hits[move.stop] += 1 / rounds
       track = move.track
     }
     const order = ranking(track)
@@ -271,6 +311,7 @@ const POSITIONS: Array<[string, CamelState]> = [
   ['只剩两颗骰子', table(2, { 4: [RED, YELLOW], 6: [GREEN, BLUE, WHITE] }, { dice: only(RED, GREEN) })],
   ['随时可能冲线', table(2, { 11: [RED], 13: [YELLOW, GREEN], 14: [BLUE, WHITE] }, { tiles: [{ at: 16, kind: 1 }, null] })],
   ['疯狂骆驼', table(2, { 4: [RED, BLACK, YELLOW], 6: [GREEN, PALE], 7: [BLUE], 3: [WHITE] }, { tiles: [{ at: 9, kind: -1 }, { at: 2, kind: 1 }] }, true)],
+  ['疯狂骆驼随时可能逆行冲线', table(2, { 1: [YELLOW], 2: [BLACK, RED], 3: [WHITE, PALE], 6: [GREEN], 7: [BLUE] }, {}, true)],
 ]
 
 describe('骆驼大赛：概率推算', () => {
@@ -296,7 +337,7 @@ describe('骆驼大赛：概率推算', () => {
     for (let i = 0; i < 3000; i++) {
       let track = start(engine, 2, { crazy: true }, i).state.track
       const cell = encode(track)
-      for (let n = 0; n < 12 && !track[FINISH]!.length; n++) {
+      for (let n = 0; n < 12 && !crossed(track); n++) {
         const empty = Array.from({ length: SPACES - 1 }, (_, k) => k + 2).filter((at) => !track[at]!.length)
         const tile: Tile | null = rng() < 0.7 ? { at: empty[Math.floor(rng() * empty.length)]!, kind: rng() < 0.5 ? 1 : -1 } : null
         const kinds = Array(FINISH + 1).fill(0)

@@ -25,12 +25,11 @@ const RACING = RACERS.length
 const BASE = 136
 const POW = Array.from({ length: CAMELS }, (_, i) => BASE ** i)
 
-/** 骆驼 c 走 value 步。cell 原地修改；tiles[格号] 是地形板方向，0 为没有；herd 是场上的骆驼数。返回骰子点数走到的格，没动返回 0 */
+/** 骆驼 c 走 value 步。cell 原地修改；tiles[格号] 是地形板方向，0 为没有；herd 是场上的骆驼数。返回骰子点数走到的格，0 是疯狂骆驼逆行越过终点线 */
 export function hop(cell: Uint8Array | number[], c: number, value: number, tiles: ArrayLike<number>, herd = CAMELS): number {
   const code = cell[c]!, at = code >> 3, dir = c < RACING ? 1 : -1
   let stop = at + dir * value
-  if (stop < 1) stop = 1
-  if (stop === at) return 0
+  if (stop < 0) stop = 0
   if (stop > FINISH) stop = FINISH
   const kind = tiles[stop]!, to = stop + dir * kind
   let size = 0, base = 0
@@ -47,6 +46,8 @@ export function hop(cell: Uint8Array | number[], c: number, value: number, tiles
   }
   return stop
 }
+/** 刚走完的骆驼 c 是否越过了终点线，比赛就此结束 */
+const ended = (cell: Uint8Array, c: number) => { const at = cell[c]! >> 3; return !at || at >= FINISH }
 /** 没参赛的疯狂骆驼停在 0 号格，不影响任何计算 */
 export function encode(track: number[][]): Uint8Array {
   const cell = new Uint8Array(CAMELS)
@@ -93,7 +94,7 @@ function sweep(cell: Uint8Array, mask: number, dice: number, tiles: Int8Array, w
           next.set(now)
           const stop = hop(next, c, value, tiles, herd)
           out.hits[stop]! += q
-          if (next[c]! >> 3 >= FINISH) { out.finish += q; tally(next, q, out) }
+          if (ended(next, c)) { out.finish += q; tally(next, q, out) }
           else if (last) tally(next, q, out)
           else {
             let id = 0
@@ -128,7 +129,7 @@ export function legBranches(s: Board): Branch[] {
   for (const d of left) for (const c of d === BLACK ? [BLACK, BLACK + 1] : [d]) for (let value = 1; value <= SIDES; value++) {
     const cell = start.slice(), branch = blank(), stop = hop(cell, c, value, tiles)
     branch.hits[stop]! += 1
-    if (cell[c]! >> 3 >= FINISH) { branch.finish = 1; tally(cell, 1, branch) }
+    if (ended(cell, c)) { branch.finish = 1; tally(cell, 1, branch) }
     else if (s.dice.length + 1 >= LEG_ROLLS) tally(cell, 1, branch)
     else sweep(cell, mask | (1 << d), s.crazy ? 6 : 5, tiles, 1, branch)
     branch.hits[0] = 0
@@ -153,7 +154,7 @@ export function raceOdds(s: Board, rounds: number, rng: () => number): RaceOdds 
       rolls--
       const c = d === BLACK && rng() < 0.5 ? BLACK + 1 : d
       hop(cell, c, 1 + Math.floor(rng() * SIDES), tiles, herd)
-      if (cell[c]! >> 3 >= FINISH) break
+      if (ended(cell, c)) break
     }
     let top = 0, low = 0
     for (let i = 1; i < RACING; i++) { if (cell[i]! > cell[top]!) top = i; if (cell[i]! < cell[low]!) low = i }

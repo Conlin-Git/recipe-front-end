@@ -226,6 +226,8 @@ export const canPlay = (side: Side, card: number) => birdOf(card).homes.some((ro
 export const facesOf = (face: number): number[] => (face === EITHER ? [0, 1] : [face])
 export const offers = (face: number, only: number[] | null) => facesOf(face).filter((f) => !only || only.includes(f))
 export const sameFaces = (s: WingState) => s.tower.length > 0 && s.tower.every((f) => f === s.tower[0])
+/** 骰塔里有拿得了的骰子，或者剩下的全都一样、可以先重掷再看 */
+const reachable = (s: WingState, only: number[] | null) => sameFaces(s) || s.tower.some((f) => offers(f, only).length > 0)
 const rollFaces = (n: number, rng: Rng) => Array.from({ length: n }, () => Math.floor(rng() * 6))
 function rollTower(s: WingState, rng: Rng, ev: GameEvent[]) {
   s.tower = rollFaces(DICE, rng)
@@ -288,8 +290,8 @@ export function usable(s: WingState, seat: Seat, at: At, op: Op): boolean {
   const side = s.sides[seat]!, p = side.rows[at.row]?.[at.col]
   if (!p) return false
   switch (op.do) {
-    case 'die': return !op.only || s.tower.some((f) => offers(f, op.only).length > 0)
-    case 'sweep': return s.tower.some((f) => facesOf(f).includes(op.food))
+    case 'die': return reachable(s, op.only)
+    case 'sweep': return reachable(s, [op.food])
     case 'egg': return roomOf(p) > 0
     case 'eggs': return roomFor(side, op.nest)
     case 'draw': return drawable(s) > 0 || (!op.deck && s.tray.some(Boolean))
@@ -322,6 +324,8 @@ function exec(s: WingState, seat: Seat, at: At, op: Op, rng: Rng, ev: GameEvent[
     case 'die': s.wait = { kind: 'dice', seat, at, left: op.n, only: op.only, stash: op.stash }; break
     case 'sweep': {
       const dice = s.tower.flatMap((f, i) => (facesOf(f).includes(op.food) ? [i] : []))
+      // 一颗都没有、但剩下的全都一样：问要不要先重掷
+      if (!dice.length) { s.wait = { kind: 'use', seat, at, op }; break }
       s.tower = s.tower.filter((_, i) => !dice.includes(i))
       gain(s, seat, dice.map(() => op.food), at, ev, dice)
       if (!s.tower.length) rollTower(s, rng, ev)
@@ -363,7 +367,10 @@ function exec(s: WingState, seat: Seat, at: At, op: Op, rng: Rng, ev: GameEvent[
 /** 玩家对「要不要用」点了用 */
 function perform(s: WingState, seat: Seat, at: At, op: Op, rng: Rng, ev: GameEvent[]) {
   const side = s.sides[seat]!
-  if ((op.do === 'flock' || op.do === 'store') && op.pay !== null) {
+  if (op.do === 'sweep') {
+    rollTower(s, rng, ev)
+    exec(s, seat, at, op, rng, ev)
+  } else if ((op.do === 'flock' || op.do === 'store') && op.pay !== null) {
     side.food[op.pay]!--
     ev.push({ type: 'pay', seat, foods: [op.pay] })
     if (op.do === 'flock') tuckDeck(s, seat, at, op.n, rng, ev)
@@ -489,8 +496,11 @@ export function apply(s: WingState, seat: Seat, a: WingAction, rng: Rng, ev: Gam
     s.spot = { row: a.row, col }
     ev.push({ type: 'play', seat, card: a.card, row: a.row, col, food: a.food, eggs: a.eggs })
     if (b.tint === 'white') s.tasks.unshift({ t: 'op', seat, at: { row: a.row, col }, op: b.op })
-  } else if (a.type === 'reroll') rollTower(s, rng, ev)
-  else if (w) {
+  } else if (a.type === 'reroll') {
+    rollTower(s, rng, ev)
+    // 重掷后还是没有要的，又不能再掷：这个技能到此为止
+    if (w?.kind === 'dice' && !reachable(s, w.only)) { s.wait = null; if (w.at) ev.push({ type: 'none', seat, at: w.at }) }
+  } else if (w) {
     if (a.type === 'pass') { s.wait = null; ev.push({ type: 'pass', seat, at: w.at }) }
     else if (a.type === 'dice' && w.kind === 'dice') {
       // 一次交上来的几颗都来自眼前这一塔；拿空重掷后剩下的次数继续等
@@ -500,8 +510,7 @@ export function apply(s: WingState, seat: Seat, a: WingAction, rng: Rng, ev: Gam
       else gain(s, seat, foods, w.at, ev, dice)
       for (const t of order) takeDie(s, t.die, rng, ev)
       const left = w.left - a.take.length
-      const more = left > 0 && (!w.only || s.tower.some((f) => offers(f, w.only).length))
-      s.wait = more ? { ...w, left } : null
+      s.wait = left > 0 && reachable(s, w.only) ? { ...w, left } : null
     } else if (a.type === 'food' && w.kind === 'food') { s.wait = null; gain(s, seat, [a.food], w.at, ev) }
     else if (a.type === 'eggs') { s.wait = null; layAt(s, seat, a.at, ev) }
     else if (a.type === 'card' && w.kind === 'cards') {

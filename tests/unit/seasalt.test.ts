@@ -96,17 +96,20 @@ describe('计分', () => {
     expect(points('swimmer', 'swimmer')).toBe(0)
     expect(points('crab', 'boat', 'fish', 'swimmer')).toBe(0)
   })
-  it('美人鱼依次按最多、第二多的颜色计分，白色不参与', () => {
-    expect(points('mermaid')).toBe(0)
-    expect(points('mermaid', 'mermaid', 'mermaid')).toBe(0)
+  it('美人鱼依次按最多、第二多的颜色计分，自己算白色牌', () => {
+    expect(points('mermaid')).toBe(1)
+    expect(points('mermaid', 'mermaid', 'mermaid')).toBe(3)
     const three = ['crab:navy', 'boat:navy', 'fish:navy'], two = ['shell:sky', 'octopus:sky']
     expect(points('mermaid', ...three, ...two)).toBe(3)
     expect(points('mermaid', 'mermaid', ...three, ...two)).toBe(3 + 2)
-    expect(points('mermaid', 'mermaid', 'mermaid', ...three, ...two)).toBe(3 + 2 + 0)
-    expect(points('mermaid', 'mermaid', 'mermaid', ...three, ...two, 'swimmer:black')).toBe(3 + 2 + 1)
+    expect(points('mermaid', 'mermaid', 'mermaid', ...three, ...two)).toBe(3 + 3 + 2)
+    // 同一种颜色只能用一次：白色 2 张、深蓝 1 张
+    expect(points('mermaid', 'mermaid', 'swimmer:navy')).toBe(2 + 1)
+    expect(scoreOf(cards('mermaid', 'mermaid', 'swimmer:navy')).lines.map((l) => l.detail)).toEqual(['白 2 张', '深蓝 1 张'])
   })
-  it('花色奖励是最多的那种颜色的张数，白色不算；构成明细加起来等于牌面分', () => {
-    expect(scoreOf(cards('mermaid', 'mermaid', 'mermaid', 'crab:navy', 'boat:navy'))).toMatchObject({ bonus: 2, bonusColor: '深蓝' })
+  it('花色奖励是最多的那种颜色的张数，白色也算；构成明细加起来等于牌面分', () => {
+    expect(scoreOf(cards('mermaid', 'mermaid', 'mermaid', 'crab:navy', 'boat:navy'))).toMatchObject({ bonus: 3, bonusColor: '白' })
+    expect(scoreOf(cards('mermaid', 'crab:navy', 'boat:navy'))).toMatchObject({ bonus: 2, bonusColor: '深蓝' })
     expect(scoreOf([]).bonus).toBe(0)
     const rng = rngFrom(5)
     for (let i = 0; i < 200; i++) {
@@ -359,11 +362,18 @@ describe('一局与一场的结束', () => {
     expect(s).toMatchObject({ phase: 'over', winners: [1] })
     expect(engine.result(s)!.reason).toContain(String(ROUND_CAP))
   })
-  it('同一局多人过线取最高，仍相同并列', () => {
+  it('同一局多人过线取最高，同分比最后一局，仍相同才并列', () => {
     const hands = [SEVEN(), cards('octopus', 'octopus', 'octopus', 'octopus')]
     expect(engine.result(act(setup(2, { hands, totals: [35, 32] }), 0, { type: 'stop' }).state)).toMatchObject({ winners: [0], scores: [42, 41] })
     expect(engine.result(act(setup(2, { hands, totals: [35, 34] }), 0, { type: 'stop' }).state)).toMatchObject({ winners: [1], scores: [42, 43] })
-    expect(engine.result(act(setup(2, { hands, totals: [35, 33] }), 0, { type: 'stop' }).state)).toMatchObject({ winners: [0, 1], scores: [42, 42] })
+    // 同为 42 分：1 号最后一局得 9 分，多过 0 号的 7 分
+    const tie = act(setup(2, { hands, totals: [35, 33] }), 0, { type: 'stop' }).state
+    expect(engine.result(tie)).toMatchObject({ winners: [1], scores: [42, 42], reason: expect.stringContaining('同为 42 分，最后一局得分更高') })
+    // 总分和最后一局都一样，才并列
+    const even = [SEVEN(), [...cards('octopus:navy', 'octopus:sky', 'octopus:black'), card('penguin')]]
+    expect(engine.result(act(setup(2, { hands: even, totals: [35, 35] }), 0, { type: 'stop' }).state)).toMatchObject({ winners: [0, 1], scores: [42, 42], reason: expect.stringContaining('同时以 42 分') })
+    // 最后一局得分最高、但累计不是最高的人不算
+    expect(engine.result(act(setup(3, { hands: [SEVEN(), even[1]!, hands[1]!], totals: [35, 35, 20] }), 0, { type: 'stop' }).state)).toMatchObject({ winners: [0, 1] })
     expect(engine.result(act(setup(2, { hands, totals: [32, 30] }), 0, { type: 'stop' }).state)).toBeNull()
   })
   it('局间：真人都确认才开下一局；到点可以自动继续', () => {
@@ -496,7 +506,9 @@ describe('自对弈', () => {
   it.each([[2, 'easy'], [3, 'easy'], [4, 'easy'], [2, 'normal'], [3, 'normal'], [4, 'normal'], [2, 'hard'], [3, 'hard'], [4, 'hard']] as Array<[number, Difficulty]>)('%i 人 %s 档能打到结束', (n, difficulty) => {
     for (const s of playToEnd(engine, n, { seeds: difficulty === 'hard' ? 1 : 4, seedFrom: 50, difficulty })) {
       const top = Math.max(...s.totals)
-      if (s.recap!.how !== 'mermaid') expect(s.winners).toEqual(s.totals.flatMap((t, i) => (t === top ? [i] : [])))
+      if (s.recap!.how === 'mermaid') continue
+      const lead = s.totals.flatMap((t, i) => (t === top ? [i] : [])), late = lead.map((i) => sumOf(s.recap!.gains[i]!))
+      expect(s.winners).toEqual(lead.filter((_, k) => late[k] === Math.max(...late)))
     }
   })
   it('快速局更早结束', () => {

@@ -37,13 +37,14 @@ export function opShort(op: Op): string {
     case 'again': return '同排再打 1 只'
   }
 }
+const REROLL = '剩下的骰子全都一样时，可以先重掷全部 5 颗。'
 /** 详情里的完整说明 */
 export function opLong(op: Op): string {
   switch (op.do) {
     case 'gain': return `从供应处拿 ${list(op.foods)}。`
     case 'pick': return `从供应处拿 1 个食物，${op.from.map(foodName).join('、')}里任选。`
-    case 'die': return op.stash ? `骰塔里有${foodName(op.only![0]!)}时，可以取走 1 个，直接存在这只鸟上。` : `从骰塔拿 ${op.n} 个${op.only ? `${op.only.map(foodName).join('或')}` : '任意食物'}${op.only ? '；塔里没有就没有收获' : ''}。`
-    case 'sweep': return `收走骰塔里所有的${foodName(op.food)}${op.food < 2 ? '，虫 / 种子的骰面也算' : ''}。`
+    case 'die': return op.stash ? `骰塔里有${foodName(op.only![0]!)}时，可以取走 1 个，直接存在这只鸟上。${REROLL}` : `从骰塔拿 ${op.n} 个${op.only ? `${op.only.map(foodName).join('或')}` : '任意食物'}${op.only ? `；塔里没有就没有收获。${REROLL}` : '。'}`
+    case 'sweep': return `收走骰塔里所有的${foodName(op.food)}${op.food < 2 ? '，虫 / 种子的骰面也算' : ''}。一颗都没有、但剩下的骰子全都一样时，可以先重掷全部 5 颗。`
     case 'egg': return `在这只鸟上下 ${op.n} 颗蛋，不超过容量。`
     case 'eggs': return `选${op.nest ? `${NESTS[op.nest]}（含星型巢）的` : '自己任意的'}鸟，一共下 ${op.n} 颗蛋。`
     case 'brood': return `你每只${NESTS[op.nest]}（含星型巢）的鸟各下 1 颗蛋，也包括它自己。`

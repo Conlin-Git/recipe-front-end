@@ -1,5 +1,5 @@
 <script setup lang="ts">
-/** 三张猫牌：选对手，再选想要的牌。 */
+/** 三张同名：选对手，再选想要的牌。五张不同名：从弃牌堆里选一种。 */
 import { X } from 'lucide-vue-next'
 import { computed, ref } from 'vue'
 import UiButton from '../../components/ui/UiButton.vue'
@@ -8,11 +8,14 @@ import type { Seat } from '../core/types'
 import { INFO, type Kind, WANTED } from './data'
 import KittyCard from './KittyCard.vue'
 
-const props = defineProps<{ foes: Array<{ seat: Seat; name: string; count: number }> }>()
-const emit = defineEmits<{ ask: [target: Seat, want: Kind]; close: [] }>()
+const props = defineProps<{ foes: Array<{ seat: Seat; name: string; count: number }>; /** 给了就是从弃牌堆拿：只列这几种，不用选对手 */ pile?: Kind[] }>()
+const emit = defineEmits<{ ask: [target: Seat | null, want: Kind]; close: [] }>()
 const target = ref<Seat | null>(props.foes.length === 1 ? props.foes[0]!.seat : null)
 const want = ref<Kind | null>(null)
+const title = computed(() => (props.pile ? '从弃牌堆拿一张牌' : '点名要一张牌'))
+const ready = computed(() => !!want.value && (!!props.pile || target.value !== null))
 const label = computed(() => {
+  if (props.pile) return want.value ? `拿走${INFO[want.value].name}` : '先选一种牌'
   if (target.value === null) return '先选一名对手'
   if (!want.value) return '再选一种牌'
   return `向${props.foes.find((f) => f.seat === target.value)?.name}要${INFO[want.value].name}`
@@ -20,12 +23,12 @@ const label = computed(() => {
 </script>
 
 <template>
-  <div class="want" role="dialog" aria-label="点名要一张牌">
-    <header><h3>点名要一张牌</h3><button type="button" class="shut" aria-label="取消" @click="emit('close')"><X :size="20" /></button></header>
-    <p>他有就必须给你，没有就落空。</p>
-    <div v-if="foes.length > 1" class="foes"><button v-for="f in foes" :key="f.seat" type="button" :class="{ set: f.seat === target }" :aria-pressed="f.seat === target" @click="target = f.seat; play('tick')"><b>{{ f.name }}</b><small class="num">{{ f.count }} 张</small></button></div>
-    <div class="kinds"><button v-for="k in WANTED" :key="k" type="button" :class="{ set: k === want }" :aria-pressed="k === want" @click="want = k; play('tick')"><span><KittyCard :kind="k" mini /></span>{{ INFO[k].name }}</button></div>
-    <UiButton variant="primary" block :disabled="target === null || !want" @click="target !== null && want && emit('ask', target, want)">{{ label }}</UiButton>
+  <div class="want" role="dialog" :aria-label="title">
+    <header><h3>{{ title }}</h3><button type="button" class="shut" aria-label="取消" @click="emit('close')"><X :size="20" /></button></header>
+    <p>{{ pile ? '没人否决就归你，大家都看得到你拿了什么。' : '他有就必须给你，没有就落空。' }}</p>
+    <div v-if="!pile && foes.length > 1" class="foes"><button v-for="f in foes" :key="f.seat" type="button" :class="{ set: f.seat === target }" :aria-pressed="f.seat === target" @click="target = f.seat; play('tick')"><b>{{ f.name }}</b><small class="num">{{ f.count }} 张</small></button></div>
+    <div class="kinds"><button v-for="k in pile ?? WANTED" :key="k" type="button" :class="{ set: k === want }" :aria-pressed="k === want" @click="want = k; play('tick')"><span><KittyCard :kind="k" mini /></span>{{ INFO[k].name }}</button></div>
+    <UiButton variant="primary" block :disabled="!ready" @click="ready && emit('ask', target, want!)">{{ label }}</UiButton>
   </div>
 </template>
 

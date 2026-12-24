@@ -82,6 +82,6 @@ export function noteOf(kind: Kind): string {
     case 'shark': return `和一张泳者凑一对得 1 分。打出一对：${PAIR_EFFECT.hunt}`
     case 'shell': case 'octopus': case 'penguin': case 'sailor': return `收集类：1 到 ${LADDER[kind].length - 1} 张依次得 ${LADDER[kind].slice(1).join('、')} 分`
     case 'lighthouse': case 'shoal': case 'colony': case 'captain': return `倍数类：自己每有 1 ${UNIT[FACTOR[kind].of]}${KIND_NAME[FACTOR[kind].of]}得 ${FACTOR[kind].each} 分`
-    case 'mermaid': return '第一张按自己最多的颜色张数得分，第二张按第二多的颜色，依此类推。集齐四张直接赢得整场'
+    case 'mermaid': return '第一张按自己最多的颜色张数得分，第二张按第二多的颜色，依此类推；美人鱼算白色牌。集齐四张直接赢得整场'
   }
 }

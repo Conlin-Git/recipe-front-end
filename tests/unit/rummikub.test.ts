@@ -230,8 +230,8 @@ describe('摸牌、过与收局', () => {
     s = act(s, 0, { type: 'pass' }).state
     expect(engine.result(s)).toBeNull()
     s = act(s, 1, { type: 'pass' }).state
-    // 剩 3、13、10 点：0 号最少，赢 23
-    expect(engine.result(s)).toMatchObject({ winners: [0], scores: [23, -13, -10] })
+    // 剩 3、13、10 点：0 号最少，别人各扣比他多出的 10、7 点
+    expect(engine.result(s)).toMatchObject({ winners: [0], scores: [17, -10, -7], reason: expect.stringContaining('多出的点数') })
     expect(engine.active(s)).toEqual([])
   })
   it('摸走最后一张不算过', () => {
@@ -241,11 +241,11 @@ describe('摸牌、过与收局', () => {
     expect(s.phase).toBe('play')
     expect(act(s, 0, { type: 'pass' }).state.phase).toBe('over')
   })
-  it('剩牌点数相同并列获胜，平分输家的分，总和为 0', () => {
+  it('剩牌点数相同并列获胜，平分输家多出的点数，总和为 0', () => {
     let s = setup(['b5', 'o5', 'J', 'k4 r3'], [], { pool: [] })
     for (const seat of [0, 1, 2, 3]) s = act(s, seat, { type: 'pass' }).state
-    // 37 分两人分：先手 19，另一位 18
-    expect(engine.result(s)).toMatchObject({ winners: [0, 1], scores: [19, 18, -30, -7] })
+    // 多出 25、2 点，27 分两人分：先手 14，另一位 13
+    expect(engine.result(s)).toMatchObject({ winners: [0, 1], scores: [14, 13, -25, -2] })
     let even = setup(['b5', 'o5'], [], { pool: [] })
     for (const seat of [0, 1]) even = act(even, seat, { type: 'pass' }).state
     expect(engine.result(even)).toMatchObject({ winners: [0, 1], scores: [0, 0] })
@@ -262,7 +262,7 @@ describe('摸牌、过与收局', () => {
       const n = 2 + (i % 3), pips = Array.from({ length: n }, () => Math.floor(rng() * 60)), least = Math.min(...pips)
       const winners = pips.flatMap((p, seat) => (p === least ? [seat] : [])), scores = settle(pips, winners, i % n)
       expect(scores.reduce((a, b) => a + b, 0)).toBe(0)
-      pips.forEach((p, seat) => { if (!winners.includes(seat)) expect(scores[seat]).toBe(p ? -p : 0) })
+      pips.forEach((p, seat) => { if (!winners.includes(seat)) expect(scores[seat]).toBe(least - p) })
     }
   })
 })

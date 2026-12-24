@@ -171,8 +171,10 @@ const peeking = ref(false)
 const marksOn = ref(false)
 const LABEL: Record<Mark, { text: string; tone: 'evil' | 'maybe' }> = { evil: { text: '坏人', tone: 'evil' }, merlin: { text: '梅林？', tone: 'maybe' }, ally: { text: '同伙', tone: 'evil' } }
 const seen = computed(() => live.value.marks.flatMap((mark, seat) => (mark ? [{ seat, name: plainName(seat), mark }] : [])))
-/** 刺杀时坏人已经互相亮明，直接标出来，免得指到自己人 */
-const showMarks = computed(() => marksOn.value || replaying.value || (shown.value.phase === 'stab' && isEvil(myRole.value)))
+/** 互相认识的坏人；奥伯伦不算，刺杀时也不和他们相认 */
+const inGang = computed(() => isEvil(myRole.value) && myRole.value !== 'oberon')
+/** 刺杀时把认识的同伙直接标出来，免得指到自己人 */
+const showMarks = computed(() => marksOn.value || replaying.value || (shown.value.phase === 'stab' && inGang.value))
 
 // ---------------- 该谁做什么 ----------------
 const ready = computed(() => props.session.isMyTurn && !props.session.busy && !animating.value && !props.session.result && !replaying.value)
@@ -225,7 +227,7 @@ const prompt = computed(() => {
     return rest.length ? `${list(rest)}交任务牌` : '马上翻牌'
   }
   if (mine) return target.value === null ? '好人完成了任务。谁是梅林？点一个人' : `确定指认${plainName(target.value)}吗？只有一次机会`
-  return isEvil(myRole.value) && !replaying.value ? `和${nameOf(assassinOf(s))}商量，谁是梅林` : `好人完成了任务，${nameOf(assassinOf(s))}正在找梅林`
+  return inGang.value && !replaying.value ? `和${nameOf(assassinOf(s))}商量，谁是梅林` : `好人完成了任务，${nameOf(assassinOf(s))}正在找梅林`
 })
 
 // ---------------- 座位 ----------------
@@ -272,7 +274,7 @@ const note = computed(() => {
   if (s.phase === 'vote' && s.votes.done[me.value]) return s.votes.value[me.value] === null ? '你投好了' : `你投了${s.votes.value[me.value] ? '同意' : '反对'}`
   if (s.phase === 'quest') return s.team.includes(me.value) ? (s.cards.done[me.value] ? '你的任务牌已经交了' : '') : '你不在这支队伍里，等结果'
   if (s.phase === 'team' && s.leader !== me.value) return need.value > 1 ? '这一轮要两张失败才算失败' : '可以和队长说说你信得过谁'
-  if (s.phase === 'stab') return isEvil(myRole.value) ? '同伙已经在座位上标出来了' : '别说漏了谁是梅林'
+  if (s.phase === 'stab') return inGang.value ? '认识的同伙已经在座位上标出来了' : isEvil(myRole.value) ? '刺客不认识你，也可能指到你' : '别说漏了谁是梅林'
   return ''
 })
 </script>

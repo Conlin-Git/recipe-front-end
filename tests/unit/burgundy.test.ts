@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { chooseAction } from '../../src/games/burgundy/ai'
 import { AREA, BLACK_COUNT, CENTER, DEPOT_SLOTS, FIRST, GRID, KINDS, LANDS, PHASE_BONUS, TILES, describe as explain, type Kind } from '../../src/games/burgundy/data'
-import { adjustCost, draft, engine, fitReason, legalActions, seatOf, type BurgundyAction, type BurgundyState, type Player } from '../../src/games/burgundy/engine'
+import { adjustCost, cloisterScore, draft, engine, fitReason, legalActions, seatOf, type BurgundyAction, type BurgundyState, type Player } from '../../src/games/burgundy/engine'
 import { rngFrom } from '../../src/games/core/rng'
 import type { Difficulty } from '../../src/games/core/types'
 import { playToEnd, seats, start } from './helpers'
@@ -153,6 +153,22 @@ describe('规则', () => {
     const seat = seatOf(s), last = draft(s)
     last.players[seat]!.used = [true, false]
     expect(act(last, seat, { type: 'workers', die: 1 }).state.order).toEqual([1, 2, 0])
+  })
+  it('同分时空格多的胜，空格也相同就行动顺序靠后的胜', () => {
+    const over = (filled: number[]) => {
+      const s = draft(start(engine, 3).state)
+      s.step = 'over'; s.order = [2, 0, 1]
+      s.players.forEach((p, i) => { p.vp = i === 2 ? 90 : 100; p.cells = p.cells.map((_, c) => (c < filled[i]! ? 0 : -1)) })
+      return engine.result(s)!
+    }
+    expect(over([20, 30, 5])).toMatchObject({ winners: [0], reason: expect.stringContaining('17 格空地') })
+    expect(over([30, 20, 5]).winners).toEqual([1])
+    expect(over([20, 20, 5]).winners).toEqual([1])
+  })
+  it('终局修道院按规则书计分：卖出过的货物每种 3 分、动物每种 4 分、每块货物 1 分、每枚颜色奖励 2 分', () => {
+    const { p } = ready(2, (_, me) => { me.sold = [4, 3, 0, 1, 0, 0]; me.cells[0] = tile('pasture', 0); me.cells[1] = tile('pasture', 3); me.cells[2] = tile('pasture', 3, 1); me.bonus = [{ kind: 'mine', big: true }] })
+    expect([14, 23, 24, 25].map((k) => cloisterScore({ ...p, know: [k] }))).toEqual([9, 8, 8, 2])
+    expect([14, 23, 24, 25].map((k) => explain(FIRST.cloister + k).text.match(/\d+/)![0])).toEqual(['3', '4', '1', '2'])
   })
   it('挡住格式错误与越权的动作', () => {
     const { s, seat } = ready()

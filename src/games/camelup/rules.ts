@@ -13,8 +13,10 @@ export const FINISH = 17
 /** 每赛段掷出 5 颗骰子就结束；加了灰骰子共 6 颗，会剩 1 颗没掷 */
 export const LEG_ROLLS = 5
 export const SIDES = 3
-/** 赛段押注票，从上往下拿 */
-export const TICKETS = [5, 3, 2] as const
+/** 赛段押注票，从上往下拿；带疯狂骆驼的第二版每色多一张 2 */
+const TICKETS = [5, 3, 2]
+const CRAZY_TICKETS = [5, 3, 2, 2]
+export const ticketsOf = (s: Pick<CamelState, 'crazy'>): readonly number[] => (s.crazy ? CRAZY_TICKETS : TICKETS)
 /** 终局押注按先后给的奖金，第 5 位起都是 1 */
 export const PRIZES = [8, 5, 3, 2, 1] as const
 export const START_COINS = 3
@@ -33,7 +35,7 @@ export interface TicketResult { seat: Seat; camel: number; value: number; delta:
 export interface LegReport { leg: number; first: number; second: number; items: TicketResult[]; coins: number[] }
 export interface CamelState {
   crazy: boolean
-  /** track[格号]：格里的骆驼，从下到上；0 号不用，17 是终点之后 */
+  /** track[格号]：格里的骆驼，从下到上；17 是终点之后，0 是被疯狂骆驼逆行带过终点线，算最落后 */
   track: number[][]
   /** 按座位放，每人最多一块 */
   tiles: Array<Tile | null>
@@ -68,9 +70,12 @@ export const spaceOf = (track: number[][], camel: number) => track.findIndex((st
 /** 参赛骆驼的名次，第一名在前：走得更远的领先，同格时靠上的领先 */
 export function ranking(track: number[][]): number[] {
   const order: number[] = []
-  for (let at = track.length - 1; at > 0; at--) for (let i = track[at]!.length - 1; i >= 0; i--) if (!isCrazy(track[at]![i]!)) order.push(track[at]![i]!)
+  for (let at = track.length - 1; at >= 0; at--) for (let i = track[at]!.length - 1; i >= 0; i--) if (!isCrazy(track[at]![i]!)) order.push(track[at]![i]!)
   return order
 }
+
+/** 有骆驼越过终点线，比赛立即结束；疯狂骆驼逆行越线也算 */
+export const crossed = (track: number[][]) => !!(track[FINISH]!.length || track[0]!.length)
 
 /** 把一叠骆驼整体搬到某格：默认放最上面，under 时垫到最下面 */
 export function relocate(track: number[][], unit: number[], to: number, under = false): number[][] {
@@ -94,9 +99,8 @@ export interface Move {
 export function advance(track: number[][], tiles: Array<Tile | null>, camel: number, value: number): Move {
   const from = spaceOf(track, camel), dir = isCrazy(camel) ? -1 : 1
   const unit = track[from]!.slice(track[from]!.indexOf(camel))
-  // 逆行骆驼退到第 1 格就停住；参赛骆驼越线后都记在 17
-  const stop = Math.max(1, Math.min(FINISH, from + dir * value))
-  if (stop === from) return { track, unit, from, stop, to: from, owner: null }
+  // 参赛骆驼越线后都记在 17，疯狂骆驼逆行越线后都记在 0
+  const stop = Math.max(0, Math.min(FINISH, from + dir * value))
   const owner = tiles.findIndex((t) => t?.at === stop)
   if (owner < 0) return { track: relocate(track, unit, stop), unit, from, stop, to: stop, owner: null }
   const { kind } = tiles[owner]!, to = stop + dir * kind
@@ -106,7 +110,7 @@ export function advance(track: number[][], tiles: Array<Tile | null>, camel: num
 /** 某种颜色的押注票已经被拿走几张 */
 export const takenOf = (s: Pick<CamelState, 'players'>, camel: number) => s.players.reduce((n, p) => n + p.bets.filter((b) => b.camel === camel).length, 0)
 /** 某种颜色下一张票的面额，拿光了是 null */
-export const nextTicket = (s: Pick<CamelState, 'players'>, camel: number): number | null => TICKETS[takenOf(s, camel)] ?? null
+export const nextTicket = (s: Pick<CamelState, 'players' | 'crazy'>, camel: number): number | null => ticketsOf(s)[takenOf(s, camel)] ?? null
 /** 赛段结束时一张票的收支 */
 export const ticketDelta = (t: Ticket, first: number, second: number) => (t.camel === first ? t.value : t.camel === second ? 1 : -1)
 /** 终局押注的收支：押对的按先后拿 8 / 5 / 3 / 2 / 1，押错扣 1 */

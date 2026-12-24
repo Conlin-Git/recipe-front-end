@@ -7,7 +7,8 @@ export const COLORS: readonly Color[] = [0, 1]
 export const COLOR_NAMES = ['黑', '白'] as const
 /** 百搭牌「-」的编号，排在 0–11 之后 */
 export const JOKER = 12
-export const HAND = 4
+/** 开局每人几块：4 人局少发一块，留出够抽的牌 */
+export const handSize = (players: number) => (players > 3 ? 3 : 4)
 
 /** k 是发出的先后顺序，与数字无关，可以公开；n 为 null 表示这个视角看不到 */
 export interface Tile { k: number; c: Color; n: number | null; up: boolean }

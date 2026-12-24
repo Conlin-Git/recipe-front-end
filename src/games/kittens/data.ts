@@ -25,5 +25,5 @@ export const nameOf = (kind: Kind) => INFO[kind].name
 export const isCat = (kind: Kind) => kind.startsWith('cat-')
 export const isBomb = (id: number) => CARDS[id] === 'bomb'
 export const idsOf = (kind: Kind) => CARDS.flatMap((k, id) => (k === kind ? [id] : []))
-/** 三张点名时能要的牌：手里不可能有炸弹猫 */
+/** 三张点名时能要的牌：手里和弃牌堆里都不可能有炸弹猫 */
 export const WANTED: Kind[] = KINDS.filter((k) => k !== 'bomb')

@@ -44,7 +44,7 @@ export function explain(s: WingState, seat: Seat, a: WingAction): Explained {
       return w?.kind === 'drop' ? { text: `${by}弃掉${names}`, why: '这张最难派上用场', targets } : { text: `把${names}垫到${w?.at ? birdAt(w.at.row * 5 + w.at.col) : '鸟'}下面`, why: '每张垫卡 1 分，还有附赠', targets }
     }
     case 'spend': return { text: `${by}弃掉${birdAt(a.at)}身上 1 颗蛋`, why: w?.kind === 'spend' ? `换 ${w.n} ${w.get === 'dice' ? '个食物' : '张鸟卡'}` : '', targets: [slotTarget(a.at)] }
-    case 'use': return { text: w?.at ? `使用${birdAt(w.at.row * 5 + w.at.col)}的技能` : '使用技能', why: w?.kind === 'use' ? opShort(w.op) : '', targets: ['[data-use]'] }
+    case 'use': return { text: w?.at ? `使用${birdAt(w.at.row * 5 + w.at.col)}的技能` : '使用技能', why: w?.kind !== 'use' ? '' : w.op.do === 'sweep' ? `先重掷骰塔，再${opShort(w.op)}` : opShort(w.op), targets: ['[data-use]'] }
     case 'echo': { const slot = (w?.at?.row ?? 0) * 5 + a.col, p = perchAt(side, slot); return { text: `${by}再激活一次${birdAt(slot)}`, why: p ? opShort(birdOf(p.card).op) : '', targets: [slotTarget(slot)] } }
     case 'bonus': return { text: `留下奖励卡「${BONUSES[a.card - 1]?.name ?? '保密'}」`, why: BONUSES[a.card - 1]?.text ?? '', targets: [`[data-bonus="${a.card}"]`] }
     case 'pass': return { text: w?.kind === 'again' ? '不再打鸟' : w?.at ? `不用${birdAt(w.at.row * 5 + w.at.col)}的技能` : '剩下的不要了', why: '现在用它不划算', targets: ['[data-pass]'] }

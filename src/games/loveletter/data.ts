@@ -30,5 +30,5 @@ export const COPIES: readonly number[] = [0, ...ROLES.map((r) => r.copies)]
 /** 能被卫兵猜的牌 */
 export const GUESSES: readonly number[] = [2, 3, 4, 5, 6, 7, 8]
 
-/** 赢得整场需要的好感徽章 */
-export const goalOf = (players: number, fast: boolean) => (fast ? [4, 3, 2, 2, 2] : [7, 5, 4, 3, 3])[players - 2]!
+/** 赢得整场需要的好感徽章。16 张牌只够 2–4 人；人数上限改小之前开的 5–6 人房间再来一局时，按 4 人算 */
+export const goalOf = (players: number, fast: boolean) => (fast ? [4, 3, 2] : [7, 5, 4])[Math.min(players, 4) - 2]!

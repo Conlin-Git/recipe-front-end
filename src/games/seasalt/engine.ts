@@ -30,8 +30,10 @@ export const engine: GameEngine<SeaState, SeaAction, SeaOptions> = {
     if (s.phase !== 'over') return null
     if (s.recap?.how === 'mermaid') return { winners: s.winners, scores: s.totals, reason: `第 ${s.round} 局集齐四张美人鱼，直接赢得整场` }
     const top = Math.max(...s.totals), tie = s.winners.length > 1
-    if (top < s.goal) return { winners: s.winners, scores: s.totals, reason: `打满 ${ROUND_CAP} 局，按累计分定胜负` }
-    return { winners: s.winners, scores: s.totals, reason: `打了 ${s.round} 局，${tie ? '同时' : ''}以 ${top} 分越过 ${s.goal} 分目标线` }
+    // 累计同分却只有部分人获胜，说明是最后一局的得分分出来的
+    const extra = s.totals.filter((t) => t === top).length > s.winners.length ? `；同为 ${top} 分，最后一局得分更高` : ''
+    if (top < s.goal) return { winners: s.winners, scores: s.totals, reason: `打满 ${ROUND_CAP} 局，按累计分定胜负${extra}` }
+    return { winners: s.winners, scores: s.totals, reason: `打了 ${s.round} 局，${tie ? '同时' : ''}以 ${top} 分越过 ${s.goal} 分目标线${extra}` }
   },
   view: (s, seat) => ({
     ...s,

@@ -6,7 +6,7 @@ import UiButton from '../../components/ui/UiButton.vue'
 import type { Seat } from '../core/types'
 import { GROUP_NAMES, lotAt } from './data'
 import { alive, MAX_OFFERS, ownedBy, tradable, tradeProblem, type Bundle, type MonopolyState } from './rules'
-import { emptyBundle, GROUP_COLORS, money, SEAT_COLORS, TOKENS } from './ui'
+import { emptyBundle, feeText, GROUP_COLORS, money, SEAT_COLORS, TOKENS } from './ui'
 
 const props = defineProps<{ open: boolean; s: MonopolyState; me: Seat; names: string[]; busy: boolean; first: Seat | null; pick?: number | null }>()
 const emit = defineEmits<{ close: []; send: [to: Seat, give: Bundle, want: Bundle] }>()
@@ -20,6 +20,7 @@ const sides = computed(() => [{ key: 'give', title: '我给', seat: props.me, bu
 const started = computed(() => [give, want].some((b) => b.lots.length || b.cash || b.pardons))
 const plain = (b: Bundle): Bundle => ({ lots: [...b.lots], cash: Number(b.cash) || 0, pardons: b.pardons })
 const problem = computed(() => tradeProblem(props.s, props.me, to.value, plain(give), plain(want)))
+const fees = computed(() => feeText(props.s, '你', props.names[to.value]!, give, want))
 function toggle(b: Bundle, at: number) { b.lots = b.lots.includes(at) ? b.lots.filter((i) => i !== at) : [...b.lots, at] }
 </script>
 
@@ -35,7 +36,7 @@ function toggle(b: Bundle, at: number) { b.lots = b.lots.includes(at) ? b.lots.f
         <p v-if="!side.lots.length" class="none">还没有地产</p>
       </section>
     </div>
-    <template #footer><div class="foot"><p>{{ (started && problem) || `对方接受后立即交换。每回合最多发起 ${MAX_OFFERS} 次，还剩 ${MAX_OFFERS - s.players[me]!.offers} 次` }}</p><UiButton variant="primary" :disabled="!!problem || busy" @click="emit('send', to, plain(give), plain(want))">提出交易</UiButton></div></template>
+    <template #footer><div class="foot"><p>{{ (started && problem) || `对方接受后立即交换。每回合最多发起 ${MAX_OFFERS} 次，还剩 ${MAX_OFFERS - s.players[me]!.offers} 次` }}<template v-if="fees"><br>{{ fees }}，也可当场赎回</template></p><UiButton variant="primary" :disabled="!!problem || busy" @click="emit('send', to, plain(give), plain(want))">提出交易</UiButton></div></template>
   </BaseDialog>
 </template>
 

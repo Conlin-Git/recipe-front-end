@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { rngFrom } from '../../src/games/core/rng'
 import type { Difficulty, GameEvent } from '../../src/games/core/types'
+import { gameById } from '../../src/games/catalog'
 import { infer, unseen } from '../../src/games/loveletter/belief'
 import { COPIES, DECK, goalOf } from '../../src/games/loveletter/data'
 import { engine } from '../../src/games/loveletter/engine'
@@ -33,7 +34,7 @@ describe('开局', () => {
     expect(DECK).toHaveLength(16)
     expect(COPIES).toEqual([0, 5, 2, 2, 2, 2, 1, 1, 1])
   })
-  it.each([2, 3, 4, 5, 6])('%i 人：暗弃 1 张，两人局再明弃 3 张，每人 1 张，先手已摸第 2 张', (n) => {
+  it.each([2, 3, 4])('%i 人：暗弃 1 张，两人局再明弃 3 张，每人 1 张，先手已摸第 2 张', (n) => {
     const first = new Set<number>()
     for (let seed = 1; seed <= 40; seed++) {
       const { state: s } = start(engine, n, {}, seed)
@@ -47,10 +48,22 @@ describe('开局', () => {
     expect(first.size).toBe(n)
   })
   it('目标徽章随人数与快速局变化', () => {
-    expect([2, 3, 4, 5, 6].map((n) => goalOf(n, false))).toEqual([7, 5, 4, 3, 3])
-    expect([2, 3, 4, 5, 6].map((n) => goalOf(n, true))).toEqual([4, 3, 2, 2, 2])
+    expect([2, 3, 4].map((n) => goalOf(n, false))).toEqual([7, 5, 4])
+    expect([2, 3, 4].map((n) => goalOf(n, true))).toEqual([4, 3, 2])
     expect(engine.defaultOptions.fast).toBe(true)
     expect(start(engine, 2, { fast: false }).state.goal).toBe(7)
+  })
+})
+
+describe('人数', () => {
+  it('16 张牌只开 2–4 人局，说明里也不再提 5–6 人', () => {
+    expect(gameById('loveletter')!.players).toEqual([2, 4])
+    expect(game.soloSeats).toEqual([2, 3, 4])
+    expect(JSON.stringify([game.rules, game.options, game.guide])).not.toMatch(/[56] 人/)
+  })
+  it.each([5, 6])('更新前开的 %i 人局还能打完，三档 AI 不出非法动作', (n) => {
+    for (const difficulty of ['easy', 'normal', 'hard'] as Difficulty[]) for (const s of playToEnd(engine, n, { seeds: difficulty === 'hard' ? 1 : 3, seedFrom: n, difficulty, check: (now) => expect(everything(now)).toEqual([...DECK].sort()) })) expect(engine.result(s)!.winners.length).toBeGreaterThan(0)
+    for (const fast of [true, false]) expect(start(engine, n, { fast }).state.goal).toBe(goalOf(4, fast))
   })
 })
 
@@ -288,7 +301,7 @@ describe('隐藏信息', () => {
     if (e.type === 'duel' && e.seat !== seat && e.target !== seat) expect([e.loser === e.seat ? null : e.mine, e.loser === e.target ? null : e.theirs]).toEqual([null, null])
   }
   it('自对弈每一步，对每个座位和观战者都不泄露；知道的牌始终属实', () => {
-    for (const n of [2, 4, 6]) {
+    for (const n of [2, 3, 4]) {
       const rng = rngFrom(n * 31)
       let s = start(engine, n, { fast: false }, n).state
       for (let i = 0; !engine.result(s); i++) {
@@ -343,7 +356,7 @@ describe('推理', () => {
   it('大师单步很快', () => {
     let worst = 0
     for (let seed = 1; seed <= 12; seed++) {
-      const { state: s } = start(engine, 6, {}, seed), t = performance.now()
+      const { state: s } = start(engine, 4, {}, seed), t = performance.now()
       engine.ai(engine.view!(s, s.turn), s.turn, 'hard', rngFrom(seed))
       worst = Math.max(worst, performance.now() - t)
     }
@@ -353,7 +366,7 @@ describe('推理', () => {
 
 describe('自对弈', () => {
   const CHINESE = /[\u4e00-\u9fa5]/, BAD = /undefined|NaN|null|\[object/
-  it.each([2, 3, 4, 5, 6])('%i 人三档难度都能打完，解说与得分构成正确', (n) => {
+  it.each([2, 3, 4])('%i 人三档难度都能打完，解说与得分构成正确', (n) => {
     for (const difficulty of ['easy', 'normal', 'hard'] as Difficulty[]) {
       let before: LoveState | null = null
       const finals = playToEnd(engine, n, {

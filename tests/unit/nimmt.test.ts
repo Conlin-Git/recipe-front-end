@@ -132,9 +132,14 @@ describe('局与整场', () => {
     expect(state.hands.map((h) => h.length)).toEqual([HAND, HAND])
     expect(engine.result(state)).toBeNull()
   })
-  it('有人累计达到上限立即结束，不等这一局打完；同轮亮出的牌先接完', () => {
+  it('中途到了上限也把这一局打完，第 10 张接完才结束', () => {
     const s = setup([[20], [50], [60], [90, 91, 92, 93, 94]], [[95, 1], [96, 2], [21, 3]], { rounds: [[57, 10, 10], [2, 0, 0]], round: 2, trick: 3 })
-    const { state, events } = trick(s, [95, 96, 21])
+    const early = trick(s, [95, 96, 21])
+    expect(totalsOf(early.state)[0]).toBeGreaterThanOrEqual(66)
+    expect(early.state).toMatchObject({ phase: 'pick', round: 2, trick: 4 })
+    expect(engine.result(early.state)).toBeNull()
+    expect(early.events.some((e) => e.type === 'round')).toBe(false)
+    const { state, events } = trick({ ...s, trick: HAND }, [95, 96, 21])
     const lost = sumHeads([90, 91, 92, 93, 94])
     expect(state.phase).toBe('over')
     expect(state.rows[3]).toEqual([95, 96])
@@ -143,16 +148,17 @@ describe('局与整场', () => {
     expect(events.at(-1)).toMatchObject({ type: 'round', over: true })
     expect(reject(state, 0, { type: 'play', card: 1 })).toContain('结束')
   })
-  it('刚好等于上限就算达到，差一个不算', () => {
+  it('打完一局时刚好等于上限就算达到，差一个不算', () => {
     const lost = sumHeads([90, 91, 92, 93, 94])
     for (const [limit, before, over] of [[33, 33 - lost, true], [33, 32 - lost, false], [66, 66 - lost, true], [66, 65 - lost, false]] as const) {
-      const s = setup([[20], [50], [60], [90, 91, 92, 93, 94]], [[21, 1], [95, 2]], { rounds: [[0, before]] }, { limit })
-      expect(trick(s, [21, 95]).state.phase, `${limit} ${before}`).toBe(over ? 'over' : 'pick')
+      const s = setup([[20], [50], [60], [90, 91, 92, 93, 94]], [[21], [95]], { rounds: [[0, before]], trick: HAND }, { limit })
+      expect(trick(s, [21, 95]).state, `${limit} ${before}`).toMatchObject(over ? { phase: 'over', round: 1 } : { phase: 'pick', round: 2 })
     }
   })
-  it('选行吃到上限也立即结束', () => {
+  it('选行吃到上限：中途接着打，最后一张才结束', () => {
     const s = setup([[20], [50], [60], [90]], [[3, 1], [95, 2]], { rounds: [[63, 5]] })
-    const { state } = act(trick(s, [3, 95]).state, 0, { type: 'row', row: 0 })
+    expect(act(trick(s, [3, 95]).state, 0, { type: 'row', row: 0 }).state).toMatchObject({ phase: 'pick', trick: 2 })
+    const { state } = act(trick({ ...s, trick: HAND }, [3, 95]).state, 0, { type: 'row', row: 0 })
     expect(state.phase).toBe('over')
     expect(engine.result(state)).toMatchObject({ winners: [1], scores: [-66, -5] })
   })
@@ -240,6 +246,9 @@ describe('说明与结算', () => {
       expect(winners).toEqual(range(0, n - 1).filter((i) => scores![i] === Math.max(...scores!)))
       expect(range(0, n - 1).map((i) => engine.score!(s, i))).toEqual(totalsOf(s))
       expect(Math.max(...totalsOf(s))).toBeGreaterThanOrEqual(66)
+      // 每一局都打满 10 张，前一局打完时还没人到上限
+      expect([s.trick, s.hands.flat().length]).toEqual([HAND, 0])
+      expect(Math.max(...totalsOf({ ...s, rounds: s.rounds.slice(0, -1) }))).toBeLessThan(66)
       // 外壳只给正数标「最高」
       expect(Math.max(...breakdown!.flatMap((r) => r.values))).toBeLessThanOrEqual(0)
     }

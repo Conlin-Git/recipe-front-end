@@ -2,7 +2,7 @@ import { pick, rngFrom } from '../core/rng'
 import type { GameEngine, GameEvent, Seat } from '../core/types'
 import { decide } from './ai'
 import { CARDS, kindOf, WANTED } from './data'
-import { bury, drawCard, give, type KittensAction, type KittensState, LATE, lastActor, moveOf, needsTarget, newGame, aliveSeats, playCards, playNope, settle, SLACK, waiting, WINDOW } from './rules'
+import { bury, drawCard, give, type KittensAction, type KittensState, LATE, lastActor, moveOf, needsTarget, newGame, aliveSeats, pileKinds, playCards, playNope, settle, SLACK, waiting, WINDOW } from './rules'
 
 const clone = (s: KittensState): KittensState => JSON.parse(JSON.stringify(s)) as KittensState
 const isCard = (v: unknown): v is number => Number.isInteger(v) && (v as number) >= 0 && (v as number) < CARDS.length
@@ -53,13 +53,18 @@ export const engine: GameEngine<KittensState, KittensAction> = {
     if (!cards.every((c) => hand.includes(c))) return '这张牌不在你手里'
     const move = moveOf(cards)
     if ('why' in move) return move.why
+    if (move.what === 'five') {
+      if (target !== null) return '五张组合不需要指定目标'
+      if (!s.pile.length) return '弃牌堆还是空的，没有牌可以拿'
+      return pileKinds(s).includes(want!) ? null : '从弃牌堆里选一种牌'
+    }
     if (!needsTarget(move.what)) return target === null && want === null ? null : '这张牌不需要指定目标'
     if (target === null) return '选一名对手'
     if (!Number.isInteger(target) || target < 0 || target >= s.hands.length) return '没有这名玩家'
     if (target === seat) return '不能选自己'
     if (!s.alive[target]) return '他已经出局了'
     if (!s.counts[target]) return '他手里没有牌了'
-    if (move.what !== 'triple') return want === null ? null : '只有三张相同的猫牌才能点名要牌'
+    if (move.what !== 'triple') return want === null ? null : '只有三张同名牌才能点名要牌'
     return WANTED.includes(want!) ? null : '选一种想要的牌'
   },
   reduce(state, seat, action, ctx) {

@@ -3,8 +3,8 @@ import type { GameEngine, GameEvent, Seat } from '../core/types'
 import { decide } from './ai'
 import { BOARD, DECK_NAME, DECKS, GROUPS, isLot, JAIL, lotAt, SIZE, STATION, UTILITY } from './data'
 import {
-  alive, BAIL, buildProblem, canManage, canOffer, canRaise, debtor, HARD_CAP, HOTEL, levelAfterSale, liquid, minBid, mortgageProblem, mortgageValue, netWorth, ownedBy,
-  redeemCost, redeemProblem, rentOf, SALARY, sellProblem, START_CASH, tradeProblem,
+  alive, BAIL, buildProblem, canManage, canOffer, canRaise, canRedeem, claimant, claimsOf, debtor, HARD_CAP, HOTEL, levelAfterSale, liquid, minBid, mortgageProblem, mortgageValue, netWorth, ownedBy,
+  redeemCost, redeemProblem, rentOf, SALARY, sellProblem, START_CASH, takeoverFee, tradeProblem,
   type Bundle, type MonopolyAction, type MonopolyState, type PlayerState,
 } from './rules'
 
@@ -24,9 +24,10 @@ function pay(g: Game, from: Seat | null, to: Seat | null, amount: number, why: s
 function charge(g: Game, from: Seat, to: Seat | null, amount: number, why: string) {
   if (amount > 0) g.s.debts.push({ from, to, amount, why })
 }
-/** 结清欠款，然后决定下一个阶段。欠款人现金不够时停在 debt 阶段等他筹钱。 */
+/** 依次处理接手的抵押地、欠款、破产拍卖，然后决定下一个阶段。欠款人现金不够时停在 debt 阶段等他筹钱。 */
 function proceed(g: Game): void {
   const { s } = g
+  if (s.claims?.length) { s.phase = 'claim'; return }
   while (s.debts.length) {
     const d = s.debts[0]!
     if (s.players[d.from]!.cash < d.amount) {
@@ -37,8 +38,12 @@ function proceed(g: Game): void {
     note(g, d.from, d.to === null ? `付 ${d.amount} 元（${d.why}）` : `付给 @${d.to} ${d.amount} 元（${d.why}）`)
     s.debts.shift()
   }
+  if (s.estate?.length) return openAuction(g, s.estate.shift()!, s.turn + 1)
+  // 当前玩家破产：后事都处理完才轮到下一位
+  if (s.players[s.turn]!.out) return nextTurn(g)
   if (s.walk) { const steps = s.walk; s.walk = 0; step(g, s.turn, steps); land(g); return proceed(g) }
-  s.phase = s.forSale !== null ? 'buy' : s.again ? 'roll' : 'end'
+  s.phase = s.forSale !== null ? 'buy' : s.back ?? (s.again ? 'roll' : 'end')
+  s.back = null
 }
 
 // ---------------- 移动与落地 ----------------
@@ -125,6 +130,14 @@ function roll(g: Game) {
 
 // ---------------- 拍卖、交易、破产、换人 ----------------
 
+/** 从 first 开始轮流叫价 */
+function openAuction(g: Game, at: number, first: Seat) {
+  const { s } = g, n = s.players.length
+  s.auction = { at, bid: 0, bidder: null, queue: Array.from({ length: n }, (_, i) => (first + i) % n).filter((o) => !s.players[o]!.out) }
+  s.phase = 'auction'
+  g.events.push({ type: 'auction', at })
+  advanceAuction(g)
+}
 /** 跳过出不起最低加价的人；只剩领先者或没人时落槌 */
 function advanceAuction(g: Game) {
   const { s } = g, a = s.auction!
@@ -139,21 +152,27 @@ function advanceAuction(g: Game) {
   s.auction = null
   proceed(g)
 }
+/** 地换主人；抵押中的要由新主人决定立即赎回还是只付利息 */
+function hand(s: MonopolyState, at: number, to: Seat) {
+  s.owner[at] = to
+  if (s.mortgaged[at]) (s.claims ??= []).push({ seat: to, at })
+}
 function transfer(s: MonopolyState, from: Seat, to: Seat, b: Bundle) {
-  for (const at of b.lots) s.owner[at] = to
+  for (const at of b.lots) hand(s, at, to)
   s.players[to]!.pardons.push(...s.players[from]!.pardons.splice(0, b.pardons))
 }
 function bankrupt(g: Game, seat: Seat) {
   const { s } = g, p = s.players[seat]!, heir = s.debts[0]!.to
   let refund = 0
-  for (const at of ownedBy(s, seat)) {
+  const lots = ownedBy(s, seat)
+  for (const at of lots) {
     const level = s.houses[at]!
     if (level === HOTEL) s.bank.hotels++
     else s.bank.houses += level
     refund += (level * lotAt(at).house) / 2
     s.houses[at] = 0
-    s.owner[at] = heir
-    if (heir === null) s.mortgaged[at] = false
+    if (heir !== null) hand(s, at, heir)
+    else { s.owner[at] = null; s.mortgaged[at] = false }
   }
   pay(g, null, seat, refund, '变卖房屋')
   pay(g, seat, heir, p.cash, '破产清算')
@@ -163,13 +182,14 @@ function bankrupt(g: Game, seat: Seat) {
   p.jail = 0
   s.debts = s.debts.filter((d) => d.from !== seat && d.to !== seat)
   g.events.push({ type: 'bankrupt', seat, to: heir })
-  note(g, seat, heir === null ? '破产，资产收归银行' : `破产，资产归 @${heir}`)
+  const estate = heir === null && s.auctions ? lots : []
+  note(g, seat, heir !== null ? `破产，资产归 @${heir}` : estate.length ? '破产，资产收归银行，地产逐块拍卖' : '破产，资产收归银行')
   const rest = alive(s)
   if (rest.length === 1) return finish(g, rest, '其他玩家全部破产')
-  if (seat !== s.turn) { s.phase = 'end'; return proceed(g) }
-  s.forSale = null
-  s.walk = 0
-  nextTurn(g)
+  s.estate = [...(s.estate ?? []), ...estate]
+  if (seat === s.turn) { s.forSale = null; s.walk = 0 }
+  s.phase = 'end'
+  proceed(g)
 }
 function nextTurn(g: Game) {
   const { s } = g, n = s.players.length
@@ -187,15 +207,16 @@ function nextTurn(g: Game) {
   s.phase = 'roll'
   s.doubles = 0
   s.again = false
+  s.back = null
   s.players[next]!.offers = 0
   g.events.push({ type: 'turn', seat: next })
 }
 function finish(g: Game, winners: Seat[], reason: string) {
-  Object.assign(g.s, { phase: 'over', winners, reason, debts: [], forSale: null, auction: null, trade: null })
+  Object.assign(g.s, { phase: 'over', winners, reason, debts: [], forSale: null, auction: null, trade: null, claims: [], estate: [], back: null })
   g.events.push({ type: 'over', winners })
 }
 
-const PHASE_HINT: Record<string, string> = { buy: '先决定买不买这块地', auction: '正在拍卖', debt: '先付清欠款', trade: '等对方回应交易', end: '本回合已经掷过骰子', roll: '先掷骰子' }
+const PHASE_HINT: Record<string, string> = { buy: '先决定买不买这块地', auction: '正在拍卖', debt: '先付清欠款', trade: '等对方回应交易', claim: '先处理接手的抵押地', end: '本回合已经掷过骰子', roll: '先掷骰子' }
 
 export const engine: GameEngine<MonopolyState, MonopolyAction, MonopolyOptions> = {
   defaultOptions: { rounds: 30, auctions: true },
@@ -207,7 +228,7 @@ export const engine: GameEngine<MonopolyState, MonopolyAction, MonopolyOptions> 
     return {
       players: players.map(blank), owner: Array<Seat | null>(SIZE).fill(null), houses: Array<number>(SIZE).fill(0), mortgaged: Array<boolean>(SIZE).fill(false),
       bank: { houses: 32, hotels: 12 }, start, turn: start, round: 1, cap: Number.isInteger(rounds) && rounds > 0 ? Math.min(rounds, HARD_CAP) : 0, auctions: options.auctions !== false,
-      phase: 'roll', dice: null, doubles: 0, again: false, forSale: null, walk: 0, debts: [], auction: null, trade: null,
+      phase: 'roll', dice: null, doubles: 0, again: false, forSale: null, walk: 0, debts: [], auction: null, trade: null, claims: [], estate: [], back: null,
       piles: [shuffle(rng, DECKS[0].map((_, i) => i)), shuffle(rng, DECKS[1].map((_, i) => i))], left: [DECKS[0].length, DECKS[1].length], log: [], winners: null, reason: '',
     }
   },
@@ -215,7 +236,7 @@ export const engine: GameEngine<MonopolyState, MonopolyAction, MonopolyOptions> 
     if (s.phase === 'over') return []
     if (s.phase === 'auction') return [s.auction!.queue[0]!]
     if (s.phase === 'trade') return [s.trade!.to]
-    return [debtor(s) ?? s.turn]
+    return [debtor(s) ?? claimant(s) ?? s.turn]
   },
   validate(s, seat, action) {
     if (s.phase === 'over') return '对局已经结束'
@@ -236,11 +257,12 @@ export const engine: GameEngine<MonopolyState, MonopolyAction, MonopolyOptions> 
       }
       case 'pass': return s.phase === 'auction' ? null : '现在没有拍卖'
       case 'build': return canManage(s, seat) ? buildProblem(s, seat, at) : '现在不能盖房'
-      case 'redeem': return canManage(s, seat) ? redeemProblem(s, seat, at) : '现在不能赎回'
+      case 'redeem': return canRedeem(s, seat, at) ? redeemProblem(s, seat, at) : '现在不能赎回'
       case 'sell': return canRaise(s, seat) ? sellProblem(s, seat, at) : '现在不能拆房'
       case 'mortgage': return canRaise(s, seat) ? mortgageProblem(s, seat, at) : '现在不能抵押'
       case 'offer': return canOffer(s, seat) ? tradeProblem(s, seat, action.to, action.give, action.want) : p.offers ? '这回合发起交易的次数用完了' : '现在不能发起交易'
       case 'accept': case 'reject': return s.phase === 'trade' ? null : '没有待回应的交易'
+      case 'hold': return s.phase === 'claim' ? null : '没有刚接手的抵押地'
       case 'bankrupt': return s.phase !== 'debt' ? '还没到破产的地步' : liquid(s, seat) >= s.debts[0]!.amount ? '变卖或抵押资产还付得起' : null
       case 'end': return s.phase === 'end' ? null : PHASE_HINT[s.phase]!
       default: return '无法识别的操作'
@@ -270,12 +292,8 @@ export const engine: GameEngine<MonopolyState, MonopolyAction, MonopolyOptions> 
         note(g, seat, `没有买${lotAt(at).name}`)
         g.events.push({ type: 'decline', seat, at })
         if (!s.auctions) { proceed(g); break }
-        const n = s.players.length
         // 从下家开始叫价，放弃购买的人排在最后，也可以参与
-        s.auction = { at, bid: 0, bidder: null, queue: Array.from({ length: n }, (_, i) => (seat + 1 + i) % n).filter((o) => !s.players[o]!.out) }
-        s.phase = 'auction'
-        g.events.push({ type: 'auction', at })
-        advanceAuction(g)
+        openAuction(g, at, seat + 1)
         break
       }
       case 'bid': {
@@ -307,7 +325,20 @@ export const engine: GameEngine<MonopolyState, MonopolyAction, MonopolyOptions> 
         break
       }
       case 'mortgage': s.mortgaged[action.at] = true; pay(g, null, seat, mortgageValue(action.at), '抵押'); g.events.push({ type: 'mortgage', seat, at: action.at }); note(g, seat, `抵押${lotAt(action.at).name}`); break
-      case 'redeem': s.mortgaged[action.at] = false; pay(g, seat, null, redeemCost(action.at), '赎回'); g.events.push({ type: 'redeem', seat, at: action.at }); note(g, seat, `赎回${lotAt(action.at).name}`); break
+      case 'redeem':
+        s.mortgaged[action.at] = false
+        pay(g, seat, null, redeemCost(action.at), '赎回')
+        g.events.push({ type: 'redeem', seat, at: action.at })
+        note(g, seat, `赎回${lotAt(action.at).name}`)
+        if (s.phase === 'claim') { s.claims = s.claims!.filter((c) => c.at !== action.at); proceed(g) }
+        break
+      case 'hold': {
+        const fee = takeoverFee(s, claimsOf(s, seat))
+        s.claims = s.claims!.filter((c) => c.seat !== seat)
+        if (p.cash >= fee) { pay(g, seat, null, fee, '抵押利息'); note(g, seat, `接手抵押地，付利息 ${fee} 元`) } else charge(g, seat, null, fee, '抵押利息')
+        proceed(g)
+        break
+      }
       case 'offer': {
         const copy = (b: Bundle): Bundle => ({ lots: [...b.lots], cash: b.cash, pardons: b.pardons })
         s.trade = { from: seat, to: action.to, give: copy(action.give), want: copy(action.want), back: s.phase }
@@ -328,6 +359,7 @@ export const engine: GameEngine<MonopolyState, MonopolyAction, MonopolyOptions> 
           pay(g, t.from, t.to, t.give.cash, '交易')
           pay(g, t.to, t.from, t.want.cash, '交易')
           note(g, seat, `同意了 @${t.from} 的交易`)
+          if (s.claims?.length && t.back !== 'debt') { s.back = t.back; proceed(g) }
         } else {
           from.refused = [...from.refused, { to: t.to, want: t.want.lots.join(), round: s.round }].slice(-8)
           note(g, seat, `拒绝了 @${t.from} 的交易`)

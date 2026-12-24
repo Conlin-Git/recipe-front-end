@@ -14,7 +14,7 @@ import PipDie from './PipDie.vue'
 import PyramidArt from './PyramidArt.vue'
 import { spotStyle } from './ring'
 import {
-  BLACK, CAMEL_NAMES, FINISH, finalHand, isCrazy, LEG_ROLLS, nameOfCamel, nextTicket, PALE, PRIZES, RACERS, ranking, relocate, SPACES, spaceOf, takenOf, TICKETS, tileReason,
+  BLACK, CAMEL_NAMES, FINISH, finalHand, isCrazy, LEG_ROLLS, nameOfCamel, nextTicket, PALE, PRIZES, RACERS, ranking, relocate, SPACES, spaceOf, takenOf, ticketsOf, tileReason,
   type CamelAction, type CamelState, type LegReport, type Pile, type TileKind,
 } from './rules'
 import SettleBoard, { type Settle } from './SettleBoard.vue'
@@ -119,7 +119,6 @@ async function perform(e: GameEvent, all: GameEvent[]) {
     }
     case 'walk': {
       const dir = Math.sign(e.to - e.from)
-      if (!dir) { news.value = `${nameOfCamel(e.camels[0])}已经退到第 1 格，停在原地`; await wait(400); break }
       stride.value = Math.round(STEP * pace())
       for (let at = e.from + dir, i = 0; ; at += dir, i++) {
         edit((s) => { s.track = relocate(s.track, e.camels, at, e.under && at === e.to) })
@@ -128,6 +127,7 @@ async function perform(e: GameEvent, all: GameEvent[]) {
         await wait(STEP)
         if (at === e.to) break
       }
+      if (!e.to) { news.value = `${nameOfCamel(e.camels[0])}逆行越过终点线，比赛结束`; await wait(400) }
       break
     }
     case 'trap': {
@@ -141,7 +141,7 @@ async function perform(e: GameEvent, all: GameEvent[]) {
       news.value = `${nameOf(e.seat)}拿走${nameOfCamel(e.camel)}的 ${e.value} 元票`
       play('card')
       if (mine) vibrate(10)
-      const slot = `[data-taker="${e.camel}-${TICKETS.indexOf(e.value)}"]`
+      const slot = `[data-taker="${e.camel}-${takenOf(shown.value, e.camel)}"]`
       await fly(seen(`[data-ticket="${e.camel}"] .bet-card`), e.seat === who.value ? seen('[data-mine]', slot) : seen(slot, '[data-tab="bet"]'), 380)
       edit((s) => { s.players[e.seat]!.bets.push({ camel: e.camel, value: e.value }) })
       await wait(180)
@@ -306,10 +306,13 @@ const tip = computed(() => {
   if (c?.type === 'tile') return s.idle >= s.players.length ? blocked(2)! : `${c.kind > 0 ? '绿洲：停到这里的骆驼再走 1 格' : '沙漠：停到这里的骆驼退 1 格'}，你得 1 枚。${c.at === null ? '点赛道上发亮的格子' : ''}`
   return '轮到你：摇金字塔、拿票、放地形板或终局押注'
 })
-/** 票下面的三格：面额和拿走它的人 */
-const spare = (camel: number) => TICKETS.map((value, i) => ({ value, seat: takers.value[camel]![i] ?? null }))
+/** 票下面每张一格：面额和拿走它的人 */
+const spare = (camel: number) => ticketsOf(shown.value).map((value, i) => ({ value, seat: takers.value[camel]![i] ?? null }))
 /** 每种颜色的票依次被谁拿走：同色的票从大到小拿，按面额排就是先后 */
-const takers = computed(() => RACERS.map((camel) => TICKETS.map((value) => { const seat = shown.value.players.findIndex((p) => p.bets.some((b) => b.camel === camel && b.value === value)); return seat < 0 ? null : seat })))
+const takers = computed(() => RACERS.map((camel) => {
+  const taken = shown.value.players.flatMap((p, seat) => p.bets.filter((b) => b.camel === camel).map((b) => ({ seat, value: b.value })))
+  return taken.sort((a, b) => b.value - a.value).map((t) => t.seat)
+}))
 const hold = computed(() => wallet.value.bets.length + myFinals.value.length)
 </script>
 
@@ -332,7 +335,7 @@ const hold = computed(() => wallet.value.bets.length + myFinals.value.length)
           <div class="hub">
             <div class="race">
               <small>第 {{ shown.leg }} 赛段<span class="word">领先</span></small>
-              <TransitionGroup tag="ol" name="swap" aria-label="当前名次"><li v-for="(camel, i) in order" :key="camel" :class="{ lead: !i }" :data-tip="`第 ${i + 1} 名|${nameOfCamel(camel)}，在${spaceOf(shown.track, camel) >= FINISH ? '终点之后' : `第 ${spaceOf(shown.track, camel)} 格`}`"><b class="num">{{ i + 1 }}</b><CamelPiece :camel="camel" /></li></TransitionGroup>
+              <TransitionGroup tag="ol" name="swap" aria-label="当前名次"><li v-for="(camel, i) in order" :key="camel" :class="{ lead: !i }" :data-tip="`第 ${i + 1} 名|${nameOfCamel(camel)}，在${spaceOf(shown.track, camel) >= FINISH ? '终点之后' : spaceOf(shown.track, camel) ? `第 ${spaceOf(shown.track, camel)} 格` : '起点之前'}`"><b class="num">{{ i + 1 }}</b><CamelPiece :camel="camel" /></li></TransitionGroup>
             </div>
             <button type="button" class="tomb" :class="{ live: ready }" data-pyramid :aria-disabled="!ready" aria-label="摇金字塔，得 1 枚金币" data-tip="摇金字塔|随机出一颗还没出过的骰子，对应的骆驼走 1–3 格。你得 1 枚金币" @click="act({ type: 'roll' })">
               <PyramidArt :shaking="shaking" :popped="popped" />
@@ -357,11 +360,11 @@ const hold = computed(() => wallet.value.bets.length + myFinals.value.length)
           <h3>赛段押注<small>第一得票面，第二得 1，其余扣 1</small></h3>
           <div class="tickets">
             <div v-for="camel in RACERS" :key="camel" class="column">
-              <button type="button" class="slot" :data-ticket="camel" :aria-disabled="!ready" :aria-label="nextTicket(shown, camel) === null ? `${nameOfCamel(camel)}的票已拿光` : `${nameOfCamel(camel)} ${nextTicket(shown, camel)} 元票，剩 ${3 - takenOf(shown, camel)} 张`" @click="pickBet(camel)">
-                <BetCard v-if="nextTicket(shown, camel) !== null" :key="nextTicket(shown, camel)!" class="fresh" :camel="camel" :mark="nextTicket(shown, camel)!" :picked="choice?.type === 'bet' && choice.camel === camel" />
+              <button type="button" class="slot" :data-ticket="camel" :aria-disabled="!ready" :aria-label="nextTicket(shown, camel) === null ? `${nameOfCamel(camel)}的票已拿光` : `${nameOfCamel(camel)} ${nextTicket(shown, camel)} 元票，剩 ${ticketsOf(shown).length - takenOf(shown, camel)} 张`" @click="pickBet(camel)">
+                <BetCard v-if="nextTicket(shown, camel) !== null" :key="takenOf(shown, camel)" class="fresh" :camel="camel" :mark="nextTicket(shown, camel)!" :picked="choice?.type === 'bet' && choice.camel === camel" />
                 <span v-else class="gone">拿光</span>
               </button>
-              <span class="takers"><i v-for="(t, i) in spare(camel)" :key="i" class="num" :class="{ own: t.seat !== null && t.seat === session.mySeat, vacant: t.seat === null }" :data-taker="`${camel}-${i}`" :data-tip="t.seat === null ? `${t.value} 元票|还没人拿` : `${t.value} 元票|${nameOf(t.seat)}`"><b>{{ t.value }}</b><span v-if="t.seat !== null">{{ nameOf(t.seat) }}</span></i></span>
+              <span class="takers" :class="{ four: shown.crazy }"><i v-for="(t, i) in spare(camel)" :key="i" class="num" :class="{ own: t.seat !== null && t.seat === session.mySeat, vacant: t.seat === null }" :data-taker="`${camel}-${i}`" :data-tip="t.seat === null ? `${t.value} 元票|还没人拿` : `${t.value} 元票|${nameOf(t.seat)}`"><b>{{ t.value }}</b><span v-if="t.seat !== null">{{ nameOf(t.seat) }}</span></i></span>
             </div>
           </div>
         </div>
@@ -392,7 +395,7 @@ const hold = computed(() => wallet.value.bets.length + myFinals.value.length)
         <div class="mine">
           <span class="wallet num" data-wallet :data-tip="`${nameOf(who)}的金币|金币最多的人获胜`"><small v-if="session.mySeat === null">{{ nameOf(who) }}</small><GoldCoin /><RollingNumber :key="who" :value="wallet.coins" /><FloatingDelta class="rise" :items="myGains" /></span>
           <span class="holding" data-mine :aria-label="`${nameOf(who)}的押注`">
-            <i v-for="b in wallet.bets" :key="`${b.camel}-${b.value}`" :data-tip="`${nameOfCamel(b.camel)} ${b.value} 元票|本赛段第一得 ${b.value} 枚，第二得 1 枚，否则扣 1 枚`"><BetCard mini :camel="b.camel" :mark="b.value" /></i>
+            <i v-for="(b, i) in wallet.bets" :key="`${b.camel}-${b.value}-${i}`" :data-tip="`${nameOfCamel(b.camel)} ${b.value} 元票|本赛段第一得 ${b.value} 枚，第二得 1 枚，否则扣 1 枚`"><BetCard mini :camel="b.camel" :mark="b.value" /></i>
             <i v-for="b in myFinals" :key="`${b.pile}-${b.i}`" :data-tip="`终局押${PILE_NAMES[b.pile]}|${b.camel === null ? '翻牌前保密' : nameOfCamel(b.camel)}，这一堆的第 ${b.i + 1} 张`"><BetCard mini :camel="b.camel" :mark="b.pile === 'win' ? '冠' : '底'" /></i>
             <small v-if="!hold" class="none">还没有押注</small>
           </span>
@@ -502,6 +505,9 @@ small { font-size: 11.5px; }
 .takers .vacant { background: var(--surface-2); color: var(--text); font-weight: 500; }
 .takers .vacant b { display: inline; font-weight: 500; }
 .takers .own { background: var(--accent-solid); color: #fff; }
+/* 第二版每色四张票，占的地方和三张一样 */
+.four { grid-template-columns: repeat(4, 1fr); gap: 1px; }
+.four i { font-size: 11px; }
 
 .ends { display: grid; grid-template-columns: 214px minmax(0, 1fr); gap: 8px; height: 100%; }
 .fan { display: flex; align-items: center; gap: 3px; min-width: 0; }
@@ -628,6 +634,8 @@ small { font-size: 11.5px; }
   .p-bet .bet-card :deep(.rider) { width: 44px; margin-top: auto; }
   .takers { grid-template-columns: 1fr; gap: 3px; }
   .takers i { display: flex; gap: 4px; padding: 0 5px; font-size: 12px; line-height: 21px; }
+  .four { gap: 2px; }
+  .four i { line-height: 15.5px; }
   .takers b, .takers .vacant b { display: inline; }
   .takers span { flex: 1; width: auto; min-width: 0; margin: 0; text-overflow: ellipsis; text-align: left; }
   .ends { grid-template-columns: minmax(0, 1fr); gap: 10px; height: auto; }
@@ -660,6 +668,7 @@ small { font-size: 11.5px; }
   .p-bet .bet-card { padding-bottom: 5px; }
   .p-bet .bet-card :deep(.rider) { width: 36px; }
   .takers i { line-height: 18px; }
+  .four i { font-size: 11.5px; line-height: 13.5px; }
   .fan { min-height: 54px; }
   .fan .slot { height: 54px; }
   .ends { gap: 7px; }

@@ -13,6 +13,8 @@ function ring(cols: number, rows: number): Spot[] {
   }
   // 越过终点就回到第 1 格的位置，稍微往前站，和还在起点的骆驼错开
   out[FINISH] = { x: 0.24, y: 0, face: 1, turn: 0 }
+  // 疯狂骆驼逆行越过终点线就到了第 16 格的位置，同样稍微往前站
+  out[0] = { ...out[SPACES]!, y: out[SPACES]!.y + 0.2 }
   return out
 }
 const TALL = ring(5, 5), WIDE = ring(6, 4)

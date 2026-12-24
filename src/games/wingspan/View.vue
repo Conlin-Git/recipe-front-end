@@ -291,14 +291,14 @@ const tip = computed(() => {
   if (!ready.value) return replaying.value ? `第 ${s.round + 1} 轮，${nameOf(actor.value)}行动` : animating.value ? '结算中' : `等${nameOf(props.session.active[0] ?? s.turn)}${x ? '做选择' : '行动'}`
   if (!x) return hand.value.some(lit) ? '轮到你：点左侧按钮激活一排，或者打出一张亮起的鸟卡' : '轮到你：点左侧按钮激活一排'
   switch (x.kind) {
-    case 'dice': return either.value !== null ? '这颗骰子当成哪一种？' : `${srcName.value}从骰塔${x.stash ? '取 1 个存到鸟身上' : `再拿 ${x.left} 个${x.only ? x.only.map((f) => FOODS[f]).join('或') : ''}`}`
+    case 'dice': return !s.tower.some((_, i) => dieOpen(i)) ? `${srcName.value}骰塔里没有${x.only?.map((f) => FOODS[f]).join('或')}，剩下的全都一样，可以先重掷` : either.value !== null ? '这颗骰子当成哪一种？' : `${srcName.value}从骰塔${x.stash ? '取 1 个存到鸟身上' : `再拿 ${x.left} 个${x.only ? x.only.map((f) => FOODS[f]).join('或') : ''}`}`
     case 'food': return `${srcName.value}选 1 个食物`
     case 'eggs': return `${srcName.value}点鸟下蛋，已放 ${draft.value.length} / ${x.left} 颗`
     case 'cards': return `${srcName.value}再抽 ${x.left} 张，点明牌或牌堆`
     case 'tuck': return `${srcName.value}${chosen.value ? `把${birdOf(chosen.value).name}垫下去？` : '点 1 张手牌垫到下面'}`
     case 'drop': return `${srcName.value}${chosen.value ? `弃掉${birdOf(chosen.value).name}？` : '点 1 张手牌弃掉'}`
     case 'spend': return `${srcName.value}点一只有蛋的鸟，用 1 颗蛋换 ${x.n} ${x.get === 'dice' ? '个食物' : '张鸟卡'}`
-    case 'use': return `${srcName.value}${opShort(x.op)}，要用吗？`
+    case 'use': return x.op.do === 'sweep' ? `${srcName.value}骰塔里没有${FOODS[x.op.food]}，剩下的全都一样，要先重掷再收吗？` : `${srcName.value}${opShort(x.op)}，要用吗？`
     case 'echo': return `${srcName.value}点同排另一只亮起的鸟，把它的技能再用一次`
     case 'bonus': return `${srcName.value}留下 1 张奖励卡`
     case 'again': return `${srcName.value}可以再往${HABITATS[x.row]}打出 1 只鸟`

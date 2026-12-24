@@ -54,13 +54,16 @@ function run(players: number, seed: number, level: Difficulty | Difficulty[], op
 }
 
 describe('开局', () => {
-  it.each([[2, false], [3, false], [4, false], [2, true], [4, true]] as const)('%i 人，百搭 %s：每人 4 块从小到大，牌不重不漏', (players, joker) => {
+  it.each([[2, false], [3, false], [4, false], [2, true], [4, true]] as const)('%i 人，百搭 %s：2–3 人每人 4 块、4 人每人 3 块，从小到大，牌不重不漏', (players, joker) => {
     for (let seed = 1; seed <= 60; seed++) {
       const s = start(engine, players, { joker }, seed).state
       const all = [...s.rows.flat().map((t) => t.c * 13 + t.n!), ...s.pool.flatMap((list, c) => list.map((n) => c * 13 + n))].sort((a, b) => a - b)
       expect(all).toEqual(Array.from({ length: 26 }, (_, i) => i).filter((i) => joker || i % 13 !== JOKER))
-      for (const row of s.rows) { expect(row).toHaveLength(4); expect(sorted(row)).toBe(true); expect(row.every((t) => !t.up)).toBe(true) }
+      for (const row of s.rows) { expect(row).toHaveLength(players === 4 ? 3 : 4); expect(sorted(row)).toBe(true); expect(row.every((t) => !t.up)).toBe(true) }
       expect(s.left).toEqual([s.pool[0].length, s.pool[1].length])
+      // 编号连着发，下一块抽的牌不会和手里的重号
+      expect(s.rows.flat().map((t) => t.k).sort((a, b) => a - b)).toEqual(Array.from({ length: s.dealt }, (_, i) => i))
+      expect(s.dealt).toBe(players === 4 ? 12 : players * 4)
       expect(s.phase).toBe(joker ? 'ready' : 'draw')
     }
   })
@@ -387,7 +390,7 @@ describe('解说与得分构成', () => {
   })
   it('每个动作都有完整的中文说明，完整局面和脱敏局面都行', () => {
     const seen = new Set<string>()
-    for (const joker of [false, true]) for (let seed = 1; seed <= 12; seed++) run(2 + (seed % 3), seed, LEVELS[seed % 3]!, { joker }, (s, seat, action) => {
+    for (const joker of [false, true]) for (let seed = 1; seed <= 12; seed++) run(2 + (seed % 3), seed, LEVELS[Math.floor(seed / 3) % 3]!, { joker }, (s, seat, action) => {
       seen.add(action.type)
       for (const state of [s, conceal(s, seat), conceal(s, null)]) {
         const e = explain(state, seat, action)

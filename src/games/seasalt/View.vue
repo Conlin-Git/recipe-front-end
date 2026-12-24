@@ -334,7 +334,7 @@ const clock = () => props.conn?.now() ?? Date.now()
         <div class="now"><small>{{ hidden ? '桌面对子' : '当前牌面分' }}</small><b class="num"><RollingNumber :key="me" :value="score.points" /></b><FloatingDelta :key="`d${me}`" class="rise" :value="score.points" /></div>
         <div class="lines">
           <span v-for="l in score.lines" :key="l.label" class="line" :class="l.group" :data-tip="`${l.label} ${l.points} 分|${l.detail}`">{{ l.label }}<small>{{ l.detail }}</small><b>{{ l.points }}</b></span>
-          <span v-if="score.bonus && !hidden" class="line extra" data-tip="花色奖励|最多的那种颜色有几张就是几分，只在喊了最后机会时才计">花色奖励<small>{{ score.bonusColor }} {{ score.bonus }} 张</small><b>({{ score.bonus }})</b></span>
+          <span v-if="score.bonus && !hidden" class="line extra" data-tip="花色奖励|最多的那种颜色有几张就是几分，美人鱼算白色，只在喊了最后机会时才计">花色奖励<small>{{ score.bonusColor }} {{ score.bonus }} 张</small><b>({{ score.bonus }})</b></span>
           <span v-if="!score.lines.length" class="line">{{ hidden ? '手牌看不到' : '还没有得分的牌' }}</span>
         </div>
         <div class="mine-row">

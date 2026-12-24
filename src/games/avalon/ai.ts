@@ -82,8 +82,13 @@ function stab(m: Mind): Seat {
     const hits = rest.map((seat) => s.log.reduce((sum, p) => sum + (p.votes[seat] === bits(maskOf(p.team) & crew) < needOf(m.n, p.round) ? 1 : -1), 0))
     return choose(rng, rest, (seat) => hits[rest.indexOf(seat)]!, 2.2)
   }
-  const { insight } = read(s, null, 1, crew)
-  return choose(rng, rest, (seat) => insight[seat]!, 0.25)
+  // 有奥伯伦时刺客少认识一个坏人：把他可能是谁逐一代入，按各自的可能性合起来算谁最像梅林
+  const { mine } = read(s, { seat: m.me, role: m.role }, 1), like = s.roles.map(() => 0)
+  mine.sets.forEach((set, i) => {
+    const { insight } = read(s, null, 1, set), odds = rest.map((seat) => (has(set, seat) ? 0 : Math.exp(insight[seat]!))), all = odds.reduce((a, b) => a + b, 0)
+    rest.forEach((seat, k) => { like[seat]! += (mine.weights[i]! * odds[k]!) / all })
+  })
+  return choose(rng, rest, (seat) => Math.log(like[seat]!), 0.25)
 }
 
 // ---------------- 好人 ----------------

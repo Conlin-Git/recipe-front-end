@@ -1,10 +1,20 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import { h, type Component } from 'vue'
+import { renderToString } from 'vue/server-renderer'
 import { rngFrom, rollDie } from '../../src/games/core/rng'
 import type { Difficulty, GameEvent, Seat } from '../../src/games/core/types'
+import Console from '../../src/games/monopoly/Console.vue'
 import { BOARD, CHANCE, FATE, GROUPS, lotAt, LOTS } from '../../src/games/monopoly/data'
 import { engine, type MonopolyOptions } from '../../src/games/monopoly/engine'
+import { explain } from '../../src/games/monopoly/explain'
+import { lotOps } from '../../src/games/monopoly/ops'
 import { alive, liquid, netWorth, redeemCost, rentOf, tradable, type Bundle, type MonopolyAction, type MonopolyState } from '../../src/games/monopoly/rules'
+import TradeDialog from '../../src/games/monopoly/TradeDialog.vue'
+import { feeText } from '../../src/games/monopoly/ui'
 import { playToEnd, seats, start } from './helpers'
+
+// 真弹窗要用浏览器接口，这里只看内容
+vi.mock('../../src/components/common/BaseDialog.vue', () => ({ default: { setup: (_: unknown, { slots }: { slots: Record<string, () => unknown> }) => () => [slots.default!(), slots.footer!()] } }))
 
 type Patch = (s: MonopolyState) => void
 /** 造局面：座位 0 行动，牌堆与现金可改 */
@@ -231,9 +241,11 @@ describe('欠款与破产', () => {
     const { state, events } = act(s, 0, { type: 'bankrupt' })
     expect([state.players[0]!.out, state.players[0]!.cash, state.owner[1], state.owner[3], state.mortgaged[3], state.houses[1]]).toEqual([true, 0, 1, 1, true, 0])
     expect([state.players[1]!.cash, state.players[1]!.pardons, state.bank.houses]).toEqual([1625, [0], 32])
-    expect([state.turn, state.phase]).toEqual([1, 'roll'])
     expect(events.some((e) => e.type === 'bankrupt')).toBe(true)
     expect(engine.result(state)).toBeNull()
+    // 接手的大同在抵押中：付完利息才轮到下一位
+    const next = act(state, 1, { type: 'hold' }).state
+    expect([next.turn, next.phase, next.players[1]!.cash]).toEqual([1, 'roll', 1622])
   })
   it('欠银行破产则地产回到市场；只剩一人立即获胜', () => {
     const s = roll(setup(2, (d) => { d.players[0]!.cash = 50; own(d, 0, 1); d.mortgaged[1] = true }), 1, 3).state
@@ -249,6 +261,176 @@ describe('欠款与破产', () => {
     expect([s.phase, engine.active(s), s.players[1]!.cash]).toEqual(['debt', [2], 1490])
     const next = act(s, 2, { type: 'bankrupt' }).state
     expect([next.turn, next.phase, next.players[0]!.cash]).toEqual([0, 'end', 1513])
+  })
+})
+
+describe('欠银行破产：地产逐块拍卖', () => {
+  /** 座位 0 走 4 步踩到所得税 200 元，付不起，宣布破产 */
+  const bust = (players: number, patch: Patch, options: Partial<MonopolyOptions> = {}) => {
+    const s = roll(setup(players, (d) => { d.players[0]!.cash = 10; patch(d) }, options), 1, 3).state
+    expect([s.phase, engine.active(s)]).toEqual(['debt', [0]])
+    return act(s, 0, { type: 'bankrupt' })
+  }
+  it('一块接一块拍，抵押的先解除，破产者不参与，拍完才轮到下一位', () => {
+    const { state, events } = bust(3, (d) => { own(d, 0, 1, 3, 5); d.houses[1] = d.houses[3] = 1; d.bank.houses = 30; d.mortgaged[5] = true })
+    expect(events.filter((e) => e.type === 'auction')).toEqual([{ type: 'auction', at: 1 }])
+    expect([state.phase, state.auction, state.estate, state.turn]).toEqual(['auction', { at: 1, bid: 0, bidder: null, queue: [1, 2] }, [3, 5], 0])
+    expect([state.bank.houses, state.houses[1], state.houses[3], state.mortgaged[5], state.owner[1], state.owner[5]]).toEqual([32, 0, 0, false, null, null])
+    expect([state.players[0]!.out, state.players[0]!.cash]).toEqual([true, 0])
+    expect(why(state, 0, { type: 'bid', amount: 10 })).not.toBeNull()
+    let s = act(state, 1, { type: 'bid', amount: 20 }).state
+    s = act(s, 2, { type: 'pass' }).state
+    expect([s.owner[1], s.players[1]!.cash, s.phase, s.auction!.at, s.estate, s.turn]).toEqual([1, 1480, 'auction', 3, [5], 0])
+    s = act(s, 1, { type: 'pass' }).state
+    s = act(s, 2, { type: 'pass' }).state
+    expect([s.owner[3], s.auction!.at, s.estate]).toEqual([null, 5, []])
+    s = act(s, 1, { type: 'pass' }).state
+    s = act(s, 2, { type: 'bid', amount: 10 }).state
+    expect([s.owner[5], s.mortgaged[5], s.players[2]!.cash, s.auction, s.phase, s.turn, s.round]).toEqual([2, false, 1490, null, 'roll', 1, 1])
+    expect(why(s, 1, { type: 'roll' })).toBeNull()
+  })
+  it('拍到一半没钱的人自动跳过，全都出不起就流拍并继续', () => {
+    let s = bust(3, (d) => { own(d, 0, 1, 5, 12); d.mortgaged[1] = d.mortgaged[5] = d.mortgaged[12] = true; d.players[1]!.cash = 15; d.players[2]!.cash = 25 }).state
+    s = act(s, 1, { type: 'bid', amount: 10 }).state
+    s = act(s, 2, { type: 'pass' }).state
+    // 座位 1 只剩 5 元，第二块地直接问座位 2
+    expect([s.owner[1], s.players[1]!.cash, s.auction]).toEqual([1, 5, { at: 5, bid: 0, bidder: null, queue: [2] }])
+    s = act(s, 2, { type: 'bid', amount: 20 }).state
+    // 两人都出不起最低价：第三块流拍，直接轮到下一位
+    expect([s.owner[5], s.players[2]!.cash, s.owner[12], s.phase, s.turn, s.auction]).toEqual([2, 5, null, 'roll', 1, null])
+    const poor = bust(3, (d) => { own(d, 0, 1, 5); d.mortgaged[1] = d.mortgaged[5] = true; d.players[1]!.cash = d.players[2]!.cash = 9 })
+    expect(poor.events.filter((e) => e.type === 'auction').map((e) => e.at)).toEqual([1, 5])
+    expect([poor.state.owner[1], poor.state.owner[5], poor.state.phase, poor.state.turn]).toEqual([null, null, 'roll', 1])
+  })
+  it('关闭「不买就拍卖」时直接变回无主；只剩一人时不再拍卖', () => {
+    const off = bust(3, (d) => { own(d, 0, 1, 5); d.mortgaged[1] = d.mortgaged[5] = true }, { auctions: false }).state
+    expect([off.owner[1], off.mortgaged[1], off.auction, off.phase, off.turn]).toEqual([null, false, null, 'roll', 1])
+    const last = bust(2, (d) => { own(d, 0, 1, 5); d.mortgaged[1] = d.mortgaged[5] = true })
+    expect([last.state.phase, last.state.auction, last.events.some((e) => e.type === 'auction')]).toEqual(['over', null, false])
+    expect(engine.result(last.state)).toMatchObject({ winners: [1] })
+  })
+  it('接手的人付不起利息也破产：两人的地一起拍，再轮到场上的下一位', () => {
+    // 座位 0 欠座位 1 租金破产，座位 1 现金全无，付不起接手的利息
+    const s = roll(setup(4, (d) => { own(d, 1, 6); own(d, 0, 5, 39); d.mortgaged[5] = d.mortgaged[39] = true; d.players[0]!.cash = 5; d.players[1]!.cash = 0; d.mortgaged[6] = false }), 2, 4).state
+    const claim = act(s, 0, { type: 'bankrupt' }).state
+    expect([claim.phase, engine.active(claim), claim.players[1]!.cash, claim.owner[39], claim.turn]).toEqual(['claim', [1], 5, 1, 0])
+    const debt = act(claim, 1, { type: 'hold' }).state
+    expect([debt.phase, engine.active(debt), debt.debts]).toEqual(['debt', [1], [{ from: 1, to: null, amount: 30, why: '抵押利息' }]])
+    // 还能抵押桂林筹到钱时不许破产；付清后轮到下一位
+    expect(why(debt, 1, { type: 'bankrupt' })).toContain('付得起')
+    const saved = act(debt, 1, { type: 'mortgage', at: 6 }).state
+    expect([saved.players[1]!.cash, saved.phase, saved.turn, saved.debts]).toEqual([25, 'roll', 1, []])
+    const doomed = { ...debt, mortgaged: debt.mortgaged.map((m, at) => m || at === 6) }
+    let end = act(doomed, 1, { type: 'bankrupt' }).state
+    expect([end.phase, end.auction!.at, end.estate, end.auction!.queue, end.mortgaged[39]]).toEqual(['auction', 5, [6, 39], [2, 3], false])
+    for (let lot = 0; lot < 3; lot++) { end = act(end, 2, { type: 'bid', amount: 10 }).state; end = act(end, 3, { type: 'pass' }).state }
+    expect([end.owner[5], end.owner[6], end.owner[39], end.players[2]!.cash, end.phase, end.turn]).toEqual([2, 2, 2, 1470, 'roll', 2])
+  })
+})
+
+describe('接手抵押地', () => {
+  const offer = (give: Partial<Bundle>, want: Partial<Bundle>, to = 1): MonopolyAction => ({ type: 'offer', to, give: bundle(give), want: bundle(want) })
+  /** 座位 0 用自己抵押中的重庆换座位 1 抵押中的北京 */
+  const swap = (patch: Patch = () => {}) => setup(3, (d) => { own(d, 0, 19); own(d, 1, 39, 1); d.mortgaged[19] = d.mortgaged[39] = true; patch(d) })
+  const accepted = (s: MonopolyState, action = offer({ lots: [19] }, { lots: [39] })) => act(act(s, 0, action).state, 1, { type: 'accept' }).state
+  it('交易：可以当场赎回，也可以只付 10%，之后回到原来的阶段', () => {
+    const s = accepted(swap())
+    expect([s.phase, s.owner[19], s.owner[39], engine.active(s)]).toEqual(['claim', 1, 0, [1]])
+    // 只能赎回刚接手的地，也不能做别的
+    expect(why(s, 1, { type: 'redeem', at: 39 })).not.toBeNull()
+    expect(why(s, 0, { type: 'roll' })).not.toBeNull()
+    expect(lotOps(s, 1, true, 19)).toMatchObject([{ type: 'redeem', amount: -110, problem: null }])
+    const redeemed = act(s, 1, { type: 'redeem', at: 19 })
+    expect(redeemed.events.filter((e) => e.type === 'pay').map((e) => [e.from, e.to, e.amount])).toEqual([[1, null, 110]])
+    expect([redeemed.state.mortgaged[19], redeemed.state.players[1]!.cash, redeemed.state.phase, engine.active(redeemed.state)]).toEqual([false, 1390, 'claim', [0]])
+    const held = act(redeemed.state, 0, { type: 'hold' })
+    expect(held.events.filter((e) => e.type === 'pay').map((e) => [e.from, e.to, e.amount])).toEqual([[0, null, 20]])
+    // 掷骰前谈的交易，处理完还能掷骰
+    expect([held.state.mortgaged[39], held.state.players[0]!.cash, held.state.phase, held.state.turn]).toEqual([true, 1480, 'roll', 0])
+    // 以后再赎回照常再付 10%
+    expect(act(held.state, 0, { type: 'redeem', at: 39 }).state.players[0]!.cash).toBe(1480 - 220)
+    const after = act(act(accepted(swap((d) => { d.phase = 'end' })), 1, { type: 'hold' }).state, 0, { type: 'hold' }).state
+    expect(after.phase).toBe('end')
+  })
+  it('一次接手多块：赎回一部分，其余只付利息', () => {
+    let s = accepted(setup(2, (d) => { own(d, 0, 5, 19, 28); d.mortgaged[5] = d.mortgaged[19] = d.mortgaged[28] = true }), offer({ lots: [5, 19, 28] }, { cash: 100 }))
+    s = act(s, 1, { type: 'redeem', at: 19 }).state
+    expect([s.phase, engine.active(s), s.players[1]!.cash]).toEqual(['claim', [1], 1290])
+    s = act(s, 1, { type: 'hold' }).state
+    // 车站 10 元，自来水厂 75 的 10% 向上取整为 8 元
+    expect([s.players[1]!.cash, s.mortgaged[5], s.mortgaged[19], s.mortgaged[28], s.phase]).toEqual([1272, true, false, true, 'roll'])
+  })
+  it('没抵押的地换手不收费，也不多出一步', () => {
+    const s = accepted(swap(), offer({ cash: 50 }, { lots: [1] }))
+    expect([s.phase, s.players[0]!.cash, s.players[1]!.cash]).toEqual(['roll', 1450, 1550])
+  })
+  it('付不起利息的交易提不出来，双方都算上交易里的现金', () => {
+    expect(why(swap((d) => { d.players[0]!.cash = 19 }), 0, offer({ lots: [19] }, { lots: [39] }))).toContain('你的现金不够付接手抵押地的利息 20 元')
+    expect(why(swap((d) => { d.players[1]!.cash = 9 }), 0, offer({ lots: [19] }, { lots: [39] }))).toContain('对方现金不够付接手抵押地的利息 10 元')
+    expect(why(swap((d) => { d.players[1]!.cash = 9 }), 0, offer({ lots: [19], cash: 1 }, { lots: [39] }))).toBeNull()
+    expect(why(swap((d) => { d.players[0]!.cash = 100 }), 0, offer({ lots: [19], cash: 81 }, { lots: [39] }))).toContain('利息')
+    expect(why(swap((d) => { d.players[0]!.cash = 100 }), 0, offer({ lots: [19], cash: 80 }, { lots: [39] }))).toBeNull()
+  })
+  it('筹钱时卖掉抵押地：买家先付利息，欠款随后结清', () => {
+    const debt = roll(setup(3, (d) => { d.players[0]!.cash = 50; own(d, 0, 19); d.mortgaged[19] = true }), 1, 3).state
+    const s = accepted(debt, offer({ lots: [19] }, { cash: 160 }))
+    expect([s.phase, engine.active(s), s.debts.length]).toEqual(['claim', [1], 1])
+    const done = act(s, 1, { type: 'hold' }).state
+    expect([done.players.map((p) => p.cash), done.phase, done.debts]).toEqual([[10, 1330, 1500], 'end', []])
+  })
+  it('破产接手：两种付法金额不同，都在付完后轮到下一位', () => {
+    const s = roll(setup(3, (d) => { own(d, 1, 9); own(d, 0, 39); d.mortgaged[39] = true; d.players[0]!.cash = 3; d.players[0]!.pos = 3 }), 2, 4).state
+    const claim = act(s, 0, { type: 'bankrupt' }).state
+    expect([claim.phase, engine.active(claim), claim.owner[39], claim.players[1]!.cash]).toEqual(['claim', [1], 1, 1503])
+    const hold = act(claim, 1, { type: 'hold' }).state, redeem = act(claim, 1, { type: 'redeem', at: 39 }).state
+    expect([hold.players[1]!.cash, hold.mortgaged[39], hold.phase, hold.turn]).toEqual([1483, true, 'roll', 1])
+    expect([redeem.players[1]!.cash, redeem.mortgaged[39], redeem.phase, redeem.turn]).toEqual([1283, false, 'roll', 1])
+  })
+  it('更新前开始的对局没有新字段：照样能走；付不起利息时筹款或破产，再回到原阶段', () => {
+    // 更新前就提出、没算利息的交易
+    const old = swap((d) => { d.players[1]!.cash = 4; d.phase = 'trade'; d.trade = { from: 0, to: 1, give: bundle({ lots: [19] }), want: bundle({ lots: [39] }), back: 'roll' } })
+    for (const key of ['claims', 'estate', 'back'] as const) delete old[key]
+    const claim = act(old, 1, { type: 'accept' }).state
+    const debt = act(claim, 1, { type: 'hold' }).state
+    expect([debt.phase, engine.active(debt)]).toEqual(['claim', [0]])
+    const owing = act(debt, 0, { type: 'hold' }).state
+    expect([owing.phase, engine.active(owing), owing.players[1]!.cash]).toEqual(['debt', [1], 4])
+    const raised = act(owing, 1, { type: 'mortgage', at: 1 }).state
+    expect([raised.phase, raised.turn, raised.players[1]!.cash]).toEqual(['roll', 0, 24])
+    // 连敦煌也抵押了：只能破产，拍完两块地后座位 0 照常掷骰
+    let s = act({ ...owing, mortgaged: owing.mortgaged.map((m, at) => m || at === 1) }, 1, { type: 'bankrupt' }).state
+    expect([s.phase, s.auction, s.estate]).toEqual(['auction', { at: 1, bid: 0, bidder: null, queue: [2, 0] }, [19]])
+    for (let lot = 0; lot < 2; lot++) { s = act(s, 2, { type: 'pass' }).state; s = act(s, 0, { type: 'pass' }).state }
+    expect([s.phase, s.turn, s.owner[19]]).toEqual(['roll', 0, null])
+    const plain = setup(2)
+    for (const key of ['claims', 'estate', 'back'] as const) delete plain[key]
+    expect(roll(plain, 2, 4).state.phase).toBe('buy')
+  })
+  it('行动区与交易窗写明费用，并给出两种付法', async () => {
+    const html = async (view: unknown, props: object) => (await renderToString(h(view as Component, props))).replace(/<!--.*?-->/g, '')
+    const panel = (s: MonopolyState, me: Seat, can = true) => html(Console, { s, me, names: ['甲', '乙', '丙'], can, busy: false, playable: true, roomy: false, dice: null, rolling: false, drawn: null })
+    const button = (page: string, text: string) => page.match(/<button[^]*?<\/button>/g)?.find((b) => b.includes(text))
+    const s = swap(), action = offer({ lots: [19] }, { lots: [39] }), fees = '接手抵押地要付利息：甲 ¥20，乙 ¥10'
+    expect(await panel(act(s, 0, action).state, 1)).toContain(fees)
+    const page = await panel(accepted(s), 1)
+    expect(button(page, '只付利息 ¥10')).toBeTruthy()
+    expect(button(page, '赎回重庆 ¥110')).not.toMatch(/\sdisabled/)
+    expect(button(await panel(accepted(swap((d) => { d.players[1]!.cash = 50 })), 1), '赎回重庆 ¥110')).toMatch(/\sdisabled/)
+    expect(await panel(accepted(s), 0, false)).toContain('等 乙 处理接手的抵押地')
+    expect(await html(TradeDialog, { open: true, s, me: 0, names: ['甲', '乙', '丙'], busy: false, first: 1, pick: 39 })).toContain('接手抵押地要付利息：你 ¥20')
+  })
+  it('费用说明只算抵押地；AI 现金宽裕才当场赎回', () => {
+    const s = swap()
+    expect(feeText(s, '甲', '乙', bundle({ lots: [19] }), bundle({ lots: [39] }))).toBe('接手抵押地要付利息：甲 ¥20，乙 ¥10')
+    expect(feeText(s, '甲', '乙', bundle({ cash: 9 }), bundle({ lots: [1] }))).toBe('')
+    const claim = accepted(s)
+    expect(explain(claim, 1, { type: 'hold' }).text).toContain('¥10')
+    for (const level of ['easy', 'normal', 'hard'] as const) for (const cash of [0, 9, 10, 109, 110, 300, 1500, 5000]) {
+      const view = { ...claim, players: claim.players.map((p, i) => (i === 1 ? { ...p, cash } : p)) }
+      const action = engine.ai(view, 1, level, () => 0.5)
+      expect(why(view, 1, action), `${level} ${cash}`).toBeNull()
+      expect(action.type).toBe(level !== 'easy' && cash >= 1500 ? 'redeem' : 'hold')
+    }
   })
 })
 
@@ -274,10 +456,11 @@ describe('隐藏信息与回合上限', () => {
 
 describe('AI 自对弈', () => {
   /** 每一步核对：现金流水、房屋数量、资产归属、没有负数 */
-  function audit(players: number, seed: number, level: (seat: Seat) => Difficulty, options: Partial<MonopolyOptions> = {}, max = 4000) {
+  function audit(players: number, seed: number, level: (seat: Seat) => Difficulty, options: Partial<MonopolyOptions> = {}, max = 4000, patch: Patch = () => {}) {
     const rng = rngFrom(seed * 104729)
     let s = engine.init(seats(players), seed, { ...engine.defaultOptions, ...options }, 0)
-    let steps = 0, trades = 0
+    patch(s)
+    let steps = 0, trades = 0, held = 0, redeemed = 0, estates = 0
     while (!engine.result(s)) {
       expect(++steps).toBeLessThan(max)
       const seat = engine.active(s)[0]!
@@ -285,7 +468,13 @@ describe('AI 自对弈', () => {
       const reason = why(s, seat, action)
       if (reason) throw new Error(`${reason} ${JSON.stringify(action)}`)
       if (action.type === 'accept') trades++
+      if (action.type === 'hold') held++
+      if (action.type === 'redeem' && s.phase === 'claim') redeemed++
       const { state: next, events } = engine.reduce(s, seat, action, { rand: Math.floor(rng() * 2 ** 32), now: 0 })
+      if (action.type === 'bankrupt' && events.some((e) => e.type === 'auction')) estates++
+      if (next.phase !== 'claim') expect(next.claims ?? []).toEqual([])
+      if (next.phase !== 'auction') expect(next.estate ?? []).toEqual([])
+      for (const at of next.estate ?? []) expect([next.owner[at], next.houses[at], next.mortgaged[at]]).toEqual([null, 0, false])
       const bank = events.filter((e) => e.type === 'pay').reduce((sum, e) => sum + (e.from === null ? e.amount : 0) - (e.to === null ? e.amount : 0), 0)
       const cash = (x: MonopolyState) => x.players.reduce((sum, p) => sum + p.cash, 0)
       expect(cash(next) - cash(s)).toBe(bank)
@@ -296,7 +485,7 @@ describe('AI 自对弈', () => {
       if (action.type === 'mortgage' || action.type === 'sell') expect(next.debts.length || liquid(next, seat) === liquid(s, seat) || s.phase === 'debt').toBeTruthy()
       s = next
     }
-    return { s, trades, steps }
+    return { s, trades, steps, held, redeemed, estates }
   }
   it('每种人数 × 三档难度都能打完，契约成立', () => {
     for (const n of [2, 3, 4, 5, 6]) for (const difficulty of ['easy', 'normal', 'hard'] as const) {
@@ -310,6 +499,45 @@ describe('AI 自对弈', () => {
   it('不限回合也能结束，关闭拍卖也能玩', () => {
     for (let seed = 1; seed <= 3; seed++) audit(4, seed, () => 'hard', { rounds: 0 }, 20000)
     audit(3, 5, () => 'normal', { auctions: false })
+  })
+  /** 残局：地已分光、多半抵押、现金见底，专门逼出破产拍卖和接手抵押地 */
+  const crunch = (seed: number): Patch => (d) => {
+    const rng = rngFrom(seed * 31337), n = d.players.length
+    for (const at of LOTS) { d.owner[at] = Math.floor(rng() * n); d.mortgaged[at] = rng() < 0.6 }
+    for (const p of d.players) p.cash = Math.floor(rng() * 260)
+  }
+  it('残局反复破产时也能打完，破产拍卖、付利息、当场赎回都走到', () => {
+    const levels = ['hard', 'normal', 'easy'] as const, sum = { held: 0, redeemed: 0, estates: 0 }
+    for (let seed = 1; seed <= 60; seed++) {
+      const game = audit(2 + (seed % 5), seed, (seat) => levels[(seat + seed) % 3]!, { rounds: seed % 2 ? 0 : 30, auctions: seed % 6 !== 0 }, 20000, crunch(seed))
+      sum.held += game.held; sum.redeemed += game.redeemed; sum.estates += game.estates
+    }
+    expect(sum.held).toBeGreaterThan(50)
+    expect(sum.redeemed).toBeGreaterThan(50)
+    expect(sum.estates).toBeGreaterThan(4)
+  })
+  it('随便乱走（只要合法）也不会卡死、扣成负数', () => {
+    for (let seed = 1; seed <= 40; seed++) {
+      const rng = rngFrom(seed * 6151), n = 2 + (seed % 5), any = <T>(list: T[]) => list[Math.floor(rng() * list.length)]!
+      let s = engine.init(seats(n), seed, { rounds: 15, auctions: seed % 4 !== 0 }, 0), steps = 0
+      crunch(seed)(s)
+      while (!engine.result(s)) {
+        expect(++steps).toBeLessThan(20000)
+        const seat = engine.active(s)[0]!, to = Math.floor(rng() * n)
+        const some = (who: Seat) => bundle({ lots: LOTS.filter((at) => s.owner[at] === who && rng() < 0.3), cash: rng() < 0.3 ? Math.floor(rng() * 80) : 0 })
+        const legal = ([
+          ...(['roll', 'bail', 'pardon', 'buy', 'decline', 'pass', 'accept', 'reject', 'hold', 'bankrupt', 'end'] as const).map((type) => ({ type })),
+          ...(s.auction ? [{ type: 'bid', amount: s.auction.bid + 10 + Math.floor(rng() * 60) }] : []), { type: 'offer', to, give: some(seat), want: some(to) },
+          ...(['build', 'sell', 'mortgage', 'redeem'] as const).map((type) => ({ type, at: any(LOTS) })),
+          // 筹钱时一定有路可走：把每块地都试一遍
+          ...(s.phase === 'debt' ? LOTS.flatMap((at) => [{ type: 'sell', at }, { type: 'mortgage', at }]) : []),
+        ] as MonopolyAction[]).filter((action) => !why(s, seat, action))
+        expect(legal.length, `种子 ${seed} 第 ${steps} 步 ${s.phase} 无路可走`).toBeGreaterThan(0)
+        s = engine.reduce(s, seat, any(legal), { rand: Math.floor(rng() * 2 ** 32), now: 0 }).state
+        for (const p of s.players) expect(p.cash).toBeGreaterThanOrEqual(0)
+        for (const seat of engine.active(s)) expect(s.players[seat]!.out).toBe(false)
+      }
+    }
   })
   it('hard AI 之间会谈成交易', () => {
     let trades = 0

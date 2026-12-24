@@ -12,7 +12,7 @@ export const guide: GameGuide = {
     { color: PAPER.sky.base, label: '对子', text: '螃蟹、船、鱼两张一对，泳者配鲨鱼，每对 1 分，没打出来的也算' },
     { color: PAPER.yellow.base, label: '收集', text: '贝壳、章鱼、企鹅、水手，同种越多分越高' },
     { color: PAPER.orange.base, label: '倍数', text: '灯塔看船、鱼群看鱼、企鹅群看企鹅、船长看水手' },
-    { color: PAPER.white.base, label: '美人鱼', text: '按自己最多的颜色张数得分，集齐四张直接获胜' },
+    { color: PAPER.white.base, label: '美人鱼', text: '按自己最多的颜色张数得分，自己算白色；集齐四张直接获胜' },
     { color: PAPER.purple.base, label: '花色奖励', text: '自己最多的那种颜色有几张就是几分，只在最后机会时计' },
   ] },
   tour: [

@@ -4,7 +4,7 @@
  */
 import { shuffle } from '../core/rng'
 import type { Difficulty, Seat } from '../core/types'
-import { gemsLeft, insiders, relicPoints, relicPrize, relicsLeft, relicsTaken, risk, ROUNDS, seatsOf, totalOf, unseen, type Card, type IncanAction, type IncanState } from './rules'
+import { gemsLeft, insiders, relicPoints, relicPrize, relicsLeft, relicsTaken, relicsWorth, risk, ROUNDS, seatsOf, totalOf, unseen, type Card, type IncanAction, type IncanState } from './rules'
 
 /** 权衡一步得失要用的数字 */
 interface Spot {
@@ -52,7 +52,7 @@ function rollout(s: IncanState, me: Seat, first: IncanAction['type'], deck: read
   let rest = gemsLeft(s.path), relics = relicsLeft(s.path), taken = relicsTaken(s)
   for (let at = 0; ; at++) {
     const who = inside.flatMap((x, seat) => (x ? [seat] : [])), cards = deck.length - at, chance = cards ? bad / cards : 1
-    const prize = relics * relicPoints(taken + 1)
+    const prize = relicsWorth(relics, taken)
     const back = who.filter((seat) => {
       if (seat === me && !at) return first === 'back'
       if (seat !== me && greed[seat]) return hand[seat]! >= greed[seat]! || rng() < chance * 0.6

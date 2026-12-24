@@ -1,7 +1,7 @@
 import type { Explained, Summary } from '../core/registry'
 import type { Seat } from '../core/types'
 import { lotAt } from './data'
-import { BAIL, groupOf, mortgageValue, ownedBy, redeemCost, type MonopolyAction, type MonopolyState } from './rules'
+import { BAIL, claimsOf, groupOf, mortgageValue, ownedBy, redeemCost, takeoverFee, type MonopolyAction, type MonopolyState } from './rules'
 import { bundleText, money } from './ui'
 
 export function explain(s: MonopolyState, seat: Seat, a: MonopolyAction): Explained {
@@ -22,6 +22,7 @@ export function explain(s: MonopolyState, seat: Seat, a: MonopolyAction): Explai
     case 'offer': return { text: `向 @${a.to} 提议：给 ${bundleText(a.give)}，换 ${bundleText(a.want)}`, why: '换到手的更有用', targets: acts }
     case 'accept': return { text: '接受交易', targets: acts }
     case 'reject': return { text: '拒绝交易', why: '对方得到的更多', targets: acts }
+    case 'hold': return { text: `接手的抵押地先只付利息 ${money(takeoverFee(s, claimsOf(s, seat)))}`, why: '留住现金，以后在自己回合再赎回', targets: acts }
     case 'bankrupt': return { text: '宣布破产', targets: acts }
     case 'end': return { text: '结束回合', targets: acts }
   }

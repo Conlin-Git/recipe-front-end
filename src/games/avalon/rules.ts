@@ -62,17 +62,17 @@ export const playersOf = (s: AvalonState) => s.roles.length
 export const isEvil = (role: Role | null | undefined) => !!role && campOf(role) === 'evil'
 
 /**
- * 夜晚视野：seat 能看到谁。late 为真表示已经进入刺杀，坏人全部互相亮明，包括奥伯伦。
+ * 夜晚视野：seat 能看到谁。进入刺杀也不变，奥伯伦和其他坏人始终互不认识；open 为真表示终局身份已经公开。
  * 返回值按座位排列，派西维尔看到的两个人标记完全一样，座位顺序本身是随机发的，不透露谁是梅林。
  */
-export function sightOf(roles: Array<Role | null>, seat: Seat, late = false): Array<Mark | null> {
+export function sightOf(roles: Array<Role | null>, seat: Seat, open = false): Array<Mark | null> {
   const mine = roles[seat]
   return roles.map((role, i) => {
     if (!mine || !role || i === seat) return null
     if (mine === 'merlin') return isEvil(role) && role !== 'mordred' ? 'evil' : null
     if (mine === 'percival') return role === 'merlin' || role === 'morgana' ? 'merlin' : null
     if (!isEvil(mine) || !isEvil(role)) return null
-    return late || (mine !== 'oberon' && role !== 'oberon') ? 'ally' : null
+    return open || (mine !== 'oberon' && role !== 'oberon') ? 'ally' : null
   })
 }
 

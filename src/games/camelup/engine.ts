@@ -3,7 +3,7 @@ import { pick, randInt, rngFrom, rollDie, shuffle } from '../core/rng'
 import type { GameEngine, GameEvent, Seat } from '../core/types'
 import { choose } from './ai'
 import {
-  advance, BLACK, diceLeft, FINISH, finalDeltas, finalHand, LEG_ROLLS, nameOfCamel, nextTicket, PALE, RACERS, ranking, SIDES, SPACES, START_COINS, ticketDelta, tileReason,
+  advance, BLACK, crossed, diceLeft, FINISH, finalDeltas, finalHand, LEG_ROLLS, nameOfCamel, nextTicket, PALE, RACERS, ranking, SIDES, SPACES, START_COINS, ticketDelta, tileReason,
   type CamelAction, type CamelOptions, type CamelState, type Ledger, type Pile, type Player,
 } from './rules'
 
@@ -28,16 +28,19 @@ function settleLeg(s: CamelState, events: GameEvent[]) {
   s.last = { leg: s.leg, first, second, items, coins: s.players.map((p) => p.coins) }
   for (const p of s.players) p.bets = []
 }
-/** 终局押注：冠军堆、垫底堆依次按先后翻开 */
+/** 终局押注：冠军堆、垫底堆依次按先后翻开。先按账面累加，全部翻完再把欠的免掉，免得没钱的人因为押错的牌先翻开而少扣 */
 function settleFinals(s: CamelState, events: GameEvent[]) {
   const order = ranking(s.track), answer = { win: order[0]!, lose: order[order.length - 1]! }
+  const book = s.players.map((p) => p.coins)
   events.push({ type: 'finish', winner: answer.win, loser: answer.lose })
   for (const pile of PILES) finalDeltas(s.finals[pile], answer[pile]).forEach((delta, index) => {
     const bet = s.finals[pile][index]!, p = s.players[bet.seat]!
     bet.delta = delta
-    pay(p, pile, delta)
+    p.ledger[pile] += delta
+    p.coins = Math.max(0, book[bet.seat]! += delta)
     events.push({ type: 'reveal', pile, index, seat: bet.seat, camel: bet.camel, delta, coins: p.coins })
   })
+  s.players.forEach((p, seat) => { p.ledger.waived += p.coins - book[seat]! })
 }
 
 function roll(s: CamelState, seat: Seat, rand: number, events: GameEvent[]) {
@@ -56,7 +59,7 @@ function roll(s: CamelState, seat: Seat, rand: number, events: GameEvent[]) {
     events.push({ type: 'walk', camels: move.unit, from: move.stop, to: move.to, under: s.tiles[move.owner]!.kind < 0 })
   }
   s.fresh = 'roll'
-  if (s.track[FINISH]!.length) {
+  if (crossed(s.track)) {
     // 有骆驼越线：先结本赛段，再结终局押注，不再开新赛段
     settleLeg(s, events)
     settleFinals(s, events)

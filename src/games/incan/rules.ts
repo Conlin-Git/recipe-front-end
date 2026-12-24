@@ -9,7 +9,7 @@ export type Trap = (typeof TRAPS)[number]
 export const TRAP_NAME: Record<Trap, string> = { snake: '毒蛇', spider: '蜘蛛', mummy: '木乃伊', rock: '落石', fire: '火焰' }
 /** 每种陷阱开局的张数 */
 export const TRAP_COPIES = 3
-/** 五件遗物，每轮洗入一件 */
+/** 五件遗物，每轮洗入一件；没翻到的留在牌堆里，翻到了没人带走的移除 */
 export const RELIC_NAME = ['太阳金盘', '羽蛇金像', '翡翠面具', '黄金羊驼', '月亮圣杯'] as const
 
 export type Card = { kind: 'gem'; value: number } | { kind: 'trap'; trap: Trap } | { kind: 'relic'; id: number }
@@ -52,6 +52,8 @@ export interface IncanState {
   relics: Relic[][]
   /** 已永久移除的陷阱，同一种可能出现多次 */
   removed: Trap[]
+  /** 前几轮洗进来、到这一轮开始时还没翻到的遗物。更新前开的局没有这个字段 */
+  carried?: number[]
   picks: Picks<Choice>
   /** 这一步的截止时间，不限时为 null */
   dueAt: number | null
@@ -64,10 +66,14 @@ export const insiders = (s: IncanState): Seat[] => seatsOf(s).filter((seat) => s
 export const gemsLeft = (path: readonly Tile[]) => path.reduce((n, t) => n + (t.kind === 'gem' ? t.left : 0), 0)
 export const relicsLeft = (path: readonly Tile[]) => path.filter((t) => t.kind === 'relic' && t.left > 0).length
 export const relicsTaken = (s: IncanState) => s.relics.reduce((n, list) => n + list.length, 0)
+/** 还埋在牌堆里的遗物。翻开过的都摆在路上，所以这是公开信息 */
+export const relicsHidden = (s: IncanState) => [...(s.carried ?? []), s.round - 1].filter((id) => !s.path.some((t) => t.kind === 'relic' && t.id === id))
 /** 全场第 nth 件被带走的遗物值几分，从 1 数起 */
 export const relicPoints = (nth: number) => (nth <= 3 ? 5 : 10)
+/** 已经带走 taken 件之后，再一次带走 count 件值几分 */
+export const relicsWorth = (count: number, taken: number) => { let sum = 0; for (let i = 1; i <= count; i++) sum += relicPoints(taken + i); return sum }
 /** 独自回营时，路上的遗物一共值几分 */
-export const relicPrize = (s: IncanState) => Array.from({ length: relicsLeft(s.path) }, (_, i) => relicPoints(relicsTaken(s) + i + 1)).reduce((a, b) => a + b, 0)
+export const relicPrize = (s: IncanState) => relicsWorth(relicsLeft(s.path), relicsTaken(s))
 export const relicScore = (s: IncanState, seat: Seat) => (s.relics[seat] ?? []).reduce((n, r) => n + r.points, 0)
 export const totalOf = (s: IncanState, seat: Seat) => (s.camp[seat] ?? 0) + relicScore(s, seat)
 export const seen = (path: readonly Tile[], trap: Trap) => path.filter((t) => t.kind === 'trap' && t.trap === trap).length
@@ -88,7 +94,7 @@ export function unseen(s: IncanState): Card[] {
   for (const t of s.path) if (t.kind === 'gem') gems.splice(gems.indexOf(t.value), 1)
   const cards: Card[] = gems.map((value) => ({ kind: 'gem', value }))
   for (const trap of TRAPS) for (let i = trapLeft(s, trap); i > 0; i--) cards.push({ kind: 'trap', trap })
-  if (!s.path.some((t) => t.kind === 'relic')) cards.push({ kind: 'relic', id: s.round - 1 })
+  for (const id of relicsHidden(s)) cards.push({ kind: 'relic', id })
   return cards
 }
 /** 还没做决定的座位；结束后为空 */

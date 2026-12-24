@@ -280,6 +280,63 @@ describe('每一种技能', () => {
     expect(x.tower).toEqual([3])
     expect(cast('乌鸫', 0, { state: { tower: [0, 5] } }).state.tower).toHaveLength(5)
   })
+  /** 从 1 开始找一个随机数，让重掷出来的 5 颗满足条件 */
+  const luck = (s: WingState, a: WingAction, ok: (tower: number[]) => boolean) => {
+    for (let rand = 1; rand < 5000; rand++) { const e = act(s, a, 0, rand).events.find((x) => x.type === 'roll'); if (e && ok(e.faces)) return rand }
+    throw new Error('没找到合适的随机数')
+  }
+  const REROLL: WingAction = { type: 'reroll' }
+  it('die 限定食物：没有要的、但剩下的全都一样时，可以先重掷再看', () => {
+    for (const tower of [[0], [4, 4, 4]]) {
+      const { state } = solo('普通翠鸟', 2, { state: { tower } })
+      expect(state).toMatchObject({ tower, wait: { kind: 'dice', left: 1, only: [3], stash: true } })
+      expect(why(state, take(0, tower[0]!))).toContain('拿不了')
+      // 不想掷也可以放弃，骰塔不动
+      expect(act(state, PASS).state).toMatchObject({ wait: null, tower })
+      const hit = act(state, REROLL, 0, luck(state, REROLL, (t) => t.includes(3))).state
+      expect(hit.wait).toMatchObject({ kind: 'dice', only: [3] })
+      expect(act(hit, take(hit.tower.indexOf(3), 3)).state.sides[0]!.rows[2]![0]!.stored).toBe(1)
+      // 掷完还是没有：技能到此为止，轮到下家
+      const miss = act(state, REROLL, 0, luck(state, REROLL, (t) => !t.includes(3) && new Set(t).size > 1))
+      expect(miss.state).toMatchObject({ wait: null, turn: 1 })
+      expect(miss.state.tower).toHaveLength(5)
+      expect(miss.events.map((e) => e.type)).toContain('none')
+    }
+    // 掷出来又全都一样：还能再掷
+    const { state } = solo('黑鸢', 1, { state: { tower: [2] } })
+    expect(act(state, REROLL, 0, luck(state, REROLL, (t) => new Set(t).size === 1 && t[0]! < 3)).state.wait).toMatchObject({ kind: 'dice', only: [3, 4] })
+  })
+  it('重掷只由传入的随机数决定，同样的输入得到同样的骰面', () => {
+    const { state } = solo('普通翠鸟', 2, { state: { tower: [0] } })
+    for (let rand = 1; rand < 20; rand++) expect(act(state, REROLL, 0, rand)).toEqual(act(state, REROLL, 0, rand))
+  })
+  it('喜鹊可以重复限定食物的技能来重掷', () => {
+    const x = solo('喜鹊', 0, { more: [bird('黑鸢')], state: { tower: [1, 1] } }).state
+    expect(x.wait).toMatchObject({ kind: 'echo', cols: [1] })
+    expect(act(x, { type: 'echo', col: 1 }).state.wait).toMatchObject({ kind: 'dice', only: [3, 4] })
+  })
+  it('sweep 没有要的、但剩下的全都一样时，问要不要先重掷再收', () => {
+    const s = cast('乌鸫', 0, { state: { tower: [3, 3] } }).state, use: WingAction = { type: 'use' }
+    expect(s).toMatchObject({ tower: [3, 3], wait: { kind: 'use', op: { do: 'sweep' } } })
+    expect(act(s, PASS).state).toMatchObject({ wait: null, tower: [3, 3], turn: 1 })
+    const hit = act(s, use, 0, luck(s, use, (t) => t.filter((f) => f === 0 || f === 5).length === 2)).state
+    expect(hit.sides[0]!.food[0]).toBe(3 - 1 + 2)
+    expect(hit.tower).toHaveLength(3)
+    const miss = act(s, use, 0, luck(s, use, (t) => !t.some((f) => f === 0 || f === 5) && new Set(t).size > 1)).state
+    expect(miss).toMatchObject({ wait: null, turn: 1 })
+    expect(miss.sides[0]!.food[0]).toBe(2)
+    // 塔里有要的就直接收，剩下几面不同时照旧跳过
+    expect(cast('乌鸫', 0, { state: { tower: [3, 2] } }).state.wait).toBeNull()
+  })
+  it('AI 遇到可以先重掷的限定食物：三档都会重掷，不卡住', () => {
+    for (const level of levels) for (const start of [solo('普通翠鸟', 2, { state: { tower: [0] } }).state, solo('黑鸢', 1, { state: { tower: [2, 2] } }).state]) {
+      const a = engine.ai(engine.view!(start, 0), 0, level, rngFrom(3))
+      expect(a, level).toEqual(REROLL)
+      let s = act(start, a).state
+      for (let guard = 0; s.wait && s.turn === 0; guard++) { expect(guard).toBeLessThan(20); s = act(s, engine.ai(engine.view!(s, 0), 0, level, rngFrom(guard + 1)), 0, guard + 1).state }
+      expect(s.turn).toBe(1)
+    }
+  })
   it('egg 在自己身上下蛋，满了就停', () => {
     expect(solo('珠颈斑鸠', 1, { eggs: 1 }).state.sides[0]!.rows[1]![0]!.eggs).toBe(2)
     const full = act(table({ rows: [[], [bird('珠颈斑鸠', { eggs: 3 })], []] }), activate(1))

@@ -223,8 +223,9 @@ function answer(g: Gauge): WingAction {
       const want = foodWant(g, side, T), top = Math.max(...want)
       const best = (die: number) => offers(s.tower[die]!, w.only).reduce((a, b) => (want[b]! > want[a]! ? b : a))
       const dice = s.tower.flatMap((f, i) => (offers(f, w.only).length ? [i] : [])).sort((a, b) => want[best(b)]! - want[best(a)]!)
+      // 没有要的那种：能重掷就重掷，不花任何代价
+      if (!dice.length) return { type: sameFaces(s) ? 'reroll' : 'pass' }
       if (sameFaces(s) && !w.only && want[best(dice[0]!)]! < top * 0.6) return { type: 'reroll' }
-      if (!dice.length) return { type: 'pass' }
       if (w.stash) return { type: 'dice', take: [{ die: dice[0]!, food: w.only![0]! }] }
       // 拿到第一颗之后需求会变，所以逐颗重新估
       const take: Array<{ die: number; food: number }> = [], work: Side = { ...side, food: [...side.food] }
@@ -412,7 +413,7 @@ export function think(view: WingState, seat: Seat, difficulty: Difficulty, rng: 
     // 轻松档下蛋、拿食物都凭感觉
     if (difficulty === 'easy' && view.wait.kind === 'dice' && !view.wait.stash) {
       const w = view.wait, dice = shuffle(rng, view.tower.map((_, i) => i)).filter((i) => offers(view.tower[i]!, w.only).length).slice(0, w.left)
-      return dice.length ? { type: 'dice', take: dice.map((die) => ({ die, food: offers(view.tower[die]!, w.only)[0]! })) } : { type: 'pass' }
+      return dice.length ? { type: 'dice', take: dice.map((die) => ({ die, food: offers(view.tower[die]!, w.only)[0]! })) } : { type: sameFaces(view) ? 'reroll' : 'pass' }
     }
     return view.wait.kind === 'again' ? answer({ ...g, s: deal(view, seat, rng) }) : answer(g)
   }

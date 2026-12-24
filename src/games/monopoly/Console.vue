@@ -8,8 +8,8 @@ import { lotAt } from './data'
 import Deed from './Deed.vue'
 import Dice from './Dice.vue'
 import DrawnCard from './DrawnCard.vue'
-import { alive, BAIL, canOffer, debtor, liquid, MAX_OFFERS, minBid, type MonopolyAction, type MonopolyState } from './rules'
-import { bundleText, fill, money, SEAT_COLORS } from './ui'
+import { alive, BAIL, canOffer, claimant, claimsOf, debtor, liquid, MAX_OFFERS, minBid, redeemCost, takeoverFee, type MonopolyAction, type MonopolyState } from './rules'
+import { bundleText, feeText, fill, money, SEAT_COLORS } from './ui'
 
 const props = defineProps<{
   s: MonopolyState; me: Seat | null; names: string[]; can: boolean; busy: boolean; playable: boolean; roomy: boolean
@@ -21,6 +21,10 @@ const lot = computed(() => props.s.forSale ?? props.s.auction?.at ?? null)
 const debt = computed(() => (props.s.phase === 'debt' ? props.s.debts[0]! : null))
 const broke = computed(() => !!debt.value && props.me === debt.value.from && liquid(props.s, props.me) < debt.value.amount)
 const bids = computed(() => { const a = props.s.auction; if (!a || !p.value) return []; const least = minBid(a); return [least, least + 40, least + 90].filter((n, i) => !i || n <= p.value!.cash) })
+/** 轮到我处理的抵押地 */
+const claims = computed(() => (props.me !== null && claimant(props.s) === props.me ? claimsOf(props.s, props.me) : []))
+const fee = computed(() => takeoverFee(props.s, claims.value))
+const fees = computed(() => { const t = props.s.trade; return t ? feeText(props.s, props.names[t.from]!, props.names[t.to]!, t.give, t.want) : '' })
 const dealable = computed(() => props.me !== null && canOffer(props.s, props.me))
 const recent = computed(() => (props.roomy ? props.s.log.slice(-5).reverse() : []))
 
@@ -28,9 +32,13 @@ const hint = computed(() => {
   const { s, me, names } = props
   const who = (seat: Seat) => (seat === me ? '你' : names[seat]!)
   if (s.phase === 'over') return s.reason
-  if (!props.playable && me !== null && p.value?.out) return `你已破产，正在看 ${names[s.turn]} 的回合`
-  if (s.phase === 'auction') { const a = s.auction!; return `${lotAt(a.at).name}拍卖：${a.bidder === null ? '还没人出价' : `${who(a.bidder)}出价 ${money(a.bid)}`}${props.can ? '，要加价吗？' : `，等 ${who(a.queue[0]!)}`}` }
+  if (!props.playable && me !== null && p.value?.out && s.turn !== me) return `你已破产，正在看 ${names[s.turn]} 的回合`
+  if (s.phase === 'auction') { const a = s.auction!; return `${lotAt(a.at).name}拍卖${s.estate?.length ? `（后面还有 ${s.estate.length} 块）` : ''}：${a.bidder === null ? '还没人出价' : `${who(a.bidder)}出价 ${money(a.bid)}`}${props.can ? '，要加价吗？' : `，等 ${who(a.queue[0]!)}`}` }
   if (s.phase === 'trade') return props.can ? `${names[s.trade!.from]} 想和你交易` : `等 ${who(s.trade!.to)} 回应 ${who(s.trade!.from)}的交易`
+  if (s.phase === 'claim') {
+    if (!props.can) return `等 ${who(claimant(s)!)} 处理接手的抵押地`
+    return p.value!.cash < fee.value ? `接手了抵押地，利息 ${money(fee.value)} 现金不够：先抵押或拆房` : '接手了抵押地：现在赎回，或先只付利息（以后赎回要再付 10%）'
+  }
   if (debt.value) {
     const d = debt.value, lack = d.amount - s.players[d.from]!.cash
     if (!props.can) return `${who(d.from)}欠 ${money(d.amount)}，正在筹钱`
@@ -53,6 +61,7 @@ const hint = computed(() => {
     <div v-if="s.trade" class="offer">
       <p><b>{{ names[s.trade.from] }} 给出</b>{{ bundleText(s.trade.give) }}</p><ArrowRightLeft :size="18" /><p><b>{{ names[s.trade.to] }} 给出</b>{{ bundleText(s.trade.want) }}</p>
     </div>
+    <p v-if="fees" class="fees">{{ fees }}</p>
 
     <div v-if="can" class="acts">
       <template v-if="s.phase === 'roll'">
@@ -74,6 +83,10 @@ const hint = computed(() => {
         <UiButton variant="primary" :disabled="busy" @click="emit('act', { type: 'accept' })"><Check :size="17" />接受</UiButton>
         <UiButton :disabled="busy" @click="emit('act', { type: 'reject' })"><Ban :size="16" />拒绝</UiButton>
       </template>
+      <template v-else-if="s.phase === 'claim'">
+        <UiButton variant="primary" :disabled="busy" @click="emit('act', { type: 'hold' })">只付利息 {{ money(fee) }}</UiButton>
+        <UiButton v-for="at in claims" :key="at" :disabled="busy || p!.cash < redeemCost(at)" @click="emit('act', { type: 'redeem', at })">赎回{{ lotAt(at).name }} {{ money(redeemCost(at)) }}</UiButton>
+      </template>
       <UiButton v-else-if="debtor(s) === me && broke" variant="danger" :disabled="busy" @click="emit('act', { type: 'bankrupt' })">宣布破产</UiButton>
       <UiButton v-else-if="s.phase === 'end'" variant="primary" :disabled="busy" @click="emit('act', { type: 'end' })"><LogOut :size="17" />结束回合</UiButton>
       <UiButton v-if="s.phase === 'roll' || s.phase === 'end' || (s.phase === 'debt' && !broke && s.turn === me)" :disabled="busy || !dealable || alive(s).length < 2" :title="dealable ? undefined : `每回合最多发起 ${MAX_OFFERS} 次`" @click="emit('trade')"><ArrowRightLeft :size="16" />交易</UiButton>
@@ -92,6 +105,7 @@ const hint = computed(() => {
 @keyframes rise { from { transform: translateY(26px) scale(.86); opacity: 0; } }
 .offer { display: flex; align-items: center; gap: 10px; width: 100%; max-width: 400px; padding: 9px 13px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); color: var(--text-h); font-size: 14px; line-height: 1.5; }
 .offer p { flex: 1; min-width: 0; }
+.fees { font-size: 13px; line-height: 1.5; text-align: center; }
 .offer b { display: block; font-size: 12.5px; font-weight: 500; color: var(--text); }
 .log { display: grid; gap: 3px; width: 100%; max-width: 400px; margin: 0; padding: 0; list-style: none; font-size: 13px; line-height: 1.5; }
 .log b { margin-right: 5px; font-weight: 600; }
@@ -99,6 +113,7 @@ const hint = computed(() => {
 /* 棋盘中央是绒布台面，字色跟着台面走 */
 .roomy .hint { color: var(--mp-felt-ink); font-size: 17px; }
 .roomy .log { color: var(--mp-felt-ink-2); text-align: center; }
+.roomy .fees { color: var(--mp-felt-ink-2); }
 .compact { gap: 7px; }
 .compact .hint { font-size: 14.5px; }
 </style>

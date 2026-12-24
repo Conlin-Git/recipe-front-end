@@ -26,7 +26,7 @@ onBeforeUnmount(() => clearInterval(timer))
 <template>
   <div class="veil">
     <section class="recap" role="dialog" aria-label="本局结果">
-      <header><Trophy :size="24" /><div><h3>{{ title }}</h3><p>第 {{ s.round }}/{{ s.options.rounds }} 局{{ last.how === 'stuck' ? ' · 牌池摸空，所有人都过了一次' : '' }}</p></div><button type="button" class="fold" aria-label="收起，看桌面" @click="emit('fold')"><Minimize2 :size="17" /></button></header>
+      <header><Trophy :size="24" /><div><h3>{{ title }}</h3><p>第 {{ s.round }}/{{ s.options.rounds }} 局{{ last.how === 'stuck' ? ' · 牌池摸空，按比赢家多出的点数记分' : '' }}</p></div><button type="button" class="fold" aria-label="收起，看桌面" @click="emit('fold')"><Minimize2 :size="17" /></button></header>
       <table>
         <thead><tr><th scope="col">玩家</th><th scope="col">剩牌</th><th scope="col">本局</th><th scope="col">累计</th></tr></thead>
         <tbody><tr v-for="row in rows" :key="row.seat" :class="{ win: row.win }"><th scope="row">{{ nameOf(row.seat) }}</th><td class="num">{{ row.pips }} 点</td><td class="num score" :class="{ minus: row.score < 0 }">{{ signed(row.score) }}</td><td class="num"><RollingNumber :value="row.sum" /></td></tr></tbody>

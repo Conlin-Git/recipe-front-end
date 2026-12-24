@@ -3,17 +3,18 @@ import { rngFrom, shuffle } from '../core/rng'
 import type { GameEngine, GameEvent, GameResult, Seat } from '../core/types'
 import { openPicks, pickProblem, revealed, seal, submit } from '../shared/simultaneous'
 import { decide } from './ai'
-import { gemsLeft, GEMS, insiders, pending, relicPoints, relicsTaken, ROUNDS, seatsOf, seen, totalOf, TRAP_COPIES, TRAPS, type Card, type IncanAction, type IncanOptions, type IncanState, type Relic, type RoundLog, type Tile, type Trap } from './rules'
+import { gemsLeft, GEMS, insiders, pending, relicPoints, relicsHidden, relicsTaken, ROUNDS, seatsOf, seen, totalOf, TRAP_COPIES, TRAPS, type Card, type IncanAction, type IncanOptions, type IncanState, type Relic, type RoundLog, type Tile, type Trap } from './rules'
 
 export type { IncanAction, IncanOptions, IncanState } from './rules'
 
 /** 限时局每步多留的毫秒数：等翻牌动画放完再开始数；新一轮开场的动画更长 */
 const GRACE = 2500, GRACE_ROUND = 6000
 
-export function buildDeck(rng: () => number, round: number, removed: readonly Trap[]): Card[] {
+/** carried：前几轮洗进来、一直没翻到的遗物，继续留在牌堆里 */
+export function buildDeck(rng: () => number, round: number, removed: readonly Trap[], carried: readonly number[] = []): Card[] {
   const cards: Card[] = GEMS.map((value) => ({ kind: 'gem', value }))
   for (const trap of TRAPS) for (let i = removed.filter((t) => t === trap).length; i < TRAP_COPIES; i++) cards.push({ kind: 'trap', trap })
-  cards.push({ kind: 'relic', id: round - 1 })
+  for (const id of [...carried, round - 1]) cards.push({ kind: 'relic', id })
   return shuffle(rng, cards)
 }
 const zeros = (n: number) => Array<number>(n).fill(0)
@@ -22,9 +23,10 @@ const patch = <T>(list: readonly T[], at: number, value: T): T[] => list.map((x,
 
 /** 开始第 round 轮：重新洗牌、全员进洞、翻第一张。第一张不可能塌方 */
 function openRound(s: IncanState, round: number, rng: () => number, now: number, events: GameEvent[]): IncanState {
-  const n = s.inside.length, deck = buildDeck(rng, round, s.removed)
+  // 上一轮的路还没清掉，正好用来算哪些遗物没翻到；第 1 轮之前没有遗物
+  const n = s.inside.length, carried = round > 1 ? relicsHidden(s) : [], deck = buildDeck(rng, round, s.removed, carried)
   events.push({ type: 'round', round, cards: deck.length })
-  const opened: IncanState = { ...s, round, deck, deckLeft: deck.length, path: [], inside: Array<boolean>(n).fill(true), hand: zeros(n), log: [...s.log, blankLog(n)] }
+  const opened: IncanState = { ...s, round, carried, deck, deckLeft: deck.length, path: [], inside: Array<boolean>(n).fill(true), hand: zeros(n), log: [...s.log, blankLog(n)] }
   return flip(opened, now, GRACE_ROUND, events)
 }
 /** 改写本轮的结算记录 */
@@ -116,7 +118,7 @@ export const engine: GameEngine<IncanState, IncanAction, IncanOptions> = {
     const n = players.length, limit = Number(options.limit)
     const blank: IncanState = {
       options: { limit: limit === 15 || limit === 30 ? limit : 0 }, phase: 'choose', round: 1, deck: [], deckLeft: 0, path: [],
-      inside: Array<boolean>(n).fill(true), hand: zeros(n), camp: zeros(n), relics: Array.from({ length: n }, () => []), removed: [], picks: openPicks(n), dueAt: null, log: [],
+      inside: Array<boolean>(n).fill(true), hand: zeros(n), camp: zeros(n), relics: Array.from({ length: n }, () => []), removed: [], carried: [], picks: openPicks(n), dueAt: null, log: [],
     }
     return openRound(blank, 1, rngFrom(seed), now, [])
   },

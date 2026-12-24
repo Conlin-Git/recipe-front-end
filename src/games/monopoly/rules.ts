@@ -8,7 +8,7 @@ export const MAX_OFFERS = 3
 /** 选「不限回合」时的兜底，保证对局一定能结束 */
 export const HARD_CAP = 300
 
-export type Phase = 'roll' | 'buy' | 'auction' | 'debt' | 'trade' | 'end' | 'over'
+export type Phase = 'roll' | 'buy' | 'auction' | 'debt' | 'trade' | 'claim' | 'end' | 'over'
 export interface PlayerState {
   cash: number
   pos: number
@@ -49,6 +49,13 @@ export interface MonopolyState {
   debts: Debt[]
   auction: Auction | null
   trade: Trade | null
+  // 下面三项是后加的，更新前开始的对局里没有
+  /** 刚接手、还没处理的抵押地：立即赎回，或只付利息 */
+  claims?: Array<{ seat: Seat; at: number }>
+  /** 欠银行破产后等着逐块拍卖的地 */
+  estate?: number[]
+  /** 交易后要先处理抵押地时，记下处理完回到哪个阶段 */
+  back?: Phase | null
   /** 牌堆顺序，只有房主持有；下发时清空，用 left 表示剩余张数 */
   piles: [number[], number[]]
   left: [number, number]
@@ -60,15 +67,21 @@ export interface MonopolyState {
 export type MonopolyAction =
   | { type: 'roll' } | { type: 'bail' } | { type: 'pardon' } | { type: 'buy' } | { type: 'decline' } | { type: 'bid'; amount: number } | { type: 'pass' }
   | { type: 'build' | 'sell' | 'mortgage' | 'redeem'; at: number } | { type: 'offer'; to: Seat; give: Bundle; want: Bundle }
-  | { type: 'accept' } | { type: 'reject' } | { type: 'bankrupt' } | { type: 'end' }
+  | { type: 'accept' } | { type: 'reject' } | { type: 'hold' } | { type: 'bankrupt' } | { type: 'end' }
 
 export const alive = (s: MonopolyState) => s.players.flatMap((p, seat) => (p.out ? [] : [seat]))
 export const ownedBy = (s: MonopolyState, seat: Seat) => LOTS.filter((at) => s.owner[at] === seat)
 export const groupOf = (at: number) => GROUPS[lotAt(at).group]!
 export const hasSet = (s: MonopolyState, at: number) => { const seat = s.owner[at]; return seat !== null && groupOf(at).every((i) => s.owner[i] === seat) }
 export const mortgageValue = (at: number) => lotAt(at).price / 2
-/** 赎回要多付 10% 利息，向上取整 */
-export const redeemCost = (at: number) => mortgageValue(at) + Math.ceil(mortgageValue(at) / 10)
+/** 抵押额的 10%，向上取整 */
+export const interestOf = (at: number) => Math.ceil(mortgageValue(at) / 10)
+export const redeemCost = (at: number) => mortgageValue(at) + interestOf(at)
+/** 接手这些地要立刻付给银行的利息，没抵押的不算 */
+export const takeoverFee = (s: MonopolyState, lots: number[]) => lots.reduce((sum, at) => sum + (s.mortgaged[at] ? interestOf(at) : 0), 0)
+/** 该玩家接手后还没处理的抵押地 */
+export const claimsOf = (s: MonopolyState, seat: Seat) => (s.claims ?? []).flatMap((c) => (c.seat === seat ? [c.at] : []))
+export const claimant = (s: MonopolyState) => (s.phase === 'claim' ? s.claims![0]!.seat : null)
 
 /** boost：抽牌移动到车站 / 公用事业时的特殊租金 */
 export function rentOf(s: MonopolyState, at: number, dice: number, boost = false): number {
@@ -135,9 +148,15 @@ function bundleProblem(s: MonopolyState, seat: Seat, b: Bundle): string | null {
 export function tradeProblem(s: MonopolyState, from: Seat, to: Seat, give: Bundle, want: Bundle): string | null {
   if (!Number.isInteger(to) || !s.players[to] || s.players[to]!.out || to === from) return '选一位还在场的玩家'
   const problem = bundleProblem(s, from, give) ?? bundleProblem(s, to, want)
-  return problem ?? (give.cash && want.cash ? '现金只需要一方出' : null)
+  if (problem) return problem
+  if (give.cash && want.cash) return '现金只需要一方出'
+  const mine = takeoverFee(s, want.lots), theirs = takeoverFee(s, give.lots)
+  if (s.players[from]!.cash - give.cash + want.cash < mine) return `你的现金不够付接手抵押地的利息 ${mine} 元`
+  return s.players[to]!.cash - want.cash + give.cash < theirs ? `对方现金不够付接手抵押地的利息 ${theirs} 元` : null
 }
 export const canManage = (s: MonopolyState, seat: Seat) => seat === s.turn && (s.phase === 'roll' || s.phase === 'end')
 /** 变卖与抵押在需要筹钱时也能做 */
-export const canRaise = (s: MonopolyState, seat: Seat) => canManage(s, seat) || (seat === s.turn && s.phase === 'buy') || debtor(s) === seat
+export const canRaise = (s: MonopolyState, seat: Seat) => canManage(s, seat) || (seat === s.turn && s.phase === 'buy') || debtor(s) === seat || claimant(s) === seat
+/** 处理接手的抵押地时，只能赎回刚接手的那几块 */
+export const canRedeem = (s: MonopolyState, seat: Seat, at: number) => canManage(s, seat) || (claimant(s) === seat && claimsOf(s, seat).includes(at))
 export const canOffer = (s: MonopolyState, seat: Seat) => seat === s.turn && (canManage(s, seat) || debtor(s) === seat) && s.players[seat]!.offers < MAX_OFFERS

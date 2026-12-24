@@ -5,7 +5,7 @@ import { CARDS, idsOf, INFO, type Kind, KINDS, kindOf } from '../../src/games/ki
 import { engine } from '../../src/games/kittens/engine'
 import { explain, record, summarize } from '../../src/games/kittens/explain'
 import game from '../../src/games/kittens/index'
-import { aliveSeats, bombOdds, bombsIn, GIVE_MS, type KittensAction, type KittensState, LATE, SLACK, waiting, WINDOW } from '../../src/games/kittens/rules'
+import { aliveSeats, bombOdds, bombsIn, GIVE_MS, moveOf, pileKinds, type KittensAction, type KittensState, LATE, SLACK, waiting, WINDOW } from '../../src/games/kittens/rules'
 import { playToEnd, seats, start } from './helpers'
 
 const ctx = { rand: 7, now: 1000 }
@@ -21,6 +21,11 @@ function setup(hands: Kind[][], deck: Kind[], extra: Partial<KittensState> = {})
   const h = hands.map((row) => row.map(take)), d = deck.map(take).reverse()
   const s = start(engine, hands.length, {}, 3).state
   return { ...s, hands: h, counts: h.map((x) => x.length), deck: d, left: d.length, pile: [], gone: [...free.values()].flat(), turn: 0, ...extra }
+}
+/** 把几张没用到的牌放进弃牌堆 */
+function litter(s: KittensState, pile: Kind[]): KittensState {
+  const gone = [...s.gone], ids = pile.map((k) => gone.splice(gone.findIndex((c) => kindOf(c) === k), 1)[0]!)
+  return { ...s, gone, pile: ids }
 }
 const why = (s: KittensState, seat: number, action: unknown, c = ctx) => engine.validate(s, seat, action as KittensAction, c)
 function act(s: KittensState, seat: number, action: KittensAction, c = ctx) {
@@ -245,14 +250,82 @@ describe('索取与猫牌', () => {
     const s = setup([['cat-1', 'cat-1', 'cat-1', 'cat-1', 'cat-2', 'defuse', 'nope', 'skip', 'skip'], ['skip'], ['cat-3']], deck)
     const play = (cards: number[], more = {}) => why(s, 0, { type: 'play', cards, ...more })
     expect(play(ids(s, 0, 'cat-1'))).toContain('单张猫牌')
-    expect(play([...ids(s, 0, 'cat-1'), ...ids(s, 0, 'cat-2')])).toContain('同一只猫')
-    expect(play(ids(s, 0, 'cat-1', 4))).toContain('最多打三张')
-    expect(play(ids(s, 0, 'skip', 2))).toContain('一张一张')
+    expect(play([...ids(s, 0, 'cat-1'), ...ids(s, 0, 'cat-2')])).toContain('同名牌')
+    expect(play([...ids(s, 0, 'skip', 2), ...ids(s, 0, 'nope')])).toContain('同名牌')
+    expect(play(ids(s, 0, 'cat-1', 4))).toContain('四张凑不成')
+    expect(play([...ids(s, 0, 'cat-1', 2), ...['cat-2', 'nope', 'skip'].flatMap((k) => ids(s, 0, k as Kind))])).toContain('不同名')
+    expect(play(s.hands[0]!.slice(0, 6))).toContain('最多打五张')
     expect(play(ids(s, 0, 'defuse'))).toContain('自动用掉')
     expect(play(ids(s, 0, 'nope'))).toContain('有人出牌时')
     expect(play(ids(s, 0, 'skip'), { target: 1 })).toContain('不需要指定')
     expect(play(ids(s, 1, 'skip'))).toContain('不在你手里')
     expect(play([])).toContain('先选')
+  })
+})
+
+describe('任意牌都能凑组合', () => {
+  const deck: Kind[] = ['cat-5', 'cat-5', 'bomb', 'bomb']
+  const FIVE: Kind[] = ['cat-1', 'cat-2', 'skip', 'nope', 'attack']
+  const five = (s: KittensState, want?: unknown, more = {}) => ({ type: 'play', cards: FIVE.flatMap((k) => ids(s, 0, k)), want, ...more }) as KittensAction
+  it('除炸弹猫外的任何牌，两张同名随机偷一张、三张同名点名要牌，都不执行牌面效果', () => {
+    for (const kind of KINDS.filter((k) => k !== 'bomb')) {
+      const other: Kind = kind === 'cat-3' ? 'cat-4' : 'cat-3', s = setup([[kind, kind, kind], [other], []], ['bomb', 'bomb'])
+      const pair = use(s, 0, kind, { n: 2, target: 1 }).state
+      expect(kinds(pair.hands[0]!), kind).toEqual([kind, other])
+      const triple = use(s, 0, kind, { n: 3, target: 1, want: other }).state
+      expect(kinds(triple.hands[0]!), kind).toEqual([other])
+      for (const t of [pair, triple]) expect(t).toMatchObject({ phase: 'play', turn: 0, turns: 1, left: 2, known: [[], [], []] })
+    }
+  })
+  it('组合可以被否决，否决后牌照样弃掉；两张攻击被否决不影响回合', () => {
+    const s = setup([['attack', 'attack', 'nope'], ['nope', 'cat-1'], ['cat-2']], deck)
+    const off = pass(nope(playAs(s, 0, 'attack', { n: 2, target: 1 }).state, 1).state)
+    expect(off.state).toMatchObject({ turn: 0, turns: 1, phase: 'play', counts: [1, 1, 1] })
+    expect(kinds(off.state.pile)).toEqual(['attack', 'attack', 'nope'])
+    // 再否决一次又有效
+    expect(pass(nope(nope(playAs(s, 0, 'attack', { n: 2, target: 1 }).state, 1).state, 0).state).state.counts).toEqual([1, 0, 1])
+  })
+  it('五张各不相同：从弃牌堆拿走选好的那张，所有人都看得到拿了什么', () => {
+    const s = litter(setup([[...FIVE, 'cat-3'], ['nope'], ['cat-2']], deck), ['defuse', 'future', 'future'])
+    expect(pileKinds(s)).toEqual(['defuse', 'future'])
+    const played = act(s, 0, five(s, 'defuse'))
+    expect(played.state).toMatchObject({ phase: 'nope', counts: [1, 1, 1], pending: { what: 'five', want: 'defuse', target: null } })
+    expect(engine.active(played.state)).toEqual([1, 2])
+    const { state, events } = pass(played.state)
+    expect(kinds(state.hands[0]!)).toEqual(['cat-3', 'defuse'])
+    expect(state).toMatchObject({ phase: 'play', turn: 0, turns: 1, left: 4, counts: [2, 1, 1] })
+    expect(kinds(state.pile).sort()).toEqual(['future', 'future', ...FIVE].sort())
+    expect(everything(state)).toEqual(ALL)
+    expect(state.log.at(-1)).toMatchObject({ type: 'five', want: 'defuse', ok: true })
+    for (const v of viewers(3)) {
+      expect(engine.viewEvents!(events, v, state)).toContainEqual({ type: 'take', seat: 0, card: state.hands[0]![1] })
+      // 弃牌堆本来就是公开的，手牌仍然只有自己看得到
+      expect(engine.view!(state, v).pile).toEqual(state.pile)
+      expect(engine.view!(state, v).hands[0]).toEqual(v === 0 ? state.hands[0] : [])
+    }
+  })
+  it('五张组合被否决：牌白打，弃牌堆不动', () => {
+    const s = litter(setup([FIVE, ['nope'], ['cat-2']], deck), ['defuse'])
+    const { state, events } = pass(nope(act(s, 0, five(s, 'defuse')).state, 1).state)
+    expect(state).toMatchObject({ phase: 'play', turn: 0, counts: [0, 0, 1] })
+    expect(kinds(state.pile)).toEqual(['defuse', ...FIVE, 'nope'])
+    expect(events.some((e) => e.type === 'take')).toBe(false)
+  })
+  it('五张组合只能拿弃牌堆里已有的牌，刚打出的不算，炸弹猫拿不到', () => {
+    const s = litter(setup([FIVE, ['nope'], ['cat-2']], deck), ['defuse'])
+    for (const want of [undefined, null, 'bomb', 'skip', 'future', 'x', 3, {}]) expect(why(s, 0, five(s, want)), String(want)).toContain('从弃牌堆里选')
+    expect(why(s, 0, five(s, 'defuse', { target: 1 }))).toContain('不需要指定')
+    expect(why({ ...s, pile: [] }, 0, five(s, 'defuse'))).toContain('空的')
+    // 炸飞的人手牌进弃牌堆，那张炸弹猫不进
+    const out = act(setup([['skip'], ['nope'], ['cat-2']], ['bomb', 'cat-5', 'bomb']), 0, { type: 'draw' }).state
+    expect(pileKinds(out)).toEqual(['skip'])
+  })
+  it('解说和记录都说得清楚', () => {
+    const s = litter(setup([[...FIVE, 'skip'], ['nope'], ['cat-2']], deck), ['defuse']), who = (seat: number) => `P${seat}`
+    expect(explain(s, 0, five(s, 'defuse'))).toMatchObject({ text: '打出五张不同的牌，从弃牌堆拿拆弹' })
+    expect(explain(s, 0, { type: 'play', cards: ids(s, 0, 'skip', 2), target: 1 }).text).toContain('打出两张跳过')
+    const done = pass(act(s, 0, five(s, 'defuse')).state).state
+    expect(record(done.log.at(-1)!, who)).toBe('用五张不同的牌，从弃牌堆拿拆弹')
   })
 })
 
@@ -467,6 +540,25 @@ describe('AI', () => {
     expect(rate('hard', 'normal', 2, 400)).toBeGreaterThan(0.65)
     expect(rate('normal', 'easy', 2, 300)).toBeGreaterThan(0.75)
     expect(rate('hard', 'easy', 4, 400)).toBeGreaterThan(0.42)
+  })
+  it('普通和大师：没有拆弹、弃牌堆里有，就用五张换回来，不拿拆弹去凑', () => {
+    const hand: Kind[] = ['cat-1', 'cat-2', 'favor', 'shuffle', 'future', 'skip'], s = litter(setup([hand, ['cat-3'], ['cat-4']], ['cat-5', 'cat-5', 'bomb', 'bomb']), ['cat-1', 'defuse'])
+    for (const level of ['normal', 'hard'] as Difficulty[]) {
+      expect(engine.ai(engine.view!(s, 0), 0, level, rngFrom(1))).toEqual({ type: 'play', cards: hand.slice(0, 5).flatMap((k) => ids(s, 0, k)), want: 'defuse' })
+      // 只有算上拆弹才够五种：不换
+      const poor = litter(setup([['cat-1', 'cat-2', 'favor', 'shuffle', 'defuse'], ['cat-3'], ['cat-4']], ['cat-5', 'cat-5', 'bomb', 'bomb']), ['defuse'])
+      for (let i = 0; i < 20; i++) { const a = engine.ai(engine.view!(poor, 0), 0, level, rngFrom(i)); if (a.type === 'play') expect(a.cards.length).toBeLessThan(4) }
+    }
+  })
+  it('自对弈里真的会用到新组合', () => {
+    const used = new Set<string>()
+    for (const difficulty of LEVELS) for (const n of [3, 5]) playToEnd(engine, n, { seeds: 30, seedFrom: 100, difficulty, check: (_, a) => {
+      if (a.type !== 'play' || a.cards.length < 2) return
+      const move = moveOf(a.cards)
+      if ('what' in move) used.add(`${difficulty} ${move.what}${kindOf(a.cards[0]!).startsWith('cat-') ? '' : ' 行动牌'}`)
+    } })
+    for (const difficulty of LEVELS) expect([...used].some((x) => x.startsWith(`${difficulty} five`)), difficulty).toBe(true)
+    expect([...used].some((x) => /(pair|triple) 行动牌/.test(x))).toBe(true)
   })
   it('大师：知道最上面是炸弹就用攻击送给下家，没有攻击就跳过', () => {
     const rng = rngFrom(1)

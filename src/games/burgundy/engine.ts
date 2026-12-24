@@ -151,10 +151,10 @@ export const engine: GameEngine<BurgundyState, BurgundyAction, BurgundyOptions> 
   result(s) {
     if (s.step !== 'over') return null
     const empty = (p: Player) => p.cells.filter((c) => c === -1).length
-    // 同分先比空格少，再比行动顺序靠后
+    // 同分先比空格多（德文原版规则，英文版写成最少是误译），再比行动顺序靠后
     const rank = [...s.order.keys()].sort((a, b) => {
       const x = s.players[s.order[a]!]!, y = s.players[s.order[b]!]!
-      return y.vp - x.vp || empty(x) - empty(y) || b - a
+      return y.vp - x.vp || empty(y) - empty(x) || b - a
     })
     const best = s.order[rank[0]!]!
     return { winners: [best], scores: s.players.map((p) => p.vp), reason: `五个阶段结束，领地还剩 ${empty(s.players[best]!)} 格空地` }

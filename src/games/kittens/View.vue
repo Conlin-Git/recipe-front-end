@@ -16,7 +16,7 @@ import { MOVE_NAMES } from './explain'
 import KittyCard from './KittyCard.vue'
 import NopeBar from './NopeBar.vue'
 import PlayLog from './PlayLog.vue'
-import { attackTurns, bombOdds, GIVE_MS, type KittensAction, type KittensState, type Move, moveOf, needsTarget, nextAlive, standing, targetsOf } from './rules'
+import { attackTurns, bombOdds, GIVE_MS, type KittensAction, type KittensState, type Move, moveOf, needsTarget, nextAlive, pileKinds, standing, targetsOf } from './rules'
 import SeatPanel from './SeatPanel.vue'
 import WantSheet from './WantSheet.vue'
 
@@ -61,7 +61,8 @@ const chosen = computed(() => picked.value.map(Number).filter((c) => hand.value.
 const labelOf = (card: string) => { const { name, text } = INFO[kindOf(Number(card))]; return `${name}：${text}` }
 /** 正在选目标的行动 */
 const aiming = ref<{ cards: number[]; what: Move } | null>(null)
-const wanting = ref<number[] | null>(null)
+/** 正在选要哪种牌：三张点名，或五张从弃牌堆拿 */
+const wanting = ref<{ cards: number[]; five: boolean } | null>(null)
 const logOpen = ref(false)
 /** 点了不能用的按钮：把原因写在提示行里 */
 const problem = ref('')
@@ -71,27 +72,34 @@ watch(picked, () => { aiming.value = null; wanting.value = null; problem.value =
 
 const foes = computed(() => targetsOf(s.value, me.value))
 type Plan = { cards: number[]; what: Move } | { why: string }
-/** 选了一张猫牌就够：手里有相同的会自动补齐 */
+/** 选一张就够：手里有同名的会自动补齐 */
 function gather(n: 2 | 3): Plan {
   const list = chosen.value, word = n === 2 ? '两张' : '三张'
   if (!list.length) return { why: '先选一张牌' }
   const kind = kindOf(list[0]!)
-  if (!list.every((c) => kindOf(c) === kind)) return { why: `${word}要是同一只猫` }
-  if (!isCat(kind)) return { why: `只有猫牌能凑${word}，${INFO[kind].name}要单张打` }
+  if (!list.every((c) => kindOf(c) === kind)) return { why: `${word}要是同名牌` }
   if (list.length > n) return { why: `你选了 ${list.length} 张，${n === 2 ? '成对只要两张' : '最多三张'}` }
   const same = hand.value.filter((c) => kindOf(c) === kind)
   if (same.length < n) return { why: `${INFO[kind].name}你只有 ${same.length} 张，凑不够${word}` }
   if (!foes.value.length) return { why: '对手手里都没有牌' }
   return { cards: [...list, ...same.filter((c) => !list.includes(c))].slice(0, n), what: n === 2 ? 'pair' : 'triple' }
 }
+/** 五张各不相同：要自己挑齐，不自动补 */
+function mixed(): Plan {
+  const list = chosen.value
+  if (new Set(list.map(kindOf)).size < list.length) return { why: '五张要各不相同，这里有同名的牌' }
+  if (list.length !== 5) return { why: list.length < 5 ? `还差 ${5 - list.length} 张不同名的牌` : `你选了 ${list.length} 张，只要五张` }
+  return s.value.pile.length ? { cards: list, what: 'five' } : { why: '弃牌堆还是空的，没有牌可以拿' }
+}
 const solo = computed<Plan>(() => {
   if (!chosen.value.length) return { why: '先选一张牌' }
-  if (chosen.value.length > 1) return { why: chosen.value.every((c) => isCat(kindOf(c))) ? '几张猫牌请用「成对」或「三张」' : '行动牌一次只能打一张' }
+  if (chosen.value.length > 1) return { why: '单打一次只能一张，几张同名牌用「成对」或「三张」' }
   const move = moveOf(chosen.value)
   if ('why' in move) return move
   return needsTarget(move.what) && !foes.value.length ? { why: '对手手里都没有牌' } : { cards: chosen.value, what: move.what }
 })
-const buttons = computed(() => [
+// 选到四张以上只可能是五张组合，别的按钮收起来，手机上不会挤成两行
+const buttons = computed(() => chosen.value.length > 3 ? [{ key: 'five', label: '五张换一张', plan: mixed() }] : [
   { key: 'solo', label: chosen.value.length === 1 && !isCat(kindOf(chosen.value[0]!)) ? `打出${INFO[kindOf(chosen.value[0]!)].name}` : '打出', plan: solo.value },
   { key: 'pair', label: '成对', plan: gather(2) },
   { key: 'triple', label: '三张', plan: gather(3) },
@@ -99,7 +107,7 @@ const buttons = computed(() => [
 function launch(plan: Plan) {
   if ('why' in plan) { problem.value = plan.why; play('error'); return }
   problem.value = ''
-  if (plan.what === 'triple') { wanting.value = plan.cards; play('slide'); return }
+  if (plan.what === 'triple' || plan.what === 'five') { wanting.value = { cards: plan.cards, five: plan.what === 'five' }; play('slide'); return }
   if (!needsTarget(plan.what)) { send({ type: 'play', cards: plan.cards }); return }
   // 只有一个人可选就不用再点一次
   if (foes.value.length === 1) { send({ type: 'play', cards: plan.cards, target: foes.value[0]! }); return }
@@ -107,7 +115,7 @@ function launch(plan: Plan) {
   play('slide')
 }
 function aimAt(seat: Seat) { if (aiming.value) send({ type: 'play', cards: aiming.value.cards, target: seat }); aiming.value = null }
-function demand(target: Seat, want: Kind) { if (wanting.value) send({ type: 'play', cards: wanting.value, target, want }); wanting.value = null }
+function demand(target: Seat | null, want: Kind) { if (wanting.value) send({ type: 'play', cards: wanting.value.cards, target, want }); wanting.value = null }
 function draw() { if (acting.value) send({ type: 'draw' }) }
 const nopes = computed(() => hand.value.filter((c) => kindOf(c) === 'nope'))
 function nope() { if (reacting.value && nopes.value.length) { send({ type: 'nope', card: nopes.value[0]!, on: s.value.pending!.nopes.length }); vibrate(10) } }
@@ -125,7 +133,8 @@ const hint = computed(() => {
   if (!acting.value) return `等${turn}行动${st.turns > 1 ? `，他还要进行 ${st.turns} 个回合` : ''}`
   if (aiming.value) return aiming.value.what === 'favor' ? '点一位对手，让他挑一张牌给你' : '点一位对手，从他手里随机偷一张'
   if (chosen.value.length === 1) return INFO[kindOf(chosen.value[0]!)].text
-  if (chosen.value.length > 1) return `选了 ${chosen.value.length} 张`
+  const n = chosen.value.length
+  if (n > 1) return `选了 ${n} 张${n <= 5 && new Set(chosen.value.map(kindOf)).size === n ? '，五张各不相同能从弃牌堆拿一张' : ''}`
   return st.attacked ? `你被攻击了，还要进行 ${st.turns} 个回合` : '轮到你：出牌，或者摸一张结束回合'
 })
 
@@ -148,8 +157,8 @@ const memo = computed(() => {
 const spin = (id: number, salt = 0) => (((id * 7919 + salt * 104729) % 1000) / 1000 - 0.5) * 2
 const heap = computed(() => {
   const p = s.value.pending
-  const list = p ? p.cards : s.value.pile.slice(-3)
-  return list.map((id, i) => ({ id, style: p && list.length > 1 ? { '--turn': `${(i - (list.length - 1) / 2) * 9}deg`, '--dx': `${(i - (list.length - 1) / 2) * 15}%`, '--dy': '0%' } : { '--turn': `${spin(id) * 13}deg`, '--dx': `${spin(id, 1) * 6}%`, '--dy': `${spin(id, 2) * 4}%` } }))
+  const list = p ? p.cards : s.value.pile.slice(-3), [turn, gap] = list.length > 3 ? [6, 8] : [9, 15]
+  return list.map((id, i) => ({ id, style: p && list.length > 1 ? { '--turn': `${(i - (list.length - 1) / 2) * turn}deg`, '--dx': `${(i - (list.length - 1) / 2) * gap}%`, '--dy': '0%' } : { '--turn': `${spin(id) * 13}deg`, '--dx': `${spin(id, 1) * 6}%`, '--dy': `${spin(id, 2) * 4}%` } }))
 })
 const voided = computed(() => !!s.value.pending && !standing(s.value.pending))
 
@@ -235,6 +244,13 @@ props.session.onEvents((events: GameEvent[]) => {
         const gain = seated.value && e.to === me.value, loss = seated.value && e.from === me.value
         if (kind && (gain || loss)) show({ kind: 'card', card: kind, title: gain ? `得到${INFO[kind].name}` : `失去${INFO[kind].name}`, note: gain ? `来自${nameOf(e.from)}` : `被${nameOf(e.to)}拿走了`, ms: 1300, onStart: () => { play(gain ? 'coin' : 'pop'); if (loss) vibrate(20) } })
         else if (e.how === 'name' && kind) show({ kind: 'card', card: kind, title: `要到了${INFO[kind].name}`, note: `${nameOf(e.from)}交给了${nameOf(e.to)}`, ms: 1300 })
+        break
+      }
+      case 'take': {
+        const kind = kindOf(e.card)
+        void flyTo(find('[data-pile] .tossed:last-of-type'), seatEl(e.seat), { duration: 480 })
+        play('slide')
+        show({ kind: 'card', card: kind, title: `${nameOf(e.seat)}拿到${INFO[kind].name}`, note: '来自弃牌堆', ms: 1300, onStart: () => { if (mine) play('coin') } })
         break
       }
       case 'miss': show({ kind: 'word', title: '落空', note: `${nameOf(e.target)}没有${INFO[e.want as Kind].name}`, ms: 1100, icon: X, onStart: () => play('error') }); break
@@ -329,7 +345,7 @@ const danger = computed(() => ({ '--p': odds.value.toFixed(3), '--beat': `${(1.7
     <div v-else-if="peek && !fx" class="veil" @click="peek = null">
       <div class="peek" role="dialog" aria-label="牌堆最上面的牌"><h3>牌堆最上面 {{ peek.length }} 张</h3><div><span v-for="(k, i) in peek" :key="i" :style="{ '--i': i }"><KittyCard :kind="k" /><em>第 {{ i + 1 }} 张</em></span></div><p>只有你看得到，点一下收起。位置会一直标在牌堆旁边。</p></div>
     </div>
-    <div v-else-if="wanting" class="veil" @click.self="wanting = null"><WantSheet :foes="foes.map((seat) => ({ seat, name: nameOf(seat), count: s.counts[seat]! }))" @ask="demand" @close="wanting = null" /></div>
+    <div v-else-if="wanting" class="veil" @click.self="wanting = null"><WantSheet :pile="wanting.five ? pileKinds(s) : undefined" :foes="foes.map((seat) => ({ seat, name: nameOf(seat), count: s.counts[seat]! }))" @ask="demand" @close="wanting = null" /></div>
     <div v-else-if="logOpen" class="veil" @click.self="logOpen = false"><PlayLog :log="s.log" :who="nameOf" :total="s.pile.length" @close="logOpen = false" /></div>
   </div>
 </template>

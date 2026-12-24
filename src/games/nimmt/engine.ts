@@ -27,12 +27,11 @@ function resolve(s: NimmtState, events: GameEvent[], rand: number) {
     if (row < 0) { s.phase = 'row'; events.push({ type: 'low', ...s.queue[0]! }); return }
     place(s, row, false, events)
   }
-  const { limit, lean } = s.options, totals = totalsOf(s)
-  // 同一轮亮出的牌算同时出的，先接完再看有没有人到上限；到了就不再出下一张
-  const reached = limit > 0 && totals.some((t) => t >= limit), over = reached || (limit === 0 && s.trick >= HAND)
-  if (over || s.trick >= HAND) events.push({ type: 'round', round: s.round, gained: [...s.rounds.at(-1)!], totals, over })
-  if (over) { s.phase = 'over'; return }
   if (s.trick < HAND) { s.phase = 'pick'; s.trick++; return }
+  // 10 张都打完才算分：中途到了上限也要把这一局打完
+  const { limit, lean } = s.options, totals = totalsOf(s), over = !limit || totals.some((t) => t >= limit)
+  events.push({ type: 'round', round: s.round, gained: [...s.rounds.at(-1)!], totals, over })
+  if (over) { s.phase = 'over'; return }
   Object.assign(s, deal(playersOf(s), lean, rngFrom(rand)))
   s.round++
   s.rounds.push(totals.map(() => 0))
