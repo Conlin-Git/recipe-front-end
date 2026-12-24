@@ -28,7 +28,9 @@ const TableHourglass = defineAsyncComponent(() => import('../table/TableHourglas
 const DailyOmikuji = defineAsyncComponent(() => import('../table/DailyOmikuji.vue'))
 const QuickDecider = defineAsyncComponent(() => import('../table/QuickDecider.vue'))
 const VinylPlayer = defineAsyncComponent(() => import('../table/VinylPlayer.vue'))
+const AgedTable = defineAsyncComponent(() => import('./AgedTable.vue'))
 const WindowLight = defineAsyncComponent(() => import('./WindowLight.vue'))
+const DrawerPull = defineAsyncComponent(() => import('../table/DrawerPull.vue'))
 
 const route = useRoute()
 const router = useRouter()
@@ -149,8 +151,11 @@ onBeforeUnmount(() => { drop(); removeEventListener('keydown', onKeydown); remov
         <button v-else class="me login" type="button" @click="ui.requireLogin()">登录</button>
       </div>
     </header>
+    <!-- 从下到上：旧桌面、窗外的光，再上面才是正文；都不写层级，靠先后顺序 -->
+    <AgedTable v-if="auth.isLoggedIn" />
     <WindowLight v-if="!ui.immersive" />
     <LampPullCord v-if="!ui.immersive && !route.meta.fill" />
+    <DrawerPull />
 
     <main id="main" class="main" :class="{ fill: route.meta.fill }">
       <RouterView v-slot="{ Component }">

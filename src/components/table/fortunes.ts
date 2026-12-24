@@ -19,9 +19,22 @@ export function draw(day: string, dish: Fortune['dish'], random: () => number = 
   return { day, rank, poem: pick(POEMS[rank], random), game: pick(PLAYABLE, random).id, dish }
 }
 
-const KEY = 'fz_omikuji'
+const KEY = 'fz_omikuji', LOG_KEY = 'fz_omikuji_log', MAX = 30
 /** 当天抽过的签一直留着，明天自动作废 */
 export function savedFortune(day: string): Fortune | null {
   try { const v = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Fortune | null; return v?.day === day && RANKS.includes(v.rank) && GAMES.some((g) => g.id === v.game) ? v : null } catch { return null }
 }
-export function saveFortune(f: Fortune) { try { localStorage.setItem(KEY, JSON.stringify(f)) } catch { /* 下次重新抽 */ } }
+export function saveFortune(f: Fortune) {
+  const past = pastFortunes(f.day)
+  try { localStorage.setItem(KEY, JSON.stringify(f)) } catch { /* 下次重新抽 */ }
+  try { localStorage.setItem(LOG_KEY, JSON.stringify([f, ...past].slice(0, MAX))) } catch { /* 抽屉里少一支，不影响抽签 */ }
+}
+
+const valid = (v: unknown): v is Fortune => { const f = v as Fortune | null; return !!f && typeof f.day === 'string' && typeof f.poem === 'string' && RANKS.includes(f.rank) && GAMES.some((g) => g.id === f.game) }
+/** 抽过的签，新的在前，放在桌子的抽屉里。加上这份记录之前就抽好的今天那支也算进来 */
+export function pastFortunes(day = today()): Fortune[] {
+  let log: Fortune[] = []
+  try { const v = JSON.parse(localStorage.getItem(LOG_KEY) ?? '[]'); if (Array.isArray(v)) log = v.filter(valid) } catch { /* 坏了就从头记 */ }
+  const now = savedFortune(day)
+  return (now && !log.some((f) => f.day === now.day) ? [now, ...log] : log).slice(0, MAX)
+}

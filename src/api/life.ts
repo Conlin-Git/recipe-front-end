@@ -42,7 +42,9 @@ export interface NoteArt { size: number; palette: string; cells: string }
 /** 留声便条：wave 是 24 段 0–9 的响度 */
 export interface NoteVoice { url: string; ms: number; wave: string }
 export interface Note { id: number; text: string; color: NoteColor; emoji: string; x: number; y: number; rotate: number; likes: number; liked: boolean; mine: boolean; author: string; art?: NoteArt | null; voice?: NoteVoice | null; /** 只有管理员能拿到，昵称重名时用来区分作者 */ author_id?: number; avatar: string | null; created_at: string }
-export const listNotes = () => request<{ admin: boolean; notes: Note[] }>('/life/notes')
+export interface NoteWall { admin: boolean; notes: Note[]; /** 旧后端不给 */ version?: string }
+/** 带上手里那份的版本号，墙没变时只回一句没变 */
+export const listNotes = (version = '') => request<NoteWall | { unchanged: true; version: string }>(`/life/notes${version ? `?v=${encodeURIComponent(version)}` : ''}`)
 /** 首页冰箱门上的便条：近一周获赞多的在前 */
 export type FeaturedNote = Pick<Note, 'id' | 'text' | 'color' | 'emoji' | 'rotate' | 'likes' | 'liked' | 'author' | 'created_at' | 'art' | 'voice'>
 export const getFeaturedNotes = (limit = 16) => request<{ total: number; notes: FeaturedNote[] }>(`/life/notes/featured?limit=${limit}`)
