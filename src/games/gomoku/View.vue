@@ -48,7 +48,7 @@ function onUp(e: PointerEvent) {
 
 <template>
   <div class="gomoku">
-    <svg class="board" data-tour="step-1" :class="{ mine: session.isMyTurn }" :viewBox="`0 0 ${FULL} ${FULL}`" role="img" :aria-label="`五子棋棋盘，已下 ${s.moves.length} 手`" @pointermove="onMove" @pointerleave="hover = null" @pointerup="onUp">
+    <svg class="board" data-tour="step-1" data-open-zone="board" :class="{ mine: session.isMyTurn }" :viewBox="`0 0 ${FULL} ${FULL}`" role="img" :aria-label="`五子棋棋盘，已下 ${s.moves.length} 手`" @pointermove="onMove" @pointerleave="hover = null" @pointerup="onUp">
       <defs>
         <linearGradient id="gm-wood" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--gm-a)" /><stop offset=".5" stop-color="var(--gm-b)" /><stop offset="1" stop-color="var(--gm-c)" /></linearGradient>
         <radialGradient id="gm-black" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#6e6155" /><stop offset=".45" stop-color="#332b25" /><stop offset="1" stop-color="#1c1712" /></radialGradient>

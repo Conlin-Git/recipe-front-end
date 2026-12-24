@@ -240,7 +240,7 @@ const showTray = computed(() => me.value !== null && hand.value !== null && prop
 
     <div class="sea" data-tour="step-1">
       <PanZoom :width="680" :height="628" :padding="4">
-        <Board :state="s" :mode="mode" :spots="spots" :armed="armed" :color="SEAT_COLOR[me ?? 0]!" :pulse="pulse" @choose="choose" />
+        <Board data-open-zone="board" :state="s" :mode="mode" :spots="spots" :armed="armed" :color="SEAT_COLOR[me ?? 0]!" :pulse="pulse" @choose="choose" />
       </PanZoom>
       <div v-if="s.dice" class="dice" :class="{ rolling }" :aria-label="`掷出 ${s.dice[0]! + s.dice[1]!}`">
         <svg v-for="(d, i) in s.dice" :key="i" viewBox="0 0 40 40"><rect x="1.500" y="1.500" width="37" height="37" rx="9" :fill="i ? '#f6d365' : '#fffdf7'" stroke="#211b16" stroke-width="2" /><path d="M9 5.500H26" stroke="#fffdf7" stroke-opacity=".8" stroke-width="2.200" stroke-linecap="round" /><circle v-for="k in PIP[d]" :key="k" :cx="10 + (k % 3) * 10" :cy="10 + Math.floor(k / 3) * 10" r="3.700" fill="#211b16" /></svg>

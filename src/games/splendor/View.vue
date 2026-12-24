@@ -193,14 +193,14 @@ const onHover = (e: PointerEvent, id: string | null) => { if (e.pointerType === 
         <div v-for="level in ROWS" :key="level" class="row">
           <button type="button" class="deck back" :class="{ focus: focus && 'level' in focus && focus.level === level, out: !s.left[level] }" :data-deck="level" :disabled="!s.left[level]" :aria-label="`${level + 1} 级牌堆，剩 ${s.left[level]} 张`" @click="tapDeck(level)"><CardBack :seal="'I'.repeat(level + 1)" :tone="BACKS[level]" /><small class="num">{{ s.left[level] }}</small></button>
           <template v-for="(id, i) in s.table[level]" :key="id ?? `e${i}`">
-            <button v-if="id" type="button" class="slot" :class="{ up: focused === id }" :data-card="id" @click="tapCard(id)" @pointerenter="onHover($event, id)" @pointerleave="onHover($event, null)"><DevCard :id="id" :ok="affordable(id)" :focus="focused === id" :short="shortOf(id)" /></button>
+            <button v-if="id" type="button" class="slot" :class="{ up: focused === id }" :data-card="id" :data-open-zone="`card-${level}-${i}`" @click="tapCard(id)" @pointerenter="onHover($event, id)" @pointerleave="onHover($event, null)"><DevCard :id="id" :ok="affordable(id)" :focus="focused === id" :short="shortOf(id)" /></button>
             <span v-else class="slot empty" />
           </template>
         </div>
       </section>
 
       <section class="bank" data-tour="step-1" aria-label="银行">
-        <button v-for="(n, c) in s.bank" :key="c" type="button" class="pile" :class="{ out: !n, picked: picks.includes(c), gold: c === GOLD, open: canAct && s.phase === 'main' && c < GOLD && n > 0 }" :disabled="c === GOLD" :aria-label="`${GEM_NAMES[c]}，剩 ${n} 个`" @click="tapGem(c)">
+        <button v-for="(n, c) in s.bank" :key="c" type="button" class="pile" :data-open-zone="`gem-${c}`" :class="{ out: !n, picked: picks.includes(c), gold: c === GOLD, open: canAct && s.phase === 'main' && c < GOLD && n > 0 }" :disabled="c === GOLD" :aria-label="`${GEM_NAMES[c]}，剩 ${n} 个`" @click="tapGem(c)">
           <span class="disc" :data-bank="c"><GemChip :color="c" :stack="n" /></span>
           <b class="num">{{ n }}</b><em v-if="picks.includes(c)" class="num">+{{ picks.filter((x) => x === c).length }}</em>
         </button>

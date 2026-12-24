@@ -1,5 +1,6 @@
 /** 本地与联机会话：对界面暴露同一个 GameSession，差异都收在这里。 */
 import { getCurrentScope, onScopeDispose, shallowReactive } from 'vue'
+import { rulesOnly } from '../social/handZones'
 import { computeAi } from './ai'
 import type { ActionRequest, CommitMessage, RoomConnection } from './connection'
 import type { GameModule } from './registry'
@@ -86,7 +87,7 @@ export class LocalSession extends BaseSession {
     const seed = freshSeed()
     this.data.players = players
     this.replay = { players, seed, options, startedAt: Date.now(), log: [] }
-    this.full = module.engine.init(seatInfo(players), seed, options, this.replay.startedAt)
+    this.full = module.engine.init(seatInfo(players), seed, rulesOnly(options), this.replay.startedAt)
     this.refresh([])
     this.schedule()
   }
@@ -227,7 +228,7 @@ export class OnlineSession extends BaseSession {
     if (message.state) {
       this.full = message.state
     } else {
-      this.full = this.module.engine.init(seatInfo(info.seats), message.seed, { ...this.module.engine.defaultOptions, ...info.options }, this.conn.now())
+      this.full = this.module.engine.init(seatInfo(info.seats), message.seed, rulesOnly({ ...this.module.engine.defaultOptions, ...info.options }), this.conn.now())
       this.commit([])
     }
     for (const request of message.pending) this.process(request)
@@ -311,7 +312,7 @@ export class OnlineSession extends BaseSession {
 /** 用动作日志重算出每一步的局面。引擎是确定性的，结果与当时完全一致。 */
 export function rebuild(module: GameModule, data: ReplayData): any[] {
   const { engine } = module
-  let state = engine.init(seatInfo(data.players), data.seed, { ...engine.defaultOptions, ...data.options }, data.startedAt)
+  let state = engine.init(seatInfo(data.players), data.seed, rulesOnly({ ...engine.defaultOptions, ...data.options }), data.startedAt)
   const states = [state]
   for (const entry of data.log) {
     if (engine.validate(state, entry.seat, entry.action, entry)) break

@@ -215,7 +215,7 @@ onBeforeUnmount(() => { alive = false; observer?.disconnect() })
       <section ref="pool" class="pool" data-tour="step-1" :class="{ ready }" aria-label="工厂与中央">
         <p class="meta">第 {{ shown.round }} 轮 · 袋里 {{ shown.bagLeft }} 块</p>
         <div class="plates" :style="{ width: `${layout.width + 2}px`, gap: `${layout.rowGap}px ${layout.gap}px`, '--gy': `${layout.rowGap / 2}px`, '--gx': `${layout.gap / 2}px` }">
-          <div v-for="(tiles, f) in shown.factories" :key="`${shown.round}-${f}`" class="plate" :class="{ empty: !tiles.length }" :style="{ width: `${layout.size}px`, height: `${layout.size}px`, '--tile': `${layout.size * 0.335}px`, animationDelay: `${f * 45}ms` }">
+          <div v-for="(tiles, f) in shown.factories" :key="`${shown.round}-${f}`" class="plate" :data-open-zone="`plate-${f}`" :class="{ empty: !tiles.length }" :style="{ width: `${layout.size}px`, height: `${layout.size}px`, '--tile': `${layout.size * 0.335}px`, animationDelay: `${f * 45}ms` }">
             <button
               v-for="(c, i) in tiles" :key="i" type="button" class="spot" :class="[`q${i}`, { chosen: isPicked(f, c), near: hovered === `${f}-${c}` && ready, gone: leaving === `${f}` }]"
               :data-src="f" :data-color="c" :disabled="!ready" :aria-label="`工厂 ${f + 1}：${COLOR_NAMES[c]} ${amount(f, c)} 块`" :aria-pressed="isPicked(f, c)"
@@ -223,7 +223,7 @@ onBeforeUnmount(() => { alive = false; observer?.disconnect() })
             ><svg class="tile" viewBox="0 0 40 40"><use :href="`#az-${c}`" /></svg></button>
           </div>
         </div>
-        <div class="center" :style="{ height: `${layout.center}px`, '--tile': `${Math.min(52, layout.center - 18)}px` }">
+        <div class="center" data-open-zone="center" :style="{ height: `${layout.center}px`, '--tile': `${Math.min(52, layout.center - 18)}px` }">
           <span class="slot marker" :class="{ empty: !shown.marker }"><svg v-if="shown.marker" data-marker class="tile" viewBox="0 0 40 40"><use href="#az-5" /></svg></span>
           <button
             v-for="(name, c) in COLOR_NAMES" :key="c" type="button" class="slot" :class="{ empty: !amount(CENTER, c), chosen: isPicked(CENTER, c), gone: leaving === `${CENTER}-${c}` }"

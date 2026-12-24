@@ -2,7 +2,7 @@
 import type { OptionField } from '../../games/core/types'
 import UiSwitch from '../ui/UiSwitch.vue'
 
-defineProps<{ fields: OptionField[]; disabled?: boolean }>()
+defineProps<{ fields: OptionField[]; disabled?: boolean; /** 联机、而且这款游戏有公共区域时，多一条「看得见对面的手」 */ hands?: boolean }>()
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const model = defineModel<Record<string, any>>({ required: true })
 const set = (key: string, value: unknown) => { model.value = Object.assign(model.value, { [key]: value }) }
@@ -16,6 +16,7 @@ function parse(field: OptionField, raw: string) { return field.choices?.find((c)
       <label v-else class="row"><span>{{ f.label }}<small v-if="f.hint">{{ f.hint }}</small></span>
         <select class="input" :value="String(model[f.key])" :disabled="disabled" @change="set(f.key, parse(f, ($event.target as HTMLSelectElement).value))"><option v-for="c in f.choices" :key="c.value" :value="String(c.value)">{{ c.label }}</option></select></label>
     </template>
+    <UiSwitch v-if="hands" :model-value="model.hands !== false" label="看得见对面的手" description="只看得到手停在公共区域的哪里，手牌不会露出去" :disabled="disabled" @update:model-value="set('hands', $event)" />
   </div>
 </template>
 

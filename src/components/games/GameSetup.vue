@@ -5,6 +5,7 @@ import { computed, reactive, ref } from 'vue'
 import type { GameMeta } from '../../games/catalog'
 import { isCustom, type GameModule, type RoomModule } from '../../games/core/registry'
 import type { Difficulty } from '../../games/core/types'
+import { hasHands } from '../../games/social/handZones'
 import SegmentedControl from '../ui/SegmentedControl.vue'
 import UiButton from '../ui/UiButton.vue'
 import AssetImage from './AssetImage.vue'
@@ -50,7 +51,7 @@ function start() {
       <SegmentedControl v-if="modes.length > 1" v-model="mode" block label="游戏方式" :options="modes" />
       <div v-if="engine && seatChoices.length > 1" class="row seats"><span>{{ mode === 'online' ? '座位数' : '总人数' }}</span><SegmentedControl v-model="seats" small label="人数" :options="seatChoices.map((n) => ({ value: n, label: `${n}` }))" /></div>
       <div v-if="engine && !alone && mode === 'solo'" class="row"><span>AI 水平</span><SegmentedControl v-model="difficulty" small label="AI 水平" :options="[{ value: 'easy', label: '轻松' }, { value: 'normal', label: '普通' }, { value: 'hard', label: '大师' }]" /></div>
-      <GameOptions v-if="engine?.options?.length" v-model="options" :fields="engine.options" />
+      <GameOptions v-if="engine?.options?.length || (mode === 'online' && hasHands(meta.id))" v-model="options" :fields="engine?.options ?? []" :hands="mode === 'online' && hasHands(meta.id)" />
       <label v-if="mode === 'online'" class="row"><span>房间密码<small>可不填</small></span><input v-model="password" class="input pw" maxlength="20" autocomplete="off" /></label>
       <UiButton type="submit" size="lg" variant="primary" block :loading="creating"><Link2 v-if="mode === 'online'" :size="18" /><Monitor v-else-if="mode === 'hotseat'" :size="18" /><Play v-else :size="18" />{{ mode === 'online' ? '创建房间' : '开始' }}</UiButton>
       <p v-if="mode === 'online'" class="tip"><UsersRound :size="14" />创建后会得到邀请链接，朋友不注册也能填个昵称加入。<template v-if="engine && meta.solo && !alone">人不够时可以让 AI 补位。</template></p>

@@ -283,6 +283,8 @@ function look(ticket: number) {
   picked.value = null
   play('tick')
 }
+/** 挑车票、对着自己的车票看路线时，手在图上划过哪里等于说出了目的地：这时的地图不算公开 */
+const openMap = computed(() => !offer.value?.length && !focus.value && phase.value !== 'setup' && phase.value !== 'over')
 const ends = computed(() => (focus.value ? [TICKETS[focus.value.ticket]!.a, TICKETS[focus.value.ticket]!.b] : []))
 const advice = computed(() => {
   const f = focus.value
@@ -334,7 +336,7 @@ const tip = computed(() => {
 
     <section class="board" data-tour="step-1" aria-label="地图">
       <PanZoom v-slot="{ scale }" :width="MAP_W" :height="MAP_H" :padding="2" :max-scale="4">
-        <RailMap :owner="shown.owner" :scale="scale" :names="names" :can="can" :picked="picked" :advice="advice" :ends="ends" :fresh="fresh" :flow="flow" :shut="shut" :live="!replaying && !over" @pick="pickTrack" />
+        <RailMap :data-open-zone="openMap ? 'map' : undefined" :owner="shown.owner" :scale="scale" :names="names" :can="can" :picked="picked" :advice="advice" :ends="ends" :fresh="fresh" :flow="flow" :shut="shut" :live="!replaying && !over" @pick="pickTrack" />
       </PanZoom>
       <table class="points num" aria-label="线路得分"><thead><tr><th scope="col">节</th><th scope="col">分</th></tr></thead><tbody><tr v-for="n in 6" :key="n"><td>{{ n }}</td><td>{{ POINTS[n] }}</td></tr></tbody></table>
       <p v-if="shown.lastTurns !== null && !over" class="last" role="status"><b>最后一轮</b>还剩 {{ shown.lastTurns }} 个回合</p>
@@ -342,7 +344,7 @@ const tip = computed(() => {
     </section>
 
     <section class="supply" data-tour="step-2" aria-label="明牌与牌堆">
-      <button v-for="(card, slot) in shown.market" :key="slot" type="button" class="spot" :class="{ hot: playable && !takeReason(shown, slot), no: playable && !!takeReason(shown, slot) }" :data-slot="slot" :aria-disabled="!playable || !!takeReason(shown, slot)" :aria-label="card === null ? '空位' : `明牌：${cardLabel(card)}`" :data-tip="card === LOCO ? '彩虹机车|明牌里拿它算两张：只能单独拿，也不能当第二张' : undefined" @click="take(slot)">
+      <button v-for="(card, slot) in shown.market" :key="slot" type="button" class="spot" :class="{ hot: playable && !takeReason(shown, slot), no: playable && !!takeReason(shown, slot) }" :data-slot="slot" :data-open-zone="`car-${slot}`" :aria-disabled="!playable || !!takeReason(shown, slot)" :aria-label="card === null ? '空位' : `明牌：${cardLabel(card)}`" :data-tip="card === LOCO ? '彩虹机车|明牌里拿它算两张：只能单独拿，也不能当第二张' : undefined" @click="take(slot)">
         <CarCard v-if="card !== null" :key="`${slot}-${card}-${shown.turns}`" class="dealt" :kind="card" :dim="playable && !!takeReason(shown, slot)" /><span v-else class="gap">空</span>
       </button>
       <button type="button" class="spot heap" :class="{ hot: playable && canDeck(shown) }" data-deck :aria-disabled="!playable || !canDeck(shown)" :aria-label="`从牌堆摸一张，剩 ${shown.deckLeft} 张`" :data-tip="`牌堆|剩 ${shown.deckLeft} 张，弃牌 ${shown.discard.reduce((a, b) => a + b, 0)} 张。摸完会把弃牌洗回去`" @click="draw"><CarCard :kind="null" /><b class="left num">{{ shown.deckLeft }}</b></button>

@@ -7,6 +7,7 @@ import { play } from '../../design-system/sound'
 import type { GameMeta } from '../../games/catalog'
 import type { VoiceRoom } from '../../games/core/voice'
 import { vAnchor } from '../../games/social/anchor'
+import { hasHands } from '../../games/social/handZones'
 import { SOCIAL } from '../../games/social/social'
 import type { RoomConnection } from '../../games/core/connection'
 import { isCustom, type GameModule, type RoomModule } from '../../games/core/registry'
@@ -81,7 +82,7 @@ const share = () => navigator.share({ title: `来玩${props.meta.name}`, text: `
         </li>
       </TransitionGroup>
       <p v-if="info.spectators.length" class="watchers"><Eye :size="14" />观战：{{ info.spectators.map((s) => s.name).join('、') }}</p>
-      <GameOptions v-if="engine?.options?.length" v-model="options" :fields="engine.options" :disabled="!conn.isHost" class="opts" />
+      <GameOptions v-if="engine?.options?.length || hasHands(meta.id)" v-model="options" :fields="engine?.options ?? []" :hands="hasHands(meta.id)" :disabled="!conn.isHost" class="opts" />
       <UiButton v-if="conn.isHost" size="lg" variant="primary" block :loading="starting" :disabled="!enough" @click="emit('start')"><Play :size="18" />{{ enough ? '开始' : `还差 ${least - filled} 人` }}</UiButton>
       <p v-else class="tip wait">等房主 {{ info.seats.find((s) => s.id === info.host)?.name }} 开始</p>
       <div class="quit"><UiButton size="sm" variant="ghost" @click="emit('exit')"><DoorOpen :size="15" />离开房间</UiButton><UiButton v-if="conn.isHost" size="sm" variant="ghost" @click="emit('dissolve')"><Trash2 :size="15" />解散房间</UiButton></div>
