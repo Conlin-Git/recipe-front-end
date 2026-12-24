@@ -3,6 +3,8 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import ChatView from '../chat/ChatView.vue'
+import HandIcon from '../../components/ui/HandIcon.vue'
+import '../../components/ui/handIconsMore'
 import SegmentedControl from '../../components/ui/SegmentedControl.vue'
 import { useVolunteerStore } from '../../stores/volunteer'
 import { checkup, fmt } from '../../utils/gaokao'
@@ -39,7 +41,7 @@ async function consult() {
 <template>
   <div class="hub-page study">
     <h1 class="sr-only">书房</h1>
-    <SegmentedControl v-model="tab" class="seg" block label="书房" :options="[{ value: 'chat', label: '✨ 桌灵助手' }, { value: 'gaokao', label: '🎓 高考志愿台' }]" />
+    <SegmentedControl v-model="tab" class="seg" block label="书房" :options="[{ value: 'chat', label: '桌灵助手' }, { value: 'gaokao', label: '高考志愿台' }]" />
     <ChatView ref="chat" embedded class="pane" :class="{ off: tab !== 'chat' }" />
     <section class="card desk pane" :class="{ off: tab !== 'gaokao' }" aria-label="高考志愿台">
       <div class="intro">
@@ -49,8 +51,8 @@ async function consult() {
       </div>
       <div class="tiers"><RouterLink v-for="t in TIERS" :key="t.tier" to="/gaokao/volunteer" :class="`tier-${t.tier}`"><i class="clip" aria-hidden="true" /><small>{{ t.name }}</small><b class="num">{{ count(t.tier) }}</b></RouterLink></div>
       <div class="links">
-        <RouterLink to="/gaokao/convert" class="side-cta">📏 位次换算</RouterLink><RouterLink to="/gaokao/catalog" class="side-cta">🏫 院校总表</RouterLink>
-        <RouterLink to="/gaokao/compare" class="side-cta">⚖️ 院校对比</RouterLink><button type="button" class="side-cta" @click="consult">✨ 问问方糖</button>
+        <RouterLink to="/gaokao/convert" class="side-cta"><HandIcon name="ruler" :size="18" />位次换算</RouterLink><RouterLink to="/gaokao/catalog" class="side-cta"><HandIcon name="school" :size="18" />院校总表</RouterLink>
+        <RouterLink to="/gaokao/compare" class="side-cta"><HandIcon name="scales" :size="18" />院校对比</RouterLink><button type="button" class="side-cta" @click="consult"><HandIcon name="star" :size="18" />问问方糖</button>
       </div>
       <RouterLink to="/gaokao" class="play-cta" style="--cta: var(--sky-solid); --cta-dark: var(--sky-dark)">进入志愿工作台</RouterLink>
     </section>

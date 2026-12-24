@@ -89,7 +89,7 @@ const signal = (q: VoiceQuality) => (q === null ? '信号未知' : SIGNAL[q])
 function status(p: VoicePeer) {
   if (!p.linked) return '连接中…'
   if (p.blocked) return '你已屏蔽'
-  if (props.voice.silenced(p.id)) return '已被房主禁麦'
+  if (props.voice.silenced(p.id)) return props.voice.gagged(p.id) ? '禁言中' : '已被房主禁麦'
   return p.speaking ? '正在说话' : p.mic ? '麦克风开着' : '在听'
 }
 const percent = (p: VoicePeer) => Math.round(p.volume * 100)

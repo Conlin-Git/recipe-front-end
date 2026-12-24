@@ -74,6 +74,8 @@ function down(e: PointerEvent) {
   dab(hand.x, hand.y)
   vibrate(4)
 }
+/** 读屏、语音控制只会点一下，没有刮的动作：直接揭开 */
+const assist = (e: MouseEvent) => { if (!e.detail) reveal() }
 function up() { hand = null; if (state.value === 'foil' && cover.ratio >= REVEAL) reveal() }
 function reveal() {
   if (state.value !== 'foil') return
@@ -105,7 +107,7 @@ onBeforeUnmount(() => { clearTimeout(timer); sizer?.disconnect() })
 <template>
   <div ref="root" class="scratch" :class="state" tabindex="-1">
     <div class="secret" :aria-hidden="state === 'foil' || undefined"><slot /></div>
-    <canvas v-if="state !== 'open'" ref="canvas" role="button" tabindex="0" data-silent :aria-label="label" @pointerdown="down" @pointermove="rub" @pointerup="up" @pointercancel="up" @keydown.enter.prevent="reveal" @keydown.space.prevent="reveal" @contextmenu.prevent />
+    <canvas v-if="state !== 'open'" ref="canvas" role="button" tabindex="0" data-silent :aria-label="label" @pointerdown="down" @pointermove="rub" @pointerup="up" @pointercancel="up" @click="assist" @keydown.enter.prevent="reveal" @keydown.space.prevent="reveal" @contextmenu.prevent />
   </div>
 </template>
 

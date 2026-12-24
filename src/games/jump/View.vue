@@ -13,6 +13,7 @@ import { theme } from '../../design-system/theme'
 import { useAuthStore } from '../../stores/auth'
 import { useUiStore } from '../../stores/ui'
 import { draftScore, leaveWithScore, newScoreId, settleScore } from '../../utils/scoreBox'
+import { reach } from '../../utils/trophies'
 import type { GameMeta } from '../catalog'
 import type { RoomConnection } from '../core/connection'
 import type { CustomModule, GameGuide } from '../core/registry'
@@ -38,17 +39,23 @@ const myRank = computed(() => board.value.findIndex((r) => r.user_id === auth.us
 let world: JumpWorld | null = null
 let observer: ResizeObserver | null = null
 
-async function loadBoard() { try { board.value = (await getLeaderboard('jump')).items } catch { /* 榜单取不到不影响游玩 */ } }
+/** 自己以前的最好成绩：跳着跳着超过它，跳过的台子会撒花 */
+let top = 0
+function know(mine = 0) { top = Math.max(top, mine); if (world) world.best = top }
+async function loadBoard() { try { const got = await getLeaderboard('jump'); board.value = got.items; know(got.me?.score) } catch { /* 榜单取不到不影响游玩 */ } }
 /** 这一局的编号。边跳边存，中途离开也按已经跳到的分数记 */
 let run = newScoreId()
 async function finish(final: number, jumps: number) {
   over.value = true
   failed.value = ''
   record.value = false
+  know(final)
   if (!final) return void loadBoard()
+  reach('jump', final)
   const result = await settleScore({ id: run, game: 'jump', score: final, detail: { jumps } })
   if (result.ok) {
     best.value = result.best
+    know(result.best)
     record.value = result.record
     if (result.record) { play('win'); void celebrate() }
     announceUnlocked(result.unlocked)
@@ -75,7 +82,7 @@ onMounted(() => {
 })
 watch(theme, (t) => world?.setDark(t === 'dark'))
 onBeforeUnmount(() => {
-  if (!over.value && score.value) void leaveWithScore({ id: run, game: 'jump', score: score.value, detail: { jumps: world?.jumps } }, '跳一跳')
+  if (!over.value && score.value) { reach('jump', score.value); void leaveWithScore({ id: run, game: 'jump', score: score.value, detail: { jumps: world?.jumps } }, '跳一跳') }
   ui.immersive = false
   world?.destroy(); observer?.disconnect()
   removeEventListener('keydown', onKey); removeEventListener('keyup', onKey); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); removeEventListener('blur', up)

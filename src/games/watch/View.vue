@@ -14,6 +14,7 @@ import { toast } from '../../composables/useToast'
 import { play as sound } from '../../design-system/sound'
 import { useUiStore } from '../../stores/ui'
 import { copyText, inviteOf, inviteText } from '../../utils/share'
+import { award } from '../../utils/trophies'
 import type { GameMeta } from '../catalog'
 import type { RoomConnection } from '../core/connection'
 import type { CustomModule, GameGuide } from '../core/registry'
@@ -233,6 +234,7 @@ function onKey(e: KeyboardEvent) {
 let timer: ReturnType<typeof setInterval> | undefined
 onMounted(() => {
   ui.immersive = true
+  award('watch') // 没有输赢，坐下来就有一件纪念品
   void load()
   timer = setInterval(() => { if (!document.hidden && !waiting.value) align() }, 1500)
   addEventListener('keydown', onKey)

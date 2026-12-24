@@ -6,10 +6,15 @@ import { flyTo } from '../../design-system/motion'
 import { play, vibrate } from '../../design-system/sound'
 import type { RoomConnection } from '../core/connection'
 import type { GameEvent, GameSession, Seat } from '../core/types'
+import { useWin } from '../shared/moments'
+import { usePeel } from '../shared/PeelCard'
+import PeelCard from '../shared/PeelCard.vue'
 import { unseen } from './belief'
 import { BARON, COPIES, COUNTESS, GUARD, KING, nameOfCard, PRIEST, PRINCE, PRINCESS, roleOf, ROLES } from './data'
+import Desk from './Desk.vue'
 import { outcome } from './explain'
 import GuessSheet from './GuessSheet.vue'
+import Letter from './Letter.vue'
 import MiniCard from './MiniCard.vue'
 import Recap from './Recap.vue'
 import RoleCard from './RoleCard.vue'
@@ -23,6 +28,14 @@ const me = computed<Seat>(() => props.session.mySeat ?? 0)
 const seated = computed(() => props.session.mySeat !== null)
 const replaying = computed(() => props.session.mode === 'replay')
 const nameOf = (seat: Seat) => (seat === props.session.mySeat && !replaying.value ? '你' : props.session.players[seat]?.name ?? `玩家 ${seat + 1}`)
+
+/** 自己摸到的那张先盖着，自己掀。总是手里的最后一张 */
+const { state: peel, closed: sealed, cover, open: uncover, drop: bare } = usePeel(() => seated.value && !replaying.value && !props.session.result && !props.session.players[me.value]?.autopilot)
+watch(me, bare)
+/** 赢下整场：最后一手演完，信才飞出去 */
+const won = useWin(() => props.session)
+const sent = ref(false)
+watch(won, (now) => { if (!now) sent.value = false })
 
 // ---------------- 演出队列：界面显示的局面跟着动画走，放完才追上真实局面 ----------------
 const shown = shallowRef<LoveState>(props.session.state)
@@ -56,6 +69,7 @@ async function run() {
     const { events, state } = queue.shift()!
     // 页面在后台或积压太多：不演了，直接到最新
     if (!document.hidden && queue.length < 5) for (const e of events) { if (!alive) return; await perform(e, state) }
+    else bare()
     spot.value = duel.value = fx.value = null
     shown.value = state
   }
@@ -64,7 +78,7 @@ async function run() {
 }
 /** 某座位的手牌在屏幕上的位置：自己的是大卡，别人的是缩略。cardOf 取具体那张牌当起飞点，不带上面的标签 */
 const handOf = (seat: Seat) => find(seat === me.value ? '.hand' : `[data-hand="${seat}"]`)
-const cardOf = (seat: Seat, card?: number | null) => (seat === me.value ? find(`.hand [data-card="${card}"] > .role-card`) ?? find('.hand .role-card') : find(`[data-hand="${seat}"] .slot:last-of-type .role-card`)) ?? handOf(seat)
+const cardOf = (seat: Seat, card?: number | null) => (seat === me.value ? find(`.hand [data-card="${card}"] .role-card`) ?? find('.hand .role-card') : find(`[data-hand="${seat}"] .slot:last-of-type .role-card`)) ?? handOf(seat)
 const deckTop = () => find('[data-deck] .layer:last-of-type')
 async function toPile(seat: Seat, card: number, how: 'drop' | 'out') {
   play('card')
@@ -75,6 +89,8 @@ async function toPile(seat: Seat, card: number, how: 'drop' | 'out') {
 async function perform(e: GameEvent, final: LoveState) {
   const mine = e.seat === props.session.mySeat && !replaying.value
   const note = (text: string) => { if (spot.value) spot.value = { ...spot.value, note: text } }
+  // 我的手牌要动了、要和人比了，盖着的先亮出来
+  if (e.type !== 'draw' && (mine || e.target === props.session.mySeat || e.type === 'deal' || e.type === 'round')) bare()
   switch (e.type) {
     case 'deal':
       folded.value = false
@@ -99,6 +115,7 @@ async function perform(e: GameEvent, final: LoveState) {
       if (final.phase === 'play' && final.turn === e.seat && e.from === 'deck') edit((s) => { s.turn = e.seat; s.players[e.seat]!.safe = final.players[e.seat]!.safe })
       play('card')
       await fly(e.from === 'aside' ? find('[data-aside] .role-card') : deckTop(), handOf(e.seat), 340)
+      if (mine && e.card) cover()
       edit((s) => { setCount(s, e.seat, 1); if (e.card) s.players[e.seat]!.hand.push(e.card); if (e.from === 'aside') s.buried = false; else s.left = Math.max(0, s.left - 1) })
       await wait(120)
       break
@@ -185,6 +202,7 @@ async function perform(e: GameEvent, final: LoveState) {
     case 'round':
       await wait(260)
       play('combo', final.phase === 'over' ? 6 : 3)
+      if (final.phase === 'over') sent.value = won.value
       break
   }
 }
@@ -230,7 +248,9 @@ const aiming = computed(() => targets.value.length > 0 && aim.value === null)
 const guessing = computed(() => acting.value && card.value === GUARD && aim.value !== null)
 /** 什么都不用再选，点「打出」就行 */
 const armed = computed(() => acting.value && card.value !== null && !aiming.value && !guessing.value)
-const forced = computed(() => mustCountess(hand.value))
+/** 盖着的那张还没看过，提示、记牌都当作不知道 */
+const seen = computed(() => (sealed.value ? hand.value.slice(0, -1) : hand.value))
+const forced = computed(() => mustCountess(seen.value))
 const banned = (c: number) => forced.value && c !== COUNTESS
 const reset = () => { picked.value = null; aim.value = null }
 /** 点了不能打的牌：提示抖一下 */
@@ -240,7 +260,10 @@ watch(() => props.session.state, () => { reset(); nudge.value = 0 })
 const keyOf = (i: number) => `${hand.value[i]}-${hand.value.slice(0, i).filter((x) => x === hand.value[i]).length}`
 
 function choose(i: number) {
-  if (!acting.value) return
+  // 按在盖着的牌上只是翻开；去点另一张，就当已经看过了
+  const blind = sealed.value && i === hand.value.length - 1
+  uncover()
+  if (blind || !acting.value) return
   if (banned(hand.value[i]!)) { play('error'); nudge.value++; return }
   if (picked.value === i) { if (armed.value) submit(); else reset(); return }
   picked.value = i
@@ -279,6 +302,7 @@ const say = computed<{ step: string; text: string }>(() => {
     if (s.turn === me.value) return plain(animating.value ? '正在结算…' : '等待确认…')
     return plain(mine.safe ? `侍女保护着你，等${turn}出牌` : `等${turn}出牌`)
   }
+  if (sealed.value) return { step: '', text: '刚摸的牌还盖着，点一下翻开' }
   if (card.value === null) return { step: '1', text: forced.value ? '手里有国王或王子，必须打出女伯爵' : '选一张打出，另一张留在手里' }
   if (aiming.value) return { step: '2', text: `${nameOfCard(card.value)}：${VERB[card.value]}` }
   if (guessing.value) return { step: '3', text: `猜${nameOf(aim.value!)}手里是什么` }
@@ -294,8 +318,8 @@ const seenBy = (c: number, i: number) => (hand.value.indexOf(c) === i ? watchers
 
 // ---------------- 台面与速查 ----------------
 /** 复盘的全明牌视角不扣自己的手牌，只看公开的牌 */
-const left = computed(() => unseen(shown.value, seated.value ? me.value : null))
-const cellTip = (c: number) => { const held = seated.value ? hand.value.filter((x) => x === c).length : 0; return `${c} ${nameOfCard(c)}，还有 ${left.value[c]} 张没露面|共 ${COPIES[c]} 张${held ? `，你手里 ${held} 张` : ''}。${roleOf(c).detail}` }
+const left = computed(() => { const s = shown.value; return unseen(sealed.value ? { ...s, players: s.players.map((p, i) => (i === me.value ? { ...p, hand: seen.value } : p)) } : s, seated.value ? me.value : null) })
+const cellTip = (c: number) => { const held = seated.value ? seen.value.filter((x) => x === c).length : 0; return `${c} ${nameOfCard(c)}，还有 ${left.value[c]} 张没露面|共 ${COPIES[c]} 张${held ? `，你手里 ${held} 张` : ''}。${roleOf(c).detail}` }
 const feed = computed(() => [...shown.value.log].map((m, i) => ({ key: `${shown.value.round}-${i}`, m, text: outcome(m, nameOf) })).reverse())
 const waiting = computed(() => { const list = waitingFor(shown.value); return seated.value && shown.value.ready[me.value] ? `已准备好，等${list.map(nameOf).join('、')}` : `等${list.map(nameOf).join('、')}继续` })
 const canGo = computed(() => ready.value && shown.value.phase === 'rest')
@@ -304,6 +328,7 @@ const clock = () => props.conn?.now() ?? Date.now()
 
 <template>
   <div ref="root" class="ll" :class="[`n${rivals.length}`, { aiming }]">
+    <Desk />
     <div class="felt">
       <section class="rivals" data-tour="step-2" aria-label="对手"><SeatPanel v-for="seat in rivals" :key="seat" class="spotted" v-bind="seatProps(seat)" @pick="target(seat)" /></section>
 
@@ -334,8 +359,8 @@ const clock = () => props.conn?.now() ?? Date.now()
 
       <SeatPanel class="self" v-bind="seatProps(me)" own @pick="target(me)" />
       <div class="hand" data-tour="step-1" :aria-label="`${nameOf(me)}的手牌，${shown.players[me]!.count} 张`">
-        <button v-for="(c, i) in hand" :key="keyOf(i)" type="button" class="grip" :class="{ ready: acting && !banned(c), chosen: picked === i, dim: acting && (banned(c) || (picked !== null && picked !== i)) }" :data-card="c" :aria-pressed="picked === i" :aria-disabled="!acting || banned(c)" :aria-label="`${c} 点${nameOfCard(c)}，${roleOf(c).detail}`" @click="choose(i)">
-          <RoleCard :card="c" lift />
+        <button v-for="(c, i) in hand" :key="keyOf(i)" type="button" class="grip" :class="{ ready: acting && !banned(c), chosen: picked === i, dim: acting && (banned(c) || (picked !== null && picked !== i)) }" :data-card="c" :aria-pressed="picked === i" :aria-disabled="!acting || banned(c)" :aria-label="sealed && i === hand.length - 1 ? '刚摸的牌还盖着，按一下翻开' : `${c} 点${nameOfCard(c)}，${roleOf(c).detail}`" @click="choose(i)">
+          <PeelCard :state="i === hand.length - 1 ? peel : 'none'" nested @open="uncover"><RoleCard :card="c" lift /><template #back><RoleCard :card="null" /></template></PeelCard>
           <span v-if="picked === i" class="stay">打出</span><span v-else-if="picked !== null" class="stay calm">留下</span>
           <span v-if="seenBy(c, i).length" class="seen" :data-tip="`${seenBy(c, i).join('、')}知道你有这张|打出或换掉它之后就安全了`"><Eye :size="13" />{{ seenBy(c, i).length > 1 ? `${seenBy(c, i).length} 人看过` : `${seenBy(c, i)[0]}看过` }}</span>
         </button>
@@ -363,6 +388,7 @@ const clock = () => props.conn?.now() ?? Date.now()
     <GuessSheet v-if="guessing" :name="nameOf(aim!)" :left="left" :known="shown.known[me]![aim!] ?? null" :played="shown.players[aim!]!.pile.map((d) => d.card)" @guess="submit" @cancel="stepBack" />
     <Recap v-if="shown.recap && !folded" :key="shown.round" :s="shown" :name-of="nameOf" :can-go="canGo" :clock="clock" :waiting="waiting" @go="session.dispatch({ type: 'ready' })" @fold="folded = true" />
 
+    <Letter v-if="won && sent" />
     <!-- 只有自己看得到的牌 -->
     <button v-if="secret" :key="`s${secret.key}`" type="button" class="secret" aria-label="看完了，收起" @click="closeSecret()">
       <span class="glow"><b>{{ secret.title }}</b><span class="pair"><span v-for="(c, i) in secret.cards" :key="i" :class="{ gave: i }"><RoleCard :card="c.card" /><small v-if="c.label">{{ c.label }}</small></span></span><em><Eye :size="14" />{{ secret.note }}，点一下收起</em></span>
@@ -371,9 +397,7 @@ const clock = () => props.conn?.now() ?? Date.now()
 </template>
 
 <style scoped>
-.ll { position: relative; height: 100%; overflow: hidden; container-type: size; }
-/* 一张摊开的信笺：樱粉晕染加横格，往四周淡出 */
-.ll::before { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(transparent 0 30px, #e6648726 30px 31.5px), radial-gradient(70% 50% at 50% 42%, #e6648726, transparent); mask-image: radial-gradient(80% 62% at 50% 44%, #000 30%, transparent); pointer-events: none; }
+.ll { position: relative; isolation: isolate; height: 100%; overflow: hidden; container-type: size; }
 i, em { font-style: normal; }
 .felt { --cw: min(29cqw, 20.4cqh, 128px); --deck: 38px; position: relative; display: grid; grid-template: 'rivals rivals' auto 'feed feed' minmax(0, 1fr) 'tracker tracker' auto 'bar bar' auto 'self hand' auto 'stock hand' auto / minmax(0, 1fr) auto; gap: 7px 10px; height: 100%; padding: 4px 10px max(10px, env(safe-area-inset-bottom)); }
 /* 对手少时上面有空，牌堆放回台面中间，自己的弃牌区多留一些 */
@@ -413,8 +437,9 @@ i, em { font-style: normal; }
 .grip { position: relative; flex: none; width: var(--cw); padding: 0; border: 0; border-radius: 9px; background: none; cursor: default; transition: transform .28s var(--ease-spring), opacity .2s, filter .2s; }
 @media (prefers-reduced-motion: no-preference) { .grip { animation: turn-up .42s var(--ease-out) backwards; } }
 @keyframes turn-up { from { opacity: 0; transform: perspective(600px) rotateY(88deg) translateY(12px); } }
-.ready { cursor: pointer; } .ready > .role-card { outline: 2.5px solid var(--accent); outline-offset: 1.5px; }
-.chosen { z-index: 2; transform: translateY(-5px); } .chosen > .role-card { outline-width: 4px; } .dim { filter: brightness(.7) saturate(.7); }
+.grip { --peel-r: 7% / 4.9%; }
+.ready { cursor: pointer; } .ready .role-card { outline: 2.5px solid var(--accent); outline-offset: 1.5px; }
+.chosen { z-index: 2; transform: translateY(-5px); } .chosen .role-card { outline-width: 4px; } .dim { filter: brightness(.7) saturate(.7); }
 .stay { position: absolute; left: 50%; top: -8px; padding: 0 11px; border-radius: 10px; background: var(--paint-red); color: var(--ivory); font-size: 12.5px; font-weight: 700; line-height: 21px; white-space: nowrap; box-shadow: 0 0 0 1.5px var(--ink); translate: -50% 0; } .calm { background: #6b5f52; }
 .seen { position: absolute; right: -4px; bottom: 36%; display: flex; align-items: center; gap: 4px; max-width: calc(100% + 4px); padding: 0 8px; overflow: hidden; border-radius: 10px 0 0 10px; background: #2d6699; color: var(--ivory); font-size: 11px; font-weight: 600; line-height: 21px; white-space: nowrap; }
 .none { align-self: center; color: var(--text); font-size: 13px; }

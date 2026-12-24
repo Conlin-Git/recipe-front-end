@@ -142,17 +142,19 @@ export class Stage {
       else { ctx.fillStyle = `rgba(255,250,235,${0.5 * (1 - t)})`; for (const [x, y] of this.glow.cells) ctx.fillRect(x * cell, (VISIBLE - 1 - y) * cell, cell, cell) }
     }
   }
-  /** 满行先整行发亮，再从中间向两边收掉 */
+  /** 满行像关抽屉：先亮一下，再整行推进右边的柜子里，后面跟着一块带铜钮的面板。减少动态效果时只亮不推 */
   private flash(t: number, before: Board, rows: number[]) {
-    const { ctx, cell } = this, gone = t * 7 - 1
+    const { ctx, cell } = this, push = this.calm ? 0 : Math.max(0, (t - 0.22) / 0.78) ** 1.7 * (WIDTH + 1), light = Math.sin(Math.min(1, t * 1.6) * Math.PI) * 0.8
     for (let y = 0; y <= VISIBLE; y++) {
       const full = rows.includes(y)
-      for (let x = 0; x < WIDTH; x++) if (before[y]![x] && !(full && Math.abs(x - 4.5) < gone)) this.put(x, y, before[y]![x]!)
+      for (let x = 0; x < WIDTH; x++) if (before[y]![x] && !(full && x + push >= WIDTH)) this.put(full ? x + push : x, y, before[y]![x]!)
       if (!full) continue
-      const top = (VISIBLE - 1 - y) * cell, light = ctx.createLinearGradient(0, 0, WIDTH * cell, 0), a = Math.sin(Math.min(1, t * 1.25) * Math.PI) * 0.95
-      light.addColorStop(0, `rgba(255,250,235,${a * 0.35})`); light.addColorStop(0.5, `rgba(255,250,235,${a})`); light.addColorStop(1, `rgba(255,250,235,${a * 0.35})`)
-      ctx.fillStyle = light
-      ctx.fillRect(0, top, WIDTH * cell, cell)
+      const top = (VISIBLE - 1 - y) * cell, left = push * cell
+      if (light > 0) { ctx.fillStyle = `rgba(255,250,235,${light})`; ctx.fillRect(left, top, WIDTH * cell - left, cell) }
+      if (!push) continue
+      ctx.fillStyle = INK; ctx.fillRect(left - cell * 0.62, top, cell * 0.62, cell)
+      ctx.fillStyle = '#c98f4c'; ctx.fillRect(left - cell * 0.55, top + cell * 0.07, cell * 0.48, cell * 0.86)
+      ctx.fillStyle = '#f6d365'; ctx.fillRect(left - cell * 0.39, top + cell * 0.36, cell * 0.17, cell * 0.28)
     }
   }
   private active(scene: Scene) {

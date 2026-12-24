@@ -6,8 +6,10 @@
 import { X } from 'lucide-vue-next'
 import { nextTick, onBeforeUnmount, ref, useId, watch } from 'vue'
 import { useCover } from '../../design-system/rest'
+import HandIcon from '../ui/HandIcon.vue'
+import type { IconName } from '../ui/handIcons'
 
-const props = withDefaults(defineProps<{ title: string; open: boolean; wide?: boolean; persistent?: boolean }>(), {})
+const props = withDefaults(defineProps<{ title: string; /** 标题前的手绘图标，纯装饰 */ icon?: IconName; open: boolean; wide?: boolean; persistent?: boolean }>(), {})
 const emit = defineEmits<{ close: [] }>()
 const card = ref<HTMLElement | null>(null)
 const titleId = useId()
@@ -51,7 +53,7 @@ useCover(() => props.open)
       <div v-if="open" class="overlay" @click.self="!persistent && emit('close')" @keydown="onKeydown">
         <div ref="card" class="dialog" :class="{ wide }" role="dialog" aria-modal="true" :aria-labelledby="titleId" tabindex="-1">
           <header>
-            <h2 :id="titleId">{{ title }}</h2>
+            <h2 :id="titleId"><HandIcon v-if="icon" class="mark" :name="icon" :size="20" />{{ title }}</h2>
             <button v-if="!persistent" class="icon-button" type="button" aria-label="关闭" @click="emit('close')"><X :size="20" /></button>
           </header>
           <div class="body"><slot /></div>
@@ -68,6 +70,7 @@ useCover(() => props.open)
 .wide { max-width: 720px; }
 header { flex: none; display: flex; align-items: center; gap: 10px; padding: 14px 14px 11px 20px; border-bottom: 1px solid var(--border); }
 h2 { flex: 1; min-width: 0; font-size: 16px; font-weight: 800; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mark { margin-right: 7px; }
 header .icon-button { width: 34px; height: 34px; border: 1px solid var(--border-strong); border-radius: 10px; background: var(--surface-2); color: var(--text-h); box-shadow: 0 2px 0 var(--edge-3d); } header .icon-button:active { transform: translateY(2px); box-shadow: 0 0 0 var(--edge-3d); }
 .body { flex: 1; min-height: 0; overflow: auto; padding: 18px 20px 22px; overscroll-behavior: contain; }
 footer { flex: none; padding: 14px 20px 18px; border-top: 1px solid var(--border); }

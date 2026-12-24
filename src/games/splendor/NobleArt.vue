@@ -3,7 +3,7 @@
 import AssetImage from '../../components/games/AssetImage.vue'
 import { nobleOf } from './cards'
 
-const props = defineProps<{ id: string }>()
+const props = defineProps<{ id: string; /** 只要人，不要底色 */ bare?: boolean }>()
 const SKIN = ['#f3cfae', '#e6b48c', '#f7dcc2', '#c98f66', '#f0c6a0'] as const
 const HAIR = ['#5c3a24', '#cf9443', '#3a2f28', '#9a4326', '#ded3c0'] as const
 const ROBE = ['#f6efdf', '#3473ab', '#35895f', '#d94a2b', '#5a4d43'] as const
@@ -23,7 +23,7 @@ const hat = (index + Math.floor(index / 5)) % 3
   <AssetImage :src="`splendor/nobles/noble-${index}`">
     <template #fallback>
       <svg viewBox="0 0 80 80" preserveAspectRatio="xMidYMid slice" stroke="#211b16" stroke-width="1.700" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
-        <g stroke="none"><rect width="80" height="80" :fill="BACK[main]" /><circle cx="40" cy="34" r="29" fill="#fffaf0" opacity=".72" /><path d="M0 80V52q40-22 80 0v28z" fill="#c98f4c" opacity=".28" /></g>
+        <g v-if="!bare" stroke="none"><rect width="80" height="80" :fill="BACK[main]" /><circle cx="40" cy="34" r="29" fill="#fffaf0" opacity=".72" /><path d="M0 80V52q40-22 80 0v28z" fill="#c98f4c" opacity=".28" /></g>
         <path v-if="style === 0" d="M20 58V32a20 20 0 0 1 40 0v26q-6 4-10 0H30q-4 4-10 0Z" :fill="hair" /><path v-else-if="style === 4" d="M16 62V34a24 24 0 0 1 48 0v28Z" :fill="ROBE[second]" />
         <g v-else-if="style === 3" :fill="hair"><circle cx="24" cy="30" r="9" /><circle cx="56" cy="30" r="9" /><circle cx="22" cy="42" r="8" /><circle cx="58" cy="42" r="8" /><circle cx="40" cy="20" r="14" /></g>
         <path d="M8 82q2-24 24-26h16q22 2 24 26Z" :fill="ROBE[main]" /><path d="M24 82q4-16 16-22 12 6 16 22Z" :fill="ROBE[second]" /><path d="M34 50h12v10l-6 6-6-6Z" :fill="skin" /><path d="M35 54.500q5 4 10 0v3q-5 4-10 0Z" fill="#211b16" stroke="none" opacity=".16" />

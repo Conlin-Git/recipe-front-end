@@ -4,6 +4,7 @@ import type { Difficulty } from '../../src/games/core/types'
 import { CARDS, cardOf, NOBLES } from '../../src/games/splendor/cards'
 import { engine } from '../../src/games/splendor/engine'
 import { bonusOf, pointsOf, quote, type SplendorAction, type SplendorPlayer, type SplendorState, sum } from '../../src/games/splendor/model'
+import { tierArt } from '../../src/games/splendor/tiers'
 import { playToEnd, seats, start } from './helpers'
 
 const ctx = { rand: 1, now: 0 }
@@ -18,6 +19,18 @@ function setup(n: number, players: Array<Partial<SplendorPlayer>> = [], extra: P
   return { ...state, start: 0, turn: 0, ...extra, players: state.players.map((p, i) => ({ ...p, ...players[i] })) }
 }
 const owned = (color: number, n: number, points = 0) => CARDS.filter((c) => c.color === color && c.points === points).slice(0, n).map((c) => c.id)
+
+describe('牌面', () => {
+  const arts = [1, 2, 3].flatMap((lv) => [0, 1, 2, 3, 4].map((c) => tierArt(lv, c)))
+  it('十五张各画各的：去掉颜色以后仍然互不相同', () => {
+    const shapes = arts.map((art) => art.replace(/#[0-9a-f]{3,8}/gi, ''))
+    expect(new Set(shapes).size).toBe(15)
+    for (const art of shapes) expect(art.length).toBeGreaterThan(1500)
+  })
+  it('不靠 id 引用，也没有算坏的坐标：同一张图在页面里会出现好几次', () => {
+    for (const art of arts) expect(art).not.toMatch(/\bid=|url\(|href=|NaN|undefined/)
+  })
+})
 
 describe('卡表', () => {
   const level = (n: number) => CARDS.filter((c) => c.level === n)

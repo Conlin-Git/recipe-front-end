@@ -82,6 +82,14 @@ tests/unit/<id>.test.ts
 - 列表切换：容器加 `stagger`，子项带 `--i`，前 8 项递进淡入。
 - 状态变化用弹簧曲线 `var(--ease-spring)`；`prefers-reduced-motion` 已在全局处理，但带延迟的动画要自己放进 `@media (prefers-reduced-motion: no-preference)`。
 
+## 桌景与时刻
+
+- 桌景：`shared/TableScene.vue` 放在 View 根元素最前面，根元素要有 `position: relative` 和 `isolation: isolate`。画布 1200 × 800，只当底：对比度压低、不放循环动画、不接点击。
+- 赢下那一刻：`useWin(() => props.session)`（`shared/moments.ts`）变成 `true` 时放演出，要在结算弹窗（`module.outro`，默认 900 毫秒）之前放完。复盘、观战、平局、安静档不会触发。
+- 活棋盘：`useAlive(() => props.session)` 只在等别人走时为 `true`，同屏最多两处动，只动 `transform` 和 `opacity`。
+- 慢慢搓牌：`usePeel(allow)` 配 `shared/PeelCard.vue`。只影响本机显示；`closed` 为 `true` 时，牌型、提示、读屏名字都不能提前说出这张牌。
+- 牌友：AI 的脸和插话由 `pals.ts / palTalk.ts` 和外壳负责，界面里不要重复画。
+
 ## 测试
 
 `tests/unit/helpers.ts` 的 `playToEnd(engine, 人数, { seeds, difficulty, check })` 会让 AI 自对弈到结束，并逐步检查：动作合法、不改入参、确定性、JSON 往返、必有结果。每款游戏至少覆盖：每种人数各跑若干种子、三档难度、关键规则的定点用例、隐藏信息不泄露。

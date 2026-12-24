@@ -21,6 +21,8 @@ export interface RoomInfo {
   spectators: Array<{ id: string; name: string; avatar: string | null }>
   /** enabled：这台服务器现在能用语音；open：观战的人可以发言；muted：被房主禁麦的人 */
   voice?: { enabled: boolean; open: boolean; muted: string[] }
+  /** 被管理员禁言的人：不能打字，照样能玩。旧后端不给 */
+  gagged?: string[]
 }
 export interface ChatEntry { id: string; from: string; name: string; avatar: string | null; text: string; at: number; emote: boolean }
 export interface ActionRequest { seq: number; seat: Seat; action: unknown; rand: number; now: number; cid?: string; from: string }

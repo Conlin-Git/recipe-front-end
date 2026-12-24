@@ -9,6 +9,8 @@ import { useAuthStore } from '../../stores/auth'
 import BaseDialog from '../common/BaseDialog.vue'
 import UserAvatar from '../common/UserAvatar.vue'
 import EmptyState from '../ui/EmptyState.vue'
+import HandIcon from '../ui/HandIcon.vue'
+import '../ui/handIconsMore'
 import RollingNumber from '../ui/RollingNumber.vue'
 import SegmentedControl from '../ui/SegmentedControl.vue'
 import UiButton from '../ui/UiButton.vue'
@@ -57,11 +59,11 @@ const mine = computed(() => {
 
 <template>
   <button v-if="card && top" type="button" class="card pressable top" :aria-label="`${meta.name}全站排行榜`" @click="open = true">
-    <span class="head">🏆 全站{{ top.modes.length > 1 ? MODES[top.mode] : '排行榜' }}<ChevronRight :size="16" /></span>
+    <span class="head"><HandIcon name="trophy" :size="18" />全站{{ top.modes.length > 1 ? MODES[top.mode] : '排行榜' }}<ChevronRight :size="16" /></span>
     <span v-for="r in top.items" :key="r.user_id" class="line"><i class="medal-wax" :class="`wax-${r.rank}`">{{ r.rank }}</i><b>{{ r.name }}</b><em class="num">{{ valueOf(top, r) }}</em></span>
     <span v-if="!top.items.length" class="none">还没有人上榜，来当第一个</span>
   </button>
-  <BaseDialog :open="open" :title="`🏆 《${meta.name}》全站榜`" @close="open = false">
+  <BaseDialog :open="open" icon="trophy" :title="`《${meta.name}》全站榜`" @close="open = false">
     <div class="filters">
       <SegmentedControl :model-value="period" block label="时间范围" :options="[{ value: 'month', label: '本月榜' }, { value: 'all', label: '全部时间' }]" @update:model-value="pickPeriod" />
       <SegmentedControl v-if="board && board.modes.length > 1" :model-value="mode ?? board.mode" block small label="榜单" :options="board.modes.map((m) => ({ value: m, label: MODES[m] }))" @update:model-value="pickMode" />
@@ -84,7 +86,7 @@ const mine = computed(() => {
 <style scoped>
 .top { display: grid; gap: 9px; width: 100%; max-width: 340px; padding: 13px 15px; text-align: left; font-size: 13.5px; }
 @media (max-width: 760px) { .top { max-width: none; } }
-.head { display: flex; align-items: center; gap: 6px; color: var(--text-h); font-weight: 800; } .head svg { margin-left: auto; color: var(--text-faint); }
+.head { display: flex; align-items: center; gap: 6px; color: var(--text-h); font-weight: 800; } .head svg:last-child { margin-left: auto; color: var(--text-faint); }
 .line { display: flex; align-items: center; gap: 10px; } .line .medal-wax { width: 24px; height: 24px; font-size: 11px; box-shadow: 0 1.5px 4px rgba(0, 0, 0, .2); } .none { font-size: 13px; }
 .line b { flex: 1; min-width: 0; overflow: hidden; color: var(--text-h); font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
 em { flex: none; color: var(--accent); font-style: normal; font-weight: 800; }

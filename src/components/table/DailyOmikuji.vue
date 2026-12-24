@@ -13,6 +13,8 @@ import { useUiStore } from '../../stores/ui'
 import BaseDialog from '../common/BaseDialog.vue'
 import ScratchFoil from '../desk/ScratchFoil.vue'
 import RecipeDialog from '../life/RecipeDialog.vue'
+import HandIcon from '../ui/HandIcon.vue'
+import '../ui/handIconsMore'
 import { draw, savedFortune, saveFortune, today, whisperOf, type Fortune } from './fortunes'
 
 const emit = defineEmits<{ close: [] }>()
@@ -62,7 +64,7 @@ function toDish() {
 </script>
 
 <template>
-  <BaseDialog open title="🎋 今日方桌御神签" @close="emit('close')">
+  <BaseDialog open icon="omikuji" title="今日方桌御神签" @close="emit('close')">
     <div v-if="!fortune" class="shake" role="status">
       <svg class="tube" :class="{ on: shaking }" viewBox="0 0 80 110" aria-hidden="true"><g stroke="#211b16" stroke-width="2" stroke-linejoin="round"><path d="M28 30 24 6h6l3 22ZM38 28 37 2h6l1 26ZM48 28l5-20 6 1-6 21Z" fill="#f3d9a8" /><path d="M24 6h6l.700 6h-5.800ZM37 2h6l.200 6h-6ZM53 8l6 1-1.500 6-5.800-1.500Z" fill="#d94a2b" /><path d="m18 28 6 76q16 5 32 0l6-76Z" fill="#c4821a" /><ellipse cx="40" cy="28" rx="22" ry="6" fill="#6b4e38" /><path d="M20 46q20 6 40 0M22.500 86q17 5 35 0" fill="none" stroke="#8f5c0d" /></g><rect x="30" y="54" width="20" height="24" rx="3" fill="#fffdf7" stroke="#211b16" stroke-width="1.6" /><text x="40" y="71" text-anchor="middle" font-size="14" font-weight="900" fill="#d94a2b" font-family="Songti SC, serif">签</text></svg>
       <p>咔啦咔啦… 正在摇出你的今日桌运…</p>
@@ -71,8 +73,8 @@ function toDish() {
       <span class="rank">{{ fortune.rank }}</span>
       <p class="poem">「{{ fortune.poem }}」</p>
       <div class="picks">
-        <button type="button" @click="toGame"><small>今日幸运桌游</small><b>🎲 {{ game?.name }}</b></button>
-        <button type="button" @click="toDish"><small>今日幸运好菜</small><b>🍜 {{ fortune.dish?.title ?? '去厨房摇一道' }}</b></button>
+        <button type="button" @click="toGame"><small>今日幸运桌游</small><b><HandIcon name="dice" :size="16" /> {{ game?.name }}</b></button>
+        <button type="button" @click="toDish"><small>今日幸运好菜</small><b><HandIcon name="noodles" :size="16" /> {{ fortune.dish?.title ?? '去厨房摇一道' }}</b></button>
       </div>
       <ScratchFoil :key="fortune.poem + fortune.game" class="whisper" :mark="`omikuji:${fortune.day}:${fortune.poem.slice(0, 4)}:${fortune.game}`" label="刮开签底的金箔，看隐藏的一句" words="签底还有一句，刮开看"><p>{{ whisperOf(fortune) }}</p></ScratchFoil>
       <button type="button" class="mini-btn again" @click="shake">再摇一签</button>

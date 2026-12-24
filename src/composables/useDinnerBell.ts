@@ -30,11 +30,11 @@ export function ringBell(from: Event | Element | null) {
   trackAct('bell')
   const room = bellRoom.value
   if (room && now - last > COOLDOWN) {
-    if (room.send({ t: 'relay', ch: 'bell' })) { last = now; toast.success('🔔 铃声传到全桌了', { silent: true }) }
+    if (room.send({ t: 'relay', ch: 'bell' })) { last = now; toast.success('铃声传到全桌了', { silent: true }) }
     else toast.error('正在重新连接，铃声没有传出去')
   } else if (!room) {
     ui.say = '🔔 饭铃响啦！进了联机房间再摇，全桌亲友都能听见。'
-    toast.success('🔔 摇铃召集：快来方桌开饭 / 开局啦！', { silent: true })
+    toast.success('摇铃召集：快来方桌开饭 / 开局啦！', { silent: true })
   }
 }
 

@@ -13,7 +13,7 @@ import NestIcon from './NestIcon.vue'
 import type { Perch } from './rules'
 import { powerShort, TINT } from './text'
 
-const props = defineProps<{ card: number; perch?: Perch | null; extra?: number; note?: string; dim?: boolean; skip?: boolean }>()
+const props = defineProps<{ card: number; perch?: Perch | null; extra?: number; note?: string; dim?: boolean; skip?: boolean; /** 图里的鸟歪头张望 */ cock?: boolean }>()
 const bird = computed(() => birdOf(props.card))
 const eggs = computed(() => (props.perch?.eggs ?? 0) + (props.extra ?? 0))
 </script>
@@ -21,7 +21,7 @@ const eggs = computed(() => (props.perch?.eggs ?? 0) + (props.extra ?? 0))
 <template>
   <span class="bird-box">
     <span class="bird" :class="[bird.tint, { dim, sat: !!perch }]">
-      <span class="shot"><BirdArt :kind="kindOf(card)" /><b class="pts num">{{ bird.points }}</b><span class="nestbox"><NestIcon :nest="bird.nest" /></span></span>
+      <span class="shot"><BirdArt :kind="kindOf(card)" :cock="cock" /><b class="pts num">{{ bird.points }}</b><span class="nestbox"><NestIcon :nest="bird.nest" /></span></span>
       <span class="text">
         <b class="name">{{ bird.name }}</b>
         <span class="power"><Zap v-if="bird.tint === 'brown'" :size="11" /><Feather v-else :size="11" /><em>{{ powerShort(bird) }}</em></span>

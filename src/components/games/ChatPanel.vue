@@ -19,6 +19,8 @@ const props = defineProps<{ conn: RoomConnection }>()
 const QUICK = PHRASES.filter((p) => p.group !== 'egg')
 const EMOTES = ['👍', '😂', '😱', '🎉', '🤔', '😭', '❤️', '🔥']
 const text = ref('')
+/** 被管理员禁言时直接说明，不让人打完字才知道发不出去 */
+const gagged = computed(() => !!props.conn.room.info?.gagged?.includes(props.conn.room.you))
 /** 聊天里的表情用动画版；只让最近几条动，翻旧记录时不必同时跑几十个 */
 const social = inject(SOCIAL, null)
 const lively = computed(() => new Set(social ? props.conn.chat.filter((m) => m.emote).slice(-6).map((m) => m.id) : []))
@@ -48,8 +50,8 @@ onMounted(bottom)
     <div class="emotes"><button v-for="e in EMOTES" :key="e" type="button" data-silent :aria-label="`发送表情 ${e}`" @click="send(e, true)">{{ e }}</button></div>
     <div class="quick"><button v-for="q in QUICK" :key="q.id" type="button" class="chip" data-silent :title="phraseText(voicePref.pack, q.id)" @click="speak(q.id)">{{ q.label }}</button></div>
     <form @submit.prevent="send(text)">
-      <input v-model="text" class="input" maxlength="200" placeholder="说点什么" aria-label="聊天内容" enterkeyhint="send" />
-      <button class="icon-button" type="submit" aria-label="发送" :disabled="!text.trim()"><SendHorizontal :size="19" /></button>
+      <input v-model="text" class="input" maxlength="200" :disabled="gagged" :placeholder="gagged ? '禁言中，不能打字' : '说点什么'" aria-label="聊天内容" enterkeyhint="send" />
+      <button class="icon-button" type="submit" aria-label="发送" :disabled="gagged || !text.trim()"><SendHorizontal :size="19" /></button>
       <button v-if="conn.isHost" class="icon-button" type="button" aria-label="清空聊天" @click="conn.send({ t: 'clearchat' })"><Trash2 :size="17" /></button>
     </form>
   </div>

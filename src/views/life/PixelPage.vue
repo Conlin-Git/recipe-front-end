@@ -5,6 +5,7 @@ import { createNote } from '../../api/life'
 import { uploadAvatar } from '../../api/user'
 import BaseDialog from '../../components/common/BaseDialog.vue'
 import { blank, flood, PALETTES, pixelate, render, SIZES, toBlob, type PaletteId } from '../../components/toys/pixel'
+import { spotOn } from '../../components/life/noteSpot'
 import { encodeArt } from '../../components/life/pixelNote'
 import SegmentedControl from '../../components/ui/SegmentedControl.vue'
 import UiButton from '../../components/ui/UiButton.vue'
@@ -158,7 +159,8 @@ async function stick(e: Event) {
   sticking.value = true
   const from = e.currentTarget as Element
   try {
-    const { unlocked } = await createNote({ text: '', color: 'green', emoji: '', x: Math.round(8 + Math.random() * 84), y: Math.round(4 + Math.random() * 40), rotate: Math.round((Math.random() * 10 - 5) * 10) / 10, art: encodeArt(cells.value, size.value, palette.value) })
+    const spot = await spotOn(1, { text: '', art: true })
+    const { unlocked } = await createNote({ text: '', color: 'green', emoji: '', ...spot, rotate: Math.round((Math.random() * 10 - 5) * 10) / 10, art: encodeArt(cells.value, size.value, palette.value) })
     play('stamp')
     echoAt(from, '啪！贴好了', TINTS.pine)
     toast.success('像素画已经贴在手账本第 1 页', { silent: true })
@@ -179,7 +181,7 @@ const TOOLS = [{ id: 'pen', icon: Pencil, name: '画笔 B' }, { id: 'erase', ico
 </script>
 
 <template>
-  <div class="page">
+  <div class="page fit-page">
     <header><div><h1 class="page-title">像素画板</h1><p class="page-lead">一格一格画，或者把照片变成红白机里的样子。</p></div>
       <label class="photo press"><ImageUp :size="18" />照片转像素<input type="file" accept="image/*" hidden @change="choose(($event.target as HTMLInputElement).files); ($event.target as HTMLInputElement).value = ''" /></label></header>
     <div class="cols">
@@ -223,4 +225,15 @@ header { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content:
 .convert label { display: flex; align-items: center; gap: 14px; font-size: 15px; color: var(--text-h); } .convert label span { flex: 0 0 52px; } .convert input[type='range'] { flex: 1; accent-color: var(--accent); }
 @media (max-width: 820px) { .cols { grid-template-columns: minmax(0, 1fr); gap: 16px; } .paper { width: min(100%, 58dvh); } .colors { grid-template-columns: repeat(13, minmax(0, 1fr)); gap: 5px; } }
 @media (max-width: 480px) { .colors { grid-template-columns: repeat(9, minmax(0, 1fr)); } }
+/* 手机一屏：画布吃掉剩下的高度，矮屏上也不小于 236px；颜色排成两行，按钮并成一行 */
+@media (max-width: 767px) and (min-height: 600px) {
+  /* 画布缩到底还放不下时页面跟着长高、能滚动，不让按钮钻到底栏下面 */
+  .fit-page { height: auto; min-height: 100%; }
+  header { flex: none; flex-wrap: nowrap; align-items: center; margin-bottom: 10px; } header > div { min-width: 0; } .photo { flex: none; gap: 7px; min-height: 42px; padding: 0 14px; font-size: 13px; }
+  .cols, .side { display: flex; flex-direction: column; align-items: stretch; gap: 10px; } .cols { flex: 1; }
+  .paper { align-self: center; width: clamp(236px, calc(100dvh - var(--nav-h) - var(--safe-t) - var(--tabbar-h) - var(--safe-b) - 328px), 100%); min-width: 0; }
+  .tool { min-height: 40px; } .colors { grid-template-columns: repeat(13, minmax(0, 1fr)); gap: 5px; } .colors button { height: 29px; aspect-ratio: auto; border-radius: 8px; } .colors [aria-checked='true'] { outline-width: 2.5px; outline-offset: 2px; }
+  .set { grid-template-columns: 1.25fr 1fr; gap: 8px; } .set :deep(button) { padding: 0 6px; }
+  .out { grid-template-columns: repeat(3, 1fr); gap: 8px; } .out > * { min-height: 42px; padding-inline: 6px; font-size: 13px; } .out :deep(svg) { display: none; } .wide-btn { grid-column: auto; } .side > .tip { display: none; }
+}
 </style>

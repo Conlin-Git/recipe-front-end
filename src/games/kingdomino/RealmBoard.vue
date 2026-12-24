@@ -4,6 +4,8 @@ import type { Cell } from '../shared/polyomino'
 export interface Ghost { id: number; cells: Cell[]; ok: boolean; gain: number }
 /** 清点时点亮的一片领地和它的算式 */
 export interface Lit { cells: Cell[]; text: string }
+/** 城堡上空的两朵烟花，一共十六粒：从哪儿炸开、朝哪边飞、什么颜色 */
+const SPARKS = ([[14, -56, 112, '#d94a2b', '#f6d365'], [104, -128, 138, '#e66487', '#fffdf7']] as const).flatMap(([x, y, far, a, b], n) => Array.from({ length: 8 }, (_, i) => ({ at: `translate(${x} ${y}) rotate(${i * 45 + n * 22})`, fill: i % 2 ? a : b, style: { '--far': `${i % 2 ? far : far * 0.72}px`, animationDelay: `${n * 200}ms` } })))
 </script>
 
 <script setup lang="ts">
@@ -24,6 +26,8 @@ const props = defineProps<{
   /** 刚落下、要弹一下的地块 */
   fresh?: number
   lit?: Lit | null
+  /** 赢了：城堡上空放烟花 */
+  cheer?: boolean
 }>()
 const emit = defineEmits<{ hover: [cell: Cell]; leave: []; press: [cell: Cell, touch: boolean] }>()
 
@@ -117,6 +121,7 @@ function onFocus(e: FocusEvent) { const cell = props.hot && (e.target as Element
         <path :d="outline" fill="none" stroke="#211b16" stroke-width="16" stroke-linecap="round" /><path :d="outline" fill="none" stroke="#f6d365" stroke-width="9" stroke-linecap="round" />
       </g>
     </g>
+    <g v-if="cheer" class="camera" :style="camera" pointer-events="none"><g v-for="(s, i) in SPARKS" :key="i" :transform="s.at"><rect class="fire" x="0" y="-9" width="46" height="18" rx="9" :fill="s.fill" stroke="#211b16" stroke-width="4" :style="s.style" /></g></g>
     <!-- 算式不跟着缩放，小图里也看得清 -->
     <g v-if="lit && label" class="camera" :style="camera" pointer-events="none"><text :key="lit.text" class="sum" :x="label.x" :y="label.y + (mini ? 32 : 17)" text-anchor="middle" :font-size="mini ? 88 : 48">{{ lit.text }}</text></g>
   </svg>
@@ -127,7 +132,8 @@ function onFocus(e: FocusEvent) { const cell = props.hot && (e.target as Element
 .camera { transition: transform .42s var(--ease-out); }
 .ground { fill: var(--surface-3); stroke: var(--border-strong); stroke-width: 5; }
 .plot { fill: var(--surface-2); stroke: var(--border-strong); stroke-width: 2.5; transition: fill .2s, stroke .2s; }
-.hot { fill: var(--brass-soft); stroke: color-mix(in srgb, var(--brass) 55%, transparent); stroke-width: 4; stroke-dasharray: 13 9; }
+/* 底下铺着田野，空格子要不透明，庄稼才不会透上来 */
+.hot { fill: color-mix(in srgb, var(--brass) 14%, var(--surface-2)); stroke: color-mix(in srgb, var(--brass) 55%, transparent); stroke-width: 4; stroke-dasharray: 13 9; }
 .now { fill: color-mix(in srgb, var(--brass) 18%, var(--surface)); stroke: var(--brass); stroke-dasharray: none; }
 .live .plot { cursor: pointer; }
 .plot:focus-visible { outline: none; stroke: var(--text-h); stroke-width: 7; }
@@ -140,6 +146,8 @@ function onFocus(e: FocusEvent) { const cell = props.hot && (e.target as Element
 .cross { fill: none; stroke: var(--danger); stroke-width: 15; stroke-linecap: round; paint-order: stroke; }
 .sum { fill: #fdeeb4; font-weight: 850; stroke: #211b16; stroke-width: 15px; paint-order: stroke; stroke-linejoin: round; }
 .mini .sum { stroke-width: 26px; }
+.fire { animation: burst .72s cubic-bezier(.12, .7, .4, 1) both; }
+@keyframes burst { from { opacity: 0; transform: scale(.2, .5); } 10% { opacity: 1; } 60% { opacity: 1; transform: translateX(var(--far)) scale(1); } to { opacity: 0; transform: translateX(calc(var(--far) * 1.12)) scale(.2, .5); } }
 @media (prefers-reduced-motion: no-preference) {
   .fresh { animation: settle .42s var(--ease-spring) backwards; }
   .now { animation: glow 1.4s ease-in-out infinite alternate; }

@@ -6,6 +6,7 @@ import GaokaoNav from '../../components/gaokao/GaokaoNav.vue'
 import WoodSlider from '../../components/gaokao/WoodSlider.vue'
 import EmptyState from '../../components/ui/EmptyState.vue'
 import RollingNumber from '../../components/ui/RollingNumber.vue'
+import SegmentedControl from '../../components/ui/SegmentedControl.vue'
 import UiButton from '../../components/ui/UiButton.vue'
 import { fmt, rankAt, scoreAt } from '../../utils/gaokao'
 
@@ -43,6 +44,9 @@ const curve = computed(() => {
   return { line: `M${pts.join('L')}`, area: `M${x(body.at(-1)![0])},60L${pts.join('L')}L${x(body[0]![0])},60Z`, x: x(Math.min(max, Math.max(min, score.value))) }
 })
 
+/** 手机上下半页一次只看一样：距控制线，或换到其他年份。电脑上两块都摆着 */
+const view = ref<'lines' | 'years'>('lines')
+
 /** 快速切换省份、科类时只认最后一次请求 */
 let request = 0
 async function load() {
@@ -78,8 +82,8 @@ function onRank(event: Event) {
 </script>
 
 <template>
-  <div class="page">
-    <GaokaoNav title="分数位次换算" lead="拖动滑块，看这个分数排第几、超线多少、放在别的年份等于多少分。" />
+  <div class="page fit-page">
+    <GaokaoNav fit title="分数位次换算" lead="拖动滑块，看这个分数排第几、超线多少、放在别的年份等于多少分。" />
     <EmptyState v-if="error" :icon="Calculator" title="加载失败" :description="error"><UiButton variant="primary" @click="options ? load() : init()">重试</UiButton></EmptyState>
     <div v-else class="layout">
       <section class="card main">
@@ -91,7 +95,7 @@ function onRank(event: Event) {
         <div class="pair">
           <label><span class="field-label">分数</span><input v-model.number="score" class="input big num" type="number" inputmode="numeric" :min="range.min" :max="range.max" /></label>
           <ArrowLeftRight class="eq" :size="20" aria-hidden="true" />
-          <label><span class="field-label">位次（全省第几名）</span><input class="input big num" type="number" inputmode="numeric" min="1" :value="place?.end" @change="onRank" /></label>
+          <label><span class="field-label">位次<span class="aside">（全省第几名）</span></span><input class="input big num" type="number" inputmode="numeric" min="1" :value="place?.end" @change="onRank" /></label>
         </div>
         <div class="dist">
           <svg v-if="curve" viewBox="0 0 100 60" preserveAspectRatio="none" aria-hidden="true"><path :d="curve.area" class="area" /><path :d="curve.line" class="line" /></svg>
@@ -99,19 +103,22 @@ function onRank(event: Event) {
           <WoodSlider v-model="score" :min="range.min" :max="range.max" :label="`分数 ${score}`" :marks="rulerMarks" />
           <div class="ends num"><span>{{ range.min }}</span><span>每分人数分布</span><span>{{ range.max }}</span></div>
         </div>
-        <p v-if="place" class="say">{{ base?.year }} 年{{ province }}{{ base?.track }} <b class="num">{{ score }}</b> 分，排在第 <b class="num"><RollingNumber :value="place.start" :format="fmt" /><template v-if="place.start !== place.end"> – <RollingNumber :value="place.end" :format="fmt" /></template></b> 名<template v-if="same">，同分 {{ fmt(same) }} 人</template>。</p>
+        <p v-if="place" class="say"><span class="aside">{{ base?.year }} 年{{ province }}{{ base?.track }} <b class="num">{{ score }}</b> 分，</span>排在第 <b class="num"><RollingNumber :value="place.start" :format="fmt" /><template v-if="place.start !== place.end"> – <RollingNumber :value="place.end" :format="fmt" /></template></b> 名<template v-if="same">，同分 {{ fmt(same) }} 人</template>。</p>
       </section>
-      <section class="card">
-        <h2>距各条控制线</h2>
-        <ul v-if="lines.length" class="cuts"><li v-for="c in lines" :key="c.label"><span>{{ c.label }}<small class="num">{{ c.score }} 分</small></span><b class="num" :class="c.gap >= 0 ? 'up' : 'down'">{{ c.gap >= 0 ? `超 ${c.gap}` : `差 ${-c.gap}` }}</b></li></ul>
-        <p v-else class="none">暂未收录 {{ base?.year }} 年控制线</p>
-      </section>
-      <section class="card">
-        <h2>换到其他年份</h2>
-        <ul class="cuts"><li v-for="e in equal" :key="e.year" :class="{ now: e.year === base?.year }"><span>{{ e.year }} 年<small>{{ e.track }}</small></span><b class="num">{{ e.score ?? '—' }}<small v-if="e.gap !== null">{{ e.gap >= 0 ? `超特控线 +${e.gap}` : `差特控线 ${-e.gap}` }}</small></b></li></ul>
-        <p class="none">按同一位次换算。目前收录 {{ years.length }} 年数据，年份越多参考价值越高。</p>
-      </section>
-      <p v-if="missing.length" class="lack">{{ missing.join('、') }}暂未收录官方一分一段表，补齐后会自动出现在这里。</p>
+      <SegmentedControl v-model="view" class="switcher" block label="下面看什么" :options="[{ value: 'lines', label: '距控制线' }, { value: 'years', label: '换到其他年份' }]" />
+      <div class="more">
+        <section class="card" :class="{ off: view !== 'lines' }">
+          <h2>距各条控制线</h2>
+          <ul v-if="lines.length" class="cuts"><li v-for="c in lines" :key="c.label"><span>{{ c.label }}<small class="num">{{ c.score }} 分</small></span><b class="num" :class="c.gap >= 0 ? 'up' : 'down'">{{ c.gap >= 0 ? `超 ${c.gap}` : `差 ${-c.gap}` }}</b></li></ul>
+          <p v-else class="none">暂未收录 {{ base?.year }} 年控制线</p>
+        </section>
+        <section class="card" :class="{ off: view !== 'years' }">
+          <h2>换到其他年份</h2>
+          <ul class="cuts"><li v-for="e in equal" :key="e.year" :class="{ now: e.year === base?.year }"><span>{{ e.year }} 年<small>{{ e.track }}</small></span><b class="num">{{ e.score ?? '—' }}<small v-if="e.gap !== null">{{ e.gap >= 0 ? `超特控线 +${e.gap}` : `差特控线 ${-e.gap}` }}</small></b></li></ul>
+          <p class="none">按同一位次换算。目前收录 {{ years.length }} 年数据，年份越多参考价值越高。</p>
+        </section>
+        <p v-if="missing.length" class="lack">{{ missing.join('、') }}暂未收录官方一分一段表，补齐后会自动出现在这里。</p>
+      </div>
     </div>
   </div>
 </template>
@@ -119,6 +126,7 @@ function onRank(event: Event) {
 <style scoped>
 .layout { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 14px; align-items: start; }
 .card { padding: 20px; }
+.more { display: contents; } .switcher { display: none; }
 .main { grid-row: span 2; display: grid; gap: 20px; }
 .picks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 13px; }
 .pair { display: grid; grid-template-columns: 1fr auto 1fr; align-items: end; gap: 18px; }
@@ -144,4 +152,23 @@ h2 { margin-bottom: 8px; font-size: 15px; font-weight: 800; }
 .none, .lack { font-size: 13px; }
 .lack { grid-column: 1 / -1; color: var(--text-faint); }
 @media (max-width: 860px) { .layout { grid-template-columns: minmax(0, 1fr); } .card { padding: 15px; } .big { font-size: 24px; min-height: 56px; } .pair { gap: 8px; } }
+/* 手机：下半页两块用标签切换，标签就是它们的标题 */
+@media (max-width: 767px) {
+  /* 切换条的按钮本来是 38px，手机上补到 40px */
+  .fit-page :deep(.segmented button) { min-height: 40px; }
+  .layout { gap: 11px; } .layout > .switcher { display: flex; } .more { display: grid; grid-template-columns: minmax(0, 1fr); gap: 11px; } .more h2, .more > .off { display: none; }
+  .picks { gap: 8px; } .picks .input { padding-inline: 11px 6px; }
+}
+/* 手机一屏：换算和尺子定在上面，下面的列表自己滚。名字写进输入框里，控制线的牌子压在曲线脚上，省下的高度给列表 */
+@media (max-width: 767px) and (min-height: 600px) {
+  .layout { --curve: clamp(46px, calc(100dvh - 706px), 120px); flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: stretch; gap: 10px; } .layout > * { flex: none; }
+  .card { padding: 11px 13px; } .main { gap: 9px; } .aside { display: none; }
+  .pair { align-items: center; } .pair label { position: relative; } .pair .field-label { position: absolute; left: 12px; top: 50%; margin: 0; font-size: 12.5px; line-height: 1; transform: translateY(-50%); }
+  .big { min-height: 48px; padding: 6px 8px 6px 46px; font-size: 22px; } .eq { margin: 0; }
+  .dist svg, .dist > i { height: var(--curve); } .dist :deep(.ruler) { margin: 7px 0 12px; } .ends { margin-top: -10px; font-size: 11px; line-height: 1.4; } .ends span:nth-child(2) { position: absolute; left: 0; top: 0; }
+  .say { font-size: 13px; line-height: 1.5; } .say b { font-size: 16px; }
+  .layout > .more { flex: 1; min-height: 0; display: flex; flex-direction: column; margin: 0 calc(-1 * var(--side)) -12px; padding: 0 var(--side) 12px; overflow-y: auto; overscroll-behavior: contain; --side: 15px; } .more > * { flex: none; } .more .card { padding-block: 4px; }
+  .cuts li { min-height: 37px; padding: 5px 0; font-size: 13.5px; } .cuts small { font-size: 12px; } .cuts b { font-size: 16px; }
+}
+@media (max-width: 375px) and (min-height: 600px) { .layout > .more { --side: 12px; } }
 </style>

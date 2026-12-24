@@ -2,10 +2,11 @@
 import { ref, shallowRef } from 'vue'
 import { isRecord, readBox, within, writeBox } from '../../utils/localBox'
 import type { Sky } from '../shell/windowLight'
+import type { IconName } from '../ui/handIcons'
 
 // ---- 窗外的天气。自动：白天树影、夜里月光，放着雨声就下雨 ----
 export type WeatherPref = 'auto' | Sky
-export const SKIES: Record<WeatherPref, { icon: string; name: string }> = { auto: { icon: '🪟', name: '跟着时间' }, sun: { icon: '🌿', name: '晴天树影' }, rain: { icon: '🌧️', name: '窗上雨痕' }, moon: { icon: '🌙', name: '清冷月影' } }
+export const SKIES: Record<WeatherPref, { icon: IconName; name: string }> = { auto: { icon: 'window', name: '跟着时间' }, sun: { icon: 'sprig', name: '晴天树影' }, rain: { icon: 'rain', name: '窗上雨痕' }, moon: { icon: 'moon', name: '清冷月影' } }
 const WEATHER = 'fz_weather'
 export const weatherPref = ref<WeatherPref>(readBox(WEATHER, (v) => (typeof v === 'string' && v in SKIES ? (v as WeatherPref) : 'auto')))
 export function setWeather(next: WeatherPref) { weatherPref.value = next; writeBox(WEATHER, next) }
@@ -18,11 +19,11 @@ export const beats = ref(0)
 
 // ---- 桌角摆件：默认不摆，从抽屉或快捷面板里拿出来 ----
 export type OrnamentKind = 'incense' | 'pinwheel' | 'woodfish' | 'weight'
-export const ORNAMENTS: Record<OrnamentKind, { icon: string; name: string; hint: string }> = {
-  incense: { icon: '🪔', name: '盘香', hint: '一缕青烟，挥挥手会散开' },
-  pinwheel: { icon: '🎐', name: '折纸风车', hint: '点一下，吹口气' },
-  woodfish: { icon: '🪵', name: '小木鱼', hint: '敲一下，心静一点' },
-  weight: { icon: '🥇', name: '黄铜镇纸', hint: '按住，压稳飘着的东西' },
+export const ORNAMENTS: Record<OrnamentKind, { icon: IconName; name: string; hint: string }> = {
+  incense: { icon: 'incense', name: '盘香', hint: '一缕青烟，挥挥手会散开' },
+  pinwheel: { icon: 'pinwheel', name: '折纸风车', hint: '点一下，吹口气' },
+  woodfish: { icon: 'woodfish', name: '小木鱼', hint: '敲一下，心静一点' },
+  weight: { icon: 'weight', name: '黄铜镇纸', hint: '按住，压稳飘着的东西' },
 }
 export interface Spot { right: boolean; y: number }
 const ORNAMENT = 'fz_ornament'
@@ -46,6 +47,8 @@ export const mothLuck = Math.random() < MOTH_CHANCE
 
 /** 手动泡一杯茶：每加一就多一圈茶印 */
 export const pours = ref(0)
+/** 已经倒出来的有几杯：茶印那一层重新挂上时，只补没倒的 */
+export const served = { cups: 0 }
 
 // ---- 敲桌子：人在联机房间里时，由房间页登记怎么传给全桌；坐标是占屏幕的比例，0–1 ----
 export const knockRelay = shallowRef<((x: number, y: number) => void) | null>(null)

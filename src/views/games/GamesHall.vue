@@ -15,6 +15,8 @@ import FriendBoard from '../../components/games/FriendBoard.vue'
 import GameArt from '../../components/games/GameArt.vue'
 import GameLeaderboard from '../../components/games/GameLeaderboard.vue'
 import EmptyState from '../../components/ui/EmptyState.vue'
+import HandIcon from '../../components/ui/HandIcon.vue'
+import '../../components/ui/handIconsMore'
 import { toast } from '../../composables/useToast'
 import { takeOff } from '../../design-system/coverFlight'
 import { play } from '../../design-system/sound'
@@ -47,8 +49,8 @@ const seals = computed(() => {
   const live: Record<string, number> = {}
   for (const r of rooms.value) live[r.kind] = (live[r.kind] ?? 0) + r.seated
   return {
-    ...Object.fromEntries(Object.entries(champions.value).map(([id, c]) => [id, `👑 ${boardValue(c.score, c.unit)} · ${c.name}`])),
-    ...Object.fromEntries(Object.entries(live).map(([id, n]) => [id, `🔥 ${n} 人热玩中`])),
+    ...Object.fromEntries(Object.entries(champions.value).map(([id, c]) => [id, { icon: 'crown' as const, text: `${boardValue(c.score, c.unit)} · ${c.name}` }])),
+    ...Object.fromEntries(Object.entries(live).map(([id, n]) => [id, { icon: 'flame' as const, text: `${n} 人热玩中` }])),
   }
 })
 async function refresh() { try { rooms.value = await listRooms() } catch { /* 列表取不到时只是不显示，不影响开局 */ } }
@@ -105,20 +107,20 @@ const STATUS = (r: RoomPreview) => (r.status === 'waiting' ? `${r.seated}/${r.ca
     <h1 class="sr-only">开桌</h1>
     <div class="top">
       <div class="cats" role="tablist" aria-label="游戏分类">
-        <button type="button" class="find" aria-label="找游戏" title="找游戏" @click="ui.commandOpen = true">🔍</button>
+        <button type="button" class="find" aria-label="找游戏" title="找游戏" @click="ui.commandOpen = true"><HandIcon name="search" :size="17" /></button>
         <button v-for="c in DECK_CATEGORIES" :key="c.value" type="button" role="tab" data-silent :aria-selected="category === c.value" @click="pick(c.value)">{{ c.label }}</button>
       </div>
       <div class="quick">
         <form class="code" @submit.prevent="join"><span aria-hidden="true">#</span><input v-model="code" maxlength="6" placeholder="输入 6 位房间码加入" aria-label="房间码" autocapitalize="characters" autocomplete="off" spellcheck="false" /><button type="submit" class="mini-btn accent" data-silent>加入</button></form>
         <button v-if="rooms.length" type="button" class="mini-btn live" @click="lobby = true"><i class="pulse" />{{ rooms.length }} 桌</button>
-        <button type="button" class="mini-btn" @click="friends = true">🏆 总榜</button>
+        <button type="button" class="mini-btn" @click="friends = true"><HandIcon name="trophy" :size="16" />总榜</button>
       </div>
     </div>
     <FanDeckSelector v-model="at" :cards="cards" :seals="seals" @pointerdown.passive="pressed" @launch="launch" @board="openBoard" />
 
     <GameLeaderboard v-if="board" :key="board.id" v-model:open="boardOpen" :meta="board" />
-    <BaseDialog :open="friends" title="🏆 全站亲友战绩总榜" wide @close="friends = false"><FriendBoard bare /></BaseDialog>
-    <BaseDialog :open="lobby" title="🃏 正在进行的桌子" @close="lobby = false">
+    <BaseDialog :open="friends" icon="trophy" title="全站亲友战绩总榜" wide @close="friends = false"><FriendBoard bare /></BaseDialog>
+    <BaseDialog :open="lobby" icon="cards" title="正在进行的桌子" @close="lobby = false">
       <ul v-if="rooms.length" class="rooms"><li v-for="r in rooms" :key="r.code"><button type="button" class="card pressable" @pointerdown="prefetch(`/games/${r.kind}`)" @click="router.push(`/games/${r.kind}?room=${r.code}`)"><GameArt v-if="gameById(r.kind)" :kind="gameById(r.kind)!.id" /><span><b>{{ gameById(r.kind)?.name ?? r.title }}</b><small>{{ r.host }} 的房间 · <span class="num">{{ r.code }}</span></small></span><em :class="r.status">{{ STATUS(r) }}</em></button></li></ul>
       <EmptyState v-else mood="sleepy" title="大家都散场了" description="挑一张牌，自己开一桌吧。" />
     </BaseDialog>

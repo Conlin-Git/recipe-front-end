@@ -93,7 +93,7 @@ export const likeNote = (id: number) => request<{ liked: boolean; likes: number 
 export const reportNote = (id: number) => request<void>(`/life/notes/${id}/report`, { method: 'POST' })
 
 /** 以下仅管理员可用。ids 一次最多 200 个，返回的是真正处理了的那些 */
-export interface TrashNote extends Pick<Note, 'id' | 'text' | 'color' | 'emoji' | 'author' | 'created_at'> { deleted_at: string; deleted_by: string; /** 没写字的便条附了什么；旧后端不给 */ kind?: 'voice' | 'art' | '' }
+export interface TrashNote extends Pick<Note, 'id' | 'text' | 'color' | 'emoji' | 'author' | 'created_at'> { deleted_at: string; deleted_by: string; /** 没写字的便条附了什么；旧后端不给 */ kind?: 'voice' | 'art' | ''; /** 同上 */ page?: number; doodle?: NoteDoodle }
 export const batchDeleteNotes = (ids: number[], hard = false) => request<{ deleted: number; ids: number[] }>('/life/notes/batch-delete', { method: 'POST', body: JSON.stringify({ ids, hard }) })
 export const batchRestoreNotes = (ids: number[]) => request<{ restored: number; ids: number[] }>('/life/notes/batch-restore', { method: 'POST', body: JSON.stringify({ ids }) })
 export const getNoteTrash = () => request<{ days: number; total: number; notes: TrashNote[] }>('/life/notes/trash')
@@ -136,7 +136,7 @@ export interface Zine {
   since: string
   totals: { checkins: number; notes: number; plays: number }
   photos: Array<{ photo: string; w: number; h: number; dish: string; rating: number; note: string; likes: number; author: string }>
-  notes: Array<Pick<Note, 'id' | 'text' | 'color' | 'emoji' | 'likes' | 'author'> & { art: NoteArt | null }>
+  notes: Array<Pick<Note, 'id' | 'text' | 'color' | 'emoji' | 'likes' | 'author'> & { art: NoteArt | null; /** 旧后端、早先排好的几期没有 */ doodle?: NoteDoodle }>
   players: Array<{ name: string; avatar: string | null; plays: number; wins: number }>
   games: Array<{ game: string; plays: number }>
   chef: { name: string; avatar: string | null; times: number } | null

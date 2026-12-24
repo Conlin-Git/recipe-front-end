@@ -162,6 +162,20 @@ describe('热茶印', () => {
     expect(rings()).toHaveLength(1)
     expect(JSON.parse(localStorage.getItem('fz_tea_rings')!)).toHaveLength(1)
   })
+  it('安静档不自己添杯；手动泡的照样有，这一层重新挂上不会凭空再多一圈', async () => {
+    const { setLively } = await import('../../src/design-system/lively'), { pours } = await import('../../src/components/desk/deskLife')
+    setLively('quiet')
+    await mount(await layer(), {}, '/kitchen')
+    await wait(600_000)
+    expect(rings()).toHaveLength(0)
+    pours.value++; await flush()
+    expect(rings()).toHaveLength(1)
+    expect($$('.vapour')).toHaveLength(0)
+    drop()
+    await mount(await layer(), {}, '/kitchen'); await flush()
+    expect(rings()).toHaveLength(1)
+    setLively('normal')
+  })
   it('正开着弹窗时满了三分钟：先不放，关上弹窗才放', async () => {
     await mount(await layer(), {}, '/kitchen')
     const cover = await dialog()
@@ -170,6 +184,21 @@ describe('热茶印', () => {
     expect(rings()).toHaveLength(0)
     await cover.set(false); cover.stop()
     expect(rings()).toHaveLength(1)
+  })
+  it('弹窗盖着、手底下是卡片时来回划都不算擦；露着的桌面照样擦得掉', async () => {
+    saveRings([ring()])
+    await mount(await layer(), {}, '/kitchen')
+    const cover = await dialog()
+    await cover.set(true)
+    await rubbing(900)
+    expect([rings().length, listening('pointermove')]).toEqual([1, 0])
+    await cover.set(false); cover.stop()
+    const { x, y } = middle(), card = $('.card')!
+    for (let i = 0; i < 80; i++) { vi.advanceTimersByTime(16); point('pointermove', x + (i % 2 ? 12 : -12), y, card) }
+    await flush()
+    expect(rings()).toHaveLength(1)
+    await rubbing(900)
+    expect(rings()).toHaveLength(0)
   })
   it('在客厅坐多久都没有', async () => {
     await mount(await layer(), {}, '/')

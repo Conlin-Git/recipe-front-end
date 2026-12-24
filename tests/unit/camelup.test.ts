@@ -1,4 +1,7 @@
-import { describe, expect, it } from 'vitest'
+// @vitest-environment jsdom
+import { describe, expect, it, vi } from 'vitest'
+import { createApp, h, nextTick, shallowReactive } from 'vue'
+import { setLively } from '../../src/design-system/lively'
 import { rngFrom } from '../../src/games/core/rng'
 import type { Difficulty, GameEvent } from '../../src/games/core/types'
 import { ticketValue } from '../../src/games/camelup/ai'
@@ -10,7 +13,11 @@ import {
   advance, BLACK, crossed, diceLeft, FINISH, finalDeltas, finalHand, nextTicket, PALE, RACERS, ranking, SPACES, spaceOf, START_COINS, ticketDelta,
   type CamelAction, type CamelState, type FinalBet, type Tile,
 } from '../../src/games/camelup/rules'
+import View from '../../src/games/camelup/View.vue'
 import { playToEnd, seats, start } from './helpers'
+
+vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
+vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} })
 
 const [RED, YELLOW, GREEN, BLUE, WHITE] = RACERS
 /** 按 { 格号: 从下到上的骆驼 } 摆一条赛道 */
@@ -419,3 +426,39 @@ function duel(levels: [Difficulty, Difficulty], games: number): number {
   }
   return wins
 }
+
+/** 把界面摆出来，正等着别人走；改 s 就换成别的时候 */
+function bench(state: CamelState, over: object = {}) {
+  const s = shallowReactive({ mode: 'local', state, players: state.players.map((_, seat) => ({ seat, id: `p${seat}`, name: `P${seat}`, kind: seat ? 'ai' : 'human', connected: true, avatar: null })), mySeat: 0, active: [1], isMyTurn: false, busy: false, result: null as object | null, dispatch() {}, onEvents: () => () => {}, ...over })
+  const app = createApp({ render: () => h(View, { session: s as never, conn: null }) })
+  app.mount(document.body.appendChild(document.createElement('div')))
+  return { s, count: async (selector: string) => { await nextTick(); return document.querySelectorAll(selector).length }, close: () => { app.unmount(); document.body.replaceChildren() } }
+}
+describe('等别人走的时候', () => {
+  const dozing = () => [...document.querySelectorAll('.nod')].map((e) => Number(e.closest<HTMLElement>('[data-camel]')?.dataset.camel))
+  it('驮得最多的那一头打瞌睡，只有一头；轮到自己、结束、复盘、安静档都睁着眼站好', async () => {
+    const t = bench(table(3, { 2: [RED], 4: [GREEN, YELLOW, BLUE], 7: [WHITE] }))
+    expect(await t.count('.nod')).toBe(1)
+    expect(dozing()).toEqual([GREEN])
+    for (const [name, on, off] of [
+      ['轮到自己', () => { t.s.isMyTurn = true }, () => { t.s.isMyTurn = false }],
+      ['对局结束', () => { t.s.result = { winners: [0] } }, () => { t.s.result = null }],
+      ['复盘', () => { t.s.mode = 'replay' }, () => { t.s.mode = 'local' }],
+      ['安静档', () => setLively('quiet'), () => setLively('normal')],
+    ] as const) {
+      on(); expect(await t.count('.nod'), name).toBe(0)
+      off(); expect(await t.count('.nod'), `${name}之后`).toBe(1)
+    }
+    t.close()
+  })
+  it('都没叠起来时挑走得最慢的；疯骆驼垫在下面也不睡', async () => {
+    const t = bench(table(3, SPREAD))
+    await t.count('.nod')
+    expect(dozing()).toEqual([RED])
+    t.close()
+    const wild = bench(table(3, { 3: [YELLOW], 5: [BLACK, GREEN, BLUE], 7: [WHITE, RED], 14: [PALE] }, {}, true))
+    await wild.count('.nod')
+    expect(dozing()).toEqual([WHITE])
+    wild.close()
+  })
+})

@@ -6,6 +6,8 @@ import { guide } from './guide'
 export default {
   engine,
   view: () => import('./View.vue'),
+  // 打光手牌的那一张要慢慢落下来
+  outro: 1450,
   options: [
     { key: 'stack', label: '叠加 +2 / +4', hint: '+2 可以接 +2 或 +4，+4 只能接 +4，接不上的人摸走全部', type: 'switch' },
     { key: 'playDrawn', label: '摸到能出的可以立即出', type: 'switch' },

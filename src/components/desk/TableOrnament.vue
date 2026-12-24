@@ -13,6 +13,8 @@ import { covered } from '../../design-system/rest'
 import { play, vibrate } from '../../design-system/sound'
 import { theme } from '../../design-system/theme'
 import { ambience } from '../toys/ambience'
+import HandIcon from '../ui/HandIcon.vue'
+import '../ui/handIconsMore'
 import { beats, moveOrnament, ornament, ORNAMENTS, ornamentSpot, putOut, weighted, type OrnamentKind } from './deskLife'
 import { blow, drawSmoke, plume, type Hand } from './smoke'
 
@@ -153,8 +155,8 @@ function away(e: PointerEvent) { if (menu.value && !root.value?.contains(e.targe
 
 const name = computed(() => (ornament.value ? ORNAMENTS[ornament.value].name : ''))
 const verb = computed(() => ({ incense: lit.value ? '掐灭' : '点上', pinwheel: '吹口气', woodfish: '敲一下', weight: '按住压稳' })[ornament.value ?? 'weight'])
-/** 靠上时菜单往下展开，不然顶上几项在屏幕外 */
-const high = computed(() => ornamentSpot.value.y * innerHeight < 300)
+/** 在上半屏时菜单往下展开，下半屏往上：手机横过来只有三百多像素高，写死距离会有一头在屏幕外 */
+const high = computed(() => ornamentSpot.value.y < 0.5)
 /** 镇纸用键盘也能按住 */
 function press(e: KeyboardEvent, on: boolean) {
   if (ornament.value !== 'weight' || (e.key !== 'Enter' && e.key !== ' ')) return
@@ -180,7 +182,7 @@ onBeforeUnmount(() => { halt(); weighted.value = false; removeEventListener('poi
     </button>
     <button type="button" class="more" :aria-expanded="menu" aria-label="换一件摆件" @click="menu = !menu">⋯</button>
     <div v-if="menu" class="menu" :class="{ down: high }" role="group" aria-label="桌角摆件">
-      <button v-for="k in kinds" :key="k" type="button" data-silent :aria-pressed="ornament === k" @click="swap(k)"><i aria-hidden="true">{{ ORNAMENTS[k].icon }}</i>{{ ORNAMENTS[k].name }}</button>
+      <button v-for="k in kinds" :key="k" type="button" data-silent :aria-pressed="ornament === k" @click="swap(k)"><HandIcon :name="ORNAMENTS[k].icon" />{{ ORNAMENTS[k].name }}</button>
       <button type="button" class="put" @click="putOut(null)">收回抽屉</button>
     </div>
   </div>
@@ -199,5 +201,5 @@ onBeforeUnmount(() => { halt(); weighted.value = false; removeEventListener('poi
 @keyframes merit { 0% { opacity: 1; transform: translate(-50%, 4px) scale(.85); } 60% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -34px) scale(1.08); } }
 .more { position: absolute; right: -4px; bottom: -6px; display: grid; place-items: center; width: 24px; height: 20px; padding: 0; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--surface); color: var(--text); font-size: 13px; line-height: 1; box-shadow: 0 1.5px 0 var(--edge-3d); pointer-events: auto; opacity: .8; } .more::after { content: ''; position: absolute; inset: -8px; } .ornament.right .more { right: auto; left: -4px; } @media (hover: hover) { .more { opacity: 0; transition: opacity .2s; } .ornament:hover .more, .more:focus-visible, .more[aria-expanded='true'] { opacity: 1; } }
 .menu { position: absolute; left: 92px; bottom: 0; display: grid; gap: 3px; width: 132px; padding: 7px; border: 1.5px solid var(--border-strong); border-radius: 14px; background: var(--surface); box-shadow: var(--shadow-float); pointer-events: auto; animation: menu-in .24s var(--ease-spring); } .menu.down { top: 0; bottom: auto; } .ornament.right .menu { left: auto; right: 92px; } @keyframes menu-in { from { opacity: 0; transform: scale(.9); } }
-.ornament .menu button { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 10px; border: 0; border-radius: 9px; background: none; color: var(--text-h); font-size: 13px; font-weight: 650; text-align: left; } .ornament .menu i { font-style: normal; } .ornament .menu [aria-pressed='true'] { background: var(--accent-soft); color: var(--accent); } .ornament .menu .put { justify-content: center; border-top: 1px dashed var(--border-strong); border-radius: 0 0 9px 9px; color: var(--text); font-size: 12px; font-weight: 500; } @media (hover: hover) { .ornament .menu button:hover { background: var(--surface-2); } }
+.ornament .menu button { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 10px; border: 0; border-radius: 9px; background: none; color: var(--text-h); font-size: 13px; font-weight: 650; text-align: left; } .ornament .menu [aria-pressed='true'] { background: var(--accent-soft); color: var(--accent); } .ornament .menu .put { justify-content: center; border-top: 1px dashed var(--border-strong); border-radius: 0 0 9px 9px; color: var(--text); font-size: 12px; font-weight: 500; } @media (hover: hover) { .ornament .menu button:hover { background: var(--surface-2); } }
 </style>

@@ -6,6 +6,7 @@ import type { RoomConnection } from '../core/connection'
 import type { GameSession } from '../core/types'
 import { decodeBoard, emptyBoard } from './board'
 import { clock, totalOf, type Action, type State } from './engine'
+import Cabinet from './Cabinet.vue'
 import MiniBoard from './MiniBoard.vue'
 import Mino from './Mino.vue'
 import { CHANNEL, readMessage, type Frame } from './net'
@@ -39,6 +40,7 @@ onMounted(() => {
 
 <template>
   <div class="tetris">
+    <Cabinet />
     <p class="line">{{ hint }}</p>
     <div class="panels">
       <section v-for="p in panels" :key="p.seat" class="panel" :class="{ won: session.state.over?.winners.includes(p.seat) }">
@@ -57,7 +59,7 @@ onMounted(() => {
 </template>
 
 <style scoped>
-.tetris { container: tetris / size; display: flex; flex-direction: column; height: 100%; min-height: 0; padding: 8px 14px 12px; }
+.tetris { container: tetris / size; position: relative; isolation: isolate; display: flex; flex-direction: column; height: 100%; min-height: 0; padding: 8px 14px 12px; }
 .line { flex: none; min-height: 32px; padding-bottom: 8px; font-size: 13px; text-align: center; }
 .panels { flex: 1; display: flex; justify-content: center; gap: clamp(12px, 5cqw, 64px); min-height: 0; }
 .panel { flex: 0 1 460px; display: flex; flex-direction: column; min-width: 0; min-height: 0; }

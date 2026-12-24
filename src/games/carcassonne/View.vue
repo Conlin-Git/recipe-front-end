@@ -8,13 +8,15 @@ import UiButton from '../../components/ui/UiButton.vue'
 import { flyTo } from '../../design-system/motion'
 import { play, vibrate } from '../../design-system/sound'
 import type { GameEvent, GameSession, Seat } from '../core/types'
+import { useWin } from '../shared/moments'
 import { vAnchor } from '../social/anchor'
 import { SEAT_COLORS, SEAT_NAMES } from './art'
 import Board, { type Dot, type Ghost, type Glow } from './Board.vue'
 import { CELL, useCamera, type World } from './camera'
 import { MEN, TYPES } from './data'
 import { facing, outlookOf, outlookText, PARTS, spotNote } from './explain'
-import { award, finals, freeMen, spotsFor, totalOf, type CcAction, type CcState, type Settled } from './rules'
+import { award, castles, finals, freeMen, spotsFor, totalOf, type CcAction, type CcState, type Settled } from './rules'
+import Scenery from './Scenery.vue'
 import TileArt from './TileArt.vue'
 import TileDefs from './TileDefs.vue'
 import { FINALE } from './timing'
@@ -152,6 +154,12 @@ async function settleUp(state: CcState) {
 /** 对局结束后草地一直染着色，复盘跳到最后一步也看得到 */
 const meadows = computed<Glow[]>(() => counted.value ?? (shown.value.stage === 'over' ? finals(shown.value).filter((d) => d.group.kind === 'field' && d.points).map(glowOf) : []))
 
+/** 赢下那一刻：清点完，地图上每座修好的城都升起赢家的旗。清点拖得太久也不再等，赶在结算弹窗之前升完 */
+const won = useWin(() => props.session), late = ref(false)
+let due: ReturnType<typeof setTimeout> | undefined
+watch(won, (now) => { clearTimeout(due); late.value = false; if (now) due = setTimeout(() => { late.value = true }, FINALE - 600) })
+const flags = computed(() => (won.value && (late.value || !animating.value) ? { color: colorOf(props.session.result!.winners), at: castles(shown.value.tiles) } : null))
+
 // ---------------- 座位 ----------------
 const me = computed<Seat>(() => props.session.mySeat ?? 0)
 /** 同屏多人时每个人都坐在这台设备前，用名字而不是「我」 */
@@ -260,12 +268,13 @@ const tip = computed<{ head: string; note: string }>(() => {
 const handTurn = computed(() => (target.value ? shownTurn.value : 0))
 
 onMounted(() => addEventListener('keydown', onKey))
-onBeforeUnmount(() => { alive = false; timers.forEach(clearTimeout); removeEventListener('keydown', onKey) })
+onBeforeUnmount(() => { alive = false; clearTimeout(due); timers.forEach(clearTimeout); removeEventListener('keydown', onKey) })
 </script>
 
 <template>
   <div ref="root" class="realm">
     <TileDefs />
+    <Scenery />
     <div class="layout" :class="`n${folks.length}`">
       <ul class="folks" aria-label="玩家" data-tour="step-3">
         <li v-for="p in folks" :key="p.seat" v-anchor.main="session.players[p.seat]?.id" :class="{ on: shown.stage !== 'over' && shown.turn === p.seat }" :style="{ '--c': SEAT_COLORS[p.seat] }" :data-home="p.seat" :data-tip="p.tip" data-tip-tap tabindex="0">
@@ -278,7 +287,7 @@ onBeforeUnmount(() => { alive = false; timers.forEach(clearTimeout); removeEvent
       <section class="field" data-tour="step-2" aria-label="棋盘">
         <PanZoom ref="zoomer" :width="world.cols * CELL" :height="world.rows * CELL" :max-scale="maxScale">
           <template #default="{ scale }">
-            <Board ref="board" :tiles="shown.tiles" :men="shown.men" :world="world" :scale="scale" :cells="cells" :hand="shown.hand" :ghost="ghost" :ghost-note="ghostNote" :fresh="fresh" :newest="newest" :fresh-man="freshMan" :glows="glows" :meadows="meadows" :dots="dots" @press="press" @hover="peek = $event" @claim="claim" />
+            <Board ref="board" :tiles="shown.tiles" :men="shown.men" :world="world" :scale="scale" :cells="cells" :hand="shown.hand" :ghost="ghost" :ghost-note="ghostNote" :fresh="fresh" :newest="newest" :fresh-man="freshMan" :glows="glows" :meadows="meadows" :dots="dots" :flags="flags" @press="press" @hover="peek = $event" @claim="claim" />
           </template>
         </PanZoom>
       </section>
@@ -300,7 +309,7 @@ onBeforeUnmount(() => { alive = false; timers.forEach(clearTimeout); removeEvent
 </template>
 
 <style scoped>
-.realm { position: relative; height: 100%; container-type: size; overflow: hidden; }
+.realm { position: relative; isolation: isolate; height: 100%; container-type: size; overflow: hidden; }
 .layout { display: grid; grid-template: "folks" auto "field" minmax(0, 1fr) "tray" auto / minmax(0, 1fr); gap: 8px; height: 100%; padding: 6px 8px max(8px, env(safe-area-inset-bottom)); }
 
 .folks { grid-area: folks; display: flex; gap: 6px; min-width: 0; margin: 0; padding: 0; list-style: none; }
@@ -316,8 +325,8 @@ onBeforeUnmount(() => { alive = false; timers.forEach(clearTimeout); removeEvent
 /* 人多时名字放不下，外壳顶上那一行已经有了 */
 .n4 .who b, .n5 .who b { display: none; }
 
-.field { grid-area: field; min-width: 0; min-height: 0; border: 1.5px solid var(--border-strong); border-radius: 16px; background: radial-gradient(80% 70% at 50% 42%, #f8f4e2, transparent 78%), #e6e6c9; box-shadow: inset 0 2px 8px rgba(38, 28, 16, .12); overflow: hidden; }
-[data-theme='dark'] .field { background: radial-gradient(80% 70% at 50% 42%, #33342a, transparent 78%), #21221a; }
+.field { grid-area: field; min-width: 0; min-height: 0; border: 1.5px solid var(--border-strong); border-radius: 16px; background: radial-gradient(80% 70% at 50% 42%, #faf4e299, transparent 78%), #f3ead033; box-shadow: inset 0 2px 8px rgba(38, 28, 16, .12); overflow: hidden; }
+[data-theme='dark'] .field { background: radial-gradient(80% 70% at 50% 42%, #33302880, transparent 78%), #211e1880; }
 
 .tray { grid-area: tray; display: grid; grid-template: "hand tip deck" minmax(0, 1fr) "hand keys keys" 42px / auto minmax(0, 1fr) auto; align-items: center; gap: 4px 12px; height: 128px; padding: 9px 12px; border: 1.5px solid var(--border); border-radius: 16px; background: var(--surface); box-shadow: 0 2.5px 0 var(--edge-3d); }
 .hand { grid-area: hand; display: grid; place-items: center; width: 84px; height: 84px; border-radius: 9px; transition: box-shadow .2s; }

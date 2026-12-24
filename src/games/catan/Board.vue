@@ -11,7 +11,7 @@ import ResIcon from './ResIcon.vue'
 import Terrain from './Terrain.vue'
 
 export type Pick = 'road' | 'town' | 'city' | 'robber' | null
-const props = defineProps<{ state: CatanState; mode: Pick; spots: number[]; armed: number | null; color: string; pulse: Set<number> }>()
+const props = defineProps<{ state: CatanState; mode: Pick; spots: number[]; armed: number | null; color: string; pulse: Set<number>; /** 正等着别人走，见 useAlive */ idle?: boolean }>()
 const emit = defineEmits<{ choose: [at: number, touch: boolean] }>()
 
 const shape = centers.map((c) => hexPoints(c, S, 1.5))
@@ -39,6 +39,8 @@ const TERRAIN = ['brick', 'wood', 'sheep', 'wheat', 'ore'] as const
 const terrain = (land: number) => `catan/terrains/${land === -1 ? 'desert' : TERRAIN[land]}`
 /** 木作的村庄和城市 */
 const HOUSE = 'M-13 12V-3L0-15 13-3V12Z', CITY = 'M-20 14V-6L-10-16 0-6V-4H8V-12L14-20 20-12V14Z'
+/** 等别人走的时候低头吃草的羊，最多两只。强盗站着的那格不算，它不敢 */
+const flock = computed(() => (props.idle ? props.state.lands.flatMap((land, i) => (land === 2 && i !== props.state.robber ? [i] : [])).slice(0, 2) : []))
 const robber = computed(() => centers[props.state.robber]!)
 
 /** click 在 WebKit 上是 MouseEvent，没有 pointerType，用按下时记录的类型 */
@@ -76,7 +78,7 @@ function click(e: MouseEvent) {
         <template v-if="assetUrl(terrain(state.lands[i]!))"><clipPath :id="`catan-hex-${i}`"><polygon :points="p" /></clipPath><AssetImage svg :src="terrain(state.lands[i]!)" :x="centers[i]!.x - S" :y="centers[i]!.y - S" :width="S * 2" :height="S * 2" :clip-path="`url(#catan-hex-${i})`" /></template>
         <template v-else>
           <polygon :points="p" fill="url(#catan-wash)" /><path :d="rims[i]!.shade" fill="none" stroke="#211b16" stroke-opacity=".2" stroke-width="5" stroke-linejoin="round" /><path :d="rims[i]!.lit" fill="none" stroke="#fffdf7" stroke-opacity=".5" stroke-width="2.200" stroke-linejoin="round" stroke-linecap="round" />
-          <Terrain :land="state.lands[i]!" :transform="`translate(${centers[i]!.x} ${centers[i]!.y - 5})`" />
+          <Terrain :land="state.lands[i]!" :graze="flock.includes(i)" :style="flock.indexOf(i) === 1 ? '--late: 2.3s' : undefined" :transform="`translate(${centers[i]!.x} ${centers[i]!.y - 5})`" />
         </template>
         <g v-if="state.numbers[i]" class="token">
           <circle :cx="centers[i]!.x" :cy="centers[i]!.y + 18" r="20" fill="#d6cab4" stroke="#211b16" stroke-width="1.800" /><circle :cx="centers[i]!.x" :cy="centers[i]!.y + 15" r="20" fill="#fffdf7" stroke="#211b16" stroke-width="1.800" />

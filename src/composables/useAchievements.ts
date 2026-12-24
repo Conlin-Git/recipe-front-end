@@ -33,7 +33,7 @@ export function trackAct(key: Discovery) {
   setTimeout(() => {
     play('win')
     confettiRain()
-    toast.success(`🏆 成就解锁：方桌探索家（已体验 ${NEED} 项彩蛋互动！）`, { silent: true, duration: 3600 })
+    toast.success(`成就解锁：方桌探索家（已体验 ${NEED} 项彩蛋互动！）`, { silent: true, duration: 3600 })
     void syncFound()
   }, 650)
 }

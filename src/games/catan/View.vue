@@ -7,6 +7,7 @@ import UiButton from '../../components/ui/UiButton.vue'
 import { flyTo } from '../../design-system/motion'
 import { play, vibrate } from '../../design-system/sound'
 import type { GameSession } from '../core/types'
+import { useAlive } from '../shared/moments'
 import Board, { type Pick } from './Board.vue'
 import { BUILD_NAME, CARDS, COST, KNIGHT, LAND_NAME, LIMIT, MAX_OFFERS, MONOPOLY, PLENTY, POINT, RES_NAME, ROADS, type Build } from './data'
 import { buildReason, buildSpots, built, covers, playReason, rate, sum, waiting, type CatanAction, type CatanState } from './engine'
@@ -15,6 +16,8 @@ import ResIcon from './ResIcon.vue'
 
 const props = defineProps<{ session: GameSession<CatanState, CatanAction> }>()
 const root = ref<HTMLElement | null>(null)
+/** 等别人走的时候，棋盘上才有小动静 */
+const idle = useAlive(() => props.session)
 const s = computed(() => props.session.state)
 const me = computed(() => props.session.mySeat)
 const name = (seat: number) => (seat === me.value ? '你' : props.session.players[seat]?.name ?? `玩家 ${seat + 1}`)
@@ -240,7 +243,7 @@ const showTray = computed(() => me.value !== null && hand.value !== null && prop
 
     <div class="sea" data-tour="step-1">
       <PanZoom :width="680" :height="628" :padding="4">
-        <Board data-open-zone="board" :state="s" :mode="mode" :spots="spots" :armed="armed" :color="SEAT_COLOR[me ?? 0]!" :pulse="pulse" @choose="choose" />
+        <Board data-open-zone="board" :state="s" :mode="mode" :spots="spots" :armed="armed" :color="SEAT_COLOR[me ?? 0]!" :pulse="pulse" :idle="idle" @choose="choose" />
       </PanZoom>
       <div v-if="s.dice" class="dice" :class="{ rolling }" :aria-label="`掷出 ${s.dice[0]! + s.dice[1]!}`">
         <svg v-for="(d, i) in s.dice" :key="i" viewBox="0 0 40 40"><rect x="1.500" y="1.500" width="37" height="37" rx="9" :fill="i ? '#f6d365' : '#fffdf7'" stroke="#211b16" stroke-width="2" /><path d="M9 5.500H26" stroke="#fffdf7" stroke-opacity=".8" stroke-width="2.200" stroke-linecap="round" /><circle v-for="k in PIP[d]" :key="k" :cx="10 + (k % 3) * 10" :cy="10 + Math.floor(k / 3) * 10" r="3.700" fill="#211b16" /></svg>

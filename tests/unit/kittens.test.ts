@@ -1,4 +1,6 @@
-import { describe, expect, it } from 'vitest'
+// @vitest-environment jsdom
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
+import { createApp, h, shallowReactive } from 'vue'
 import { rngFrom } from '../../src/games/core/rng'
 import type { Difficulty, GameEvent } from '../../src/games/core/types'
 import { CARDS, idsOf, INFO, type Kind, KINDS, kindOf } from '../../src/games/kittens/data'
@@ -7,6 +9,9 @@ import { explain, record, summarize } from '../../src/games/kittens/explain'
 import game from '../../src/games/kittens/index'
 import { aliveSeats, bombOdds, bombsIn, GIVE_MS, moveOf, pileKinds, type KittensAction, type KittensState, LATE, SLACK, waiting, WINDOW } from '../../src/games/kittens/rules'
 import { playToEnd, seats, start } from './helpers'
+
+vi.hoisted(() => { Object.assign(globalThis, { matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }), ResizeObserver: class { observe() {} unobserve() {} disconnect() {} } }) })
+vi.mock('../../src/design-system/sound', () => ({ play: () => {}, vibrate: () => {} }))
 
 const ctx = { rand: 7, now: 1000 }
 const LEVELS: Difficulty[] = ['easy', 'normal', 'hard']
@@ -583,5 +588,53 @@ describe('AI', () => {
     expect(engine.ai(engine.view!(calm, 1), 1, 'hard', rngFrom(1))).toMatchObject({ type: 'pass' })
     const give = { ...s, phase: 'give' as const, ask: { seat: 0, target: 1, until: null } }
     expect(kindOf((engine.ai(engine.view!(give, 1), 1, 'hard', rngFrom(1)) as { card: number }).card)).toBe('cat-2')
+  })
+})
+
+// ---------------- 界面：桌景和赢下那一刻 ----------------
+/** 坐到 0 号，界面收到的和联机时一样；finish 走最后一步 */
+/* eslint-disable @typescript-eslint/no-explicit-any */
+async function sit(first: KittensState, over: { mode?: 'online' | 'replay'; mySeat?: number | null } = {}) {
+  vi.useFakeTimers()
+  Element.prototype.animate = (() => ({ finished: Promise.resolve() })) as never
+  const seat = over.mySeat === undefined ? 0 : over.mySeat, listeners = new Set<any>()
+  const session: any = shallowReactive({
+    mode: over.mode ?? 'online', state: engine.view!(first, seat), mySeat: seat, result: null, busy: false, active: [], isMyTurn: false, dispatch() {}, onEvents(fn: any) { listeners.add(fn); return () => listeners.delete(fn) },
+    players: first.hands.map((_: unknown, i: number) => ({ seat: i, id: `p${i}`, name: `玩家${i}`, avatar: null, kind: 'human', difficulty: 'normal', connected: true, autopilot: false })),
+  })
+  const View = (await import('../../src/games/kittens/View.vue')).default
+  const app = createApp({ render: () => h(View as any, { session, conn: null }) })
+  app.mount(document.body.appendChild(document.createElement('div')))
+  await vi.advanceTimersByTimeAsync(20)
+  onTestFinished(() => { app.unmount(); document.body.replaceChildren(); vi.useRealTimers(); localStorage.clear() })
+  return {
+    session,
+    async finish(who: number, action: KittensAction, wait: number) {
+      const { state, events } = engine.reduce(first, who, action, ctx), before = session.state
+      session.result = engine.result(state)
+      session.state = engine.view!(state, seat)
+      listeners.forEach((fn: any) => fn(engine.viewEvents ? engine.viewEvents(events, seat, state) : events, session.state, before))
+      await vi.advanceTimersByTimeAsync(wait)
+      return state
+    },
+  }
+}
+describe('猫伸懒腰', () => {
+  /** 轮到 who 摸牌，最上面就是炸弹，他没有拆弹 */
+  const doom = (who: number) => setup([['cat-1', 'cat-2'], ['cat-3']], ['bomb', 'cat-4'], { turn: who })
+  it('对手炸飞、只剩我：猫出来；换下一局收掉', async () => {
+    const t = await sit(doom(1))
+    expect(document.querySelector('.kit > .table-scene')).not.toBeNull()
+    await t.finish(1, { type: 'draw' }, 30)
+    expect(document.querySelector('.yawn')).not.toBeNull()
+    t.session.result = null
+    await vi.advanceTimersByTimeAsync(20)
+    expect(document.querySelector('.yawn')).toBeNull()
+  })
+  it.each([['我炸了', 0, {}], ['复盘', 1, { mode: 'replay' as const }], ['观战', 1, { mySeat: null }]])('%s不演', async (_, who, over) => {
+    const t = await sit(doom(who), over)
+    await t.finish(who, { type: 'draw' }, 30)
+    expect(t.session.result).not.toBeNull()
+    expect(document.querySelector('.yawn')).toBeNull()
   })
 })

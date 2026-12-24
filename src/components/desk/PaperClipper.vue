@@ -14,6 +14,7 @@ import { holdToSave } from '../../design-system/wechat'
 import { freshSeed } from '../../games/core/rng'
 import { layClipping, MARGIN, pasteClipping, ragged, SNIP, track, type Clipping } from '../../utils/clipping'
 import BaseDialog from '../common/BaseDialog.vue'
+import '../ui/handIconsMore'
 import UiButton from '../ui/UiButton.vue'
 
 const props = defineProps<{ clipping: Clipping; name: string }>()
@@ -107,7 +108,7 @@ async function save() {
 </script>
 
 <template>
-  <BaseDialog open title="✂️ 剪报" @close="emit('close')">
+  <BaseDialog open icon="scissors" title="剪报" @close="emit('close')">
     <p v-if="failed" class="tip">{{ failed }}</p>
     <div v-else-if="!sheet" class="skeleton wait" role="status" aria-label="正在排版" />
     <div v-else ref="stage" class="clip-stage" :class="{ done }">

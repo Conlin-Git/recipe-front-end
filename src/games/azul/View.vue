@@ -6,8 +6,10 @@ import UiButton from '../../components/ui/UiButton.vue'
 import { flyTo } from '../../design-system/motion'
 import { play, vibrate } from '../../design-system/sound'
 import type { GameEvent, GameSession, Seat } from '../core/types'
+import { useWin } from '../shared/moments'
 import BoardSvg, { type Pop } from './BoardSvg.vue'
 import { CENTER, COLOR_NAMES, floorPenalty, MARKER, rowReason, spill, type AzulAction, type AzulState } from './rules'
+import Scenery from './Scenery.vue'
 import TileDefs from './TileDefs.vue'
 
 const props = defineProps<{ session: GameSession<AzulState, AzulAction>; conn: unknown }>()
@@ -153,6 +155,12 @@ const nameOf = (seat: Seat) => (seat === props.session.mySeat && !shared.value ?
 const popsOf = (seat: Seat) => pops.value.filter((p) => p.seat === seat)
 const litOf = (seat: Seat) => (lit.value?.seat === seat ? lit.value.cells : [])
 
+/** 赢下那一刻：铺墙计分放完，赢家的墙泛一道釉光。砖太多还没算完时也不再等，赶在结算弹窗之前扫完 */
+const won = useWin(() => props.session), late = ref(false)
+let due: ReturnType<typeof setTimeout> | undefined
+watch(won, (now) => { clearTimeout(due); late.value = false; if (now) due = setTimeout(() => { late.value = true }, 2300) })
+const shines = (seat: Seat) => won.value && (late.value || !animating.value) && !!props.session.result?.winners.includes(seat)
+
 const tip = computed(() => {
   if (props.session.result && !animating.value) return '对局结束'
   if (scoring.value) return '铺墙计分'
@@ -198,17 +206,18 @@ onMounted(() => {
   observer.observe(pool.value!)
   observer.observe(root.value!)
 })
-onBeforeUnmount(() => { alive = false; observer?.disconnect() })
+onBeforeUnmount(() => { alive = false; clearTimeout(due); observer?.disconnect() })
 </script>
 
 <template>
   <div ref="root" class="az">
     <TileDefs />
+    <Scenery />
     <div class="layout" :class="`n${shown.boards.length}`">
       <section class="foes" aria-label="其他玩家的板子">
         <button v-for="seat in others" :key="seat" type="button" class="foe" :class="{ on: shown.turn === seat && !session.result }" @click="main = seat">
           <span class="who"><b>{{ nameOf(seat) }}</b><i v-if="shown.first === seat && !shown.marker" title="下轮先手">先</i><em class="num"><RollingNumber :value="shown.boards[seat]!.score" /></em></span>
-          <BoardSvg :board="shown.boards[seat]!" :seat="seat" :lit="litOf(seat)" :pops="popsOf(seat)" />
+          <BoardSvg :board="shown.boards[seat]!" :seat="seat" :lit="litOf(seat)" :pops="popsOf(seat)" :shine="shines(seat)" />
         </button>
       </section>
 
@@ -234,7 +243,7 @@ onBeforeUnmount(() => { alive = false; observer?.disconnect() })
 
       <section class="mine" :class="{ on: shown.turn === main && !session.result }">
         <header><b>{{ nameOf(main) }}</b><i v-if="shown.first === main && !shown.marker">下轮先手</i><small>{{ floorNow }}</small><button v-if="main !== me && !animating" type="button" class="back" @click="main = me">回到{{ session.mySeat === null ? '第一位' : '我的板子' }}</button><em class="num" data-tour="step-3"><RollingNumber :key="main" :value="shown.boards[main]!.score" /><span>分</span></em></header>
-        <BoardSvg class="big" data-tour="step-2" :board="shown.boards[main]!" :seat="main" :roomy="roomy" :pick="main === me ? pick : null" :lit="litOf(main)" :pops="popsOf(main)" @row="drop" />
+        <BoardSvg class="big" data-tour="step-2" :board="shown.boards[main]!" :seat="main" :roomy="roomy" :pick="main === me ? pick : null" :lit="litOf(main)" :pops="popsOf(main)" :shine="shines(main)" @row="drop" />
       </section>
 
       <footer class="tip" aria-live="polite"><p>{{ tip }}</p><UiButton v-if="pick" size="sm" @click="picked = null"><X :size="15" />重选</UiButton></footer>
@@ -243,7 +252,7 @@ onBeforeUnmount(() => { alive = false; observer?.disconnect() })
 </template>
 
 <style scoped>
-.az { --az-rim: #c97f5a; --az-plate: #f3dcc7; --az-edge: #a7613f; --az-slot: #e3c0a2; --az-line: #b07d5c; --az-ink: #5c3520; --az-floor: #e8c8ab; --az-print: .24; position: relative; height: 100%; container-type: size; overflow: hidden; }
+.az { --az-rim: #c97f5a; --az-plate: #f3dcc7; --az-edge: #a7613f; --az-slot: #e3c0a2; --az-line: #b07d5c; --az-ink: #5c3520; --az-floor: #e8c8ab; --az-print: .24; position: relative; isolation: isolate; height: 100%; container-type: size; overflow: hidden; }
 [data-theme='dark'] .az { --az-rim: #8f573b; --az-plate: #4a3226; --az-edge: #2b1b13; --az-slot: #33211a; --az-line: #75503c; --az-ink: #f0d8c2; --az-floor: #3d291f; --az-print: .32; }
 [data-theme='dark'] .tile { filter: brightness(.9) drop-shadow(0 2px 0 #0000008c); }
 .layout { display: grid; grid-template: "foes" auto "pool" minmax(0, 1fr) "mine" auto "tip" auto / minmax(0, 1fr); gap: 8px; height: 100%; padding: 4px 8px max(6px, env(safe-area-inset-bottom)); }
@@ -299,6 +308,8 @@ onBeforeUnmount(() => { alive = false; observer?.disconnect() })
 @container (min-width: 860px) and (min-height: 500px) {
   .layout { grid-template: "pool foes" minmax(0, 1fr) "mine foes" auto "tip foes" auto / minmax(0, 1fr) 270px; gap: 8px 18px; padding: 4px 18px 14px; }
   .foes { flex-direction: column; justify-content: center; gap: 12px; }
+  /* 四人局这行字顶到窗沿的花砖上，垫一小片底 */
+  .meta { padding: 0 10px; border-radius: 99px; background: color-mix(in srgb, var(--surface-2) 80%, transparent); }
   .foe, .n2 .foe { flex: none; grid-template-columns: minmax(0, 1fr); padding: 8px; border-radius: 16px; }
   .foe:hover { border-color: var(--border-strong); }
   .who { font-size: 14px; }

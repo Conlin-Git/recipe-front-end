@@ -4,11 +4,14 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { getZine, listZines, type Zine } from '../../api/life'
 import { lazyDesk } from '../../components/desk/lazy'
+import { DOODLE_MAP } from '../../components/life/journalAssets'
 import { artUrl } from '../../components/life/pixelNote'
 import { NOTE_COLORS } from '../../components/life/noteColors'
 import StarRating from '../../components/life/StarRating.vue'
 import MascotFigure from '../../components/mascot/MascotFigure.vue'
 import EmptyState from '../../components/ui/EmptyState.vue'
+import HandIcon from '../../components/ui/HandIcon.vue'
+import '../../components/ui/handIconsMore'
 import UiButton from '../../components/ui/UiButton.vue'
 import { reducedMotion } from '../../design-system/motion'
 import { play, vibrate } from '../../design-system/sound'
@@ -96,8 +99,8 @@ const lean = (i: number) => ({ '--r': `${[-2.4, 1.8, -1.2, 2.2, -1.8, 1.3][i % 6
 </script>
 
 <template>
-  <div class="page zine">
-    <header><h1 class="page-title">📖 亲友手账刊</h1><select v-if="issues.length" class="input" :value="zine?.issue" aria-label="选一期" @change="router.push(`/life/zine/${($event.target as HTMLSelectElement).value}`)"><option v-for="i in issues" :key="i" :value="i">{{ nameOf(i) }}</option></select></header>
+  <div class="page zine fit-page">
+    <header><h1 class="page-title"><HandIcon name="book" :size="21" /> 亲友手账刊</h1><select v-if="issues.length" class="input" :value="zine?.issue" aria-label="选一期" @change="router.push(`/life/zine/${($event.target as HTMLSelectElement).value}`)"><option v-for="i in issues" :key="i" :value="i">{{ nameOf(i) }}</option></select></header>
     <EmptyState v-if="failed" title="这一期没有取到" :description="failed"><UiButton @click="load">重试</UiButton></EmptyState>
     <div v-else-if="loading" class="skeleton book" />
     <EmptyState v-else-if="!zine" mood="sleepy" title="创刊号还没出" description="这个月大家做的菜、贴的便条、打的牌，下个月 1 号会自动排成第一期。"><UiButton variant="primary" @click="router.push('/life/checkins')">去打一张卡</UiButton></EmptyState>
@@ -111,20 +114,20 @@ const lean = (i: number) => ({ '--r': `${[-2.4, 1.8, -1.2, 2.2, -1.8, 1.3][i % 6
             <p class="sum">做了 <b>{{ zine.totals.checkins }}</b> 道菜 · 贴了 <b>{{ zine.totals.notes }}</b> 张便条 · 打了 <b>{{ zine.totals.plays }}</b> 局牌</p>
             <span class="cinnabar-stamp seal">方桌<br />{{ zine.issue.slice(0, 4) }}</span>
           </template>
-          <template v-else-if="now?.kind === 'photos'"><h3>🍳 厨房里的好时光</h3><figure v-for="(p, i) in photos" :key="p.photo" :style="lean(i)"><img :src="p.photo" :alt="p.dish" /><figcaption><b>{{ p.dish }}</b><StarRating :model-value="p.rating" readonly :size="12" /><span>{{ p.note || '光盘就是最好的评价' }}</span><small>{{ p.author }}<template v-if="p.likes"> · ♥ {{ p.likes }}</template></small></figcaption></figure></template>
-          <template v-else-if="now?.kind === 'notes'"><h3>📌 冰箱门上最多人点赞的话</h3><ul class="stickies"><li v-for="(n, i) in notes" :key="n.id" :style="{ ...lean(i), background: NOTE_COLORS[n.color] ?? NOTE_COLORS.yellow }"><img v-if="n.art && artUrl(n.art)" :src="artUrl(n.art)" alt="像素贴纸" /><p v-if="n.text">{{ n.text }} {{ n.emoji }}</p><small>{{ n.author }}<template v-if="n.likes"> · ♥ {{ n.likes }}</template></small></li></ul></template>
+          <template v-else-if="now?.kind === 'photos'"><h3><HandIcon name="pan" /> 厨房里的好时光</h3><figure v-for="(p, i) in photos" :key="p.photo" :style="lean(i)"><img :src="p.photo" :alt="p.dish" /><figcaption><b>{{ p.dish }}</b><StarRating :model-value="p.rating" readonly :size="12" /><span>{{ p.note || '光盘就是最好的评价' }}</span><small>{{ p.author }}<template v-if="p.likes"> · ♥ {{ p.likes }}</template></small></figcaption></figure></template>
+          <template v-else-if="now?.kind === 'notes'"><h3><HandIcon name="pin" /> 冰箱门上最多人点赞的话</h3><ul class="stickies"><li v-for="(n, i) in notes" :key="n.id" :style="{ ...lean(i), background: NOTE_COLORS[n.color] ?? NOTE_COLORS.yellow }"><img v-if="n.art && artUrl(n.art)" :src="artUrl(n.art)" alt="像素贴纸" /><span v-if="n.doodle && DOODLE_MAP[n.doodle]" class="doodle" aria-hidden="true" v-html="DOODLE_MAP[n.doodle]" /><p v-if="n.text">{{ n.text }} {{ n.emoji }}</p><small>{{ n.author }}<template v-if="n.likes"> · ♥ {{ n.likes }}</template></small></li></ul></template>
           <template v-else-if="now?.kind === 'heroes'">
-            <h3>👑 桌边人物</h3>
-            <ol v-if="zine.players.length" class="heroes"><li v-for="(p, i) in zine.players" :key="p.name"><i class="medal-wax" :class="`wax-${i + 1}`">{{ i + 1 }}</i><span><b>{{ p.name }}</b><small>联机 {{ p.plays }} 局，赢了 {{ p.wins }} 局</small></span><em v-if="!i">MVP</em></li></ol>
-            <p v-if="zine.chef" class="chef">🍲 掌勺最勤快：<b>{{ zine.chef.name }}</b>，打卡 {{ zine.chef.times }} 次</p>
+            <h3><HandIcon name="crown" /> 桌边人物</h3>
+            <ol v-if="zine.players.length" class="podium"><li v-for="(p, i) in zine.players" :key="p.name"><i class="medal-wax" :class="`wax-${i + 1}`">{{ i + 1 }}</i><span><b>{{ p.name }}</b><small>联机 {{ p.plays }} 局，赢了 {{ p.wins }} 局</small></span><em v-if="!i">MVP</em></li></ol>
+            <p v-if="zine.chef" class="chef"><HandIcon name="pot" /> 掌勺最勤快：<b>{{ zine.chef.name }}</b>，打卡 {{ zine.chef.times }} 次</p>
             <div v-if="zine.games.length" class="hot"><small>大家最常开的桌</small><span v-for="g in zine.games" :key="g.game">{{ game(g.game) }}<b class="num">{{ g.plays }}</b></span></div>
           </template>
-          <template v-else-if="now?.kind === 'records'"><h3>💮 破纪录时刻</h3><ul class="records"><li v-for="r in zine.records" :key="r.game"><time>{{ day(r.at) }}</time><span><b>{{ r.name }}</b>在《{{ game(r.game) }}》打出</span><em class="num">{{ boardValue(r.score, r.unit) }}</em></li></ul></template>
+          <template v-else-if="now?.kind === 'records'"><h3><HandIcon name="medal" /> 破纪录时刻</h3><ul class="records"><li v-for="r in zine.records" :key="r.game"><time>{{ day(r.at) }}</time><span><b>{{ r.name }}</b>在《{{ game(r.game) }}》打出</span><em class="num">{{ boardValue(r.score, r.unit) }}</em></li></ul></template>
           <template v-else><MascotFigure :size="110" mood="happy" plain /><h3>下一期，等你来写</h3><p>做顿饭、贴张便条、开一桌牌，下个月 1 号都会排进新的一期。</p><UiButton @click="router.push('/')">回客厅</UiButton></template>
           <i class="curl" aria-hidden="true" />
         </article>
       </div>
-      <nav class="pager" aria-label="翻页"><button type="button" class="side-cta" data-silent :disabled="page === 0" @click="turn(-1)">上一页</button><span class="num">{{ page + 1 }} / {{ pages.length }}</span><button v-if="now?.kind !== 'back'" type="button" class="side-cta" data-silent @click="clip">✂️ 剪报</button><button type="button" class="side-cta" data-silent :disabled="page === pages.length - 1" @click="turn(1)">下一页</button></nav>
+      <nav class="pager" aria-label="翻页"><button type="button" class="side-cta" data-silent :disabled="page === 0" @click="turn(-1)">上一页</button><span class="num">{{ page + 1 }} / {{ pages.length }}</span><button v-if="now?.kind !== 'back'" type="button" class="side-cta" data-silent @click="clip"><HandIcon name="scissors" :size="18" />剪报</button><button type="button" class="side-cta" data-silent :disabled="page === pages.length - 1" @click="turn(1)">下一页</button></nav>
       <PaperClipper v-if="clipping" :clipping="clipping" :name="`方桌剪报-${nameOf(zine.issue)}`" @close="clipping = null" />
     </template>
   </div>
@@ -143,11 +146,13 @@ const lean = (i: number) => ({ '--r': `${[-2.4, 1.8, -1.2, 2.2, -1.8, 1.3][i % 6
 h3 { align-self: flex-start; font-size: 17px; font-weight: 800; }
 .cover { justify-content: space-between; text-align: center; background-color: var(--canvas-deep); } .kicker { color: var(--accent); font: 800 12px/1 var(--mono); letter-spacing: .12em; } h2 { font: 900 74px/1 var(--serif); } h2 small { margin-left: 6px; font-size: 20px; } .hero { width: 74%; max-height: 42%; object-fit: cover; border: 8px solid #fffdf7; border-bottom-width: 22px; border-radius: 3px; box-shadow: var(--shadow-2); transform: rotate(-2deg); } .sum { font-size: 13px; } .sum b { color: var(--accent); font-size: 17px; } .seal { position: absolute; right: 20px; top: 74px; }
 figure { display: grid; grid-template-columns: 132px minmax(0, 1fr); align-items: center; gap: 14px; width: 100%; margin: 0; } figure:nth-of-type(even) { grid-template-columns: minmax(0, 1fr) 132px; } figure:nth-of-type(even) img { order: 1; } figure img { width: 132px; height: 104px; object-fit: cover; border: 5px solid #fffdf7; border-bottom-width: 13px; border-radius: 3px; box-shadow: var(--shadow-1); transform: rotate(var(--r)); } figcaption { display: grid; gap: 3px; font-size: 12.5px; line-height: 1.5; } figcaption b { color: var(--text-h); font-size: 15px; } figcaption span { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; } figcaption small, .stickies small { font-size: 11px; }
+.doodle { display: block; width: 30px; height: 30px; }
 .stickies { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 14px; width: 100%; margin: 4px 0 0; padding: 0; list-style: none; } .stickies li { display: grid; align-content: space-between; gap: 6px; min-height: 96px; padding: 14px 12px 7px; border-radius: 3px 3px 15px 3px; color: #2b2316; box-shadow: 0 2px 4px rgba(0, 0, 0, .13); transform: rotate(var(--r)); } .stickies p { display: -webkit-box; overflow: hidden; font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 4; } .stickies img { width: 62px; margin: 0 auto; image-rendering: pixelated; }
-.heroes { display: grid; gap: 10px; width: 100%; margin: 0; padding: 0; list-style: none; } .heroes li { display: flex; align-items: center; gap: 12px; padding: 11px 14px; border: 1.5px solid var(--border); border-radius: 14px; background: var(--surface-2); } .heroes span { flex: 1; min-width: 0; } .heroes b { display: block; color: var(--text-h); font-size: 15px; } .heroes small { font-size: 12px; } .heroes em { padding: 3px 9px; border-radius: 7px; background: var(--brass-soft); color: var(--amber); font-size: 12px; font-style: normal; font-weight: 800; }
+.podium { display: grid; gap: 10px; width: 100%; margin: 0; padding: 0; list-style: none; } .podium li { display: flex; align-items: center; gap: 12px; padding: 11px 14px; border: 1.5px solid var(--border); border-radius: 14px; background: var(--surface-2); } .podium span { flex: 1; min-width: 0; } .podium b { display: block; color: var(--text-h); font-size: 15px; } .podium small { font-size: 12px; } .podium em { padding: 3px 9px; border-radius: 7px; background: var(--brass-soft); color: var(--amber); font-size: 12px; font-style: normal; font-weight: 800; }
 .chef { align-self: flex-start; font-size: 14px; } .chef b { color: var(--text-h); } .hot { display: flex; flex-wrap: wrap; gap: 8px; width: 100%; } .hot small { width: 100%; font-size: 12px; } .hot span { padding: 5px 11px; border-radius: 9px; background: var(--accent-soft); color: var(--accent); font-size: 13px; font-weight: 700; } .hot b { margin-left: 6px; opacity: .7; }
 .records { display: grid; gap: 9px; width: 100%; margin: 0; padding: 0; list-style: none; } .records li { display: flex; align-items: center; gap: 12px; padding: 11px 13px; border-bottom: 1.5px dashed var(--border-strong); font-size: 13.5px; } time { flex: none; padding: 3px 7px; border-radius: 6px; background: var(--accent-solid); color: var(--on-accent); font: 700 11.5px/1.3 var(--mono); } .records span { flex: 1; min-width: 0; } .records span b { color: var(--text-h); } .records em { flex: none; color: var(--amber); font-size: 15px; font-style: normal; font-weight: 800; }
 .back { justify-content: center; text-align: center; } .back h3 { align-self: center; } .back p { max-width: 30ch; font-size: 13.5px; }
 .pager { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px 16px; margin-top: 20px; font-size: 13px; } .pager button:disabled { opacity: .45; }
+@media (max-width: 767px) and (min-height: 600px) { .zine { height: auto; min-height: 100%; } header, .zine > :not(.book) { flex: none; } header { margin-bottom: 11px; } .book { flex: 1 1 0; height: auto; min-height: 380px; } }
 @media (max-width: 480px) { .leaf { padding: 20px 16px 22px 26px; } figure, figure:nth-of-type(even) { gap: 11px; } figure { grid-template-columns: 112px minmax(0, 1fr); } figure:nth-of-type(even) { grid-template-columns: minmax(0, 1fr) 112px; } figure img { width: 112px; height: 92px; } h2 { font-size: 60px; } }
 </style>

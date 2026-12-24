@@ -130,6 +130,8 @@ export class VoiceRoom {
   get openFloor() { return !!this.rules?.open }
   /** 是否被房主禁麦；不传就是问自己 */
   silenced(id = this.conn.room.you) { return !!this.rules?.muted.includes(id) }
+  /** 是被管理员禁言的，不是房主禁的麦 */
+  gagged(id = this.conn.room.you) { return !!this.conn.room.info?.gagged?.includes(id) }
   get seated() { return this.conn.mySeat !== null }
   silence(id: string, on: boolean) { this.conn.send({ t: 'voicemute', member: id, on }) }
   setOpenFloor(on: boolean) { this.conn.send({ t: 'voiceopen', on }) }

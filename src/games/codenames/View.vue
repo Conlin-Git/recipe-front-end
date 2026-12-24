@@ -4,10 +4,11 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import AssetImage from '../../components/games/AssetImage.vue'
 import UiButton from '../../components/ui/UiButton.vue'
 import { play, vibrate } from '../../design-system/sound'
+import type { RoomConnection } from '../core/connection'
 import type { GameSession } from '../core/types'
 import { ASSASSIN, clueGiver, clueProblem, currentClue, remaining, TEAM_NAME, UNLIMITED, type CodenamesAction, type CodenamesState, type Team } from './engine'
 
-const props = defineProps<{ session: GameSession<CodenamesState, CodenamesAction> }>()
+const props = defineProps<{ session: GameSession<CodenamesState, CodenamesAction>; conn?: RoomConnection | null }>()
 const s = computed(() => props.session.state)
 const me = computed(() => (props.session.mySeat === null ? null : s.value.seats[props.session.mySeat] ?? null))
 const clue = computed(() => currentClue(s.value))
@@ -43,7 +44,11 @@ function mark() { if (armed.value !== null) props.session.dispatch({ type: 'mark
 // ---------------- 队长出线索 ----------------
 const word = ref('')
 const count = ref(2)
-const problem = computed(() => (word.value.trim() ? clueProblem(s.value, word.value.trim(), count.value) : null))
+/** 被管理员禁言了：名单在房间信息里，到期或解除时服务端会重新发 */
+const gagged = computed(() => !!props.conn?.room.info?.gagged?.includes(props.conn!.room.you))
+/** 禁言的队长照样要给线索，不然全桌卡住：词固定写成这三个字（服务端也这么换），数字自己选 */
+const given = computed(() => (gagged.value ? '禁言中' : word.value.trim()))
+const problem = computed(() => (given.value ? clueProblem(s.value, given.value, count.value) : null))
 function step(delta: number) {
   // 顺序：0 … 9 → 无限
   const at = count.value === UNLIMITED ? 10 : count.value
@@ -52,8 +57,8 @@ function step(delta: number) {
   play('tick')
 }
 function send() {
-  if (!canClue.value || !word.value.trim() || problem.value || props.session.busy) return
-  props.session.dispatch({ type: 'clue', word: word.value.trim(), count: count.value })
+  if (!canClue.value || !given.value || problem.value || props.session.busy) return
+  props.session.dispatch({ type: 'clue', word: given.value, count: count.value })
 }
 watch(canClue, (on) => { if (on) { word.value = ''; count.value = 2 } })
 
@@ -82,7 +87,7 @@ const hint = computed(() => {
   const team = TEAM_NAME[s.value.turn]
   if (over.value) return s.value.reason
   if (s.value.phase === 'clue') {
-    if (canClue.value) return '轮到你出线索：一个词，加上相关的张数'
+    if (canClue.value) return gagged.value ? '轮到你出线索：词会写成「禁言中」，选好相关的张数' : '轮到你出线索：一个词，加上相关的张数'
     const seat = clueGiver(s.value)
     return seat === null || s.value.auto[s.value.turn] ? `系统正在为${team}想线索…` : `等${team}队长 ${name(seat)} 出线索`
   }
@@ -136,13 +141,14 @@ const agentOf = (color: number, at: number) => `codenames/agents/${color === 0 ?
       <footer class="foot" data-tour="step-3">
         <p class="tip"><em :class="me ? `t${me.team}` : ''">{{ identity }}</em><span>{{ hint }}</span></p>
         <form v-if="canClue" class="give" @submit.prevent="send">
-          <input v-model="word" class="input" maxlength="20" placeholder="线索词" aria-label="线索词" autocomplete="off" enterkeyhint="send" />
+          <p v-if="gagged" class="hush">禁言中，不能打字</p>
+          <input v-else v-model="word" class="input" maxlength="20" placeholder="线索词" aria-label="线索词" autocomplete="off" enterkeyhint="send" />
           <div class="count" role="group" aria-label="相关张数">
             <button type="button" aria-label="减少" :disabled="count === 0" @click="step(-1)"><Minus :size="17" /></button>
             <b class="num"><InfinityIcon v-if="count === UNLIMITED" :size="20" /><template v-else>{{ count }}</template></b>
             <button type="button" aria-label="增加" :disabled="count === UNLIMITED" @click="step(1)"><Plus :size="17" /></button>
           </div>
-          <UiButton type="submit" variant="primary" :disabled="!word.trim() || !!problem || session.busy"><Send :size="16" />给出</UiButton>
+          <UiButton type="submit" variant="primary" :disabled="!given || !!problem || session.busy"><Send :size="16" />给出</UiButton>
           <small v-if="problem" class="problem">{{ problem }}</small>
         </form>
         <div v-else-if="canFlip" class="give guess">
@@ -253,6 +259,7 @@ const agentOf = (color: number, at: number) => `codenames/agents/${color === 0 ?
 .tip em { padding: 1px 9px; border-radius: 8px; background: color-mix(in srgb, var(--c, var(--text)) 14%, transparent); color: var(--c, var(--text)); font-size: 13px; font-style: normal; font-weight: 650; }
 .give { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; width: 100%; }
 .give .input { flex: 1 1 120px; width: auto; max-width: 260px; min-width: 0; }
+.hush { font-size: 14px; color: var(--text-faint); }
 .count { display: flex; align-items: center; border: 1.5px solid var(--border-strong); border-radius: var(--radius-ctl); background: var(--surface); }
 .count button { display: grid; place-items: center; width: 40px; height: 42px; border: 0; background: none; color: var(--text-h); }
 .count button:disabled { opacity: .3; }

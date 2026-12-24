@@ -12,6 +12,7 @@ import { holdToSave } from '../../design-system/wechat'
 import type { GameMeta } from '../../games/catalog'
 import { drawSeal } from '../../utils/paper'
 import BaseDialog from '../common/BaseDialog.vue'
+import '../ui/handIconsMore'
 import UiButton from '../ui/UiButton.vue'
 import { coverUrl } from './GameArt.vue'
 
@@ -160,7 +161,7 @@ async function share() {
 </script>
 
 <template>
-  <BaseDialog open title="📸 拍立得战绩卡" @close="emit('close')">
+  <BaseDialog open icon="camera" title="拍立得战绩卡" @close="emit('close')">
     <div class="wrap">
       <i class="slot" aria-hidden="true" />
       <div ref="photo" class="photo" :class="{ out: ready }"><canvas ref="canvas" :width="W" :height="H" role="img" :aria-label="`《${meta.name}》${headline}，${title}`" /><i class="fog" aria-hidden="true" />

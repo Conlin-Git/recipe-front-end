@@ -275,6 +275,11 @@
   @media (min-width: 768px) { .hub-page { padding: 14px 20px 16px; } }
   @media (min-width: 1024px) { .hub-page { gap: 14px; padding: 16px 24px 18px; } }
   @media (max-height: 520px) { .hub-page { height: auto; min-height: 100%; overflow: visible; } }
+  /* 小工具页在手机上也一屏放完：页面定高，由各页自己指定哪一块伸缩。屏幕太矮时退回普通滚动 */
+  @media (max-width: 767px) and (min-height: 600px) {
+    .fit-page { position: relative; display: flex; flex-direction: column; height: 100%; padding-block: 12px; }
+    .fit-page .page-lead { margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  }
 
   /* 手账纸卡：1.5px 暖描边 + 2.5px 实体底座 */
   .card { position: relative; background: var(--surface); border: 1.5px solid var(--season-border); border-radius: var(--radius-card); box-shadow: var(--shadow-card); }
@@ -437,6 +442,8 @@ html.theme-reveal * { view-transition-name: none !important; }
    只点名循环的：进场这类只放一次的停住会卡在半路，甚至一直透明 */
 [data-rest] :is(.bulbs circle, .track, .windchime, .steam),
 .shell[data-covered] :is(.cord, .sky i, .vapour .steam, .leaves, .ember, .night-moth *, .peel-flap, .home :is(.bulbs circle, .track, .windchime, .steam, .mascot, .mascot *, .pulse)) { animation-play-state: paused !important; }
+/* 安静档：没人碰也在动的都停在原位，见 design-system/lively.ts。便条传送带是用来看内容的，照走；对局里的动画表示状态，不归它管 */
+[data-lively='quiet'] .shell:not(.immersive) :is(.cord, .sky i, .bulbs circle, .windchime:not(.chiming), .steam, .mascot, .mascot .ear, .mascot .eyes, .mascot .float, .peel-flap, .mascot-bar .pulse) { animation: none !important; }
 
 /* ========== 漫画拟声词、星芒、撒花（由 design-system/comicPop.ts 挂到 body 上） ========== */
 .comic-pop { position: fixed; z-index: 1250; pointer-events: none; color: var(--accent); font-size: 13px; font-weight: 900; line-height: 1; white-space: nowrap; text-shadow: 0 1.5px 0 #fffdf7, 0 -1.5px 0 #fffdf7, 1.5px 0 0 #fffdf7, -1.5px 0 0 #fffdf7; animation: comic-float .7s var(--ease-out) forwards; }

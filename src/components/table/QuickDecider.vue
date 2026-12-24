@@ -6,6 +6,7 @@ import { burstSparks } from '../../design-system/comicPop'
 import { reducedMotion } from '../../design-system/motion'
 import { play, vibrate } from '../../design-system/sound'
 import BaseDialog from '../common/BaseDialog.vue'
+import '../ui/handIconsMore'
 import SegmentedControl from '../ui/SegmentedControl.vue'
 
 const emit = defineEmits<{ close: [] }>()
@@ -85,7 +86,7 @@ onBeforeUnmount(() => cancelAnimationFrame(frame))
 </script>
 
 <template>
-  <BaseDialog open title="🎲 桌面小决定" @close="emit('close')">
+  <BaseDialog open icon="dice" title="桌面小决定" @close="emit('close')">
     <div class="wrap">
       <SegmentedControl :model-value="kind" small label="用什么决定" :options="[{ value: 'dice', label: '木骰子' }, { value: 'coin', label: '黄铜纪念币' }]" @update:model-value="swap" />
       <div class="stage">

@@ -13,6 +13,8 @@ const props = defineProps<{
   pick?: { color: number; count: number } | null
   lit?: number[]
   pops?: Pop[]
+  /** 赢了：整面墙泛一道釉光 */
+  shine?: boolean
 }>()
 const emit = defineEmits<{ row: [row: number] }>()
 
@@ -87,6 +89,9 @@ const popAt = (p: Pop) => (p.row < 0 ? { x: floorX(3) + 18, y: floorTop.value + 
       </g>
     </g>
 
+    <!-- 釉光只扫墙面那五乘五，用 svg 自己的边界裁切，不占用页面里的 id -->
+    <svg v-if="shine" class="glaze" :x="wallX(0) - 3" :y="8" :width="4 * STEP + CELL + 6" :height="5 * pitch" aria-hidden="true"><g class="gleam"><path d="M-150 300 40-20h70L-80 300Z" /><path d="M-58 300 132-20h16L-42 300Z" opacity=".7" /></g></svg>
+
     <text v-for="p in pops" :key="p.id" class="pop" :class="{ bad: p.bad }" :x="popAt(p).x" :y="popAt(p).y">{{ p.text }}</text>
   </svg>
 </template>
@@ -105,6 +110,9 @@ const popAt = (p: Pop) => (p.row < 0 ? { x: floorX(3) + 18, y: floorTop.value + 
 /* 釉光跟着落砖的同一段时间走，落定时正好褪掉 */
 .sheen { fill: var(--ivory); opacity: 0; pointer-events: none; animation: sheen .34s ease-in-out; }
 @keyframes sheen { 55% { opacity: .55; } }
+.glaze { overflow: hidden; pointer-events: none; }
+.gleam { fill: var(--ivory); fill-opacity: .72; animation: gleam .85s cubic-bezier(.4, .1, .5, 1) both; }
+@keyframes gleam { from { transform: translateX(-20px); } to { transform: translateX(400px); } }
 .arrow { fill: none; stroke: var(--az-ink); stroke-opacity: .45; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
 .can { cursor: pointer; outline: none; }
 .can .hit { fill: color-mix(in srgb, var(--accent) 13%, transparent); stroke: color-mix(in srgb, var(--accent) 60%, transparent); }

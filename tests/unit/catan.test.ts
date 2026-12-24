@@ -1,10 +1,17 @@
-import { describe, expect, it } from 'vitest'
+// @vitest-environment jsdom
+import { describe, expect, it, vi } from 'vitest'
+import { createApp, h, nextTick, shallowReactive } from 'vue'
+import { setLively } from '../../src/design-system/lively'
 import { chooseAction } from '../../src/games/catan/ai'
 import { CARD_COUNT, COST, GRID, KNIGHT, MONOPOLY, NUMBERS, PLENTY, POINT, PORTS, ROADS } from '../../src/games/catan/data'
 import { apply, engine, longestRoad, points, produce, rate, type CatanAction, type CatanState } from '../../src/games/catan/engine'
 import { rngFrom } from '../../src/games/core/rng'
 import type { Difficulty, GameEvent, Seat } from '../../src/games/core/types'
+import View from '../../src/games/catan/View.vue'
 import { playToEnd, seats, start } from './helpers'
+
+vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
+vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} })
 
 const ctx = { rand: 7, now: 1000 }
 const clone = <T>(x: T): T => JSON.parse(JSON.stringify(x))
@@ -297,5 +304,34 @@ describe('AI', () => {
     expect(lead('hard', 'easy', 20)).toBeGreaterThanOrEqual(0.85)
     expect(lead('normal', 'easy', 20)).toBeGreaterThanOrEqual(0.7)
     expect(lead('hard', 'normal', 60)).toBeGreaterThanOrEqual(0.5)
+  })
+})
+
+/** 把界面摆出来，正等着别人走；改 s 就换成别的时候 */
+function bench(state: CatanState, over: object = {}) {
+  const s = shallowReactive({ mode: 'local', state, players: state.count.map((_, seat) => ({ seat, id: `p${seat}`, name: `P${seat}`, kind: seat ? 'ai' : 'human', connected: true, avatar: null })), mySeat: 0, active: [1], isMyTurn: false, busy: false, result: null as object | null, dispatch() {}, onEvents: () => () => {}, ...over })
+  const app = createApp({ render: () => h(View, { session: s as never, conn: null }) })
+  app.mount(document.body.appendChild(document.createElement('div')))
+  return { s, count: async (selector: string) => { await nextTick(); return document.querySelectorAll(selector).length }, close: () => { app.unmount(); document.body.replaceChildren() } }
+}
+describe('等别人走的时候', () => {
+  it('羊低头吃草，最多两只，强盗站着的那格不吃；轮到自己、结束、复盘、安静档都停在原位', async () => {
+    const state = table(), sheep = state.lands.flatMap((land, i) => (land === 2 ? [i] : []))
+    expect(sheep.length).toBeGreaterThan(2)
+    const t = bench(state)
+    expect(await t.count('.graze')).toBe(2)
+    for (const [name, on, off] of [
+      ['轮到自己', () => { t.s.isMyTurn = true }, () => { t.s.isMyTurn = false }],
+      ['对局结束', () => { t.s.result = { winners: [0] } }, () => { t.s.result = null }],
+      ['复盘', () => { t.s.mode = 'replay' }, () => { t.s.mode = 'local' }],
+      ['安静档', () => setLively('quiet'), () => setLively('normal')],
+    ] as const) {
+      on(); expect(await t.count('.graze'), name).toBe(0)
+      off(); expect(await t.count('.graze'), `${name}之后`).toBe(2)
+    }
+    t.close()
+    const one = bench({ ...state, lands: state.lands.map((land, i) => (land === 2 && i !== sheep[0] && i !== sheep[1] ? 0 : land)), robber: sheep[0]! })
+    expect(await one.count('.graze')).toBe(1)
+    one.close()
   })
 })

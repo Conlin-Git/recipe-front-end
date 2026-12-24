@@ -23,7 +23,9 @@ const props = withDefaults(defineProps<{
   /** 双轨里在这个人数下已经用不了的那条 */
   shut?: Set<number>
   live?: boolean
-}>(), { can: () => new Set(), picked: null, advice: () => [], ends: () => [], fresh: null, flow: null, shut: () => new Set(), live: false })
+  /** 正等着别人走，见 useAlive */
+  idle?: boolean
+}>(), { can: () => new Set(), picked: null, advice: () => [], ends: () => [], fresh: null, flow: null, shut: () => new Set(), live: false, idle: false })
 const emit = defineEmits<{ pick: [track: number | null] }>()
 const svg = ref<SVGSVGElement | null>(null)
 
@@ -40,6 +42,14 @@ function tap(e: MouseEvent) {
   const r = svg.value!.getBoundingClientRect(), k = r.width / MAP_W
   emit('pick', nearest((e.clientX - r.left) / k, (e.clientY - r.top) / k, Math.max(20, 24 / k)))
 }
+/** 等别人走的时候，全图最长的那列车从车头冒一缕烟；还没人铺轨就什么都不动。车头取靠上的那一端，烟往上飘不会压着自己的车厢；地图缩得很小时烟放大一点，不然看不见 */
+const funnel = computed(() => {
+  if (!props.idle) return null
+  const long = TRACKS.reduce<number | null>((best, t) => (props.owner[t.id] !== null && t.id !== props.fresh && (best === null || t.len > TRACKS[best]!.len) ? t.id : best), null)
+  if (long === null) return null
+  const slots = SHAPES[long]!.slots, head = slots[0]!, tail = slots[slots.length - 1]!
+  return head.y <= tail.y ? head : tail
+})
 /** 等高线：几圈同心的柔和曲线，给空地一点质感 */
 const HILLS = [{ x: 330, y: 470, r: 1.15 }, { x: 590, y: 270, r: .8 }, { x: 150, y: 620, r: 1.2 }, { x: 420, y: 60, r: .9 }, { x: 800, y: 170, r: .55 }, { x: 590, y: 690, r: .5 }]
 const ring = (n: number) => `M${-34 - n * 24} ${6 + n * 3}C${-40 - n * 22} ${-30 - n * 17} ${8 + n * 9} ${-38 - n * 20} ${38 + n * 23} ${-14 - n * 9}S${30 + n * 24} ${34 + n * 18} ${-2 - n * 6} ${32 + n * 17}S${-30 - n * 23} ${26 + n * 12} ${-34 - n * 24} ${6 + n * 3}Z`
@@ -85,6 +95,7 @@ const WAVES = [[900, 440], [928, 640], [876, 772], [786, 780], [930, 330], [600,
       </template>
     </g>
 
+    <g v-if="funnel" class="smoke" aria-hidden="true" :transform="`translate(${funnel.x} ${funnel.y - 11}) scale(${Math.min(2, Math.max(1, .65 / scale))})`"><circle v-for="i in 3" :key="i" class="puff" :style="{ '--i': i - 1 }" r="6.5" /></g>
     <g v-if="flow" class="flow" aria-hidden="true"><template v-for="id in flow.tracks" :key="id"><path :d="SHAPES[id]!.d" class="halo" :stroke="flow.color" /><path :d="SHAPES[id]!.d" class="run" /></template></g>
 
     <g v-for="(c, i) in CITIES" :key="c.name" class="city" :class="{ end: endSet.has(i) }" :data-city="i">
@@ -125,6 +136,10 @@ const WAVES = [[900, 440], [928, 640], [876, 772], [786, 780], [930, 330], [600,
 .aim { fill: none; stroke: var(--accent); stroke-width: 32; stroke-linecap: round; opacity: .5; }
 .halo { fill: none; stroke-width: 26; stroke-linecap: round; opacity: .42; }
 .run { fill: none; stroke: #fffdf7; stroke-width: 8; stroke-linecap: round; stroke-dasharray: 18 30; opacity: .95; }
+/* 停着的时候整缕都不画，只有 idle 时才在 */
+.smoke { pointer-events: none; }
+.puff { fill: #fffdf7; stroke: var(--ink); stroke-width: 1.6; opacity: 0; animation: puff 3.6s ease-out infinite; animation-delay: calc(var(--i) * 1.2s); }
+@keyframes puff { 0% { opacity: 0; transform: scale(.4); } 18% { opacity: .9; } 100% { opacity: 0; transform: translate(11px, -30px) scale(1.5); } }
 
 .dot { fill: var(--dot); stroke: var(--dot-rim); stroke-width: 3.500; } .core { fill: #d94a2b; }
 .city.end .dot { fill: #f6d365; } .ping { fill: #e6ae47; opacity: .4; }

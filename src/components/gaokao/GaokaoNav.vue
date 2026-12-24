@@ -4,7 +4,8 @@ import { onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { useVolunteerStore } from '../../stores/volunteer'
 
-defineProps<{ title: string; lead?: string }>()
+/** fit：所在页面在手机上一屏放完，标题区收紧一档 */
+defineProps<{ title: string; lead?: string; fit?: boolean }>()
 const route = useRoute()
 const volunteer = useVolunteerStore()
 const tabs = [
@@ -23,7 +24,7 @@ onMounted(() => {
 </script>
 
 <template>
-  <header class="head">
+  <header class="head" :class="{ fit }">
     <div class="text"><h1 class="page-title">{{ title }}</h1><p v-if="lead" class="page-lead">{{ lead }}</p></div>
     <nav ref="bar" aria-label="高考工具">
       <RouterLink v-for="tab in tabs" :key="tab.to" :to="tab.to" class="chip" :class="{ on: tab.match.includes(String(route.name)) }" :aria-current="tab.match.includes(String(route.name)) ? 'page' : undefined">
@@ -40,4 +41,14 @@ nav::-webkit-scrollbar { display: none; }
 .chip { text-decoration: none; }
 b { min-width: 18px; padding: 0 5px; border-radius: 9px; background: var(--accent-solid); color: var(--on-accent); font-size: 11px; line-height: 18px; text-align: center; }
 @media (max-width: 767px) { .head { margin-bottom: 14px; } nav { margin-inline: -15px; padding-inline: 15px; } }
+@media (max-width: 767px) and (min-height: 600px) {
+  .fit { --side: 15px; flex: none; flex-wrap: nowrap; flex-direction: column; align-items: stretch; gap: 9px; margin-bottom: 9px; }
+  .fit nav { max-width: none; margin-inline: calc(-1 * var(--side)); padding-inline: var(--side); }
+}
+@media (max-width: 375px) and (min-height: 600px) { .fit { --side: 12px; } }
+/* 矮屏把高度让给正文：标题只留给读屏，亮着的那枚标签就是页名。标签条升到最上面，右边给垂下来的灯绳留出位置 */
+@media (max-width: 767px) and (min-height: 600px) and (max-height: 699px) {
+  .fit .text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .fit nav { margin-right: 7px; padding-right: 20px; -webkit-mask-image: linear-gradient(to left, transparent, #000 20px); mask-image: linear-gradient(to left, transparent, #000 20px); }
+}
 </style>

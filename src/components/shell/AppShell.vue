@@ -7,6 +7,7 @@ import { listenShake, ringBell, ringing, useShake } from '../../composables/useD
 import { toast } from '../../composables/useToast'
 import { burstSparks, pointOf } from '../../design-system/comicPop'
 import { reducedMotion } from '../../design-system/motion'
+import { ambient, lively as mood } from '../../design-system/lively'
 import { cycleSeason, festival, night, season, SEASON_META, seasonPref, setSeason } from '../../design-system/season'
 import { covered } from '../../design-system/rest'
 import { play, soundOn, vibrate } from '../../design-system/sound'
@@ -20,6 +21,7 @@ import { useUiStore } from '../../stores/ui'
 import { mothCall, mothLuck, ornament } from '../desk/deskLife'
 import MascotFigure from '../mascot/MascotFigure.vue'
 import SeasonCanvas from '../season/SeasonCanvas.vue'
+import HandIcon from '../ui/HandIcon.vue'
 import SlideThumb from '../ui/SlideThumb.vue'
 import BrandMark from './BrandMark.vue'
 import LampPullCord from './LampPullCord.vue'
@@ -164,7 +166,7 @@ onMounted(() => {
 })
 onBeforeUnmount(() => cancelIdle())
 /** 飞蛾：深夜开着暖灯时碰运气会来，叫了就一定来；对局里不来打扰 */
-const mothOut = computed(() => lively.value && !ui.immersive && !reducedMotion() && (mothCall.value === 'on' || (mothCall.value === 'auto' && mothLuck && night.value && theme.value === 'dark')))
+const mothOut = computed(() => lively.value && !ui.immersive && (mothCall.value === 'on' ? !reducedMotion() : mothCall.value === 'auto' && ambient() && (mothLuck || mood.value === 'lively') && night.value && theme.value === 'dark'))
 /** 断网：方糖在系断开的红毛线，网络回来自己消失 */
 const offline = ref(!navigator.onLine)
 const onNet = () => { offline.value = !navigator.onLine }
@@ -177,7 +179,7 @@ onBeforeUnmount(() => { drop(); removeEventListener('keydown', onKeydown); remov
   <div class="shell" :class="{ immersive: ui.immersive, snug }" :data-covered="covered || undefined">
     <a class="skip" href="#main">跳到正文</a>
     <div class="grain" aria-hidden="true" />
-    <SeasonCanvas :paused="ui.immersive" />
+    <SeasonCanvas :paused="ui.immersive || mood === 'quiet'" />
     <header class="topbar">
       <!-- 深色下的一窗夜空 -->
       <div class="sky" aria-hidden="true"><i style="left: 32%; top: 14%">✦</i><i style="left: 46%; top: 42%; animation-delay: 1.1s">✧</i><i style="left: 61%; top: 18%; animation-delay: .5s">✦</i><i style="left: 74%; top: 50%; animation-delay: 1.8s">✧</i><i style="left: 21%; top: 56%; animation-delay: 2.3s">✧</i></div>
@@ -189,12 +191,12 @@ onBeforeUnmount(() => { drop(); removeEventListener('keydown', onKeydown); remov
         </RouterLink>
       </nav>
       <div class="tools">
-        <button class="command" type="button" aria-label="快速跳转" title="快速跳转" @click="ui.commandOpen = true"><span class="wide">快速跳转</span><span class="slim" aria-hidden="true">🔍</span><kbd class="wide">{{ isMac ? '⌘K' : 'Ctrl K' }}</kbd></button>
-        <button class="tactile-icon season" type="button" data-silent :aria-label="season ? `现在是${SEASON_META[season].name}季主题，点按换季` : '打开四季物候'" title="切换四季主题（默认自动随月份）" @click="nextSeason"><span>{{ season ? SEASON_META[season].icon : '🍃' }}</span><b v-if="season">{{ SEASON_META[season].name }}</b></button>
-        <button class="tactile-icon bell-btn" :class="{ ringing }" type="button" data-silent :aria-label="festival === 'eve' || festival === 'newyear' ? '放鞭炮' : '摇铃召集'" title="摇铃召集亲友开桌 / 开饭！" @animationend="ringing = false" @click="bell">{{ festival === 'eve' || festival === 'newyear' ? '🧨' : '🔔' }}</button>
-        <button class="tactile-icon" type="button" aria-label="玻璃沙漏计时" title="可翻转玻璃沙漏（煮面 / 回合计时）" @click="ui.hourglassOpen = true">⏳</button>
-        <button class="tactile-icon" :class="{ muted: !soundOn }" type="button" data-silent :aria-label="soundOn ? '关闭音效' : '开启音效'" :aria-pressed="soundOn" @click="flipSound">{{ soundOn ? '🔊' : '🔇' }}</button>
-        <button class="tactile-icon" type="button" data-silent :aria-label="theme === 'dark' ? '切换到浅色' : '切换到深色'" title="昼夜切换" @click="flipTheme"><Transition name="spin-swap" mode="out-in"><span :key="theme">{{ theme === 'dark' ? '🌙' : '☀️' }}</span></Transition></button>
+        <button class="command" type="button" aria-label="快速跳转" title="快速跳转" @click="ui.commandOpen = true"><span class="wide">快速跳转</span><span class="slim"><HandIcon name="search" :size="19" /></span><kbd class="wide">{{ isMac ? '⌘K' : 'Ctrl K' }}</kbd></button>
+        <button class="tactile-icon season" type="button" data-silent :aria-label="season ? `现在是${SEASON_META[season].name}季主题，点按换季` : '打开四季物候'" title="切换四季主题（默认自动随月份）" @click="nextSeason"><HandIcon :name="season ? SEASON_META[season].icon : 'leaf'" :size="19" /><b v-if="season">{{ SEASON_META[season].name }}</b></button>
+        <button class="tactile-icon bell-btn" :class="{ ringing }" type="button" data-silent :aria-label="festival === 'eve' || festival === 'newyear' ? '放鞭炮' : '摇铃召集'" title="摇铃召集亲友开桌 / 开饭！" @animationend="ringing = false" @click="bell"><HandIcon :name="festival === 'eve' || festival === 'newyear' ? 'firecracker' : 'bell'" :size="19" /></button>
+        <button class="tactile-icon" type="button" aria-label="玻璃沙漏计时" title="可翻转玻璃沙漏（煮面 / 回合计时）" @click="ui.hourglassOpen = true"><HandIcon name="hourglass" :size="19" /></button>
+        <button class="tactile-icon" :class="{ muted: !soundOn }" type="button" data-silent :aria-label="soundOn ? '关闭音效' : '开启音效'" :aria-pressed="soundOn" @click="flipSound"><HandIcon :name="soundOn ? 'sound' : 'mute'" :size="19" /></button>
+        <button class="tactile-icon" type="button" data-silent :aria-label="theme === 'dark' ? '切换到浅色' : '切换到深色'" title="昼夜切换" @click="flipTheme"><Transition name="spin-swap" mode="out-in"><HandIcon :key="theme" :name="theme === 'dark' ? 'moon' : 'sun'" :size="19" /></Transition></button>
         <RouterLink v-if="auth.isLoggedIn" to="/me" class="me" aria-label="个人中心" title="个人手账档案"><img v-if="auth.user?.avatar_url" :src="auth.user.avatar_url" alt="" /><span v-else>{{ name.slice(0, 1) || '我' }}</span></RouterLink>
         <button v-else class="me login" type="button" @click="ui.requireLogin()">登录</button>
       </div>
@@ -202,7 +204,7 @@ onBeforeUnmount(() => { drop(); removeEventListener('keydown', onKeydown); remov
     <!-- 从下到上：旧桌面、茶印、窗外的光，再上面才是正文；都不写层级，靠先后顺序 -->
     <AgedTable v-if="auth.isLoggedIn" />
     <TeaRingLayer v-if="lively" />
-    <WindowLight v-if="!ui.immersive" :lively="lively" />
+    <WindowLight v-if="!ui.immersive" :lively="lively && mood !== 'quiet'" />
     <LampPullCord v-if="!ui.immersive && !route.meta.fill" />
     <DrawerPull />
 
@@ -217,7 +219,7 @@ onBeforeUnmount(() => { drop(); removeEventListener('keydown', onKeydown); remov
     <nav v-if="!ui.immersive" class="tabbar" aria-label="主导航">
       <RouterLink v-for="(item, i) in SPACES" :key="item.to" :to="item.to" data-silent :aria-current="active === item.to ? 'page' : undefined" @pointerdown="hold(item.to)" @pointercancel="drop" @pointerleave="drop" @contextmenu.prevent @click.capture="swallow" @click="step(i)">
         <SlideThumb v-if="active === item.to" class="thumb" />
-        <i aria-hidden="true">{{ item.icon }}</i><span>{{ item.label }}</span>
+        <HandIcon :name="item.icon" :size="22" /><span>{{ item.label }}</span>
       </RouterLink>
     </nav>
 
@@ -274,10 +276,10 @@ kbd { padding: 2px 5px; border-radius: 5px; background: var(--surface-2); color:
 .tabbar { display: none; }
 .offline { position: fixed; z-index: 46; left: 50%; bottom: calc(var(--tabbar-h) + var(--safe-b) + 14px); display: flex; align-items: center; gap: 9px; width: max-content; max-width: calc(100vw - 24px); padding: 6px 17px 6px 10px; border: 1.5px solid var(--border-strong); border-radius: 99px; background: var(--surface); color: var(--text-h); font-size: 13px; font-weight: 700; box-shadow: var(--shadow-float); transform: translateX(-50%); pointer-events: none; }
 .net-enter-active, .net-leave-active { transition: opacity .25s, transform .36s var(--ease-spring); } .net-enter-from, .net-leave-to { opacity: 0; transform: translate(-50%, 24px); }
-.spin-swap-enter-active, .spin-swap-leave-active { transition: transform .2s var(--ease-out), opacity .16s; } .tactile-icon span { display: block; }
+.spin-swap-enter-active, .spin-swap-leave-active { transition: transform .2s var(--ease-out), opacity .16s; }
 .spin-swap-enter-from { transform: rotate(-60deg) scale(.6); opacity: 0; }
 .spin-swap-leave-to { transform: rotate(60deg) scale(.6); opacity: 0; }
-@media (max-width: 1023px) { .topbar { --gutter: 20px; } .wide { display: none; } .slim { display: block; font-size: 14px; } .command { justify-content: center; width: 34px; padding: 0; } .tabs a { padding: 0 13px; } }
+@media (max-width: 1023px) { .topbar { --gutter: 20px; } .wide { display: none; } .slim { display: block; } .command { justify-content: center; width: 34px; padding: 0; } .tabs a { padding: 0 13px; } }
 @media (max-width: 767px) {
   .topbar { --gutter: 13px; grid-template-columns: auto 1fr; gap: 8px; }
   .tabs, .command { display: none; } .tools { gap: 6px; }
@@ -285,8 +287,8 @@ kbd { padding: 2px 5px; border-radius: 5px; background: var(--surface-2); color:
   .tactile-icon, .me { position: relative; } .tactile-icon::after { content: ''; position: absolute; inset: -5px -3px; }
   .tabbar { position: fixed; z-index: 40; inset: auto 0 0; isolation: isolate; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; height: calc(var(--tabbar-h) + var(--safe-b)); padding: 6px max(10px, env(safe-area-inset-right)) calc(6px + var(--safe-b)) max(10px, env(safe-area-inset-left)); background: var(--glass); border-top: 1.5px solid var(--season-line); view-transition-name: tabbar; }
   .tabbar a { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; border-radius: 12px; color: var(--text); font-size: 11px; font-weight: 700; line-height: 1.1; text-decoration: none; transition: transform .22s var(--ease-spring), color .2s; -webkit-touch-callout: none; user-select: none; }
-  .tabbar i { font-size: 19px; font-style: normal; line-height: 1; transition: transform .3s var(--ease-spring); }
-  .tabbar a[aria-current] { color: var(--accent); } .tabbar a[aria-current] i { transform: translateY(-2px) scale(1.12); }
+  .tabbar .hand-icon { transition: transform .3s var(--ease-spring); }
+  .tabbar a[aria-current] { color: var(--accent); } .tabbar a[aria-current] .hand-icon { transform: translateY(-2px) scale(1.12); }
   .tabbar a:active { transform: scale(.91); }
   .tabbar .thumb { border-radius: 12px; background: var(--accent-soft); box-shadow: none; }
 }
@@ -298,7 +300,7 @@ kbd { padding: 2px 5px; border-radius: 5px; background: var(--surface-2); color:
   .snug .topbar .tactile-icon::after { inset: -5px -4px -10px; } .snug .topbar .me::after, .snug .topbar .brand::after { content: ''; position: absolute; inset: -5px -6px -11px; }
 }
 @media (max-width: 400px) { .brand small { display: none; } }
-@media (max-width: 359px) { .season b { display: none; } .tools { gap: 4px; } }
+@media (max-width: 359px) { .season b { display: none; } .season { padding: 0 6px; } .tools { gap: 4px; } }
 @media (max-width: 767px) and (max-height: 460px) and (orientation: portrait) { .tabbar { display: none; } }
 /* 手机横屏玩大棋盘：顶栏也收窄 */
 @media (max-height: 480px) and (orientation: landscape) { .immersive { --nav-h: 40px; } }

@@ -60,13 +60,13 @@ async function share() {
 </script>
 
 <template>
-  <div class="page wordle">
+  <div class="page fit-page wordle">
     <header><h1 class="page-title">猜猜这道菜</h1><p class="page-lead">每天一道，所有人同题。看食材猜菜名，六次机会，每猜错一次多给一条线索。</p></header>
     <EmptyState v-if="error" mood="mend" title="今天的题没端上来" :description="error"><UiButton @click="load">重试</UiButton></EmptyState>
     <div v-else-if="!game" class="skeleton load" />
     <div v-else class="cols">
       <section class="play">
-        <div class="board" :style="{ '--n': Math.max(game.length, ...game.guesses.map((g) => g.text.length)) }">
+        <div class="board" :style="{ '--n': Math.max(game.length, ...game.guesses.map((g) => g.text.length)), '--rows': game.guesses.length + (game.status === 'playing' ? 1 : 0) }">
           <div v-for="(row, r) in rows" :key="r" class="row" :class="{ fresh: r === fresh }"><span v-for="(x, i) in row" :key="i" class="cell" :class="{ hit: x.m === '2', near: x.m === '1', miss: x.m === '0' }" :style="{ '--i': i }">{{ x.c }}</span></div>
           <div v-for="n in game.status === 'playing' ? left : 0" :key="`e${n}`" class="row"><span v-for="i in game.length" :key="i" class="cell" /></div>
         </div>
@@ -108,5 +108,17 @@ form { display: flex; gap: 8px; width: min(400px, 100%); } form .input { font-si
 dl { margin: 0; } dl div { display: flex; justify-content: space-between; gap: 18px; padding: 13px 0; border-bottom: 1px solid var(--border); font-size: 15px; } dt { flex: none; } dd { margin: 0; color: var(--text-h); text-align: right; } .foil-hint { min-width: 148px; margin: -6px 0; padding: 7px 10px; }
 .next { margin-top: 10px; font-size: 13px; color: var(--text-faint); }
 .clue-enter-active { transition: transform .34s var(--ease-spring), opacity .3s; transition-delay: .5s; } .clue-enter-from { opacity: 0; transform: translateY(10px) scale(.94); }
-@media (max-width: 760px) { .cols { grid-template-columns: minmax(0, 1fr); gap: 20px; } .clues { order: -1; padding: 19px 20px; } .foods { margin-bottom: 20px; } dl div { padding: 10px 0; } .row:not(:has(.hit, .near, .miss)) ~ .row:not(:has(.hit, .near, .miss)) { display: none; } }
+/* 手机：线索排成两列，字格按剩下的高度自己缩，六次机会用完也尽量一屏放完；实在矮的屏幕字格不再缩，改为滚动 */
+@media (max-width: 767px) {
+  header { margin-bottom: 10px; } .load { flex: 1; height: auto; }
+  .cols { display: flex; flex: 1; flex-direction: column; align-items: stretch; gap: 12px; min-height: 0; } .play { flex: 1; grid-template-rows: minmax(0, 1fr); justify-items: stretch; gap: 12px; }
+  .clues { order: -1; flex: none; padding: 12px 15px; } .clues h2 { font-size: 14px; } .clues h2 + * { margin-top: 7px; } .foods { gap: 7px; margin-bottom: 11px; } .foods li { padding: 5px 12px; font-size: 14px; }
+  dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 18px; } dl div { align-items: baseline; gap: 10px; padding: 6px 0; font-size: 13.5px; } dl div:nth-child(5) { grid-column: 1 / -1; } dd { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .foil-hint { min-width: 86px; margin: -3px 0; padding: 3px 6px; } .next { margin-top: 7px; font-size: 12px; }
+  .board { align-content: center; gap: 5px; min-height: calc(var(--rows) * 27px); container-type: size; } .cell { width: min(54px, calc(100cqh / var(--rows) - 7px), calc(100cqw / var(--n) - 7px)); min-height: 0; border-width: 1.5px; border-radius: 22%; box-shadow: 0 2px 0 var(--edge-3d); font-size: clamp(13px, calc(50cqh / var(--rows)), 24px); line-height: 1; }
+  form { width: 100%; max-width: 400px; margin-inline: auto; } .end h2 { font-size: 20px; } .end p { margin: 4px 0 10px; } .legend { flex-wrap: nowrap; gap: 14px; font-size: 11.5px; white-space: nowrap; } .legend span { gap: 5px; } .legend i { width: 11px; height: 11px; }
+  .row:not(:has(.hit, .near, .miss)) ~ .row:not(:has(.hit, .near, .miss)) { display: none; }
+}
+/* 真放不下时页面跟着长高、能滚动，不让输入框钻到底栏下面 */
+@media (max-width: 767px) and (min-height: 600px) { .wordle { height: auto; min-height: 100%; } }
+@media (max-width: 767px) and (max-height: 700px) { header p { display: none; } .clues h2 { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); } .clues h2 + * { margin-top: 0; } }
 </style>

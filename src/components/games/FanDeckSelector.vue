@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * TCG 扇形牌堆：左右拖、滚轮、方向键换牌，居中的一张会扫过一道彩虹箔光，鼠标移上去随光标倾斜。
- * 只渲染看得见的几张；拖动时直接跟手，松手后按惯性落到最近的一张。
+ * 首尾相接，往哪边都能一直走。只渲染看得见的几张；拖动时直接跟手，松手后按惯性落到最近的一张。
  */
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { trackAct } from '../../composables/useAchievements'
@@ -13,10 +13,13 @@ import { season } from '../../design-system/season'
 import { play, vibrate } from '../../design-system/sound'
 import type { DeckCard } from '../../games/deck'
 import FoilGlint from '../desk/FoilGlint.vue'
+import HandIcon from '../ui/HandIcon.vue'
+import type { IconName } from '../ui/handIcons'
+import '../ui/handIconsMore'
 import AssetImage from './AssetImage.vue'
 import GameArt from './GameArt.vue'
 
-const props = defineProps<{ cards: DeckCard[]; seals: Record<string, string> }>()
+const props = defineProps<{ cards: DeckCard[]; seals: Record<string, { icon: IconName; text: string }> }>()
 const emit = defineEmits<{ launch: [card: DeckCard]; board: [card: DeckCard] }>()
 const cur = defineModel<number>({ required: true })
 
@@ -26,34 +29,73 @@ const onWide = () => { wide.value = media.matches }
 const step = computed(() => (wide.value ? 156 : 124))
 const offset = ref(0)
 const dragging = ref(false)
-const pos = computed(() => cur.value - offset.value)
-const clamp = (i: number) => Math.max(0, Math.min(props.cards.length - 1, i))
-const nearest = computed(() => clamp(Math.round(pos.value)))
-const chosen = computed(() => props.cards[nearest.value])
+const n = computed(() => props.cards.length)
+/** 三张起才首尾相接：一两张时接上，同一张牌会同时出现在两边，所以还是到头就停 */
+const loop = computed(() => n.value > 2)
+/** 走到第几格。绕圈时一直往上加或往下减，不折回来，这样过了接口方向也不会反；对应哪张牌用 wrap 换算 */
+const spot = ref(cur.value)
+const wrap = (v: number) => ((v % n.value) + n.value) % n.value
+const clamp = (v: number) => (loop.value ? v : Math.max(0, Math.min(n.value - 1, v)))
+const pos = computed(() => spot.value - offset.value)
+const nearest = computed(() => (dragging.value ? clamp(Math.round(pos.value)) : spot.value))
+const chosen = computed(() => props.cards[wrap(nearest.value)])
 const tilt = ref<{ x: number; y: number } | null>(null)
 
-const shown = computed(() => props.cards.map((card, i) => ({ card, i, d: i - pos.value })).filter(({ d }) => Math.abs(d) <= (wide.value ? 3.8 : 3.2)).map(({ card, i, d }) => {
-  const abs = Math.abs(d), center = abs < 0.35
+/** 两边各看得到多远；half 是半圈，同一张牌只画在离中间近的那一边 */
+const reach = computed(() => (wide.value ? 3.8 : 3.2)), half = computed(() => (loop.value ? n.value / 2 : Infinity))
+/** 牌少到绕圈的接口就在眼前 */
+const tight = computed(() => half.value < reach.value)
+const slots = computed(() => {
+  const list: number[] = []
+  for (let v = Math.ceil(pos.value - reach.value); v <= pos.value + reach.value; v++) if (loop.value ? Math.abs(v - pos.value) < half.value : v >= 0 && v < n.value) list.push(v)
+  return list
+})
+const shown = computed(() => slots.value.map((v) => {
+  const i = wrap(v), card = props.cards[i]!, d = v - pos.value, abs = Math.abs(d), center = abs < 0.35
   const lean = center && tilt.value && !dragging.value ? ` perspective(700px) rotateX(${tilt.value.x.toFixed(1)}deg) rotateY(${tilt.value.y.toFixed(1)}deg) scale(1.02)` : ''
   return {
-    card, i, center,
+    card, i, v, center, key: `${card.id}/${Math.floor(v / n.value)}`,
     style: {
-      '--card-hue': card.hue, zIndex: 50 - Math.round(abs * 10), opacity: Math.max(0, 1 - abs * (wide.value ? 0.26 : 0.32)).toFixed(2),
+      '--card-hue': card.hue, zIndex: 50 - Math.round(abs * 10), opacity: (Math.max(0, 1 - abs * (wide.value ? 0.26 : 0.32)) * Math.min(1, (half.value - abs) * 2)).toFixed(2), // 牌少时，快到接口的那张先淡掉，再从对面淡进来
       transform: `translate3d(${(d * step.value).toFixed(1)}px, ${(abs ** 1.55 * 20).toFixed(1)}px, 0) rotate(${(d * (wide.value ? 10 : 11.5)).toFixed(1)}deg) scale(${Math.max(0.74, 1 - abs * 0.095).toFixed(3)})${lean}`,
     },
   }
 }))
 
-function goTo(i: number) {
-  const next = clamp(i)
-  if (next === cur.value) return false
-  cur.value = next
-  play('tick', next % 7)
+/**
+ * 落到某一格。牌多时接口在看不见的地方，位移交给样式过渡，主线程再忙也不掉帧；
+ * 牌少时有一张要从这边绕到那边，样式过渡会让它横穿整个台面，改成一帧一帧算。
+ */
+const gliding = ref(false)
+let frame = 0
+function halt() { cancelAnimationFrame(frame); gliding.value = false }
+function settle(next: number) {
+  halt()
+  const gap = next - pos.value
+  spot.value = next
+  cur.value = wrap(next)
+  offset.value = 0
+  if (!gap || !tight.value || reducedMotion()) return
+  offset.value = gap
+  gliding.value = true
+  const began = performance.now()
+  const run = (now: number) => {
+    const rest = 1 - Math.max(0, Math.min(1, (now - began) / 360))
+    offset.value = gap * rest ** 3
+    if (rest) frame = requestAnimationFrame(run); else gliding.value = false
+  }
+  frame = requestAnimationFrame(run)
+}
+function goTo(v: number) {
+  const next = clamp(v)
+  if (next === spot.value) return false
+  settle(next)
+  play('tick', wrap(next) % 7)
   vibrate(6)
   return true
 }
 function launch(e?: Event) {
-  const card = props.cards[cur.value]
+  const card = props.cards[wrap(spot.value)]
   if (!card || spinning.value) return
   play('win')
   if (e) echoAt(e, '出发！✨', '#d94a2b', '#c4821a')
@@ -61,10 +103,11 @@ function launch(e?: Event) {
 }
 
 // ---- 拖动 ----
-let from: { id: number; x: number; at: number; detent: number; moved: boolean; lastX: number; lastAt: number; speed: number } | null = null
+let from: { id: number; x: number; base: number; detent: number; moved: boolean; lastX: number; lastAt: number; speed: number } | null = null
 function down(e: PointerEvent) {
   if (spinning.value || from || e.button > 0 || (e.target as Element).closest('.prop')) return
-  from = { id: e.pointerId, x: e.clientX, at: cur.value, detent: cur.value, moved: false, lastX: e.clientX, lastAt: e.timeStamp, speed: 0 }
+  halt()
+  from = { id: e.pointerId, x: e.clientX, base: offset.value, detent: spot.value, moved: false, lastX: e.clientX, lastAt: e.timeStamp, speed: 0 }
   ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
 }
 function move(e: PointerEvent) {
@@ -77,10 +120,10 @@ function move(e: PointerEvent) {
   from.speed = from.speed * 0.6 + ((e.clientX - from.lastX) / dt) * 0.4
   from.lastX = e.clientX
   from.lastAt = e.timeStamp
-  // 拉过头时越拉越沉
-  const raw = dx / (step.value + 8), room = raw > 0 ? cur.value : props.cards.length - 1 - cur.value
+  // 首尾相接时随便拉；只有一两张时到头了越拉越沉
+  const raw = from.base + dx / (step.value + 8), room = loop.value ? Infinity : raw > 0 ? spot.value : n.value - 1 - spot.value
   offset.value = Math.sign(raw) * (Math.abs(raw) > room ? room + (Math.abs(raw) - room) * 0.3 : Math.abs(raw))
-  if (nearest.value !== from.detent) { from.detent = nearest.value; play('tick', nearest.value % 7); vibrate(6) }
+  if (nearest.value !== from.detent) { from.detent = nearest.value; play('tick', wrap(nearest.value) % 7); vibrate(6) }
 }
 function up(e: PointerEvent) {
   if (!from || e.pointerId !== from.id) return
@@ -90,17 +133,16 @@ function up(e: PointerEvent) {
   if (own.moved) {
     // 快速一甩多走几张
     const fling = e.timeStamp - own.lastAt < 80 ? own.speed * 1.4 : 0
-    const target = clamp(Math.round(pos.value - fling))
-    offset.value = 0
-    cur.value = target
+    settle(clamp(Math.round(pos.value - fling)))
     return
   }
+  if (offset.value) settle(spot.value) // 按住时停下了没走完的那一段，接着走完
   if (e.type === 'pointercancel') return
   // 指针被舞台接管后浏览器不再把点击派给卡片，这里自己找点中的是哪张
-  const hit = document.elementsFromPoint(e.clientX, e.clientY).map((el) => el.closest<HTMLElement>('[data-i]')).find(Boolean)
+  const hit = document.elementsFromPoint(e.clientX, e.clientY).map((el) => el.closest<HTMLElement>('[data-v]')).find(Boolean)
   if (!hit) return
-  const i = Number(hit.dataset.i)
-  if (i === cur.value) launch(e); else goTo(i)
+  const v = Number(hit.dataset.v)
+  if (v === spot.value) launch(e); else goTo(v)
 }
 function hover(e: PointerEvent) {
   if (e.pointerType !== 'mouse' || reducedMotion()) return
@@ -122,7 +164,7 @@ function onWheel(e: WheelEvent) {
   wheelAt = e.timeStamp
   wheel += Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY
   if (Math.abs(wheel) < 40) return
-  goTo(cur.value + Math.sign(wheel))
+  goTo(spot.value + Math.sign(wheel))
   wheel = 0
 }
 
@@ -133,8 +175,8 @@ const boom = ref(0)
 const drawn = ref('')
 let timer: ReturnType<typeof setTimeout> | undefined
 function draw(e?: Event) {
-  const n = props.cards.length
-  if (spinning.value || n < 2) return
+  const count = n.value
+  if (spinning.value || count < 2) return
   const at = pointOf(e ?? null)
   const finish = () => {
     spinning.value = false
@@ -142,21 +184,22 @@ function draw(e?: Event) {
     vibrate([12, 40, 24])
     boom.value++
     burstSparks(at, '#f6d365', 10)
-    const card = props.cards[cur.value]!
-    drawn.value = props.cards[target]!.id // cur 要等父组件更新才变，这一刻读到的还是上一格
-    toast.success(`✨ 抽中 ${card.rarity}：《${card.name}》！`, { silent: true })
+    const card = props.cards[wrap(spot.value)]!
+    drawn.value = card.id
+    toast.success(`抽中 ${card.rarity}：《${card.name}》！`, { silent: true })
     trackAct('gacha')
   }
   // 抽到和现在同一张等于没抽
-  const target = (cur.value + 1 + Math.floor(Math.random() * (n - 1))) % n
+  const ahead = 1 + Math.floor(Math.random() * (count - 1)), start = spot.value
+  const land = (v: number) => settle(loop.value ? v : wrap(v))
   spinning.value = true
-  if (reducedMotion()) { cur.value = target; return finish() }
+  if (reducedMotion()) { land(start + ahead); return finish() }
   // 牌很多时一次跨几张，总时长不随牌数变长
-  const total = 16, start = cur.value, span = ((target - start + n) % n) + (n < 20 ? n : 0)
+  const total = 16, span = ahead + (count < 20 ? count : 0)
   let k = 0, delay = 52
   const tick = () => {
     k++
-    cur.value = (start + Math.round((span * k) / total)) % n
+    land(start + Math.round((span * k) / total))
     play('tick', k % 7)
     if (k >= total) return finish()
     delay = Math.min(230, delay * 1.11)
@@ -172,14 +215,18 @@ function scrub(e: PointerEvent) {
   if (e.type === 'pointerdown') (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
   else if (!(e.currentTarget as HTMLElement).hasPointerCapture(e.pointerId)) return
   const first = ruler.value!.firstElementChild!.getBoundingClientRect(), last = ruler.value!.lastElementChild!.getBoundingClientRect()
-  goTo(Math.round(((e.clientX - first.left) / Math.max(1, last.right - first.left)) * (props.cards.length - 1)))
+  const to = Math.max(0, Math.min(n.value - 1, Math.round(((e.clientX - first.left) / Math.max(1, last.right - first.left)) * (n.value - 1)))), ahead = wrap(to - spot.value)
+  // 从近的那边过去
+  goTo(spot.value + (loop.value && ahead <= n.value / 2 ? ahead : loop.value ? ahead - n.value : to - spot.value))
 }
+/** 正中那格的左右邻居，首尾也算挨着 */
+const beside = (i: number) => { const gap = wrap(i - nearest.value); return gap > 0 && (gap === 1 || gap === n.value - 1) }
 
 function onKey(e: KeyboardEvent) {
   const el = e.target as HTMLElement | null
   if (e.metaKey || e.ctrlKey || e.altKey || el?.closest('input, textarea, select, [role="dialog"]') || document.querySelector('[role="dialog"]')) return
-  if (e.key === 'ArrowRight') goTo(cur.value + 1)
-  else if (e.key === 'ArrowLeft') goTo(cur.value - 1)
+  if (e.key === 'ArrowRight') goTo(spot.value + 1)
+  else if (e.key === 'ArrowLeft') goTo(spot.value - 1)
   // 焦点在按钮上时，回车和空格归那个按钮
   else if (e.key === 'Enter' && !el?.closest('button, a')) launch()
   else if (e.code === 'Space' && !el?.closest('button, a')) draw()
@@ -187,13 +234,16 @@ function onKey(e: KeyboardEvent) {
   e.preventDefault()
 }
 onMounted(() => { addEventListener('keydown', onKey); media.addEventListener('change', onWide) })
-onBeforeUnmount(() => { clearTimeout(timer); removeEventListener('keydown', onKey); media.removeEventListener('change', onWide) })
-watch(() => props.cards, () => { clearTimeout(timer); spinning.value = false; offset.value = 0 })
+onBeforeUnmount(() => { clearTimeout(timer); halt(); removeEventListener('keydown', onKey); media.removeEventListener('change', onWide) })
+const reset = () => { clearTimeout(timer); halt(); spinning.value = false; offset.value = 0; spot.value = cur.value }
+watch(() => props.cards, reset)
+// 外面直接换了一张：自己走出来的位置换算后是一样的，不会进来
+watch(cur, (i) => { if (i !== wrap(spot.value)) reset() })
 
 // ---- 桌角小摆件 ----
 const PROPS = {
-  winter: { name: '桌角暖茶', text: '🍵 桌角热抹茶已续杯~', color: '#2d7353' }, summer: { name: '海边小贝壳', text: '🐚 捡到一枚海边小贝壳！', color: '#2d82b9' },
-  spring: { name: '纸鹤幸运符', text: '🦢 折纸千纸鹤祝你手气好！', color: '#e66487' }, autumn: { name: '银杏叶书签', text: '🍂 捡到一枚银杏书签！', color: '#c96a1c' },
+  winter: { name: '桌角暖茶', text: '桌角热抹茶已续杯~', color: '#2d7353' }, summer: { name: '海边小贝壳', text: '捡到一枚海边小贝壳！', color: '#2d82b9' },
+  spring: { name: '纸鹤幸运符', text: '折纸千纸鹤祝你手气好！', color: '#e66487' }, autumn: { name: '银杏叶书签', text: '捡到一枚银杏书签！', color: '#c96a1c' },
 } as const
 function touchProp(e: Event) {
   const p = PROPS[season.value!]
@@ -210,12 +260,12 @@ defineExpose({ draw })
     <div class="stage" :class="{ dragging }" role="group" aria-roledescription="牌堆" aria-label="左右拖动或用方向键选游戏" @pointerdown="down" @pointermove="move" @pointerup="up" @pointercancel="up" @pointerleave="tilt = null" @wheel="onWheel">
       <i :key="boom" class="flash" :class="{ boom }" aria-hidden="true" />
       <div class="cards">
-        <article v-for="s in shown" :key="s.card.id" class="tcg season-paper" :class="{ center: s.center, dragging: dragging || (s.center && tilt) }" :data-i="s.i" :style="s.style" :aria-hidden="!s.center">
+        <article v-for="s in shown" :key="s.key" class="tcg season-paper" :class="{ center: s.center, dragging: dragging || gliding || (s.center && tilt) }" :data-v="s.v" :style="s.style" :aria-hidden="!s.center">
           <div class="art" :style="s.center ? coverStyle(s.card.id) : undefined">
             <AssetImage :src="`covers/${s.card.id}`" class="cover"><template #fallback><GameArt :kind="s.card.id" class="cover" /></template></AssetImage>
             <FoilGlint v-if="s.center && drawn === s.card.id && s.card.rarity === 'SSR'" flat />
             <span class="rarity" :class="s.card.rarity.toLowerCase()">{{ s.card.rarity }}</span>
-            <span v-if="seals[s.card.id]" class="seal">{{ seals[s.card.id] }}</span>
+            <span v-if="seals[s.card.id]" class="seal"><HandIcon :name="seals[s.card.id]!.icon" :size="13" /> {{ seals[s.card.id]!.text }}</span>
           </div>
           <div class="body"><h3><span>{{ s.card.name }}</span><small>No.{{ String(s.i + 1).padStart(2, '0') }}</small></h3><p>{{ s.card.tag }}</p></div>
           <div class="meta"><span>{{ s.card.players }}</span><b>{{ s.card.category === 'toy' ? '打开' : '开局' }} →</b></div>
@@ -231,11 +281,11 @@ defineExpose({ draw })
       </button>
     </div>
     <div class="dial">
-      <div class="ruler" :style="{ '--n': cards.length }" @pointerdown="scrub" @pointermove="scrub"><div ref="ruler" class="ticks"><i v-for="(c, i) in cards" :key="c.id" :class="{ on: i === nearest, near: Math.abs(i - nearest) === 1 }" /></div></div>
+      <div class="ruler" :style="{ '--n': cards.length }" @pointerdown="scrub" @pointermove="scrub"><div ref="ruler" class="ticks"><i v-for="(c, i) in cards" :key="c.id" :class="{ on: i === wrap(nearest), near: beside(i) }" /></div></div>
       <div class="actions">
-        <button type="button" class="side-cta" data-silent :disabled="spinning || cards.length < 2" @click="draw">🎲 盲抽</button>
+        <button type="button" class="side-cta" data-silent :disabled="spinning || cards.length < 2" @click="draw"><HandIcon name="dice" :size="18" />盲抽</button>
         <button type="button" class="play-cta" data-silent :disabled="spinning || !chosen" @click="launch"><span>{{ chosen ? `${chosen.category === 'toy' ? '打开' : '开始'}《${chosen.name}》` : '这一类还没有牌' }}</span></button>
-        <button type="button" class="side-cta" :disabled="spinning || !chosen?.meta || chosen.meta.board === 'none'" @click="chosen && emit('board', chosen)">🏆 榜单</button>
+        <button type="button" class="side-cta" :disabled="spinning || !chosen?.meta || chosen.meta.board === 'none'" @click="chosen && emit('board', chosen)"><HandIcon name="trophy" :size="18" />榜单</button>
       </div>
     </div>
   </div>
@@ -243,7 +293,8 @@ defineExpose({ draw })
 
 <style scoped>
 .deck { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 9px; }
-.stage { position: relative; flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; margin-inline: -15px; overflow: hidden; user-select: none; -webkit-user-select: none; touch-action: none; cursor: grab; container-type: size; } .stage.dragging { cursor: grabbing; }
+/* 牌的层级只在台子里比，不和桌角摆件、弹窗抢 */
+.stage { position: relative; isolation: isolate; flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; margin-inline: -15px; overflow: hidden; user-select: none; -webkit-user-select: none; touch-action: none; cursor: grab; container-type: size; } .stage.dragging { cursor: grabbing; }
 .cards { position: relative; display: flex; align-items: center; justify-content: center; width: 100%; height: 312px; }
 /* 屏幕矮的时候整叠一起缩，不裁掉卡底 */
 @container (max-height: 318px) { .cards { transform: scale(calc(100cqh / 322px)); } }

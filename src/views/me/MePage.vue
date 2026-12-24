@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Archive, Camera, KeyRound, LogOut, Palette, Pencil, Settings, UserX } from 'lucide-vue-next'
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { changePassword } from '../../api/auth'
 import { getAchievements, getStats, type Achievement } from '../../api/rooms'
@@ -13,6 +13,7 @@ import DeleteAccount from '../../components/me/DeleteAccount.vue'
 import { badgeIcon } from '../../components/table/badges'
 import TicketAlbum from '../../components/table/TicketAlbum.vue'
 import EmptyState from '../../components/ui/EmptyState.vue'
+import SegmentedControl from '../../components/ui/SegmentedControl.vue'
 import UiButton from '../../components/ui/UiButton.vue'
 import { toast } from '../../composables/useToast'
 import { echoAt, TINTS } from '../../design-system/comicPop'
@@ -38,6 +39,18 @@ onMounted(async () => {
   if (s.status === 'rejected' || a.status === 'rejected') toast.error('战绩没有加载完整，刷新再试')
   ready.value = true
 })
+// ---- 手机上分三个标签，一次只看一块；电脑上全摆着，切换条不出现 ----
+type Tab = 'record' | 'shelf' | 'setup'
+const TABS: Array<{ value: Tab; label: string }> = [{ value: 'record', label: '战绩' }, { value: 'shelf', label: '收藏' }, { value: 'setup', label: '设置' }]
+/** 记在这一条浏览历史上：从像素画板退回来还停在「设置」，重新点进来从「战绩」开始 */
+const kept = TABS.find((t) => t.value === history.state?.meTab)?.value
+const tab = ref<Tab>(kept ?? 'record')
+watch(tab, (meTab) => history.replaceState({ ...history.state, meTab }, ''))
+const board = ref<'mine' | 'friends'>('mine')
+const shelf = ref<'badges' | 'tickets'>('badges')
+const album = ref<InstanceType<typeof TicketAlbum>>()
+const showing = computed(() => ({ record: board.value, shelf: shelf.value, setup: '' })[tab.value])
+
 /** 点徽章翻面看解锁条件；没解锁的也能翻，背面写怎么拿 */
 const flipped = ref(new Set<string>())
 function flip(a: Achievement, i: number, e: Event) {
@@ -93,7 +106,7 @@ const when = (iso: string) => new Date(iso).toLocaleDateString('zh-CN', { year: 
 </script>
 
 <template>
-  <div class="page profile-page">
+  <div class="page fit-page profile-page" :data-tab="tab">
     <section class="card profile">
       <label class="portrait press" :class="{ busy: uploading }"><UserAvatar role="user" :avatar-url="auth.user?.avatar_url" :size="92" /><span><Camera :size="17" /></span><input type="file" accept="image/jpeg,image/png,image/webp" hidden :disabled="uploading" @change="pickAvatar(($event.target as HTMLInputElement).files); ($event.target as HTMLInputElement).value = ''" /></label>
       <div class="who">
@@ -101,28 +114,43 @@ const when = (iso: string) => new Date(iso).toLocaleDateString('zh-CN', { year: 
         <h1 v-else>{{ auth.user?.nickname || auth.user?.username }}<button class="icon-button" type="button" aria-label="改昵称" @click="nickname = auth.user?.nickname || auth.user?.username || ''; editing = true"><Pencil :size="17" /></button></h1>
         <p>@{{ auth.user?.username }}<template v-if="auth.user?.created_at">，{{ when(auth.user.created_at) }} 加入</template></p>
       </div>
+      <SegmentedControl v-model="tab" class="tabs" block label="我的" :options="TABS" />
       <dl><div><dt>联机局数</dt><dd class="num">{{ totals.plays }}</dd></div><div><dt>赢了</dt><dd class="num">{{ totals.wins }}</dd></div><div><dt>徽章</dt><dd class="num">{{ unlocked }}<small>/{{ achievements.length }}</small></dd></div></dl>
       <div class="acts"><UiButton size="sm" @click="router.push('/life/pixel')"><Palette :size="15" />画个像素头像</UiButton><UiButton size="sm" @click="passwordOpen = true"><KeyRound :size="15" />修改密码</UiButton><UiButton size="sm" @click="ui.drawerOpen = true"><Archive :size="15" />拉开抽屉</UiButton><UiButton size="sm" @click="ui.settingsOpen = true"><Settings :size="15" />设置与关于</UiButton><UiButton size="sm" variant="ghost" @click="logout"><LogOut :size="15" />退出登录</UiButton><UiButton size="sm" variant="ghost" @click="leaving = true"><UserX :size="15" />注销账号</UiButton></div>
     </section>
 
-    <h2>徽章墙 <small>点一下翻到背面</small></h2>
-    <ul class="badges">
-      <li v-for="(a, i) in achievements" :key="a.code" class="stagger-item" :class="{ got: a.unlocked_at }" :style="{ '--si': Math.min(i, 12) }">
-        <button type="button" class="flip" :class="{ flipped: flipped.has(a.code) }" data-silent :aria-pressed="flipped.has(a.code)" :aria-label="`${a.name}，${a.unlocked_at ? `${when(a.unlocked_at)} 解锁` : '还没解锁'}`" @click="flip(a, i, $event)">
-          <span class="face"><span class="coin"><component :is="badgeIcon(a.icon)" :size="24" :stroke-width="1.9" /></span><b>{{ a.name }}</b><FoilGlint v-if="a.code === 'explorer' && a.unlocked_at" paper /></span>
-          <span class="face back"><b>{{ a.name }}</b><small>{{ !a.unlocked_at && SECRET.has(a.code) ? '藏在某个地方' : a.desc }}</small><em>{{ a.unlocked_at ? when(a.unlocked_at) : '未解锁' }}</em></span>
-        </button>
-      </li>
-      <li v-for="n in ready ? 0 : 8" :key="`s${n}`" class="skeleton wait" />
-    </ul>
+    <div class="shelves">
+      <SegmentedControl v-if="tab === 'shelf'" v-model="shelf" small label="看哪样收藏" :options="[{ value: 'badges', label: '徽章墙' }, { value: 'tickets', label: '票根册' }]" /><SegmentedControl v-else v-model="board" small label="看谁的战绩" :options="[{ value: 'mine', label: '我的战绩' }, { value: 'friends', label: '亲友榜' }]" />
+      <small v-if="tab === 'shelf'">{{ shelf === 'badges' ? '点一下翻到背面' : '联机打完一局，撕一张留下' }}</small>
+    </div>
 
-    <TicketAlbum />
+    <div class="part" :class="{ off: showing !== 'badges' }">
+      <h2>徽章墙 <small>点一下翻到背面</small></h2>
+      <ul class="badges">
+        <li v-for="(a, i) in achievements" :key="a.code" class="stagger-item" :class="{ got: a.unlocked_at }" :style="{ '--si': Math.min(i, 12) }">
+          <button type="button" class="flip" :class="{ flipped: flipped.has(a.code) }" data-silent :aria-pressed="flipped.has(a.code)" :aria-label="`${a.name}，${a.unlocked_at ? `${when(a.unlocked_at)} 解锁` : '还没解锁'}`" @click="flip(a, i, $event)">
+            <span class="face"><span class="coin"><component :is="badgeIcon(a.icon)" :size="24" :stroke-width="1.9" /></span><b>{{ a.name }}</b><FoilGlint v-if="a.code === 'explorer' && a.unlocked_at" paper /></span>
+            <span class="face back"><b>{{ a.name }}</b><small>{{ !a.unlocked_at && SECRET.has(a.code) ? '藏在某个地方' : a.desc }}</small><em>{{ a.unlocked_at ? when(a.unlocked_at) : '未解锁' }}</em></span>
+          </button>
+        </li>
+        <li v-for="n in ready ? 0 : 8" :key="`s${n}`" class="skeleton wait" />
+      </ul>
+      <EmptyState v-if="ready && !achievements.length && tab === 'shelf'" mood="mend" title="徽章没有取到" description="刷新一下再试。" />
+    </div>
 
-    <FriendBoard />
+    <div class="part" :class="{ off: showing !== 'tickets' }">
+      <TicketAlbum ref="album" />
+      <EmptyState v-if="showing === 'tickets' && album?.state === 'missing'" class="no-ticket" mood="mend" title="票根没有取到" description="票根都还在，检查一下网络再翻一次。"><UiButton size="sm" @click="album.load()">再翻一次</UiButton></EmptyState>
+      <EmptyState v-else-if="showing === 'tickets' && album?.state === 'ready'" class="no-ticket" mood="search" title="还没有翻到票根" description="联机打完一局，就会撕一张留在这里。" />
+    </div>
 
-    <h2>我的战绩</h2>
-    <ul v-if="rows.length" class="card stats"><li v-for="r in rows" :key="r.game + r.mode"><b>{{ r.name }}</b><span v-if="r.mode === 'online'" class="bar"><i :style="{ transform: `scaleX(${r.plays ? r.wins / r.plays : 0})` }" /></span><span class="text num">{{ r.text }}</span></li></ul>
-    <EmptyState v-else-if="ready" mood="cheer" title="还没有战绩" description="去开桌玩一局，成绩会记在这里。"><UiButton variant="primary" @click="router.push('/games')">去开桌</UiButton></EmptyState>
+    <div class="part" :class="{ off: showing !== 'friends' }"><FriendBoard /></div>
+
+    <div class="part" :class="{ off: showing !== 'mine' }">
+      <h2>我的战绩</h2>
+      <ul v-if="rows.length" class="card stats"><li v-for="r in rows" :key="r.game + r.mode"><b>{{ r.name }}</b><span v-if="r.mode === 'online'" class="bar"><i :style="{ transform: `scaleX(${r.plays ? r.wins / r.plays : 0})` }" /></span><span class="text num">{{ r.text }}</span></li></ul>
+      <EmptyState v-else-if="ready" mood="cheer" title="还没有战绩" description="去开桌玩一局，成绩会记在这里。"><UiButton variant="primary" @click="router.push('/games')">去开桌</UiButton></EmptyState>
+    </div>
 
     <DeleteAccount :open="leaving" @close="leaving = false" />
     <BaseDialog :open="passwordOpen" title="修改密码" @close="passwordOpen = false">
@@ -160,4 +188,28 @@ h2 { margin: 26px 0 13px; font-size: 16px; font-weight: 800; } h2 small { margin
 .stats { margin: 0; padding: 5px 18px; list-style: none; } .stats li { display: flex; align-items: center; gap: 16px; min-height: 46px; font-size: 13.5px; } .stats li + li { border-top: 1px solid var(--border); } .stats b { flex: 0 0 104px; color: var(--text-h); font-weight: 700; } .bar { flex: 1; height: 7px; overflow: hidden; border-radius: 99px; background: var(--surface-3); } .bar i { display: block; height: 100%; border-radius: 99px; background: var(--pine); transform-origin: left; } .text { margin-left: auto; font-size: 12.5px; }
 .pw { display: grid; gap: 16px; } .error { font-size: 13.5px; color: var(--danger); }
 @media (max-width: 720px) { .profile { grid-template-columns: auto minmax(0, 1fr); padding: 16px 15px; } .portrait > :first-child { width: 68px !important; height: 68px !important; } dl { grid-column: 1 / -1; } dl > div { flex: 1; min-width: 0; } .acts { gap: 8px; } .badges { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; } .stats { padding-inline: 14px; } .stats b { flex-basis: 84px; } }
+/* 手机：头像昵称和标签一直在上面，标签下面一次只放一块 */
+.profile > .tabs, .shelves { display: none; }
+@media (max-width: 767px) {
+  .profile { grid-template-columns: auto minmax(0, 1fr); gap: 11px 14px; padding: 13px; } .profile > .tabs { grid-column: 1 / -1; display: flex; } dl { grid-column: 1 / -1; } dl > div { flex: 1; min-width: 0; }
+  .portrait > :first-child { width: 58px !important; height: 58px !important; } .portrait > span { width: 27px; height: 27px; } h1 { font-size: 18px; line-height: 1.3; } .who p { overflow-wrap: anywhere; text-wrap: balance; } .who .input { flex-basis: 100%; }
+  .profile-page:not([data-tab='record']) dl, .profile-page:not([data-tab='setup']) .acts, .profile-page[data-tab='setup'] .shelves, .part.off { display: none; }
+  .acts { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 10px; padding: 3px 0 5px; border: 0; } .acts > * { min-height: 50px; }
+  /* 切换条的按钮本来是 38px，手机上补到 40px */
+  .fit-page :deep(.segmented button) { min-height: 40px; }
+  .shelves { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 11px 0; } .shelves small { overflow: hidden; color: var(--text-faint); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+  /* 标签已经写着名字，各块自己的标题收起来 */
+  .part > h2, .part :deep(.album > h2), .part :deep(.friend-board > header > h2) { display: none; } .part :deep(.friend-board > header) { margin: 0 0 8px; }
+  .album + .no-ticket { display: none; }
+}
+/* 手机一屏：标签下面那一块吃掉剩下的高度，放不下的长列表在里面自己滚 */
+@media (max-width: 767px) and (min-height: 600px) {
+  .profile, .shelves { flex: none; }
+  .part { --side: 15px; flex: 1; min-height: 0; margin: 0 calc(-1 * var(--side)) -12px; padding: 0 var(--side) 14px; overflow: hidden auto; overscroll-behavior: contain; }
+  .part :deep(.empty) { padding-block: 2px; }
+  /* 十六枚徽章四乘四正好一屏，再矮就滚 */
+  .badges { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: minmax(90px, 1fr); gap: 8px; height: 100%; max-height: 500px; } .flip, .wait { height: 100%; }
+  .face { gap: 6px; padding: 7px 5px; } .face b { font-size: 12px; word-break: keep-all; overflow-wrap: anywhere; } .back { gap: 3px; } .face small { font-size: 10.5px; line-height: 1.35; } .coin { width: 40px; height: 40px; }
+}
+@media (max-width: 375px) and (min-height: 600px) { .part { --side: 12px; } }
 </style>

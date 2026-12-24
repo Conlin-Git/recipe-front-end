@@ -7,6 +7,7 @@ import { flyTo } from '../../design-system/motion'
 import { play, vibrate } from '../../design-system/sound'
 import type { GameEvent, GameSession, Seat } from '../core/types'
 import CardBack from '../shared/CardBack.vue'
+import { useAlive } from '../shared/moments'
 import { vAnchor } from '../social/anchor'
 import { railCost } from './ai'
 import CarCard from './CarCard.vue'
@@ -24,6 +25,8 @@ import { CAR, CLAIM_HOLD, FINALE_IN, FINALE_SUM, FINALE_TRAIL, FLOW, FLY, ticket
 
 const props = defineProps<{ session: GameSession<RailState, RailAction>; conn: unknown }>()
 const root = ref<HTMLElement | null>(null)
+/** 等别人走的时候，棋盘上才有小动静 */
+const idle = useAlive(() => props.session)
 
 // ---------------- 演出队列：画面跟着动画走，放完再追上真实局面 ----------------
 const shown = shallowRef<RailState>(props.session.state)
@@ -336,7 +339,7 @@ const tip = computed(() => {
 
     <section class="board" data-tour="step-1" aria-label="地图">
       <PanZoom v-slot="{ scale }" :width="MAP_W" :height="MAP_H" :padding="2" :max-scale="4">
-        <RailMap :data-open-zone="openMap ? 'map' : undefined" :owner="shown.owner" :scale="scale" :names="names" :can="can" :picked="picked" :advice="advice" :ends="ends" :fresh="fresh" :flow="flow" :shut="shut" :live="!replaying && !over" @pick="pickTrack" />
+        <RailMap :data-open-zone="openMap ? 'map' : undefined" :owner="shown.owner" :scale="scale" :names="names" :can="can" :picked="picked" :advice="advice" :ends="ends" :fresh="fresh" :flow="flow" :shut="shut" :live="!replaying && !over" :idle="idle" @pick="pickTrack" />
       </PanZoom>
       <table class="points num" aria-label="线路得分"><thead><tr><th scope="col">节</th><th scope="col">分</th></tr></thead><tbody><tr v-for="n in 6" :key="n"><td>{{ n }}</td><td>{{ POINTS[n] }}</td></tr></tbody></table>
       <p v-if="shown.lastTurns !== null && !over" class="last" role="status"><b>最后一轮</b>还剩 {{ shown.lastTurns }} 个回合</p>
@@ -354,13 +357,13 @@ const tip = computed(() => {
     <section class="hand" aria-label="手牌">
       <p class="cap"><span v-if="session.mySeat === null" class="whose">{{ names[who] }}的</span>手牌<b class="num">{{ total }}</b></p>
       <template v-if="me.hand"><span v-for="c in kinds" :key="c" class="group" :class="{ none: !me.hand[c] }" :data-hand="c" :data-tip="`${cardLabel(c)}|手里 ${me.hand[c]} 张${c === LOCO ? '，能顶任何颜色' : ''}`"><CarCard :kind="c" /><b class="num">{{ me.hand[c] }}</b></span></template>
-      <p v-else class="hidden">观战时看不到手牌</p>
+      <p v-else class="unseen">观战时看不到手牌</p>
     </section>
 
     <section class="goals" data-tour="step-3" aria-label="我的车票">
       <p class="cap"><span class="whose">{{ session.mySeat === null ? names[who] : '我' }}的</span>车票<b class="num">{{ me.ticketCount }}</b></p>
       <div v-if="me.tickets?.length" class="fares"><button v-for="f in fares" :key="f.id" type="button" class="fare-btn" :data-fare="f.id" :aria-pressed="focus?.ticket === f.id" @click="look(f.id)"><TicketCard :ticket="f.id" :state="f.state" :picked="focus?.ticket === f.id" :note="f.note" /></button></div>
-      <p v-else class="hidden">{{ me.tickets ? '还没有车票' : '观战时看不到车票' }}</p>
+      <p v-else class="unseen">{{ me.tickets ? '还没有车票' : '观战时看不到车票' }}</p>
     </section>
 
     <footer class="say">
@@ -400,7 +403,7 @@ const tip = computed(() => {
 
 .cap { flex: none; color: var(--text); font-size: 12px; line-height: 16px; } .cap b { margin-left: 5px; color: var(--text-h); font-size: 13px; }
 .whose { display: none; }
-.hidden { flex: 1; align-self: center; color: var(--text); font-size: 12.5px; }
+.unseen { flex: 1; align-self: center; color: var(--text); font-size: 12.5px; }
 .hand { grid-area: hand; display: flex; align-items: center; gap: 5px; min-width: 0; height: 43px; padding-top: 3px; } .hand .cap { width: 30px; } .hand .cap b { display: block; margin: 0; }
 .group { position: relative; flex: 1; min-width: 0; max-width: 78px; height: 100%; } .group > b { position: absolute; right: -2px; top: -4px; min-width: 20px; padding: 0 5px; border: 1.500px solid var(--surface); border-radius: 10px; background: var(--accent-solid); color: var(--on-accent); font-size: 12.5px; line-height: 17px; text-align: center; }
 .none { opacity: .36; } .none > b { background: var(--text); }
@@ -438,9 +441,9 @@ const tip = computed(() => {
   .last { top: 12px; padding: 7px 20px; font-size: 15px; }
   .goals { flex-direction: column; align-items: stretch; gap: 8px; min-height: 0; padding: 12px 14px; border: 1.5px solid var(--border); border-radius: 16px; background: var(--surface); box-shadow: 0 2.5px 0 var(--edge-3d); } .goals .cap { width: auto; font-size: 13.5px; } .goals .cap b { display: inline; margin-left: 6px; }
   .whose { display: inline; }
-  .fares { flex-direction: column; min-height: 0; overflow: hidden auto; } .fare-btn { width: 100%; } .goals .hidden { flex: none; align-self: start; }
+  .fares { flex-direction: column; min-height: 0; overflow: hidden auto; } .fare-btn { width: 100%; } .goals .unseen { flex: none; align-self: start; }
   .supply { height: 108px; gap: 10px; } .stub small { font-size: 13px; }
-  .hand { height: 108px; gap: 7px; padding: 6px 0 0; } .hand .cap { display: none; } .group > b { min-width: 25px; font-size: 14.5px; line-height: 21px; } .hand .hidden { text-align: center; }
+  .hand { height: 108px; gap: 7px; padding: 6px 0 0; } .hand .cap { display: none; } .group > b { min-width: 25px; font-size: 14.5px; line-height: 21px; } .hand .unseen { text-align: center; }
   .say { min-height: 52px; padding: 5px 9px 5px 18px; } .say p { font-size: 15px; line-height: 21px; }
   .sheeted > .supply { display: grid; } .sheeted > :is(.hand, .goals, .say) { display: flex; }
   .sheet, .with-finale .sheet { grid-column: 2; grid-row: 1 / 3; max-height: 100%; } .with-finale > .seats { visibility: visible; }

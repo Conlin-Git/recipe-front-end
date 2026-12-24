@@ -24,6 +24,7 @@ import { DOODLE_MAP, formatNoteDate, sealMeta } from '../life/journalAssets'
 import { NOTE_COLORS } from '../life/noteColors'
 import { artUrl } from '../life/pixelNote'
 import TapeNote from '../life/TapeNote.vue'
+import HandIcon from '../ui/HandIcon.vue'
 
 // 点了「贴一张」才下载编辑器
 const NoteComposer = defineAsyncComponent(() => import('../life/NoteComposer.vue'))
@@ -170,7 +171,7 @@ const cardBg = (n: FeaturedNote) => (n.paper === 'kraft' ? '#e6cca8' : n.paper =
 <template>
   <section ref="fridge" class="fridge card" aria-labelledby="fridge-title">
     <header>
-      <h2 id="fridge-title">📖 亲友手账本<small v-if="total" class="num"> · {{ total }} 条</small></h2>
+      <h2 id="fridge-title"><HandIcon name="book" :size="18" /> 亲友手账本<small v-if="total" class="num"> · {{ total }} 条</small></h2>
       <div class="tools">
         <button v-if="rolling" type="button" class="icon-button" :aria-label="stopped ? '继续滚动' : '暂停滚动'" :title="stopped ? '继续滚动' : '暂停滚动'" @click="stopped = !stopped"><Play v-if="stopped" :size="14" /><Pause v-else :size="14" /></button>
         <button type="button" class="act soft" @pointerdown="prefetch('/life/wall')" @click="go('/life/wall')">翻开手账</button>
@@ -235,7 +236,7 @@ li { flex: none; width: var(--w); height: var(--h); scroll-snap-align: center; }
 .washi.peeling { box-shadow: 0 calc(1px + var(--peel) * 8px) calc(2px + var(--peel) * 9px) rgba(38, 28, 16, .3); transform: perspective(170px) rotate(calc(var(--tape) - var(--side) * var(--peel) * 22deg)) rotateY(calc(var(--side) * var(--peel) * -56deg)); transform-origin: calc(50% - var(--side) * 50%) 50%; transition: none; cursor: grabbing; }
 .washi.peeling::before { content: ''; position: absolute; top: -1px; bottom: -1px; width: calc(10% + var(--peel) * 52%); border-radius: 4px; background: linear-gradient(90deg, rgba(38, 28, 16, .3), var(--ivory-edge) 26%, var(--ivory) 62%, rgba(38, 28, 16, .16)); opacity: .94; } .washi[data-side='right']::before { right: -1px; } .washi[data-side='left']::before { left: -1px; transform: scaleX(-1); }
 .note::after { content: ''; position: absolute; right: 0; bottom: 0; width: 16px; height: 16px; border-bottom-right-radius: 16px; background: linear-gradient(135deg, transparent 48%, rgba(33, 27, 22, .12) 52%, rgba(255, 255, 255, .45) 100%); pointer-events: none; }
-.doodle-mini { position: absolute; left: 6px; top: 3px; width: 20px; height: 20px; pointer-events: none; }
+.doodle-mini { position: absolute; left: 6px; top: 3px; width: 20px; height: 20px; pointer-events: none; } .doodle-mini ~ p { text-indent: 17px; }
 .sticker { position: absolute; right: 6px; top: 3px; font-size: 16px; line-height: 1.2; } .note:has(.like-seal) .sticker { right: 22px; }
 .art { position: absolute; right: 7px; top: 9px; width: 42px; height: 42px; border-radius: 6px; image-rendering: pixelated; } .art + p { padding-right: 44px; } .pic .art { left: 50%; right: auto; top: 11px; width: 50px; height: 50px; margin-left: -25px; }
 .note p { overflow: hidden; color: inherit; font-size: 12px; font-weight: 550; line-height: 1.38; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; } .note:has(.tape) p { -webkit-line-clamp: 1; }

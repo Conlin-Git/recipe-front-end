@@ -6,7 +6,7 @@ import { MEN, QUICK_TOTAL, START, STEP, TILE_TOTAL, TURNED, TYPES, typeIndex, ty
 import { engine } from '../../src/games/carcassonne/engine'
 import { explain, outlookOf, outlookText, spotNote, summarize } from '../../src/games/carcassonne/explain'
 import game from '../../src/games/carcassonne/index'
-import { boardOf, canPlace, claimable, claimProblem, closed, closings, finals, freeMen, menIn, rim, spotProblem, spotsFor, totalOf, type CcAction, type CcState, type Group, type Man, type Placed } from '../../src/games/carcassonne/rules'
+import { boardOf, canPlace, castles, claimable, claimProblem, closed, closings, finals, freeMen, menIn, rim, spotProblem, spotsFor, totalOf, type CcAction, type CcState, type Group, type Man, type Placed } from '../../src/games/carcassonne/rules'
 import { playToEnd, seats, start } from './helpers'
 
 const CTX = { rand: 0, now: 0 }
@@ -33,6 +33,18 @@ const meadow = (tiles: Placed[], i: number, h: number) => boardOf(tiles).of[i]![
 const groupAt = (tiles: Placed[], i: number, kind: FeatKind, nth = 0): Group => { const b = boardOf(tiles); return b.groups[b.of[i]![featAt(tiles, i, kind, nth)]!]! }
 const man = (tiles: Placed[], seat: number, tile: number, kind: FeatKind, nth = 0): Man => ({ seat, tile, feat: featAt(tiles, tile, kind, nth) })
 const act = (s: CcState, a: CcAction) => { expect(engine.validate(s, s.turn, a, CTX)).toBeNull(); return engine.reduce(s, s.turn, a, CTX) }
+
+describe('终局升旗', () => {
+  it('没有闭合的城时升在起始块那座城上；闭合一座就升一面，不升在没修完的城上', () => {
+    const open = lay(['D', 0, 0])
+    expect(castles(open)).toEqual([[0, featAt(open, 0, 'city')]])
+    // 两块盖子对着盖，合成一座小城；右边那块的城还敞着
+    const shut = lay(['D', 0, 0], ['E', 0, -1, 2], ['D', 1, 0])
+    expect(castles(shut)).toHaveLength(1)
+    const [tile, feat] = castles(shut)[0]!
+    expect(closed(boardOf(shut).groups[boardOf(shut).of[tile]![feat]!]!)).toBe(true)
+  })
+})
 
 describe('地形块表', () => {
   // 规则给的清单：代号、张数、上右下左、盾牌数

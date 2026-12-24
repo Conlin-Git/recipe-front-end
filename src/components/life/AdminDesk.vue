@@ -1,6 +1,6 @@
 <script setup lang="ts">
-/** 管理台：处理举报；给账号禁言或停用。只有管理员能打开。 */
-import { Search } from 'lucide-vue-next'
+/** 管理台：处理举报；给账号禁言或停用；便条的回收站和批量管理也从这儿进。只有管理员能打开。 */
+import { ArchiveRestore, ListChecks, Search } from 'lucide-vue-next'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { banAccount, dismissReport, findAccounts, getReports, muteAccount, type Account, type Report } from '../../api/admin'
 import { deleteCheckin, deleteNote } from '../../api/life'
@@ -11,12 +11,13 @@ import UserAvatar from '../common/UserAvatar.vue'
 import EmptyState from '../ui/EmptyState.vue'
 import SegmentedControl from '../ui/SegmentedControl.vue'
 import UiButton from '../ui/UiButton.vue'
+import { DOODLE_MAP } from './journalAssets'
 import { NOTE_COLORS as COLORS } from './noteColors'
 import { artUrl } from './pixelNote'
 import TapeNote from './TapeNote.vue'
 
-const props = defineProps<{ open: boolean }>()
-const emit = defineEmits<{ close: []; count: [n: number]; removed: [] }>()
+const props = defineProps<{ open: boolean; /** 本子上一张便条都没有，没什么可批量管理的 */ empty?: boolean }>()
+const emit = defineEmits<{ close: []; count: [n: number]; removed: []; trash: []; batch: [] }>()
 const tab = ref<'reports' | 'people'>('reports')
 const reports = ref<Report[]>([])
 const people = ref<Account[]>([])
@@ -92,10 +93,10 @@ const day = (iso: string) => new Date(iso).toLocaleDateString('zh-CN', { year: '
       <ul v-else>
         <li v-for="r in reports" :key="keyOf(r)" class="row">
           <img v-if="r.kind === 'checkin' && r.photo" class="shot" :src="r.photo" :alt="r.dish" loading="lazy" />
-          <span v-else-if="r.kind === 'note'" class="chip" :style="{ background: COLORS[r.color] ?? COLORS.yellow }"><img v-if="r.art && artUrl(r.art)" :src="artUrl(r.art)" alt="像素贴纸" /><template v-else>{{ r.emoji }}</template></span>
+          <span v-else-if="r.kind === 'note'" class="chip" :style="{ background: COLORS[r.color] ?? COLORS.yellow }"><img v-if="r.art && artUrl(r.art)" :src="artUrl(r.art)" alt="像素贴纸" /><i v-else-if="r.doodle && DOODLE_MAP[r.doodle]" class="doodle" aria-hidden="true" v-html="DOODLE_MAP[r.doodle]" /><template v-else>{{ r.emoji }}</template></span>
           <div class="what">
             <b v-if="r.kind === 'checkin'">{{ r.dish }}</b><p v-if="r.text || (r.kind === 'note' && r.art)">{{ r.text || '贴了一张像素画' }}</p><TapeNote v-if="r.kind === 'note' && r.voice" :voice="r.voice" class="tape" />
-            <small>{{ r.author }} {{ when(r.created_at) }} 发的，{{ r.times }} 人举报</small>
+            <small>{{ r.author }} {{ when(r.created_at) }} {{ r.kind === 'note' && r.page ? `贴在第 ${r.page} 页` : '发的' }}，{{ r.times }} 人举报</small>
           </div>
           <div class="acts">
             <template v-if="asking === keyOf(r)"><span role="alert">{{ r.kind === 'note' ? '自己的便条揭掉就找不回了。' : '照片和笔记会一起删掉，不能恢复。' }}</span><UiButton size="sm" @click="asking = ''">留着</UiButton><UiButton size="sm" variant="danger" :loading="busy === keyOf(r)" @click="remove(r)">{{ r.kind === 'note' ? '揭掉' : '删除' }}</UiButton></template>
@@ -119,16 +120,18 @@ const day = (iso: string) => new Date(iso).toLocaleDateString('zh-CN', { year: '
         </li>
       </ul>
     </template>
+    <div class="more"><UiButton size="sm" @click="emit('trash')"><ArchiveRestore :size="16" />回收站</UiButton><UiButton size="sm" :disabled="empty" @click="emit('batch')"><ListChecks :size="16" />批量管理</UiButton></div>
   </BaseDialog>
 </template>
 
 <style scoped>
 .top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
 .find { position: relative; flex: 1 1 200px; max-width: 280px; } .find svg { position: absolute; left: 13px; top: 50%; margin-top: -8px; color: var(--text-faint); pointer-events: none; } .find .input { width: 100%; min-height: 42px; padding-left: 38px; }
+.more { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 18px; padding-top: 14px; border-top: 1px dashed var(--border-strong); }
 ul { display: grid; gap: 10px; margin: 18px 0 0; padding: 0; list-style: none; }
 .row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; padding: 14px 16px; border: 1px solid var(--border); border-radius: 14px; }
 .shot, .chip { flex: none; width: 56px; height: 56px; object-fit: cover; border-radius: 10px; }
-.chip { display: grid; place-items: center; border-radius: 3px 3px 13px 3px; font-size: 24px; line-height: 1; } .chip img { width: 44px; image-rendering: pixelated; }
+.chip { display: grid; place-items: center; border-radius: 3px 3px 13px 3px; font-size: 24px; line-height: 1; } .chip img { width: 44px; image-rendering: pixelated; } .doodle { display: block; width: 38px; height: 38px; }
 .what { flex: 1 1 200px; min-width: 0; display: grid; gap: 4px; }
 .what b { color: var(--text-h); font-size: 14.5px; font-weight: 700; overflow-wrap: anywhere; } .what p { color: var(--text-h); font-size: 14px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; } .what small { font-size: 12.5px; }
 .what i { display: inline-block; margin-left: 8px; padding: 1px 8px; border-radius: 99px; background: var(--surface-3); color: var(--text); font-size: 11.5px; font-style: normal; font-weight: 600; } .what .bad { background: var(--danger); color: #fff; }

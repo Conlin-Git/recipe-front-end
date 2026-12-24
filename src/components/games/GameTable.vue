@@ -3,7 +3,7 @@
  * 对局外壳：玩家条、聊天、规则、托管、结算与复盘。具体棋盘由各游戏的 View 渲染在中间。
  * 桌面右侧常驻玩家与聊天；手机上玩家条压成一行，聊天收进抽屉，把高度让给棋盘。
  */
-import { BookOpen, ChevronLeft, Crown, Eye, Lightbulb, MessageCircle, Music, Pause, Play, RotateCcw, SkipBack, SkipForward, Smartphone, Trophy, Undo2, X } from 'lucide-vue-next'
+import { BookImage, BookOpen, Camera, ChevronLeft, Crown, Eye, Lightbulb, MessageCircle, Music, Pause, Play, RotateCcw, SkipBack, SkipForward, Smartphone, Trophy, Undo2, X } from 'lucide-vue-next'
 import { computed, defineAsyncComponent, inject, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch, type Component } from 'vue'
 import { onBeforeRouteLeave, onBeforeRouteUpdate, useRouter, type RouteLocationNormalized } from 'vue-router'
 import { getRoomLog } from '../../api/rooms'
@@ -13,6 +13,7 @@ import { toast } from '../../composables/useToast'
 import { celebrate } from '../../design-system/motion'
 import { confettiRain } from '../../design-system/comicPop'
 import { season } from '../../design-system/season'
+import { clothOf } from '../../design-system/seasonCloth'
 import { play, vibrate } from '../../design-system/sound'
 import type { GameMeta } from '../../games/catalog'
 import type { RoomConnection } from '../../games/core/connection'
@@ -21,6 +22,8 @@ import { LocalSession, ReplaySession, type OnlineSession, type ReplayData } from
 import type { PlayerInfo } from '../../games/core/types'
 import type { VoiceRoom } from '../../games/core/voice'
 import { anchorOf } from '../../games/social/anchor'
+import { usePalTalk } from '../../games/palTalk'
+import { palOf } from '../../games/pals'
 import { handsOn, hasHands, ownTurnOnly } from '../../games/social/handZones'
 import { SOCIAL } from '../../games/social/social'
 import { ACTS } from '../../games/social/tableActs'
@@ -28,15 +31,20 @@ import { useAuthStore } from '../../stores/auth'
 import { useUiStore } from '../../stores/ui'
 import type { Stamped } from '../../utils/cinnabar'
 import { satDown } from '../../utils/deskTally'
+import { award } from '../../utils/trophies'
 import BaseDialog from '../common/BaseDialog.vue'
-import UserAvatar from '../common/UserAvatar.vue'
 import MascotFigure from '../mascot/MascotFigure.vue'
 import { wearOf } from '../mascot/wear'
 import UiButton from '../ui/UiButton.vue'
+import HandIcon from '../ui/HandIcon.vue'
+import '../ui/handIconsMore'
+import { peelAll } from '../../games/shared/PeelCard'
 import ChatPanel from './ChatPanel.vue'
 import GameLeaderboard from './GameLeaderboard.vue'
 import HintOverlay from './HintOverlay.vue'
 import OnboardingTour from './OnboardingTour.vue'
+import PalBubble from './PalBubble.vue'
+import PlayerFace from './PlayerFace.vue'
 import PlayerStrip from './PlayerStrip.vue'
 import RulesDialog from './RulesDialog.vue'
 import TipLayer from './TipLayer.vue'
@@ -44,6 +52,7 @@ import VoiceControl from './VoiceControl.vue'
 
 const PolaroidRecap = defineAsyncComponent(() => import('./PolaroidRecap.vue'))
 const TapeRecap = defineAsyncComponent(() => import('./TapeRecap.vue'))
+const FlipBook = defineAsyncComponent(() => import('./FlipBook.vue'))
 const TableFlip = defineAsyncComponent(() => import('./TableFlip.vue'))
 const HandsLayer = defineAsyncComponent(() => import('../../games/social/HandsLayer.vue'))
 const CinnabarStamp = defineAsyncComponent(() => import('../desk/CinnabarStamp.vue'))
@@ -71,6 +80,9 @@ watch(() => social?.value?.state.managing, (id) => {
 })
 const unread = ref(0)
 const replay = shallowRef<ReplaySession | null>(null)
+/** 换了一局就换一个编号，让界面重新装上：不然「再来一局」以后它还听着上一局，动画和音效全没了 */
+const table = ref(0)
+watch(() => props.session, () => { table.value++ }, { flush: 'sync' })
 const current = computed(() => replay.value ?? props.session)
 /** 大棋盘在手机竖屏下提示横过来看；关掉后不再出现，横屏时由样式自动隐藏 */
 const TIP_KEY = 'afu_tip_landscape'
@@ -83,6 +95,10 @@ const scores = computed(() => {
   const state = current.value.state
   return score && state ? Object.fromEntries(current.value.players.map((p) => [p.seat, score(state, p.seat)])) : undefined
 })
+/** AI 牌友插的话 */
+/** 牌友的脸和收尾那句话用的结果：身份、底牌还在一张张翻的时候先不给，临弹结算才揭晓 */
+const unveiled = shallowRef(props.session.result)
+const said = usePalTalk(() => props.meta.id, () => props.session, () => { const { score } = props.module.engine, state = props.session.state; return score && state ? Object.fromEntries(props.session.players.map((p) => [p.seat, score(state, p.seat)])) : undefined }, () => unveiled.value)
 /** 正在说话的人，头像外圈亮声波 */
 const speaking = computed(() => {
   const v = props.voice
@@ -122,20 +138,26 @@ const watching = computed(() => props.session.mode === 'online' && props.session
 const myPlayer = computed(() => props.session.players.find((p) => p.seat === props.session.mySeat))
 
 /** 终局演出放完再弹结算；这期间离开就不弹也不响 */
-let finale: ReturnType<typeof setTimeout> | undefined
+let finale: ReturnType<typeof setTimeout> | undefined, reveal: ReturnType<typeof setTimeout> | undefined
 watch(() => props.session.result, (result, old) => {
   if (!result || old) return
+  // 平局时引擎把全桌都算赢家，不算赢；同屏多人分不清是谁赢的，也不算
+  if (won.value && (props.session.players.length === 1 || winners.value.length < props.session.players.length) && (props.conn || props.session.players.filter((p) => p.kind === 'human').length === 1)) award(props.meta.id, props.module.outro ?? 900)
+  const outro = props.module.outro ?? 900
+  if (outro <= 1500) unveiled.value = result; else reveal = setTimeout(() => { unveiled.value = result }, outro - 600)
   finale = setTimeout(() => {
     showResult.value = true
     if (won.value || (props.session.mode === 'local' && winners.value.some((s) => props.session.players[s]?.kind === 'human'))) { play('win'); void celebrate(); if (won.value) confettiRain(season.value === 'spring' ? ['#ffb8ce', '#ffd1e0', '#e66487'] : undefined) } else play('lose')
   }, props.module.outro ?? 900)
 }, { immediate: true })
-watch(() => props.session.result, (result) => { if (!result) { showResult.value = false; replay.value = null; polaroid.value = tape.value = flipping.value = false } })
+watch(() => props.session.result, (result) => { if (!result) { clearTimeout(finale); clearTimeout(reveal); unveiled.value = null; showResult.value = false; replay.value = null; polaroid.value = tape.value = album.value = flipping.value = false } })
 /** 破纪录：盖一枚朱砂印，带一声闷响和轻微震动 */
 watch(() => standing.value?.fresh && showResult.value, (now) => { if (now) { play('stamp'); vibrate([30, 40, 18]) } })
 const polaroid = ref(false)
 /** 一局一曲。联机的日志要登录才能取，游客不显示入口 */
 const tape = ref(false)
+/** 翻页书：最后十步做成小册子。取不到日志的游客也能开，只是只有终局一页 */
+const album = ref(false)
 /** 掀桌：只有对局结束后、这台设备上有人输了才行。长按「再来一局」或点「掀桌」，短按照旧是再来一局 */
 const flipping = ref(false)
 const canFlip = computed(() => {
@@ -218,6 +240,7 @@ async function askHint() {
   const session = local.value
   if (!session || pondering.value) return
   if (hint.value) { hint.value = null; return }
+  peelAll()
   pondering.value = true
   try {
     const state = session.state, action = await session.suggest()
@@ -283,15 +306,22 @@ onMounted(() => addEventListener('beforeunload', beforeUnload))
 onBeforeUnmount(() => { clearTimeout(stuck); removeEventListener('beforeunload', beforeUnload) })
 const tryExit = () => { if (props.session.result || replay.value || watching.value) emit('exit'); else leaving.value = true }
 
+/** 四季桌布：桌边绣一圈当季花边。手机上棋盘几乎贴边，绣了也只露出半截，就不画 */
+const cloth = shallowRef<Record<string, string>>()
+const roomy = matchMedia('(min-width: 768px) and (min-height: 560px)'), spread = () => { cloth.value = roomy.matches ? clothOf(season.value) : undefined }
+watch(season, spread, { immediate: true })
+// 开局时窗口小、后来拉大了，也铺上
+roomy.addEventListener('change', spread)
+onBeforeUnmount(() => roomy.removeEventListener('change', spread))
 onMounted(() => { ui.immersive = true })
-onBeforeUnmount(() => { ui.immersive = false; clearInterval(timer); clearTimeout(finale) })
+onBeforeUnmount(() => { ui.immersive = false; clearInterval(timer); clearTimeout(finale); clearTimeout(reveal) })
 </script>
 
 <template>
   <div class="table" :style="{ '--hue': meta.hue }">
     <header class="bar">
       <button class="icon-button" type="button" aria-label="离开对局" @click="tryExit"><ChevronLeft :size="21" /></button>
-      <PlayerStrip class="top-players" :players="current.players" :active="current.active" :me="session.mySeat" :scores="scores" :thinking="session.thinking" :speaking="speaking" :can-pick="!!conn && !replay" @select="pick" />
+      <PlayerStrip class="top-players" :players="current.players" :active="current.active" :me="session.mySeat" :scores="scores" :thinking="session.thinking" :speaking="speaking" :result="replay ? null : unveiled" :said="replay ? null : said" :can-pick="!!conn && !replay" @select="pick" />
       <!-- 桌灵趴在玩家条上沿，看着正在行动的人；只有电脑宽度放得下。只动眼睛，不做呼吸眨眼，对局里不多占一帧 -->
       <span class="perch"><MascotFigure :size="40" :wear="wearOf(meta.id)" :look="watched" still /></span>
       <div class="acts">
@@ -306,12 +336,12 @@ onBeforeUnmount(() => { ui.immersive = false; clearInterval(timer); clearTimeout
     <p v-if="rotateTip" class="rotate"><Smartphone :size="15" /><span>横屏游玩视野更佳</span><button type="button" aria-label="不再提示" @click="closeTip"><X :size="15" /></button></p>
 
     <div class="body">
-      <div ref="stage" class="stage" :class="{ replaying: !!replay }">
+      <div ref="stage" class="stage" :class="{ replaying: !!replay }" :style="cloth">
         <p v-if="conn && conn.status.phase === 'reconnecting'" class="banner mending"><MascotFigure :size="30" mood="mend" plain />线断了，方糖正在重新系上…</p>
         <p v-else-if="watching && !session.result" class="banner calm">你在观战</p>
         <button v-else-if="myPlayer?.autopilot" class="banner calm" type="button" @click="act({ t: 'seat', op: 'autopilot', seat: myPlayer.seat, on: false })">AI 正在替你打，点这里收回</button>
         <!-- 结束后保留棋盘，方便回看最后局面 -->
-        <component :is="view" v-if="current.state" :key="replay ? `replay-${replay.seat}` : `live-${conn?.room.info?.round ?? 0}-${session.epoch}`" :session="current" :conn="conn" />
+        <component :is="view" v-if="current.state" :key="replay ? `replay-${replay.seat}` : `live-${conn?.room.info?.round ?? 0}-${session.epoch}-${table}`" :session="current" :conn="conn" />
         <HandsLayer v-if="handsLive && stage" :conn="conn!" :kind="meta.id" :root="stage" :sending="handsOut" :muted="social?.muted" />
         <div v-if="replay" class="replay card">
           <div class="talk"><p aria-live="polite">{{ narration }}</p>
@@ -329,7 +359,7 @@ onBeforeUnmount(() => { ui.immersive = false; clearInterval(timer); clearTimeout
         <UiButton v-else-if="session.result && !showResult" class="reopen" variant="primary" @click="showResult = true"><Trophy :size="16" />查看结果</UiButton>
       </div>
       <aside class="side">
-        <PlayerStrip vertical :players="current.players" :active="current.active" :me="session.mySeat" :scores="scores" :thinking="session.thinking" :speaking="speaking" :can-pick="!!conn && !replay" @select="pick" />
+        <PlayerStrip vertical :players="current.players" :active="current.active" :me="session.mySeat" :scores="scores" :thinking="session.thinking" :speaking="speaking" :result="replay ? null : unveiled" :said="replay ? null : said" :can-pick="!!conn && !replay" @select="pick" />
         <ChatPanel v-if="conn" :conn="conn" class="side-chat" />
         <template v-else><p class="solo-tip">{{ meta.tagline }}</p></template>
       </aside>
@@ -340,29 +370,40 @@ onBeforeUnmount(() => { ui.immersive = false; clearInterval(timer); clearTimeout
     <OnboardingTour v-if="module.guide && !replay" ref="tour" :id="meta.id" :steps="module.guide.tour" :auto="!watching && !session.result && !(conn && module.realtime)" />
     <HintOverlay v-if="hint" :hint="hint" :root="stage" @close="hint = null" />
     <TipLayer />
+    <PalBubble v-if="said && !replay" :line="said" :player="session.players[said.seat]" />
     <BaseDialog v-if="conn" :open="chat" title="聊天" @close="chat = false"><div class="sheet"><ChatPanel :conn="conn" /></div></BaseDialog>
     <BaseDialog :open="showResult" :title="headline" :wide="breakdown.length > 0" @close="showResult = false">
       <div class="bill" :class="{ shaken: standing?.fresh }">
         <header><MascotFigure :size="58" :mood="won ? 'happy' : watching ? 'calm' : 'cheer'" :wear="wearOf(meta.id)" /><div><small>方桌对局账单 · {{ meta.name }}</small><p v-if="session.result?.reason" class="reason">{{ session.result.reason }}</p><p v-else class="reason">{{ won ? '漂亮的一局，方糖给你撒花。' : '收拾桌面，下一局再来。' }}</p></div><span v-if="standing?.fresh" class="cinnabar-stamp">新<br />纪录</span></header>
         <p v-if="standing" class="standing" :class="{ fresh: standing.fresh }" aria-live="polite"><Trophy :size="15" />{{ standing.text }}</p>
-        <ol class="rank"><li v-for="(p, i) in ranking" :key="p.seat" :class="{ win: p.win, me: p.seat === session.mySeat }"><i class="num" :class="i < 3 && ranking.length > 1 ? `medal-wax wax-${i + 1}` : 'plain'">{{ i + 1 }}</i><UserAvatar role="user" :avatar-url="p.avatar" :size="30" /><b>{{ p.name }}</b><Crown v-if="p.win" class="crown" :size="16" /><em v-if="p.score !== undefined" class="num">{{ p.score }}</em></li></ol>
+        <ol class="rank"><li v-for="(p, i) in ranking" :key="p.seat" :class="{ win: p.win, me: p.seat === session.mySeat }"><i class="num" :class="i < 3 && ranking.length > 1 ? `medal-wax wax-${i + 1}` : 'plain'">{{ i + 1 }}</i><PlayerFace :player="p" :size="30" :mood="p.win ? 'win' : 'lose'" /><b>{{ p.name }}</b><Crown v-if="p.win" class="crown" :size="16" /><em v-if="p.score !== undefined" class="num">{{ p.score }}</em></li></ol>
       </div>
       <div v-if="breakdown.length" class="detail"><table><caption>得分构成</caption>
         <thead><tr><th scope="col">项目</th><th v-for="p in session.players" :key="p.seat" scope="col">{{ p.name }}</th></tr></thead>
         <tbody><tr v-for="row in breakdown" :key="row.label" :class="{ plain: row.plain }"><th scope="row">{{ row.label }}</th><td v-for="p in session.players" :key="p.seat" class="num" :class="{ best: bestOf(row) === row.values[p.seat], minus: (row.values[p.seat] ?? 0) < 0 }"><Crown v-if="bestOf(row) === row.values[p.seat]" :size="13" aria-label="这一项最高" />{{ row.values[p.seat] ?? 0 }}</td></tr></tbody>
       </table></div>
-      <CinnabarStamp v-if="winRef" :key="winRef" class="win-pad" text="旗开得胜" scene="win" :on="meta.name" :ref-id="winRef" :height="104" :size="82" :done="winStamp" hint="按住这里，给赢下的一局盖枚印" @stamped="winStamp = $event"><span class="win-slip"><b>{{ meta.name }}</b><small>赢下这一局</small></span></CinnabarStamp>
-      <div class="result-acts"><UiButton v-if="conn && acts && session.mySeat !== null" data-silent :disabled="acts.state.raised" @click="cheer">🍻 {{ toastWord }}</UiButton><UiButton @click="polaroid = true">📸 拍立得</UiButton><UiButton v-if="!conn || auth.isLoggedIn" @click="tape = true"><Music :size="16" />听听这一局</UiButton><UiButton @click="startReplay"><RotateCcw :size="16" />复盘</UiButton><UiButton v-if="!conn || conn.isHost" variant="primary" :class="{ holding }" v-on="hold" @click="tapped(() => emit('again'))($event)">再来一局</UiButton><span v-else class="hint">等房主再开一局</span><UiButton v-if="canFlip" variant="ghost" @click="flip">掀桌</UiButton><UiButton v-if="conn?.isHost" variant="ghost" aria-label="解散房间" @click="showResult = false; emit('dissolve')">解散</UiButton><UiButton variant="ghost" @click="emit('exit')">离开</UiButton></div>
+      <div v-if="winRef" class="win-pad"><CinnabarStamp :key="winRef" text="旗开得胜" scene="win" :on="meta.name" :ref-id="winRef" :height="104" :size="82" :done="winStamp" hint="按住这里，给赢下的一局盖枚印" @stamped="winStamp = $event"><span class="win-slip"><b>{{ meta.name }}</b><small>赢下这一局</small></span></CinnabarStamp></div>
+      <!-- 放在底栏：得分表再长，「再来一局」也一直看得见 -->
+      <template #footer><div class="result-acts">
+        <!-- 留个纪念：几样收成一行小方块，把地方让给「再来一局」 -->
+        <div class="keepsakes" role="group" aria-label="留个纪念">
+          <button type="button" @click="polaroid = true"><Camera :size="18" />拍立得</button>
+          <button v-if="!conn || auth.isLoggedIn" type="button" @click="tape = true"><Music :size="18" />听听这一局</button>
+          <button type="button" @click="startReplay"><RotateCcw :size="18" />复盘</button>
+          <button type="button" @click="album = true"><BookImage :size="18" />翻页书</button>
+        </div>
+        <UiButton v-if="conn && acts && session.mySeat !== null" data-silent :disabled="acts.state.raised" @click="cheer"><HandIcon name="clink" :size="18" />{{ toastWord }}</UiButton><UiButton v-if="!conn || conn.isHost" class="encore" variant="primary" :class="{ holding }" v-on="hold" @click="tapped(() => emit('again'))($event)">再来一局</UiButton><span v-else class="hint">等房主再开一局</span><UiButton v-if="canFlip" variant="ghost" @click="flip">掀桌</UiButton><UiButton v-if="conn?.isHost" variant="ghost" aria-label="解散房间" @click="showResult = false; emit('dissolve')">解散</UiButton><UiButton variant="ghost" @click="emit('exit')">离开</UiButton></div></template>
     </BaseDialog>
     <PolaroidRecap v-if="polaroid" :meta="meta" :ranking="recap" :headline="headline" :record="standing?.fresh" @close="polaroid = false" />
     <TapeRecap v-if="tape" :meta="meta" :module="module" :code="conn?.code" :load="gameLog" @close="tape = false" />
+    <FlipBook v-if="album" :meta="meta" :module="module" :view="view" :session="session" :ranking="ranking" :load="!conn || auth.isLoggedIn ? gameLog : undefined" :say="(state, seat, action) => explain(state, seat, action)?.text" @close="album = false" />
     <TableFlip v-if="flipping" :wear="wearOf(meta.id)" @done="flipping = false" />
     <BaseDialog :open="!!manage" :title="manage?.name ?? ''" @close="manage = null">
       <div v-if="manage" class="manage">
         <UiButton v-if="manage.kind === 'human'" block @click="act({ t: 'seat', op: 'autopilot', seat: manage.seat, on: !manage.autopilot })">{{ manage.autopilot ? '取消托管' : '让 AI 暂时接管' }}</UiButton>
         <UiButton v-if="manage.kind === 'human' && manage.connected" block @click="act({ t: 'host', member: manage.id })">把房主转给他</UiButton>
         <UiButton v-if="manage.kind === 'human'" block variant="danger" @click="act({ t: 'kick', member: manage.id })">移出房间，座位换成 AI</UiButton>
-        <p v-if="manage.kind === 'ai'">这是 AI 玩家，对局结束后可以在等待室更换。</p>
+        <p v-if="manage.kind === 'ai'">这是 AI 牌友{{ palOf(manage.name) ? `，脾气是「${palOf(manage.name)!.trait}」` : '' }}。对局结束后可以在等待室更换。</p>
       </div>
     </BaseDialog>
     <BaseDialog :open="leaving" title="离开这局？" @close="leaving = false">
@@ -385,6 +426,8 @@ onBeforeUnmount(() => { ui.immersive = false; clearInterval(timer); clearTimeout
 .rotate, .perch { display: none; }
 .body { flex: 1; min-height: 0; display: flex; }
 .stage { position: relative; flex: 1; min-width: 0; min-height: 0; }
+/* 桌布画在这一层的底色上：棋盘、桌景和字都压着它，也不占地方 */
+@media (min-width: 768px) and (min-height: 560px) { .stage { border-image: var(--cloth-light, none) 25% / 29px / 0 round; } [data-theme='dark'] .stage { border-image-source: var(--cloth-dark, none); } }
 .replaying { padding-bottom: calc(112px + env(safe-area-inset-bottom)); }
 .side { display: none; }
 .banner { position: absolute; z-index: 20; top: 6px; left: 50%; padding: 7px 16px; border: 0; border-radius: 99px; background: var(--danger); color: #fff; font-size: 13px; white-space: nowrap; transform: translateX(-50%); box-shadow: var(--shadow-2); }
@@ -417,11 +460,20 @@ onBeforeUnmount(() => { ui.immersive = false; clearInterval(timer); clearTimeout
 .detail { margin-top: 18px; overflow-x: auto; } .detail table { width: 100%; border-collapse: collapse; font-size: 14px; } .detail caption { padding-bottom: 8px; color: var(--text-h); font-size: 14px; font-weight: 650; text-align: left; }
 .detail th, .detail td { padding: 8px 12px; border-top: 1px solid var(--border); text-align: right; white-space: nowrap; } .detail tr > :first-child { padding-left: 4px; text-align: left; } .detail thead th { max-width: 110px; overflow: hidden; border: 0; font-size: 12.5px; font-weight: 500; color: var(--text); text-overflow: ellipsis; }
 .detail tbody th { font-weight: 500; color: var(--text-h); } .detail td { color: var(--text-h); font-weight: 600; } .detail .best { color: var(--amber); } .detail .best svg { display: inline-block; margin-right: 4px; vertical-align: -1px; } .detail .minus { color: var(--danger); } .detail .plain > * { color: var(--text); font-weight: 400; }
-.result-acts { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 20px; }
+.result-acts { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 20px; } footer > .result-acts { margin-top: 0; }
+.keepsakes { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: 7px; width: 100%; margin-bottom: 4px; }
+.keepsakes button { display: grid; justify-items: center; align-content: center; gap: 4px; min-width: 0; min-height: 52px; padding: 6px 2px; border: 1.5px solid var(--border-strong); border-radius: 12px; background: var(--surface-2); color: var(--text-h); font-size: 11.5px; font-weight: 700; line-height: 1.2; white-space: nowrap; box-shadow: 0 2px 0 var(--edge-3d); transition: transform .18s var(--ease-spring), box-shadow .14s; } .keepsakes button:active { transform: translateY(2px); box-shadow: 0 0 0 var(--edge-3d); } .keepsakes svg { color: var(--accent); }
 .hint { font-size: 14px; }
-.win-pad { margin-top: 16px; } .win-slip { position: absolute; left: 16px; top: 13px; display: grid; gap: 2px; max-width: 52%; } .win-slip b { overflow: hidden; color: var(--text-h); font: 800 15px/1.3 var(--serif); text-overflow: ellipsis; white-space: nowrap; } .win-slip small { font-size: 11.5px; }
+/* 印章现下载：先占好高度，免得晚一步出来把底下的按钮顶开 */
+.win-pad { min-height: 104px; margin-top: 16px; } .win-slip { position: absolute; left: 16px; top: 13px; display: grid; gap: 2px; max-width: 52%; } .win-slip b { overflow: hidden; color: var(--text-h); font: 800 15px/1.3 var(--serif); text-overflow: ellipsis; white-space: nowrap; } .win-slip small { font-size: 11.5px; }
 .holding { animation: tremble .12s linear infinite; } @keyframes tremble { 25% { transform: translate(-1.5px, 2px) rotate(-.6deg); } 75% { transform: translate(1.5px, 2px) rotate(.6deg); } }
 .manage { display: grid; gap: 10px; }
+/* 手机横屏：底栏占掉大半高度，名次就看不见了，改成整张一起滚 */
+@media (max-height: 500px) {
+  :global(.dialog.dialog:has(.keepsakes)) { overflow-y: auto; } :global(.dialog.dialog:has(.keepsakes) > .body) { flex: none; overflow: visible; }
+  :global(.dialog.dialog:has(.keepsakes) > header) { position: sticky; top: 0; z-index: 2; background: var(--surface); }
+}
+@media (max-width: 640px) { footer > .result-acts > :not(.keepsakes) { padding-inline: 12px; } .encore { flex: 1 1 108px; } }
 @media (max-width: 767px) and (orientation: portrait) {
   .rotate { flex: none; display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0 10px 4px; border-radius: 10px; background: var(--accent-bg); color: var(--accent); font-size: 12.5px; }
   .rotate svg { flex: none; } .rotate > svg { transform: rotate(90deg); }

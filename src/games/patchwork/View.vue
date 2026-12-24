@@ -8,6 +8,7 @@ import UiButton from '../../components/ui/UiButton.vue'
 import { flyTo } from '../../design-system/motion'
 import { play, vibrate } from '../../design-system/sound'
 import type { GameEvent, GameSession, Seat } from '../core/types'
+import { useWin } from '../shared/moments'
 import { usePlacing } from '../shared/placing'
 import { sizeOf, type Cell } from '../shared/polyomino'
 import TilePreview from '../shared/TilePreview.vue'
@@ -21,7 +22,9 @@ import { U } from './outline'
 import PatchArt from './PatchArt.vue'
 import QuiltBoard from './QuiltBoard.vue'
 import { advanceBy, buyReason, cellsOf, emptyOf, gridOf, incomeOf, offers, placeReason, scoreOf, turnOf, type PwAction, type PwState, type Sewn } from './rules'
+import Scenery from './Scenery.vue'
 import TimeTrack from './TimeTrack.vue'
+import Tucked from './Tucked.vue'
 
 const props = defineProps<{ session: GameSession<PwState, PwAction>; conn: unknown }>()
 
@@ -136,6 +139,12 @@ async function perform(e: GameEvent, all: GameEvent[]) {
   }
   if (e.type === 'finish') { edit((s) => { s.first ??= e.seat }); play('stamp'); await wait(200) }
 }
+
+/** 赢下那一刻：最后几步走完，赢家的被子抖开盖住方糖。步子太多还没走完时也不再等，赶在结算弹窗之前盖好 */
+const won = useWin(() => props.session), late = ref(false)
+let due: ReturnType<typeof setTimeout> | undefined
+watch(won, (now) => { clearTimeout(due); late.value = false; if (now) due = setTimeout(() => { late.value = true }, 1350) })
+const tucks = (seat: Seat) => won.value && (late.value || !animating.value) && !!props.session.result?.winners.includes(seat)
 
 // ---------------- 谁坐在下面 ----------------
 const me = ref<Seat>(props.session.mySeat ?? 0)
@@ -297,16 +306,17 @@ onMounted(() => {
   observer.observe(loop.value!)
   addEventListener('keydown', onKey)
 })
-onBeforeUnmount(() => { alive = false; observer?.disconnect(); clearTimeout(settle); clearTimeout(calm); removeEventListener('keydown', onKey) })
+onBeforeUnmount(() => { alive = false; observer?.disconnect(); clearTimeout(settle); clearTimeout(calm); clearTimeout(due); removeEventListener('keydown', onKey) })
 </script>
 
 <template>
   <div ref="root" class="pw" :class="{ placing: hand !== null, watching: session.mode === 'replay' }">
     <FabricDefs />
+    <Scenery />
     <div class="layout">
       <div class="col">
         <section v-for="seat in [foe]" :key="`foe${seat}`" v-anchor.main="session.players[seat]?.id" class="who foe" :class="{ on: turn === seat }" :aria-label="`${nameOf(seat)}的情况`">
-          <button type="button" class="peek" :data-quilt="seat" :aria-label="`放大看${nameOf(seat)}的被子`" @click="zoom = true"><QuiltBoard :sewn="shown.players[seat]!.sewn" :label="`${nameOf(seat)}的被子`" :landing="landing?.seat === seat ? landing.piece : null" :fresh="fresh === seat ? 1 : 0" :flash="flash?.seat === seat ? flash.at : null" /></button>
+          <button type="button" class="peek" :data-quilt="seat" :aria-label="`放大看${nameOf(seat)}的被子`" @click="zoom = true"><Tucked :on="tucks(seat)"><QuiltBoard :sewn="shown.players[seat]!.sewn" :label="`${nameOf(seat)}的被子`" :landing="landing?.seat === seat ? landing.piece : null" :fresh="fresh === seat ? 1 : 0" :flash="flash?.seat === seat ? flash.at : null" /></Tucked></button>
           <div class="facts">
             <p class="name"><i class="chip-token" :class="`t${seat}`" :style="{ '--fill': TOKENS[seat]!.fill, '--deep': TOKENS[seat]!.deep }" /><b>{{ nameOf(seat) }}</b><em v-if="shown.square === seat">7×7</em></p>
             <p class="money"><span class="wallet" :data-wallet="seat" data-tip="纽扣|用来买布，结束时每枚 1 分"><svg class="coin" viewBox="0 0 20 20"><use href="#pw-coin" /></svg><RollingNumber :value="shown.players[seat]!.buttons" /><FloatingDelta class="delta" :value="shown.players[seat]!.buttons" /></span><span class="earn" data-tip="收入|每过一个收入点领这么多纽扣"><svg viewBox="0 0 20 20"><use href="#pw-sewn" /></svg>+{{ incomeOf(shown.players[seat]!) }}</span></p>
@@ -349,10 +359,10 @@ onBeforeUnmount(() => { alive = false; observer?.disconnect(); clearTimeout(sett
 
         <div ref="board" class="mat" data-tour="step-2" tabindex="-1">
           <div class="mine-quilt" :data-quilt="me">
-            <QuiltBoard
+            <Tucked :on="tucks(me)"><QuiltBoard
               :key="me" :sewn="mine.sewn" :label="`${nameOf(me)}的被子，还空 ${emptyOf(mine)} 格`" :ghost="ghost" :open="gaps" :flash="flash?.seat === me ? flash.at : null" :landing="landing?.seat === me ? landing.piece : null" :fresh="fresh === me ? 1 : 0" :interactive="active"
               @aim="aim" @leave="unaim"
-            />
+            /></Tucked>
           </div>
         </div>
 
@@ -377,7 +387,7 @@ onBeforeUnmount(() => { alive = false; observer?.disconnect(); clearTimeout(sett
 </template>
 
 <style scoped>
-.pw { position: relative; height: 100%; container-type: size; overflow: hidden; }
+.pw { position: relative; isolation: isolate; height: 100%; container-type: size; overflow: hidden; }
 /* 手机竖屏：情况、时间轨、布、被子从上到下。选中布后布架让位给摆放工具，被子跟着变大 */
 .layout { display: grid; grid-template: "foe self" auto "loop loop" auto "shop shop" auto "tip tip" auto "mat mat" minmax(0, 1fr) / minmax(0, 1.18fr) minmax(0, 1fr); gap: 6px; height: 100%; padding: 2px 8px max(8px, env(safe-area-inset-bottom)); }
 .col { display: contents; }

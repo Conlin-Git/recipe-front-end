@@ -67,7 +67,7 @@ const assist = (e: MouseEvent) => { if (!e.detail) emit('tear') }
 </script>
 
 <template>
-  <div class="note-shell" :class="{ mine: movable, sealed: note.likes > 0, peeling: grip, plain }" :style="place" :data-id="plain ? undefined : note.id">
+  <div class="note-shell" :class="{ mine: movable, own: note.mine, sealed: note.likes > 0, peeling: grip, plain }" :style="place" :data-id="plain ? undefined : note.id">
     <div v-if="movable" class="peel-reveal" aria-hidden="true"><span>揭</span></div>
     <article class="note" :class="[`paper-${paper}`, { aged: isAgedNote(note.created_at), 'can-peel': movable }]" :style="{ backgroundColor: back }">
       <span v-if="note.tape === 'clip'" class="fix-deco tape-clip" aria-hidden="true" v-html="CLIP_SVG" />
@@ -157,7 +157,9 @@ const assist = (e: MouseEvent) => { if (!e.detail) emit('tear') }
 /* 活卷角：底下露出朱砂小字，上面是翻起来的纸背。平时轻轻呼吸，只动 transform */
 .peel-reveal { position: absolute; right: 0; bottom: 0; display: flex; align-items: flex-end; justify-content: flex-end; width: var(--curl); height: var(--curl); padding: 2px 4px; background: linear-gradient(135deg, transparent 48%, rgba(217, 74, 43, .18) 50%, rgba(217, 74, 43, .32) 100%); color: #b8321a; font-size: 10px; font-weight: 900; line-height: 1.2; pointer-events: none; } .peel-reveal span { opacity: 0; transition: opacity .2s; }
 .mine.selected .peel-reveal span, .peeling .peel-reveal span { opacity: 1; } @media (hover: hover) { .mine:hover .peel-reveal span { opacity: 1; } }
-.peel-flap { position: absolute; right: 0; bottom: 0; z-index: 5; width: var(--curl); height: var(--curl); border-top-left-radius: 5px; background: linear-gradient(135deg, rgba(255, 255, 255, .92) 0%, rgba(240, 232, 216, .97) 48%, transparent 50%); filter: drop-shadow(-2px -2px 3px rgba(38, 28, 16, .22)); pointer-events: none; transform-origin: 100% 100%; animation: curl-breathe 4.4s ease-in-out infinite; }
+.peel-flap { position: absolute; right: 0; bottom: 0; z-index: 5; width: var(--curl); height: var(--curl); border-top-left-radius: 5px; background: linear-gradient(135deg, rgba(255, 255, 255, .92) 0%, rgba(240, 232, 216, .97) 48%, transparent 50%); filter: drop-shadow(-2px -2px 3px rgba(38, 28, 16, .22)); pointer-events: none; transform-origin: 100% 100%; }
+/* 管理员能撕整页的：只让自己的几张呼吸，满页一起动费电，也分不清哪张是自己的 */
+.own .peel-flap { animation: curl-breathe 4.4s ease-in-out infinite; }
 .selected .peel-flap, .peeling .peel-flap, .dragging .peel-flap { animation: none; } @media (hover: hover) { .mine:hover .peel-flap { animation: none; } }
 @keyframes curl-breathe { 0%, 76%, 93%, 100% { transform: none; } 85% { transform: scale(1.24); } }
 .peel-hit { position: absolute; right: -4px; bottom: -4px; z-index: 12; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 10px; background: none; cursor: nwse-resize; touch-action: none; }

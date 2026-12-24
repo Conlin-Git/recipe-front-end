@@ -12,7 +12,8 @@ import { play, vibrate } from '../../design-system/sound'
 import { theme } from '../../design-system/theme'
 import { useUiStore } from '../../stores/ui'
 import { SPACES, spaceOf } from '../shell/spaces'
-import { pours } from './deskLife'
+import { lively } from '../../design-system/lively'
+import { pours, served } from './deskLife'
 import { addRing, centerOf, depth, DRY_MS, loadRings, paintRing, pickSpot, REACH, saveRings, SIZE, STAY_MS, wetness, type Ring } from './teaRing'
 
 const route = useRoute()
@@ -60,13 +61,14 @@ function sit() {
   if (since) stayed += Date.now() - since
   since = 0
   // 开着弹窗时先不放，关上再说
-  if (!seated.value || document.hidden || damp.value || (stayed >= STAY_MS && covered.value)) return
+  // 安静档不自己添杯，手动泡的照样有
+  if (!seated.value || document.hidden || damp.value || lively.value === 'quiet' || (stayed >= STAY_MS && covered.value)) return
   if (stayed >= STAY_MS) { if (onHub.value) { stayed = 0; pour() } return }
   since = Date.now()
   timer = setTimeout(sit, STAY_MS - stayed)
 }
-watch([seated, onHub, damp, covered], sit)
-watch(pours, () => { pour(); play('ceramic'); vibrate(6) })
+watch([seated, onHub, damp, covered, lively], sit)
+watch(pours, (cups) => { served.cups = cups; pour(); play('ceramic'); vibrate(6) })
 
 // ---- 风干：看得见时十五秒对一次表，中间由样式过渡；坐在子页面里看不见，等它干透那一刻再对，好接着数下一杯 ----
 let clock: ReturnType<typeof setTimeout> | undefined
@@ -84,6 +86,8 @@ let last: { x: number; y: number; at: number } | null = null
 const rubbed = new Map<number, number>()
 let saving: ReturnType<typeof setTimeout> | undefined, rustled = 0
 function rub(e: PointerEvent) {
+  // 手底下是卡片、按钮，就不是在擦桌面
+  if ((e.target as Element | null)?.closest?.('.card, button, a, input, textarea, .tcg')) { last = null; return }
   const from = last
   last = { x: e.clientX, y: e.clientY, at: e.timeStamp }
   if (!from || e.timeStamp - from.at > 160) return
@@ -134,13 +138,15 @@ function listen(on: boolean) {
   last = null
   if (on) addEventListener('pointermove', rub, { passive: true }); else removeEventListener('pointermove', rub)
 }
-watch(() => damp.value && onHub.value, listen)
+/** 弹窗盖着桌面时也不听，不然隔着弹窗就把茶印擦没了 */
+const reachable = () => damp.value && onHub.value && !covered.value
+watch(reachable, listen)
 
 const onHide = () => { sit(); dry() }
 const onResize = () => { size.value = { w: innerWidth, h: innerWidth === size.value.w ? Math.max(innerHeight, size.value.h) : innerHeight } }
 /** 这一层还没下载完就点了「泡一杯热茶」，下载好了补上 */
-onMounted(() => { if (pours.value) pour() })
-onMounted(() => { sit(); dry(); listen(damp.value && onHub.value); document.addEventListener('visibilitychange', onHide); addEventListener('resize', onResize) })
+onMounted(() => { if (pours.value > served.cups) pour(); served.cups = pours.value })
+onMounted(() => { sit(); dry(); listen(reachable()); document.addEventListener('visibilitychange', onHide); addEventListener('resize', onResize) })
 onBeforeUnmount(() => { clearTimeout(timer); clearTimeout(clock); clearTimeout(saving); listen(false); document.removeEventListener('visibilitychange', onHide); removeEventListener('resize', onResize) })
 </script>
 
@@ -150,7 +156,7 @@ onBeforeUnmount(() => { clearTimeout(timer); clearTimeout(clock); clearTimeout(s
       <span v-for="r in rings" :key="r.id" class="tea-mark" :style="styleOf(r)">
         <canvas :ref="(el) => hold(r.id, el)" v-ink="{ ring: r, dark: theme === 'dark' }" />
         <svg class="wet" viewBox="-56 -56 112 112"><path d="M-25-20A32 32 0 0 1 4-32" fill="none" stroke="#fffdf7" stroke-width="2.4" stroke-linecap="round" /><circle cx="-29" cy="-12" r="1.500" fill="#fffdf7" /></svg>
-        <svg v-if="!calm && wetness(r, now) > 0.5" class="vapour" viewBox="0 0 60 70"><path v-for="x in [16, 30, 44]" :key="x" class="steam" :style="{ animationDelay: `${x * -40}ms` }" :d="`M${x} 66q-9-14 0-27t0-27`" /></svg>
+        <svg v-if="!calm && lively !== 'quiet' && wetness(r, now) > 0.5" class="vapour" viewBox="0 0 60 70"><path v-for="x in [16, 30, 44]" :key="x" class="steam" :style="{ animationDelay: `${x * -40}ms` }" :d="`M${x} 66q-9-14 0-27t0-27`" /></svg>
       </span>
     </TransitionGroup>
   </div>

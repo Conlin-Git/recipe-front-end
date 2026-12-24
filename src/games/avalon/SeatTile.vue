@@ -2,7 +2,7 @@
 /** 一个座位：头像与座位号、队长皇冠、在不在队伍里、投票牌、我知道的身份标记；终局时头像翻成身份画像。 */
 import { Check, Crown, Shield, Swords, X } from 'lucide-vue-next'
 import AssetImage from '../../components/games/AssetImage.vue'
-import UserAvatar from '../../components/common/UserAvatar.vue'
+import PlayerFace from '../../components/games/PlayerFace.vue'
 import type { PlayerInfo, Seat } from '../core/types'
 import { campOf, type Role, ROLES } from './data'
 import RoleArt from './RoleArt.vue'
@@ -38,7 +38,7 @@ defineProps<{ info: SeatInfoView; player: PlayerInfo | undefined }>()
   >
     <span class="face" data-face>
       <span class="turn" :class="{ over: info.role }">
-        <UserAvatar role="user" :avatar-url="player?.avatar" :size="40" />
+        <PlayerFace :player="player" :size="40" />
         <span v-if="info.role" class="portrait" :style="{ borderColor: ROLES[info.role].tone }"><AssetImage :src="`avalon/${info.role}`"><template #fallback><RoleArt :role="info.role" /></template></AssetImage></span>
       </span>
       <i class="seat-no num">{{ info.seat + 1 }}</i>

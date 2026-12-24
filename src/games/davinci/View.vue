@@ -5,6 +5,8 @@ import UiButton from '../../components/ui/UiButton.vue'
 import { flyTo, reducedMotion } from '../../design-system/motion'
 import { play, vibrate } from '../../design-system/sound'
 import type { GameEvent, GameSession, Seat } from '../core/types'
+import { usePeel } from '../shared/PeelCard'
+import PeelCard from '../shared/PeelCard.vue'
 import NumberPad from './NumberPad.vue'
 import Rack, { type Ask } from './Rack.vue'
 import { blockedAt, COLOR_NAMES, COLORS, gapsFor, hiddenCount, JOKER, tileName, type Color, type DavinciAction, type DavinciState, type Tile } from './rules'
@@ -17,6 +19,9 @@ const live = computed(() => props.session.mode !== 'replay' && props.session.myS
 const nameOf = (seat: Seat) => (seat === props.session.mySeat && props.session.mode !== 'replay' ? '我' : props.session.players[seat]?.name ?? `玩家 ${seat + 1}`)
 /** 句子里称呼自己用「你」 */
 const youOr = (seat: Seat) => (seat === props.session.mySeat && live.value ? '你' : nameOf(seat))
+
+/** 自己抽到的那块先盖着，自己掀 */
+const { state: peel, closed: sealed, cover, open: uncover, drop: bare } = usePeel(() => live.value && !props.session.result && !props.session.players[me.value]?.autopilot)
 
 // ---------------- 演出队列：画面跟着动画走，放完才追上真实局面 ----------------
 const shown = shallowRef<DavinciState>(props.session.state)
@@ -43,6 +48,8 @@ function edit(change: (s: DavinciState) => void) { const s = JSON.parse(JSON.str
 
 props.session.onEvents((events, state) => { queue.push({ events, state }); if (!animating.value) void run() })
 watch(() => props.session.state, (state) => { if (!animating.value) shown.value = state })
+// 牌已经插走，或者演出被跳过
+watch(() => shown.value.drawn === null, (gone) => { if (gone) bare() })
 
 async function run() {
   animating.value = true
@@ -83,6 +90,8 @@ async function perform(e: GameEvent, after: DavinciState) {
       play('card')
       if (mine) vibrate(10)
       await fly(find(`[data-pool="${e.c}"] .stone`), find('[data-stand]'), 420)
+      // 数字盘开着就是正在盘算，直接给他看
+      if (mine && after.drawn?.k === e.k && after.drawn!.n !== null && aim.value === null) cover()
       edit((s) => { s.left[e.c as Color]--; s.phase = 'guess'; s.drawn = { k: e.k, c: e.c, n: after.drawn?.k === e.k ? after.drawn!.n : null, up: false } })
       play('wood')
       return wait(mine ? 240 : 160)
@@ -141,7 +150,7 @@ async function perform(e: GameEvent, after: DavinciState) {
 
 // ---------------- 轮到我 ----------------
 const canAct = computed(() => live.value && props.session.isMyTurn && !props.session.busy && !props.session.result && !animating.value)
-const send = (action: DavinciAction) => props.session.dispatch(action)
+const send = (action: DavinciAction) => { uncover(); props.session.dispatch(action) }
 const myRow = computed(() => shown.value.rows[me.value]!)
 
 // 摆牌：数字牌已经排好，百搭逐块点缺口放进去；点放好的百搭可以拿回来
@@ -189,7 +198,7 @@ const fallen = computed(() => shown.value.out.includes(me.value))
 const canOpen = computed(() => live.value && !props.session.result && !fallen.value && shown.value.phase !== 'ready')
 const foeUsable = (t: Tile) => canOpen.value && !t.up
 const whyNot = computed(() => (canGuess.value ? '' : canAct.value ? (shown.value.phase === 'draw' ? '先抽一块牌再猜。' : '先处理好自己的牌。') : '还没轮到你，可以先做笔记。'))
-function openPad(t: Tile) { target.value = target.value === t.k ? null : t.k; play('tick') }
+function openPad(t: Tile) { uncover(); target.value = target.value === t.k ? null : t.k; play('tick') }
 function makeGuess(n: number) { if (aim.value && canGuess.value) { const { to, at } = aim.value; target.value = null; send({ type: 'guess', to, at, n }) } }
 // 轮到别人时收起数字盘里的猜测，笔记可以继续写
 watch(() => aim.value === null, (gone) => { if (gone) target.value = null })
@@ -198,7 +207,9 @@ watch(() => aim.value === null, (gone) => { if (gone) target.value = null })
 const NOTES = notebook(props.session, props.session.state.turns === 0 && !props.session.state.log.length)
 const notes = ref<Record<number, number[]>>(NOTES.pages)
 watch(notes, (pages) => { NOTES.pages = pages })
-const known = computed(() => Object.fromEntries(shown.value.rows.flatMap((row, to) => (to === me.value ? [] : row.flatMap((t, at) => (t.up ? [] : [[t.k, blockedAt(shown.value, props.session.mySeat, to, at)]]))))) as Record<number, ReturnType<typeof blockedAt>>)
+/** 新抽的牌还盖着时当作不知道，不然对手牌上的笔记会少掉那个数字 */
+const seen = computed<DavinciState>(() => { const s = shown.value; return sealed.value && s.drawn ? { ...s, drawn: { ...s.drawn, n: null } } : s })
+const known = computed(() => Object.fromEntries(seen.value.rows.flatMap((row, to) => (to === me.value ? [] : row.flatMap((t, at) => (t.up ? [] : [[t.k, blockedAt(seen.value, props.session.mySeat, to, at)]]))))) as Record<number, ReturnType<typeof blockedAt>>)
 /** 后来被排除的数字自动从笔记里隐去 */
 const notesOf = (t: Tile) => (live.value && !t.up ? (notes.value[t.k] ?? []).filter((n) => !known.value[t.k]?.[n]) : [])
 const missesOf = (t: Tile) => (t.up || t.n !== null ? [] : [...new Set(shown.value.log.filter((g) => g.k === t.k && !g.ok).map((g) => g.n))])
@@ -225,6 +236,7 @@ const history = computed(() => shown.value.log.map((g, i) => ({ ...g, id: i })).
 const standText = computed(() => {
   const { drawn, turn, phase, left } = shown.value
   if (arranging.value) return loose.value.length ? '百搭待放' : ''
+  if (sealed.value) return '点一下翻开'
   if (drawn) return drawn.up ? '猜错亮出' : `${nameOf(turn)}刚抽的`
   return phase === 'ready' ? '' : left[0] + left[1] ? '抽到的牌' : '牌已抽完'
 })
@@ -280,7 +292,7 @@ function notebook(session: object, fresh: boolean) {
       <div class="stand">
         <div class="plinth" data-stand :class="{ full: shown.drawn || loose.length }">
           <span v-if="arranging && loose.length" class="held"><Stone v-for="t in loose" :key="t.k" :c="t.c" :n="t.n" /></span>
-          <span v-else-if="shown.drawn" :key="shown.drawn.k" class="held" :class="fx[shown.drawn.k] ?? 'fresh'" :data-tip="`${tileName(shown.drawn.c, shown.drawn.n)}|${shown.drawn.up ? '猜错了，要亮着插进牌列。' : '停手时暗着插进牌列，猜错就亮着插。'}`"><Stone :c="shown.drawn.c" :n="shown.drawn.n" :up="shown.drawn.up" /></span>
+          <span v-else-if="shown.drawn" :key="shown.drawn.k" class="held" :class="fx[shown.drawn.k] ?? 'fresh'" :data-tip="sealed ? undefined : `${tileName(shown.drawn.c, shown.drawn.n)}|${shown.drawn.up ? '猜错了，要亮着插进牌列。' : '停手时暗着插进牌列，猜错就亮着插。'}`"><PeelCard class="mystery" :state="peel" label="刚抽的牌" @open="uncover"><Stone :c="shown.drawn.c" :n="shown.drawn.n" :up="shown.drawn.up" /><template #back><Stone :c="shown.drawn.c" :n="null" /></template></PeelCard></span>
         </div>
         <small>{{ standText }}</small>
       </div>
@@ -338,7 +350,7 @@ i { font-style: normal; }
 .stand { flex: none; display: grid; justify-items: center; gap: 7px; min-width: 62px; padding-top: 4px; }
 .plinth { position: relative; min-width: var(--w); height: calc(var(--w) * 1.36); border-radius: 8px; }
 .plinth.full { box-shadow: none; }
-.held { display: flex; gap: 4px; transform-origin: 50% 100%; }
+.held { display: flex; gap: 4px; transform-origin: 50% 100%; } .mystery { --peel-r: calc(var(--w) * .15); }
 /* 从牌堆飞到后竖起来 */
 .fresh { animation: erect .34s var(--ease-spring) backwards; }
 .held.fall { animation: tip .17s ease-in forwards; } .held.rise { animation: erect .4s var(--ease-spring) backwards; }

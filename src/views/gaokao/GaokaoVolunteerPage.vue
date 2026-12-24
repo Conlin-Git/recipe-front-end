@@ -7,6 +7,7 @@ import { lazyDesk } from '../../components/desk/lazy'
 import GaokaoNav from '../../components/gaokao/GaokaoNav.vue'
 import VolunteerPanel from '../../components/gaokao/VolunteerPanel.vue'
 import EmptyState from '../../components/ui/EmptyState.vue'
+import '../../components/ui/handIconsMore'
 import UiButton from '../../components/ui/UiButton.vue'
 import { toast } from '../../composables/useToast'
 import { useVolunteerActions } from '../../composables/useVolunteerActions'
@@ -76,7 +77,7 @@ async function destroy() {
         <p>点志愿可以写备注、设置是否服从调剂。草稿不会提交到任何考试院系统，正式填报请到省考试院官网。</p>
       </aside>
     </div>
-    <BaseDialog :open="sealing" title="🧧 定稿盖章" @close="sealing = false">
+    <BaseDialog :open="sealing" icon="seal" title="定稿盖章" @close="sealing = false">
       <CinnabarStamp v-if="store.current" :key="version" text="定稿" scene="volunteer" :ref-id="version" :on="store.current.title" :height="190" :size="104" :done="sealed" @stamped="pressed = $event"><span class="draft"><b>{{ store.current.title }}</b><small class="num">{{ store.items.length }} 个志愿：冲 {{ store.items.filter((i) => i.tier === '冲').length }} · 稳 {{ store.items.filter((i) => i.tier === '稳').length }} · 保 {{ store.items.filter((i) => i.tier === '保').length }}</small></span></CinnabarStamp>
       <p class="sealing">只是在草稿表上给自己留个记号，不会提交给任何考试院。之后学校、顺序再有改动，印就不在了，要重新盖。</p>
       <div class="confirm"><UiButton :variant="sealed ? 'primary' : 'secondary'" @click="sealing = false">{{ sealed ? '收好' : '再想想' }}</UiButton></div>

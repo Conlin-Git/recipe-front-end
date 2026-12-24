@@ -3,9 +3,12 @@ import { ArrowRightLeft, Ban, Hand, Megaphone, RefreshCw, X } from 'lucide-vue-n
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import UiButton from '../../components/ui/UiButton.vue'
 import { flyTo } from '../../design-system/motion'
+import { ambient } from '../../design-system/lively'
 import { play, vibrate } from '../../design-system/sound'
 import type { GameEvent, GameSession, Seat } from '../core/types'
+import { useWin } from '../shared/moments'
 import { type Color, COLOR_NAMES, COLORS, faceOf, isWild, nextSeat, playable, type UnoAction, type UnoState } from './model'
+import Picnic from './Picnic.vue'
 import UnoCard from './UnoCard.vue'
 
 const props = defineProps<{ session: GameSession<UnoState, UnoAction> }>()
@@ -148,20 +151,28 @@ function say(seat: Seat, text: string) {
 function deal(e: GameEvent) {
   for (let i = 0; i < Math.min(6, e.count); i++) later(() => { void fly(at('[data-deck] .layer:last-of-type'), seatEl(e.seat), { duration: 380 }); play('card') }, i * 80)
 }
+/** 打光手牌的那一张：从手里抛起来，慢慢落到牌堆上。放映时长写在样式的 finale 里，SLAM 是拍下去的那一刻 */
+const won = useWin(() => props.session)
+const SLAM = 1090
+const finale = computed(() => won.value && s.value.winner === me.value)
+/** 收到动作的当下 won 还没来得及变，自己先判断一次，好把平时的飞牌省掉 */
+const closing = (e: GameEvent) => !!props.session.result && props.session.mode !== 'replay' && e.seat === props.session.mySeat && ambient() && !document.hidden
 /** 页面在后台时动画不推进，切回来会一次涌出，直接跳过 */
 const fly: typeof flyTo = (...args) => (document.hidden ? Promise.resolve() : flyTo(...args))
 props.session.onEvents((events) => {
   const wild = events.find((e) => e.type === 'play' && isWild(e.card))
   for (const e of events) {
     if (e.type === 'play') {
-      if (e.seat === me.value && at(`[data-card="${e.card}"]`)) void fly(at(`[data-card="${e.card}"]`), at('[data-pile]'), { duration: 400 })
+      const last = closing(e)
+      if (last) vibrate(10)
+      else if (e.seat === me.value && at(`[data-card="${e.card}"]`)) void fly(at(`[data-card="${e.card}"]`), at('[data-pile]'), { duration: 400 })
       else {
         flying.value = { seat: e.seat, card: e.card }
         void nextTick(() => { void fly(at('.proxy'), at('[data-pile]'), { duration: 400 }); flying.value = null })
       }
       play('card')
-      later(() => play('stamp'), 330)
-      if (e.seat === props.session.mySeat) vibrate(10)
+      later(() => { play('stamp'); if (last) vibrate([24, 30, 12]) }, last ? SLAM : 330)
+      if (!last && e.seat === props.session.mySeat) vibrate(10)
     }
     if (e.type === 'plus') later(() => flash('plus', `+${e.n}`, wild?.color ?? null), 300)
     if (e.type === 'skip') later(() => { flash('skip', '跳过', null); play('slide') }, 300)
@@ -180,6 +191,7 @@ props.session.onEvents((events) => {
 
 <template>
   <div ref="root" class="uno" :class="[s.color ? `t-${s.color}` : 't-w', { mine: canAct }]">
+    <Picnic />
     <div class="table" :class="{ crowd: rivals.length > 4 }">
       <section class="rivals" :class="`n${rivals.length}`" aria-label="对手">
         <article v-for="r in rivals" :key="r.seat" class="rival" :class="{ on: session.active.includes(r.seat), few: r.count <= 2 }" :style="{ '--arc': r.arc }">
@@ -205,7 +217,8 @@ props.session.onEvents((events) => {
           <small class="num">{{ s.left }}</small>
           <strong v-if="canDraw">{{ s.pending ? `摸 ${s.pending} 张` : '摸牌' }}</strong>
         </button>
-        <div class="pile" data-pile>
+        <div class="pile" :class="{ finale }" data-pile>
+          <svg v-if="finale" class="slam" viewBox="-100 -100 200 200" aria-hidden="true"><path v-for="n in 12" :key="n" d="M-3.500-62 0-97 3.500-62Z" :transform="`rotate(${n * 30})`" /></svg>
           <span v-for="p in pile" :key="p.id" class="tossed" :style="p.style"><UnoCard :id="p.id" /></span>
           <b v-if="s.pending" :key="s.pending" class="penalty num">+{{ s.pending }}</b>
         </div>
@@ -250,7 +263,7 @@ props.session.onEvents((events) => {
 </template>
 
 <style scoped>
-.uno { position: relative; height: 100%; overflow: hidden; container-type: size; }
+.uno { position: relative; isolation: isolate; height: 100%; overflow: hidden; container-type: size; }
 .t-r { --live: #d94a2b; --live-dark: #a63218; } .t-y { --live: #dd9f2c; --live-dark: #9c6a10; } .t-g { --live: #3b8a5c; --live-dark: #235c3b; } .t-b { --live: #2d6699; --live-dark: #1f486e; } .t-w { --live: #9a8c7a; --live-dark: #6b5f52; }
 .uno::before { content: ''; position: absolute; inset: -20% -10%; background: radial-gradient(closest-side, var(--live), transparent); opacity: .15; transition: background .4s; pointer-events: none; }
 .table { position: relative; display: grid; grid-template: 'rivals' auto 'center' minmax(0, 1fr) 'bar' auto 'hand' auto / minmax(0, 1fr); height: 100%; }
@@ -289,6 +302,16 @@ i, em { font-style: normal; }
 .tossed { position: absolute; inset: 0; transform: translate(var(--dx), var(--dy)) rotate(var(--turn)); }
 .tossed:last-of-type { animation: land .52s var(--ease-out); }
 @keyframes land { 0%, 70% { opacity: 0; transform: translate(var(--dx), var(--dy)) rotate(calc(var(--turn) - 14deg)) scale(1.18); } 74% { opacity: 1; } }
+/* 赢下来的最后一张：抛起来，在半空慢慢转，再拍下去 */
+.finale { z-index: 6; } .finale .tossed:last-of-type { animation: last-card 1.34s both; }
+@keyframes last-card {
+  0% { opacity: 0; transform: translate(0, 40cqh) rotate(8deg) scale(1.05); animation-timing-function: cubic-bezier(.2, .8, .3, 1); } 6% { opacity: 1; }
+  28% { transform: translate(-6%, -15cqh) rotate(-26deg) scale(2.05); animation-timing-function: linear; }
+  72% { transform: translate(4%, -10cqh) rotate(-5deg) scale(1.86); animation-timing-function: cubic-bezier(.7, 0, 1, .6); }
+  82% { transform: translate(var(--dx), var(--dy)) rotate(var(--turn)) scale(.93); } 90% { transform: translate(var(--dx), var(--dy)) rotate(var(--turn)) scale(1.05); } 100% { transform: translate(var(--dx), var(--dy)) rotate(var(--turn)); }
+}
+.slam { position: absolute; left: 50%; top: 50%; width: calc(var(--size) * 2.5); translate: -50% -50%; overflow: visible; fill: var(--gold); stroke: var(--ink); stroke-width: 1.6; stroke-linejoin: round; animation: slam .3s 1.08s var(--ease-out) both; }
+@keyframes slam { 0% { opacity: 0; transform: scale(.55); } 30% { opacity: 1; } 100% { opacity: 0; transform: scale(1.25); } }
 .penalty { position: absolute; z-index: 4; top: -15px; right: -23px; min-width: 50px; padding: 0 10px; border: 1.5px solid var(--ink); border-radius: 19px; background: var(--paint-red); color: var(--ivory); font-size: 23px; font-weight: 800; line-height: 35px; text-align: center; box-shadow: 0 3px 0 #a63218; animation: pop .34s var(--ease-spring); }
 @keyframes pop { from { transform: scale(2); opacity: 0; } }
 .live { box-shadow: 0 2px 0 var(--edge-3d); position: absolute; left: 50%; bottom: max(0px, calc(50% - var(--size) * 1.33)); translate: -50% 0; display: inline-flex; align-items: center; gap: 5px; padding: 2px 11px 2px 8px; border: 1.5px solid var(--live); border-radius: 13px; background: var(--surface); color: var(--text-h); font-size: 13px; font-weight: 600; }

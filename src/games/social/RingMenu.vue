@@ -2,7 +2,7 @@
 /** 点别人头像弹出的环形转盘：常用道具一键直达；屏蔽只对自己生效；房主多一个「管理」。扔出去后不收起，方便连击。 */
 import { Ellipsis, EyeOff, Eye, Settings2 } from 'lucide-vue-next'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import UserAvatar from '../../components/common/UserAvatar.vue'
+import PlayerFace from '../../components/games/PlayerFace.vue'
 import { PROPS } from './props'
 import type { SocialRoom } from './social'
 
@@ -36,7 +36,7 @@ onBeforeUnmount(() => { removeEventListener('resize', close); before?.focus?.({ 
   <div v-if="person" ref="root" class="ring-menu" tabindex="-1" role="dialog" :aria-label="`和${person.name}互动`" @keydown="key" @click.self="close">
     <div class="hub" :style="{ left: `${center.x}px`, top: `${center.y}px` }">
       <i class="plate" aria-hidden="true" />
-      <span class="who"><UserAvatar role="user" :avatar-url="person.avatar" :size="40" /><b>{{ person.name }}</b></span>
+      <span class="who"><PlayerFace :player="person" :size="40" /><b>{{ person.name }}</b></span>
       <button v-for="(p, i) in quick" :key="p.id" type="button" data-silent :style="at(i)" :aria-disabled="social.state.resting" :aria-label="p.name" @click="social.send('prop', p.id, person.id)"><img :src="p.image" alt="" draggable="false" /></button>
       <button type="button" class="tool" :style="at(4)" @click="social.openFor(person.id)"><Ellipsis :size="18" />更多</button>
       <button type="button" class="tool" :style="at(5)" :aria-pressed="muted" @click="social.toggleMute(person.id)"><component :is="muted ? Eye : EyeOff" :size="18" />{{ muted ? '恢复' : '屏蔽' }}</button>

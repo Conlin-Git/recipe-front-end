@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi, onTestFinished } from 'vitest'
 import type { RoomConnection } from '../../src/games/core/connection'
 import { rngFrom } from '../../src/games/core/rng'
 import { cellsOf, decodeBoard, dropY, emptyBoard, encodeBoard, fits, fullRows, HEIGHT, raise, removeRows, stackHeight, VISIBLE, WIDTH, type Board } from '../../src/games/tetris/board'
@@ -8,6 +8,7 @@ import { Gesture } from '../../src/games/tetris/gesture'
 import tetris from '../../src/games/tetris/index'
 import { holeOf, Inbox, packAttack, packFrame, readMessage, Silence } from '../../src/games/tetris/net'
 import { bagOf, I, J, JUNK, kicksOf, L, O, pieceAt, S, SHAPES, T, Z } from '../../src/games/tetris/pieces'
+import { Stage } from '../../src/games/tetris/render'
 import { fallSeconds, judge, soloLevel, spinOf, versusLevel } from '../../src/games/tetris/scoring'
 import { ARR, DAS, JUNK_CAP, JUNK_DELAY, LOCK_DELAY, MAX_RESETS, STEP, Tetris, type Input, type Key, type SimEvent } from '../../src/games/tetris/sim'
 import { Duel } from '../../src/games/tetris/versus'
@@ -709,5 +710,45 @@ describe('联机对局', () => {
     b.game.time = s.reports[0]!.ms + TIE_MS - 5; expect(b.verdict(s)).toBeNull()
     run([b], 200); expect(send(b, 1)).toBe('alive')
     expect(engine.result(s)!.winners).toEqual([1])
+  })
+})
+
+describe('满行像关抽屉', () => {
+  /** 只记画了哪些贴图、画在哪 */
+  function screen(calm = false) {
+    const drawn: number[][] = [], shapes: string[] = []
+    const context: Record<string, unknown> = new Proxy({ canvas: { width: 0, height: 0, style: {} } } as Record<string, unknown>, {
+      get: (t, k) => (k in t ? t[k as string] : k === 'drawImage' ? (_: unknown, x: number, y: number) => drawn.push([x, y]) : k === 'createLinearGradient' ? () => ({ addColorStop() {} }) : k === 'fillRect' ? () => shapes.push(String(t.fillStyle)) : () => {}),
+      set: (t, k, v) => { t[k as string] = v; return true },
+    })
+    const canvas = { width: 0, height: 0, style: {}, getContext: () => context }
+    vi.stubGlobal('document', { createElement: () => canvas }); vi.stubGlobal('devicePixelRatio', 1)
+    onTestFinished(() => { vi.unstubAllGlobals() })
+    const stage = new Stage(canvas as never, false)
+    stage.calm = calm
+    stage.resize(10)
+    const before = emptyBoard(), after = emptyBoard()
+    before[0] = before[0]!.map(() => I); before[1]![0] = O; after[0]![0] = O
+    const at = (ms: number) => { drawn.length = shapes.length = 0; stage.paint(1000 + ms, { board: after, piece: null, ghost: 0, lock: 0, incoming: 0, ripe: 0 }); return drawn.slice(1) } // 第一张是场地底图
+    stage.clear([0], before, 1000)
+    return { stage, at, shapes }
+  }
+  const bottom = (VISIBLE - 1) * 10
+  it('整行往右推，后面跟着抽屉面板；没满的那行不动，放多久和原来一样', () => {
+    const { stage, at, shapes } = screen()
+    expect(at(10).filter(([, y]) => y === bottom).map(([x]) => x)).toEqual([0, 10, 20, 30, 40, 50, 60, 70, 80, 90])
+    const mid = at(90), row = mid.filter(([, y]) => y === bottom).map(([x]) => x!)
+    expect(row[0]).toBeGreaterThan(15)
+    expect(Math.max(...row)).toBeLessThan(WIDTH * 10)
+    expect(shapes).toContain('#c98f4c')
+    expect(mid).toContainEqual([0, bottom - 10])
+    expect(at(149).filter(([, y]) => y === bottom)).toHaveLength(0)
+    expect(stage.busy(1149)).toBe(true)
+    at(250)
+    expect(stage['cleared' as never]).toBeNull()
+  })
+  it('减少动态效果：只亮一下，不推', () => {
+    const { at } = screen(true)
+    expect(at(120).filter(([, y]) => y === bottom).map(([x]) => x)).toEqual([0, 10, 20, 30, 40, 50, 60, 70, 80, 90])
   })
 })

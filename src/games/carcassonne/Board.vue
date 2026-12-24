@@ -22,6 +22,8 @@ const props = defineProps<{
   /** 刚落下的块；-1 没有 */
   fresh: number; newest: number; freshMan: string
   glows: Glow[]; meadows: Glow[]; dots: Dot[]
+  /** 赢家的旗：升在哪几座城上、什么颜色 */
+  flags?: { color: string; at: ReadonlyArray<readonly [tile: number, feat: number]> } | null
 }>()
 const emit = defineEmits<{ press: [x: number, y: number]; hover: [cell: { x: number; y: number } | null]; claim: [feat: number] }>()
 const root = ref<HTMLElement | null>(null)
@@ -49,6 +51,7 @@ const isField = (m: Man) => TYPES[props.tiles[m.tile]!.t]!.feats[m.feat]!.kind =
 const people = computed(() => props.men.map((m) => ({ ...m, key: `${m.tile}-${m.feat}`, flat: isField(m), style: place(m.tile, m.feat) })))
 const signs = computed(() => [...props.meadows, ...props.glows].filter((g) => g.text).map((g) => ({ key: g.key, text: g.text, color: g.color, style: place(...(g.at as [number, number])) })))
 const last = computed(() => props.tiles[props.newest])
+const poles = computed(() => (props.flags?.at ?? []).map(([tile, feat], i, all) => ({ key: `${tile}-${feat}`, style: { ...place(tile, feat), '--c': props.flags!.color, animationDelay: `${i * Math.min(70, 480 / all.length)}ms` } })))
 
 /** 离手指最近的可放格子：棋盘缩得很小时也点得中 */
 function aim(e: MouseEvent) {
@@ -104,6 +107,7 @@ function onMove(e: PointerEvent) { if (e.pointerType === 'mouse' && props.cells.
     </svg>
 
     <span v-for="m in people" :key="m.key" class="man" :class="{ hop: m.key === freshMan }" :style="m.style" :data-man="m.key"><Villager :seat="m.seat" :flat="m.flat" /></span>
+    <span v-for="p in poles" :key="`flag-${p.key}`" class="pole" :style="p.style" aria-hidden="true"><svg viewBox="0 0 40 60"><path d="M9 58V4" stroke="#211b16" stroke-width="5" stroke-linecap="round" /><path d="M9 58V4" stroke="#e2b574" stroke-width="2" stroke-linecap="round" /><g class="cloth"><path d="M10.500 7q8-5 15 0t13 0v19q-6 5-13 0t-15 0Z" stroke="#211b16" stroke-width="2.400" stroke-linejoin="round" /><path d="M14 11q6-3 10 0" fill="none" stroke="#fffdf7" stroke-opacity=".7" stroke-width="2" stroke-linecap="round" /></g><circle cx="9" cy="4" r="3" fill="#f6d365" stroke="#211b16" stroke-width="1.600" /></svg></span>
     <b v-for="s in signs" :key="s.key" class="sign num" :style="{ ...s.style, '--c': s.color }">{{ s.text }}</b>
     <b v-if="ghost && ghostNote" class="sign num" :style="{ left: `${(ghost.x - world.x0 + .5) * CELL}px`, top: `${(ghost.y - world.y0) * CELL + 12}px`, '--c': ghostNote.color }">{{ ghostNote.text }}</b>
     <button v-for="d in dots" :key="d.feat" type="button" class="dot" :class="[d.kind, { off: !d.open }]" :style="place(newest, d.feat)" :data-feat="d.feat" :data-tip="`${KIND_NAMES[d.kind]}|${d.tip}`" :data-tip-tap="d.open ? undefined : ''" :aria-disabled="!d.open" @click.stop="d.open && emit('claim', d.feat)"><b>{{ KIND_NAMES[d.kind] }}</b><small>{{ d.note }}</small></button>
@@ -139,6 +143,10 @@ function onMove(e: PointerEvent) { if (e.pointerType === 'mouse' && props.cells.
 .glow { pointer-events: none; }
 
 .man { position: absolute; --man: 31px; translate: -50% -58%; filter: drop-shadow(0 0 1.200px #fffdf7) drop-shadow(0 0 1.200px #fffdf7) drop-shadow(0 2px 1.500px rgba(33, 27, 22, .5)); pointer-events: none; }
+/* 旗杆脚插在城里，按屏幕像素保底大小，整张棋盘缩得很小时也看得见 */
+.pole { position: absolute; z-index: 2; width: 26px; translate: -22% -92%; scale: clamp(1, var(--inv) * .95, 3.6); transform-origin: 22% 92%; pointer-events: none; }
+.pole svg { display: block; width: 100%; overflow: visible; }
+.cloth { fill: var(--c); }
 .sign { position: absolute; z-index: 3; padding: 0 9px; border: 2px solid var(--ivory); border-radius: 99px; background: var(--ink); color: var(--ivory); font-size: 17px; line-height: 25px; white-space: nowrap; pointer-events: none; box-shadow: 0 0 0 2.500px var(--c), 0 4px 10px rgba(33, 27, 22, .45); transform: translate(-50%, -128%) scale(clamp(1, var(--inv) * .8, 2.6)); }
 
 .dot { position: absolute; z-index: 4; display: grid; align-content: center; justify-items: center; min-width: 48px; height: 42px; padding: 0 6px; border: 2px solid var(--ivory); border-radius: 21px; background: #2d6699; color: var(--ivory); line-height: 1.2; box-shadow: 0 0 0 2px var(--ink), 0 4px 0 2px var(--ink); transform: translate(-50%, -50%) scale(var(--inv)); cursor: pointer; }
@@ -152,6 +160,8 @@ function onMove(e: PointerEvent) { if (e.pointerType === 'mouse' && props.cells.
   .landing { transform-origin: 50px 50px; animation: land .42s var(--ease-out) backwards; }
   .glow { animation: flash .95s ease-in-out both; }
   .tint.now { animation: soak .7s var(--ease-out) backwards; }
+  .pole { animation: plant .24s var(--ease-spring) both; }
+  .cloth { transform-origin: 10px 30px; animation: hoist .5s cubic-bezier(.3, 1.2, .5, 1) both; animation-delay: inherit; }
   .hop { animation: hop .42s var(--ease-spring) backwards; }
   .sign { animation: sign .36s var(--ease-spring) backwards; }
   .dot { animation: sign .3s var(--ease-spring) backwards; }
@@ -162,6 +172,8 @@ function onMove(e: PointerEvent) { if (e.pointerType === 'mouse' && props.cells.
 @keyframes flash { 0% { opacity: 0; } 22%, 70% { opacity: 1; } 46% { opacity: .55; } 100% { opacity: .8; } }
 @keyframes soak { from { opacity: 0; } 50% { opacity: .85; } }
 @keyframes hop { from { opacity: 0; transform: translateY(-26px) scale(1.5); } }
+@keyframes plant { from { opacity: 0; transform: scaleY(0); } }
+@keyframes hoist { from { opacity: 0; transform: translateY(26px) scaleX(.2); } 45% { opacity: 1; transform: translateY(4px) scaleX(.35); } }
 @keyframes sign { from { opacity: 0; scale: .4; } }
 @keyframes ring { from { opacity: .95; } to { opacity: 0; transform: scale(1.18, 1.26); } }
 </style>

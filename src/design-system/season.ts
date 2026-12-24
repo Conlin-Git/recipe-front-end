@@ -3,6 +3,7 @@
  * 写到 <html data-season>，卡片描边、底栏细边、桌灵换装、输入框小景都由样式跟着变；关闭时不写，全站回到无季节的样子。
  */
 import { computed, ref, watch, type Ref } from 'vue'
+import type { BaseIcon } from '../components/ui/handIcons'
 import type { Point } from './comicPop'
 import { festivalOf, isNight } from './festival'
 import { reducedMotion } from './motion'
@@ -11,11 +12,11 @@ import { paintSeason } from './seasonTexture'
 export type Season = 'spring' | 'summer' | 'autumn' | 'winter'
 export type SeasonPref = 'auto' | Season | 'off'
 export const SEASONS: Season[] = ['spring', 'summer', 'autumn', 'winter']
-export const SEASON_META: Record<Season, { icon: string; name: string; toast: string; line: string; spark: string }> = {
-  spring: { icon: '🌸', name: '春', toast: '🌸 已切至春季：樱吹雪与新芽', line: '春天来啦！方糖戴上小樱花发卡等你开局🌸', spark: '#e66487' },
-  summer: { icon: '🎐', name: '夏', toast: '🎐 已切至夏季：清凉气泡与玻璃风铃', line: '夏天好热呀，点点输入框右上角的风铃降降温🎐', spark: '#2d82b9' },
-  autumn: { icon: '🍁', name: '秋', toast: '🍁 已切至秋季：银杏红枫与焦糖手账', line: '秋天适合围着方桌炖一锅热乎乎的红烧肉🍁', spark: '#d4951a' },
-  winter: { icon: '❄️', name: '冬', toast: '❄️ 已切至冬季：轻量落雪与红围巾雪人', line: '下雪啦！方糖围好红围巾了，点点输入框上的小雪人❄️', spark: '#8ec5fc' },
+export const SEASON_META: Record<Season, { icon: BaseIcon; name: string; toast: string; line: string; spark: string }> = {
+  spring: { icon: 'sakura', name: '春', toast: '已切至春季：樱吹雪与新芽', line: '春天来啦！方糖戴上小樱花发卡等你开局🌸', spark: '#e66487' },
+  summer: { icon: 'beach', name: '夏', toast: '已切至夏季：清凉气泡与玻璃风铃', line: '夏天好热呀，点点输入框右上角的风铃降降温🎐', spark: '#2d82b9' },
+  autumn: { icon: 'maple', name: '秋', toast: '已切至秋季：银杏红枫与焦糖手账', line: '秋天适合围着方桌炖一锅热乎乎的红烧肉🍁', spark: '#d4951a' },
+  winter: { icon: 'snowman', name: '冬', toast: '已切至冬季：轻量落雪与红围巾雪人', line: '下雪啦！方糖围好红围巾了，点点输入框上的小雪人❄️', spark: '#8ec5fc' },
 }
 
 const KEY = 'fz_season'

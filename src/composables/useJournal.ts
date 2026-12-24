@@ -47,8 +47,8 @@ export function useJournal(/** 便条正拿在手里，这时不能换掉列表 
   async function load(from: number, span: number, { quiet = false, light = false } = {}): Promise<void> {
     const pages = range(from, span)
     if (!pages.length || (light && saving)) return
-    // 改动还没存完就去问，问到的是旧样子：等存完再问
-    await stored()
+    // 改动还没存完就去问，问到的是旧样子：等存完再问。没翻到过的页最多等 3 秒，网慢时不能让新翻开的页一直空着
+    await (pages.some((p) => seen.has(p)) ? stored() : Promise.race([stored(), pause(3000)]))
     if (left) return
     const own = epoch
     for (const p of pages) broken.delete(p)

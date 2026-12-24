@@ -80,6 +80,8 @@ const dialog = () => document.querySelector<HTMLElement>('[role=dialog]')
 const asked = () => vi.mocked(api.listNotes).mock.calls.map(([v, at]) => (at ? [v, at.from, at.span] : ['整本']))
 const button = (label: string) => [...document.querySelectorAll('button')].find((b) => b.textContent!.trim().startsWith(label) || b.getAttribute('aria-label') === label)
 const click = async (label: string) => { const b = button(label); expect(b, label).toBeTruthy(); b!.click(); await settle() }
+/** 批量管理从管理台里进；等管理台收起来 */
+const manage = async () => { await click('管理台'); await click('批量管理'); await later(50) }
 
 // 摊开的两页各 600 × 700，手机一页 366 × 700；便条都是 160 高
 const TALL = 160
@@ -328,7 +330,7 @@ describe('键盘', () => {
     await later(600)
     expect(laid()).toEqual([1, 2])
     for (const init of [{ altKey: true }, { metaKey: true }, { ctrlKey: true }, { shiftKey: true }, { isComposing: true }]) await key(document.body, 'ArrowRight', init)
-    await click('批量管理')
+    await manage()
     await key(host.querySelector('input[type=search]')!, 'ArrowRight')
     expect([laid(), leaf()]).toEqual([[1, 2], []])
     await key(document.body, 'ArrowRight') // 管理的时候也能翻
@@ -498,14 +500,16 @@ describe('按页取', () => {
   })
   it('头一回取的那页在路上时自己动过：旧的作废，缓一缓再取一次，不会一直空着', async () => {
     await open([note(1), note(2, { page: 41 })], { admin: true, latest: 41 })
-    await key(noteEl(1), 'Delete')
+    vi.mocked(api.listNotes).mockRejectedValueOnce(new Error('断网了')) // 整本没取到，第 41 页就还没见过
+    await manage()
+    for (const step of ['全选', '批量揭掉', '揭掉 1 张', '退出管理']) await click(step)
     await later(400)
     let late = () => {}
     vi.mocked(api.listNotes).mockImplementationOnce(() => new Promise((ok) => { late = () => ok({ admin: true, version: 'v0', notes: [note(2, { page: 41, text: '旧的' })] }) }))
     host.querySelector<HTMLElement>('.ribbon')!.click()
     await later(520)
     expect([laid(), sheet(41).textContent]).toEqual([[41, 42], expect.stringContaining('正在取')])
-    await click('撤销') // 那一页还没取回来，这时撤销刚才撕掉的
+    await click('撤销') // 那一页还没取回来，这时撤销刚才揭掉的
     late()
     await later(350)
     const here = () => asked().filter(([, from]) => from === 41).length
@@ -666,7 +670,7 @@ describe('目录', () => {
 
 describe('朱砂丝带', () => {
   const ribbon = () => host.querySelector<HTMLElement>('.ribbon')!
-  const marked = () => [...host.querySelectorAll('.sheet')].filter((el) => el.querySelector('.j-stamp')!.textContent!.includes('🔖')).map(pageNo)
+  const marked = () => [...host.querySelectorAll('.sheet')].filter((el) => el.querySelector('.j-stamp [data-icon="bookmark"]')).map(pageNo)
   it('没夹过就停在最近有新留言的那页，点一下飞过去；已经在那儿就不翻', async () => {
     await open([note(1, { page: 42 })], { latest: 42 })
     expect([ribbon().getAttribute('aria-label'), marked()]).toEqual(['翻到最近有新留言的第 42 页', []])
@@ -818,6 +822,17 @@ describe('撕角', () => {
     expect(vi.mocked(api.batchRestoreNotes).mock.calls).toEqual([[[1]]])
     expect([onPage(1), spot(1)]).toEqual([1, before])
   })
+  it('管理员能挪、能撕别人的，普通人不能；举报、回收站、批量管理都收在管理台里', async () => {
+    for (const admin of [true, false]) {
+      vi.mocked(api.moveNote).mockClear()
+      await open([note(1, { x: 30, y: 60 })], { admin })
+      await drag(1, 100)
+      expect([vi.mocked(api.moveNote).mock.calls.length, !!noteEl(1).querySelector('.peel-hit'), !!button('管理台')]).toEqual([Number(admin), admin, admin])
+      expect([button('回收站'), button('批量管理')]).toEqual([undefined, undefined])
+      if (admin) { await click('管理台'); expect([!!button('回收站'), !!button('批量管理')]).toEqual([true, true]) }
+      close()
+    }
+  })
   it('管理员自己的也先问，走的是彻底删除', async () => {
     await open([own(1)], { admin: true })
     await peel(1, 0.36)
@@ -887,13 +902,44 @@ describe('叠放', () => {
   })
 })
 
+describe('没存上、网慢、地址换页', () => {
+  it('跨页没存上时手里又拿着同一张：先放手再退回原页，之后照样能翻页、能拖别的', async () => {
+    await open([own(1), own(2, { y: 80 })])
+    let fail = (_: Error) => {}
+    vi.mocked(api.moveNote).mockImplementationOnce(() => new Promise((_, no) => { fail = no }))
+    await drag(1, 700)
+    expect(onPage(1)).toBe(2)
+    await hold(1, 40, 0, { pointerId: 7, pointerType: 'touch' }) // 还没松手
+    fail(new Error('断网了'))
+    await settle()
+    expect([onPage(1), said()]).toEqual([1, ['断网了']])
+    vi.mocked(api.moveNote).mockClear()
+    await drag(2, 60, 0, { pointerId: 8, pointerType: 'touch' })
+    expect(vi.mocked(api.moveNote).mock.calls.map(([id]) => id)).toEqual([2])
+    await click('下一页')
+    await later(600)
+    expect(laid()).toEqual([3, 4])
+  })
+  it('一次挪动迟迟没存完，翻到没看过的页最多等 3 秒就去取', async () => {
+    await open([own(1), note(9, { page: 21 })])
+    await later(400) // 邻页先备好
+    vi.mocked(api.moveNote).mockImplementationOnce(() => new Promise(() => {}))
+    await drag(1, 60)
+    for (let i = 0; i < 10; i++) await key(document.body, 'ArrowRight')
+    await later(600)
+    expect([laid(), asked().at(-1)]).not.toEqual([[21, 22], ['', 21, 2]])
+    await later(3000)
+    expect([laid(), asked().some(([, from]) => from === 21), onPage(9)]).toEqual([[21, 22], true, 21])
+  })
+})
+
 describe('整本批量管理', () => {
   const picked = () => host.querySelector('.pickbar strong')!.textContent!.replace(/\s/g, '')
   const hits = () => [...host.querySelectorAll<HTMLElement>('.hits button')].map((b) => b.getAttribute('aria-label'))
   const book = () => [note(1), note(2, { text: '广告' }), note(3, { page: 50, text: '广告二' }), note(4, { page: 77 })]
   it('进来先取整本：没翻开的页上的也选得到、揭得掉；命中的页列出来，点一下翻过去', async () => {
     await open(book(), { admin: true })
-    await click('批量管理')
+    await manage()
     expect(asked().at(-1)).toEqual(['整本'])
     expect(hits()).toEqual(['翻到第 1 页，2 张', '翻到第 50 页，1 张', '翻到第 77 页，1 张'])
     await click('全选')
@@ -919,7 +965,7 @@ describe('整本批量管理', () => {
     await open([...book(), note(5, { page: 9 })], { admin: true })
     const many = Array.from({ length: 500 }, (_, i) => note(i + 1000, { page: 90 }))
     vi.mocked(api.listNotes).mockResolvedValueOnce({ admin: true, version: 'v1', notes: many })
-    await click('批量管理')
+    await manage()
     expect(said()).toEqual(['便条太多，没取到的旧便条翻到那一页再管理'])
     expect([onPage(1), onPage(2)]).toEqual([1, 1]) // 手里原有的不丢
     await later(400)
@@ -931,7 +977,7 @@ describe('整本批量管理', () => {
   const sizes = (f: typeof api.batchDeleteNotes | typeof api.batchRestoreNotes) => vi.mocked(f).mock.calls.map(([ids]) => ids.length)
   it('一次最多处理 200 张：多的分几批，一批完了再发下一批；撤销也一样', async () => {
     await open(lots(450), { admin: true })
-    await click('批量管理')
+    await manage()
     await click('全选')
     await click('批量揭掉')
     let first = () => {}
@@ -949,7 +995,7 @@ describe('整本批量管理', () => {
   })
   it('分批揭到一半断了：揭掉的算数、能撤销，没处理的还在本子上，说清楚还有几张', async () => {
     await open(lots(450), { admin: true })
-    await click('批量管理')
+    await manage()
     await click('全选')
     await click('批量揭掉')
     const work = vi.mocked(api.batchDeleteNotes).getMockImplementation()!
@@ -966,7 +1012,7 @@ describe('整本批量管理', () => {
   it('整本没取到：说清楚只能管理翻过的页，照样能选', async () => {
     await open(book(), { admin: true })
     vi.mocked(api.listNotes).mockRejectedValueOnce(new Error('断网了'))
-    await click('批量管理')
+    await manage()
     expect(said()).toEqual(['整本没有取到，现在只能管理翻过的页'])
     await click('全选')
     expect(picked()).toBe('已选2张')

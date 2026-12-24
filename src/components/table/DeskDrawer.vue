@@ -5,7 +5,7 @@
  * 抽屉是从桌沿往外拉的，拉到头还接着使劲，就会翻到底板背面。
  */
 import { ArrowLeft, Smartphone, X } from 'lucide-vue-next'
-import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { getAchievements, type Achievement } from '../../api/rooms'
 import { trackAct } from '../../composables/useAchievements'
@@ -17,8 +17,11 @@ import { gameById } from '../../games/catalog'
 import { useAuthStore } from '../../stores/auth'
 import { useUiStore } from '../../stores/ui'
 import { loadTapes } from '../../utils/keepsakes'
+import { lazyDesk } from '../desk/lazy'
 import PaperTape from '../games/PaperTape.vue'
 import EmptyState from '../ui/EmptyState.vue'
+import HandIcon from '../ui/HandIcon.vue'
+import '../ui/handIconsMore'
 import UiButton from '../ui/UiButton.vue'
 import { badgeIcon } from './badges'
 import { fit, jolt, pullOf, scatter, step, type Box } from './drawerPhysics'
@@ -32,13 +35,16 @@ const route = useRoute()
 const auth = useAuthStore()
 const ui = useUiStore()
 type Cell = 'tickets' | 'badges' | 'tapes' | 'fortunes'
-/** 不滚东西的两处，和拉过头才看得见的桌底 */
-type Nook = 'plates' | 'toys' | 'under'
-const NAMES: Record<Cell | Nook, string> = { tickets: '票根', badges: '徽章', tapes: '八音盒纸带', fortunes: '御神签', plates: '印谱', toys: '小摆件', under: '底板背面' }
+/** 不滚东西的三处，和拉过头才看得见的桌底 */
+type Nook = 'plates' | 'toys' | 'trophies' | 'under'
+const NAMES: Record<Cell | Nook, string> = { tickets: '票根', badges: '徽章', tapes: '八音盒纸带', fortunes: '御神签', plates: '印谱', toys: '小摆件', trophies: '战利品架', under: '底板背面' }
 const loadUnder = () => import('./UnderDeskWall.vue')
-const UnderDeskWall = defineAsyncComponent(loadUnder)
-const BookplateShelf = defineAsyncComponent(() => import('./BookplateShelf.vue'))
-const OrnamentShelf = defineAsyncComponent(() => import('./OrnamentShelf.vue'))
+/** 没下载成就退回抽屉里并说一声，不留一块空白 */
+const retreat = () => { if (view.value) void back() }
+const UnderDeskWall = lazyDesk('桌底', loadUnder, retreat)
+const BookplateShelf = lazyDesk('印谱', () => import('./BookplateShelf.vue'), retreat)
+const OrnamentShelf = lazyDesk('小摆件', () => import('./OrnamentShelf.vue'), retreat)
+const TrophyShelf = lazyDesk('战利品架', () => import('./TrophyShelf.vue'), retreat)
 
 // ---- 里面有什么。取不到的那一格不出现 ----
 const { items: tickets, more, busy, state: ticketState, load: loadTickets } = useTickets(20)
@@ -254,12 +260,13 @@ const when = (iso: string) => new Date(iso).toLocaleDateString('zh-CN', { year: 
             </button>
           </div>
 
-          <div v-if="!view" class="nooks"><button type="button" data-silent data-nook="plates" @click="look('plates')">🔖 盖藏书票</button><button type="button" data-silent data-nook="toys" @click="look('toys')">🪔 小摆件</button></div>
+          <div v-if="!view" class="nooks"><button type="button" data-silent data-nook="plates" @click="look('plates')"><HandIcon name="bookmark" :size="18" /> 盖藏书票</button><button type="button" data-silent data-nook="toys" @click="look('toys')"><HandIcon name="lamp" :size="18" /> 小摆件</button><button type="button" data-silent data-nook="trophies" @click="look('trophies')"><svg class="cup" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5H3q0 7 5 7M17 5h4q0 7-5 7M12 14v5" fill="none" /><path d="M6.5 3h11q1 11-5.5 12Q5.5 14 6.5 3ZM8 18h8v3.5H8Z" /></svg>战利品架</button></div>
 
           <UnderDeskWall v-else-if="view === 'under'" class="wall" />
-          <div v-else class="room">
+          <div v-else class="room" :class="{ tall: view === 'trophies' }">
             <BookplateShelf v-if="view === 'plates'" />
             <OrnamentShelf v-else-if="view === 'toys'" />
+            <TrophyShelf v-else-if="view === 'trophies'" @leave="close" />
             <template v-else-if="view === 'tickets'">
               <EmptyState v-if="!tickets.length" class="blank" mood="cheer" title="还没有票根" description="和朋友联机打完一局，就会撕一张留在这里。" />
               <ul v-else class="stubs"><li v-for="t in tickets" :key="t.id"><TicketStub :ticket="t" /></li></ul>
@@ -313,7 +320,10 @@ header { flex: none; display: flex; align-items: center; gap: 9px; padding: 13px
 .coin { display: grid; place-items: center; flex: none; width: 42px; height: 42px; border-radius: 50%; background: conic-gradient(from 200deg, #f6d477, #d6941b, #fce8a8, #c47e0d, #f6d477); color: #5b3a05; box-shadow: inset 0 0 0 3px #ffffff73; }
 .slips em { flex: none; padding: 7px 5px; border-radius: 5px; background: #c23c20; color: #fffdf7; font: 900 14px/1.15 var(--serif); font-style: normal; writing-mode: vertical-rl; }
 
-.nooks { flex: none; display: flex; gap: 9px; padding: 0 11px 11px; } .nooks button { flex: 1; min-height: 42px; border: 1.5px solid #211b16; border-radius: 8px; background: linear-gradient(var(--lip), color-mix(in srgb, var(--lip) 84%, #211b16)); color: #fffaf0; font-size: 13px; font-weight: 800; box-shadow: 0 2.5px 0 var(--wall-dark), inset 0 1px 0 #fff3; text-shadow: 0 1px 1px #0006; transition: transform .18s var(--ease-spring), box-shadow .14s; } .nooks button:active { transform: translateY(2.5px); box-shadow: 0 0 0 var(--wall-dark); } .nooks button:focus-visible { outline: 2.5px solid #fffaf0; outline-offset: 2px; }
+.nooks { flex: none; display: flex; gap: 9px; padding: 0 11px 11px; } .nooks button { flex: 1; min-width: 0; min-height: 42px; padding: 0 4px; border: 1.5px solid #211b16; border-radius: 8px; background: linear-gradient(var(--lip), color-mix(in srgb, var(--lip) 84%, #211b16)); color: #fffaf0; font-size: 13px; font-weight: 800; white-space: nowrap; box-shadow: 0 2.5px 0 var(--wall-dark), inset 0 1px 0 #fff3; text-shadow: 0 1px 1px #0006; transition: transform .18s var(--ease-spring), box-shadow .14s; } .nooks button:active { transform: translateY(2.5px); box-shadow: 0 0 0 var(--wall-dark); } .nooks button:focus-visible { outline: 2.5px solid #fffaf0; outline-offset: 2px; }
+.cup { display: inline-block; width: 18px; height: 18px; margin: -3px 4px 0 0; vertical-align: middle; fill: #f6d365; stroke: #211b16; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+/* 三十九件，多给它一点高度，少滚几下。顶上的纸牌要贴着边停住，留白由架子自己给 */
+.room.tall { flex-basis: 66dvh; padding-top: 0; }
 .wall { flex: 0 1 auto; min-height: 0; max-height: calc(2 * clamp(104px, 23dvh, 190px) + 90px); }
 .creak { position: absolute; left: 50%; top: 5px; color: #fffaf0; font-size: 11.5px; font-weight: 700; white-space: nowrap; text-shadow: 0 1px 2px #0009; transform: translateX(64px); }
 /* 前板：整条都能按，也能抓着往下推；往上是接着往外拉 */
@@ -321,6 +331,6 @@ header { flex: none; display: flex; align-items: center; gap: 9px; padding: 13px
 .lip i { width: 92px; height: 17px; border: 2px solid #211b16; border-top-width: 1.5px; border-radius: 5px 5px 14px 14px; background: linear-gradient(#fce8a8, #d6941b 55%, #a86a0c); box-shadow: 0 3px 0 #0003; transition: transform .2s var(--ease-spring); } @media (hover: hover) { .lip:hover i { transform: translateY(2px); } }
 .drawer-enter-active, .drawer-leave-active { transition: opacity .2s ease; } .drawer-enter-active .drawer { transition: transform .42s var(--ease-out); } .drawer-leave-active .drawer { transition: transform .22s ease-in; }
 .drawer-enter-from, .drawer-leave-to { opacity: 0; } .drawer-enter-from .drawer, .drawer-leave-to .drawer { transform: translateY(100%); }
-@media (min-width: 768px) { .nooks { padding: 0 14px 14px; } .wall { max-height: 60dvh; } .grid { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 11px; padding: 2px 14px 14px; } .cell { height: clamp(150px, 28dvh, 230px); } [data-n='3'] > :last-child { grid-column: auto; } .room { flex-basis: 52dvh; padding: 18px 18px 22px; } }
+@media (min-width: 768px) { .nooks { padding: 0 14px 14px; } .wall { max-height: 60dvh; } .grid { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 11px; padding: 2px 14px 14px; } .cell { height: clamp(150px, 28dvh, 230px); } [data-n='3'] > :last-child { grid-column: auto; } .room { flex-basis: 52dvh; padding: 18px 18px 22px; } .room.tall { flex-basis: 62dvh; } }
 @media (max-height: 480px) { .grid { gap: 7px; padding-bottom: 7px; } .cell { height: 76px; } .nooks { padding-bottom: 8px; } .nooks button { min-height: 34px; } .room { flex-basis: 206px; } .lip { height: 38px; } header { padding-block: 9px 7px; } }
 </style>

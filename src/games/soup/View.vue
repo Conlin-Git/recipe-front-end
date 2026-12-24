@@ -14,6 +14,8 @@ import { needed, type SoupAction, type SoupState } from './engine'
 const props = defineProps<{ session: GameSession<SoupState, SoupAction>; conn: RoomConnection | null }>()
 const s = computed(() => props.session.state)
 const seated = computed(() => props.session.mySeat !== null && props.session.mode !== 'replay')
+/** 被管理员禁言了：名单在房间信息里，到期或解除时服务端会重新发 */
+const gagged = computed(() => !!props.conn?.room.info?.gagged?.includes(props.conn!.room.you))
 const nameOf = (seat: number) => props.session.players[seat]?.name ?? ''
 const menu = ref<SoupPuzzle[]>([])
 const theme = ref('')
@@ -103,7 +105,8 @@ props.session.onEvents((events) => {
         <div class="row"><SegmentedControl v-model="mode" small label="提问方式" :options="[{ value: 'ask', label: '提问' }, { value: 'guess', label: '说出真相' }]" />
           <UiButton v-if="!agreed" size="sm" variant="ghost" @click="giveup">{{ s.giveup.includes(session.mySeat!) ? '再想想' : '看汤底' }}<template v-if="s.seats > 1"> {{ s.giveup.length }}/{{ needed(s) }}</template></UiButton>
           <UiButton v-else size="sm" @click="reveal">揭晓汤底</UiButton></div>
-        <div class="row"><textarea v-if="mode === 'guess'" v-model="text" class="input" rows="2" maxlength="300" placeholder="把整件事的来龙去脉讲清楚" aria-label="你的推理" />
+        <p v-if="gagged" class="hush">禁言中，不能打字。可以看大家问，也能投票看汤底</p>
+        <div v-else class="row"><textarea v-if="mode === 'guess'" v-model="text" class="input" rows="2" maxlength="300" placeholder="把整件事的来龙去脉讲清楚" aria-label="你的推理" />
           <input v-else v-model="text" class="input" maxlength="100" autocomplete="off" enterkeyhint="send" placeholder="问一个能用是或不是回答的问题" aria-label="问题" />
           <UiButton type="submit" variant="primary" :disabled="text.trim().length < 2 || asking" aria-label="发送"><SendHorizontal :size="18" /></UiButton></div>
       </form>
@@ -143,6 +146,7 @@ small { font-size: 12.5px; color: var(--text-faint); }
 @keyframes spin { to { transform: rotate(1turn); } }
 .dock { flex: none; display: grid; gap: 8px; }
 .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.hush { padding: 11px 0; text-align: center; font-size: 14px; color: var(--text-faint); }
 textarea.input { min-height: 64px; resize: none; }
 @media (max-width: 640px) { .soup { padding-inline: 12px; } .surface { padding: 12px 14px; max-height: 40%; } .surface > p { font-size: 15px; } .cook { flex-wrap: wrap; } .cook .ui-button { flex: 1; } }
 </style>

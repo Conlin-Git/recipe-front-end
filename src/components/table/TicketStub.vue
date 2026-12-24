@@ -9,6 +9,8 @@ import DogEar from '../desk/DogEar.vue'
 import FoilGlint from '../desk/FoilGlint.vue'
 import GameArt, { coverUrl } from '../games/GameArt.vue'
 import { ticketTime } from './tickets'
+import HandIcon from '../ui/HandIcon.vue'
+import '../ui/handIconsMore'
 
 const props = defineProps<{ ticket: Ticket }>()
 const meta = computed(() => gameById(props.ticket.game))
@@ -40,7 +42,7 @@ const cheered = computed(() => cheeredAt(props.ticket.game, props.ticket.at))
         <small v-if="scored" class="num">得分 {{ ticket.score }}</small>
       </div>
       <i v-if="ticket.mvp && !plain" class="mvp">MVP</i>
-      <i v-if="cheered" class="cheered">🍻 已碰杯</i>
+      <i v-if="cheered" class="cheered"><HandIcon name="clink" :size="14" /> 已碰杯</i>
       <FoilGlint v-if="prized" tilt=".ticket" />
     </div>
     <DogEar kind="ticket" :id="ticket.id" :name="`${meta?.name ?? ticket.game} ${ticketTime(ticket.at)}`" :size="24" behind="var(--ear-behind, var(--canvas))" what="折角，记成最爱的一局" />

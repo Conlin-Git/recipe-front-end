@@ -13,6 +13,8 @@ const route = useRoute()
 const firefly = computed(() => season.value === 'summer')
 const mouse = matchMedia('(hover: hover) and (pointer: fine)').matches
 const lamp = (): Point => { const r = document.querySelector('.cord')?.getBoundingClientRect(); return r?.width ? { x: r.left + r.width / 2 - 46, y: r.bottom + 34 } : { x: innerWidth * 0.8, y: 120 } }
+/** 灯绳在哪儿：起飞、换页、滚动、改窗口大小时才重新量，飞着的时候不逐帧量 */
+let lampAt: Point | null = null
 const moths: Moth[] = Array.from({ length: Math.random() < 0.4 ? 2 : 1 }, (_, i) => hatch({ x: innerWidth + 20 - i * 40, y: 90 + i * 30 }, i * 2.4))
 const els = ref<HTMLElement[]>([])
 const modes = ref<Array<MothMode | 'landed'>>(moths.map(() => 'orbit'))
@@ -38,7 +40,7 @@ function tick(now: number) {
   const dt = Math.min(0.04, (now - last) / 1000), quiet = now - moved > QUIET_MS
   last = now
   if (quiet && !resting) { resting = true; findSeats() }
-  const hub = mouse && cursor ? cursor : lamp(), bounds = { w: innerWidth, h: innerHeight }
+  const hub = mouse && cursor ? cursor : (lampAt ??= lamp()), bounds = { w: innerWidth, h: innerHeight }
   moths.forEach((m, i) => {
     fly(m, dt, now, hub, quiet ? seats[i] ?? null : null, bounds)
     const el = els.value[i], turn = m.landed ? 18 : (Math.atan2(m.vy, m.vx) * 180) / Math.PI + 90
@@ -52,7 +54,7 @@ function tick(now: number) {
     nap = setTimeout(() => stir(true), 16_000 + Math.random() * 12_000)
   } else frame = requestAnimationFrame(tick)
 }
-function start() { if (frame || document.hidden || covered.value) return; last = performance.now(); frame = requestAnimationFrame(tick) }
+function start() { if (frame || document.hidden || covered.value) return; last = performance.now(); lampAt = null; frame = requestAnimationFrame(tick) }
 function stop() { cancelAnimationFrame(frame); clearTimeout(nap); frame = 0 }
 /** 有动静了：起飞 */
 function stir(self = false) {
@@ -76,7 +78,7 @@ function startle(now: number, near = SCARE_NEAR) {
   for (const m of moths) if (cursor && m.mode !== 'flee' && Math.hypot(m.x - cursor.x, m.y - cursor.y) < near) { scare(m, cursor, now); any = true }
   return any
 }
-const away = () => stir(!mouse)
+const away = () => { lampAt = null; stir(!mouse) }
 const onHide = () => { if (document.hidden) stop(); else away() }
 watch(covered, (on) => { if (on) stop(); else start() })
 watch(() => route.path, away)

@@ -4,6 +4,7 @@ import type { Difficulty } from '../../src/games/core/types'
 import { CARD, CARDS, type CardId, type MarkId } from '../../src/games/machikoro/cards'
 import { engine } from '../../src/games/machikoro/engine'
 import { settle, type MachiAction, type MachiState, type Town } from '../../src/games/machikoro/rules'
+import { housesOf } from '../../src/games/machikoro/street'
 import { playToEnd, seats, start } from './helpers'
 
 const town = (coins: number, cards: Partial<Record<CardId, number>> = {}, marks: MarkId[] = []): Town => ({ coins, cards, marks })
@@ -167,6 +168,22 @@ describe('骰子街：港口扩展', () => {
     expect(settle([town(0, { warehouse: 1, cafe: 2, pizza: 1 }), town(0)], 0, 13).coins[0]).toBe(6)
     expect(settle([town(0, { publisher: 1 }), town(9, { cafe: 1, bakery: 2 }), town(1, { store: 4 })], 0, 7).coins).toEqual([4, 6, 0])
     expect(settle([town(0, { tax: 1 }), town(9), town(11)], 0, 8).coins).toEqual([5, 9, 6])
+  })
+})
+
+describe('骰子街：街景', () => {
+  const built = (t: Town, harbor = false) => housesOf(t, harbor).filter((x) => x.built).map((x) => x.key)
+  it('每买一张建筑街上多一栋，同一种买几张就有几栋；原来的房子还是那几栋', () => {
+    const s = game([town(20, { wheat: 1, bakery: 1 }), town(0, { mine: 3 })], { phase: 'buy' }), before = built(s.towns[0]!)
+    expect(before).toEqual(['wheat-0', 'bakery-0'])
+    const after = built(go(s, { type: 'buy', card: 'bakery' }).state.towns[0]!)
+    expect(after).toEqual([...before, 'bakery-1'])
+  })
+  it('地标没建成时只有影子，建成就亮起来；基础版四座，港口扩展六座', () => {
+    const s = game([town(20), town(0)], { phase: 'buy' }), plan = housesOf(s.towns[0]!, false)
+    expect(plan.map((x) => [x.key, x.built])).toEqual([['station', false], ['mall', false], ['park', false], ['radio', false]])
+    expect(built(go(s, { type: 'build', mark: 'mall' }).state.towns[0]!)).toEqual(['mall'])
+    expect(housesOf(town(0), true)).toHaveLength(6)
   })
 })
 

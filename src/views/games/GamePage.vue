@@ -25,12 +25,14 @@ import { isCustom, loadGame, type GameModule, type RoomModule } from '../../game
 import { LocalSession, OnlineSession } from '../../games/core/session'
 import type { Difficulty, PlayerInfo } from '../../games/core/types'
 import { VoiceRoom } from '../../games/core/voice'
+import { palName } from '../../games/pals'
 import { hasHands } from '../../games/social/handZones'
 import { SOCIAL, SocialRoom } from '../../games/social/social'
 import { ACTS, TableActs } from '../../games/social/tableActs'
 import { brokenGames } from '../../router/prefetch'
 import { useAuthStore } from '../../stores/auth'
 import { useUiStore } from '../../stores/ui'
+import { playedGame } from '../../utils/lastGame'
 import { letterOpened, rememberLetter } from '../../utils/letters'
 
 const route = useRoute()
@@ -60,6 +62,8 @@ provide(ACTS, acts)
 const RoomMicroActs = defineAsyncComponent(() => import('../../components/games/RoomMicroActs.vue'))
 function endSocial() { knockRelay.value = null; acts.value?.dispose(); acts.value = null; social.value?.dispose(); social.value = null }
 const customSolo = ref(false)
+// 真坐下来玩了才算「上次玩的」，只看看开局页、还在等人的都不算
+watch(() => (!!session.value && conn.value?.room.info?.status !== 'waiting') || customSolo.value || (!!module.value && isCustom(module.value) && !!conn.value?.room.info), (on) => { if (on && meta.value) playedGame(meta.value.id) })
 // 单人练习原来在「生活」里，和联机对战合成一个入口
 const TypingArena = defineAsyncComponent(() => import('../life/TypingPage.vue'))
 // 顶栏的铜铃摇给当前这一桌听
@@ -229,12 +233,11 @@ async function solo(setup: NonNullable<typeof lastSolo>) {
   lastSolo = setup
   const own = version
   if (!engine.value) { customSolo.value = true; return }
-  const names = ['小麦', '阿橘', '团子', '豆包', '芝麻', '年糕', '布丁', '可乐', '汤圆', '麻薯']
   const players: PlayerInfo[] = Array.from({ length: setup.seats }, (_, seat) => {
     const human = setup.hotseat || seat === 0
     return {
       seat, id: `local:${seat}`, kind: human ? 'human' : 'ai', difficulty: setup.difficulty, connected: true, autopilot: false,
-      name: human ? (setup.hotseat ? `玩家 ${seat + 1}` : auth.user?.nickname || auth.user?.username || '你') : names[(seat - 1) % names.length]!,
+      name: human ? (setup.hotseat ? `玩家 ${seat + 1}` : auth.user?.nickname || auth.user?.username || '你') : palName(seat - 1),
       avatar: human && seat === 0 ? auth.user?.avatar_url ?? null : null,
     }
   })

@@ -4,6 +4,7 @@ import type { Difficulty, GameEvent } from '../../src/games/core/types'
 import { DOMINOES, TERRAINS } from '../../src/games/kingdomino/data'
 import { engine } from '../../src/games/kingdomino/engine'
 import { explain, gainOf, summarize } from '../../src/games/kingdomino/explain'
+import { acresOf } from '../../src/games/kingdomino/fields'
 import { canPlace, cellsOf, gridOf, inHand, seatOf, spotProblem, spotsFor, tally, withTile, type KdAction, type KdOptions, type KdState, type Kingdom, type Laid } from '../../src/games/kingdomino/rules'
 import { playToEnd, seats, start } from './helpers'
 
@@ -31,6 +32,20 @@ function record(players: number, seed: number, options: Partial<KdOptions> = {},
   }
   return { steps, final: s }
 }
+
+describe('多米诺王国：桌景的田野', () => {
+  it('每拼一块长出一片，两半是那块地的两种地形；已经长出来的不挪地方', () => {
+    const one = acresOf(land([13, 0, 1, 0])), two = acresOf(land([13, 0, 1, 0], [48, 1, 0, 1]))
+    expect(acresOf(land())).toEqual([])
+    expect(one.map((x) => TERRAINS[x.kind])).toEqual(['麦田', '森林'])
+    expect(two.slice(0, 2)).toEqual(one)
+    expect(two.slice(2).map((x) => TERRAINS[x.kind])).toEqual(['麦田', '矿山'])
+  })
+  it('大王国拼满 24 块也各有各的位置', () => {
+    const acres = acresOf(land(...Array.from({ length: 24 }, (_, i): [number, number, number, number] => [i + 1, i, 1, 0])))
+    expect(new Set(acres.map((x) => x.d)).size).toBe(48)
+  })
+})
 
 describe('多米诺王国：48 块地块', () => {
   it('编号连续，每种地形的格数正确，共 96 格', () => {

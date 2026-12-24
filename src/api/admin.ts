@@ -1,9 +1,9 @@
 /** 管理员接口：看举报、禁言、停用账号。普通用户调用一律 403。 */
-import type { NoteArt, NoteColor, NoteVoice } from './life'
+import type { NoteArt, NoteColor, NoteDoodle, NoteVoice } from './life'
 import { request } from './request'
 
 interface ReportBase { id: number; times: number; last: string; created_at: string; author: string; author_id: number; /** 管理员自己发的：便条揭掉不进回收站 */ mine: boolean; text: string }
-export interface NoteReport extends ReportBase { kind: 'note'; emoji: string; color: NoteColor; art: NoteArt | null; voice: NoteVoice | null }
+export interface NoteReport extends ReportBase { kind: 'note'; emoji: string; color: NoteColor; art: NoteArt | null; voice: NoteVoice | null; /** 在手账本第几页、贴了哪枚手绘贴纸；旧后端不给 */ page?: number; doodle?: NoteDoodle }
 export interface CheckinReport extends ReportBase { kind: 'checkin'; dish: string; photo: string }
 export type Report = NoteReport | CheckinReport
 export interface Account { id: number; username: string; nickname: string | null; avatar_url: string | null; created_at: string; muted_until: string | null; banned: boolean; admin: boolean }

@@ -8,6 +8,8 @@ import { play, vibrate } from '../../design-system/sound'
 import type { RoomConnection } from '../core/connection'
 import type { GameEvent, GameSession, Seat } from '../core/types'
 import BidBar from '../shared/BidBar.vue'
+import { usePeel } from '../shared/PeelCard'
+import PeelCard from '../shared/PeelCard.vue'
 import { vAnchor } from '../social/anchor'
 import Chips from './Chips.vue'
 import { needOf } from './explain'
@@ -66,6 +68,19 @@ onMounted(() => {
   if (s.hand === 1 && !s.log.length && s.phase === 'bet' && !replaying.value && !queue.length) push(opening(s), s)
 })
 onBeforeUnmount(() => { on = false; document.removeEventListener('visibilitychange', onHide); clearInterval(ticker); [...sleeping].forEach((finish) => finish()) })
+
+// ---------------- 搓河牌：第五张先盖着，只在自己屏幕上；弃了牌的直接看 ----------------
+const { state: peel, closed: sealed, cover, open: uncover, drop: bare } = usePeel(() => seated.value && !replaying.value && !props.session.result && !props.session.players[me.value]?.autopilot)
+// 演出被跳过、直接到了下一手
+watch(() => shown.value.board.length < 5, (gone) => { if (gone) bare() })
+/** 都全下了、只剩翻牌：留一小会儿给他掀，到点自己翻开 */
+async function squeeze() {
+  let off = () => {}
+  await Promise.race([new Promise<void>((done) => { off = watch(sealed, (shut) => { if (!shut) done() }) }), wait(1200)])
+  off()
+  uncover()
+  await wait(300)
+}
 
 const find = (selector: string) => root.value?.querySelector(selector) ?? null
 /** 动画迟迟不结束时超时就继续，不让牌局卡住 */
@@ -136,6 +151,8 @@ const cardsOf = (seat: Seat) => find(seat === me.value ? '.hole' : `[data-held="
 
 async function perform(e: GameEvent, final: HoldemState) {
   const mine = seated.value && e.seat === props.session.mySeat
+  // 要亮牌、分池了，河牌不能还盖着
+  if (['show', 'muck', 'win', 'hand'].includes(e.type)) uncover()
   switch (e.type) {
     case 'hand': {
       calm()
@@ -175,10 +192,12 @@ async function perform(e: GameEvent, final: HoldemState) {
       edit((s) => { s.street = e.street; s.bettor = null })
       await wait(tense ? 620 : 160)
       const from = shown.value.board.length
+      if (e.street === 3 && live(shown.value.players[me.value]!)) cover()
       edit((s) => { s.board.push(...(e.cards as string[])) })
       await nextTick()
-      for (let i = 0; i < e.cards.length; i++) { arrive(find(`[data-board="${from + i}"] .poker-face`), i * 130, true); setTimeout(() => play('card'), i * 130 * pace()) }
+      for (let i = 0; i < e.cards.length; i++) { arrive(find(`[data-board="${from + i}"] .pc`), i * 130, !sealed.value); setTimeout(() => play('card'), i * 130 * pace()) }
       await wait(e.cards.length * 130 + (tense ? 760 : 460))
+      if (tense && sealed.value) await squeeze()
       break
     }
     case 'show':
@@ -257,7 +276,8 @@ const star = computed<Seat | null>(() => {
   const s = shown.value, seat = award.value ? award.value.winners[0] : s.recap?.how === 'showdown' ? s.recap.pots[0]?.winners[0] : undefined
   return seat !== undefined && s.board.length === 5 && s.players[seat]?.shown ? seat : null
 })
-const mineBest = computed(() => { const p = shown.value.players[me.value]!; return p.cards.length && !p.folded ? handOf(shown.value, me.value) : null })
+/** 河牌还盖着时，牌型只按前四张算，不提前说 */
+const mineBest = computed(() => { const s = sealed.value ? { ...shown.value, board: shown.value.board.slice(0, 4) } : shown.value, p = s.players[me.value]!; return p.cards.length && !p.folded ? handOf(s, me.value) : null })
 /** 组成当前最佳牌型的那几张：打牌时是我的，摊牌时是赢家的 */
 const glow = computed(() => new Set(star.value !== null ? bestOf([...shown.value.players[star.value]!.cards, ...shown.value.board])!.cards : shown.value.board.length >= 3 && !resting.value ? mineBest.value?.cards ?? [] : []))
 const judging = computed(() => star.value !== null)
@@ -338,8 +358,8 @@ const odds = computed(() => {
   const prize = prizeOf(shown.value, me.value), ratio = (prize - owe) / owe
   return { prize, ratio: ratio >= 10 ? Math.round(ratio) : Math.round(ratio * 10) / 10, need: needOf(shown.value, me.value) }
 })
-function send(action: HoldemAction) { if (acting.value && !props.session.busy) props.session.dispatch(action) }
-function fold() { if (!rule.value.owe && !sure.value) { sure.value = true; play('error'); return } send({ type: 'fold' }) }
+function send(action: HoldemAction) { if (!acting.value || props.session.busy) return; uncover(); props.session.dispatch(action) }
+function fold() { uncover(); if (!rule.value.owe && !sure.value) { sure.value = true; play('error'); return } send({ type: 'fold' }) }
 const follow = () => send({ type: rule.value.owe ? 'call' : 'check' })
 const bid = (to: number) => send(to >= rule.value.max ? { type: 'allin' } : { type: 'raise', to })
 
@@ -389,6 +409,7 @@ const bestText = computed(() => {
   const p = shown.value.players[me.value]!
   if (p.out) return { title: '', text: '已出局，观战中' }
   if (p.folded) return { title: '', text: p.dealt ? '这一手已弃牌' : '' }
+  if (sealed.value) return { title: '河牌盖着', text: '点一下翻开' }
   return mineBest.value ? { title: shown.value.board.length >= 3 ? '当前最佳牌型' : '你的起手牌', text: mineBest.value.name } : { title: '', text: '' }
 })
 </script>
@@ -406,7 +427,7 @@ const bestText = computed(() => {
               <span v-if="pools.length" class="pools full"><i v-for="p in pools" :key="p.label" class="num" :class="{ paying: p.now }" :data-tip="`${p.label} ${p.amount}|${p.seats.map(nameOf).join('、')}在争这一池`">{{ p.label }} {{ p.amount }}</i></span>
               <span v-if="brief.length" class="pools brief" :data-tip="poolTip" data-tip-tap><i v-for="p in brief" :key="p.label" class="num" :class="{ paying: p.now }">{{ p.label }} {{ p.amount }}</i></span>
             </div>
-            <div class="board" aria-label="公共牌"><span v-for="i in 5" :key="i" class="cell" :data-board="i - 1"><Face v-if="shown.board[i - 1]" :card="shown.board[i - 1]" :best="glow.has(shown.board[i - 1]!)" :faded="judging && !glow.has(shown.board[i - 1]!)" /></span></div>
+            <div class="board" aria-label="公共牌"><span v-for="i in 5" :key="i" class="cell" :data-board="i - 1"><PeelCard v-if="shown.board[i - 1]" :state="i === 5 ? peel : 'none'" label="河牌" @open="uncover"><Face :card="shown.board[i - 1]" :best="glow.has(shown.board[i - 1]!)" :faded="judging && !glow.has(shown.board[i - 1]!)" /><template #back><Face :card="null" /></template></PeelCard></span></div>
             <p class="level"><span>第 {{ shown.hand }}{{ shown.options.hands ? ` / ${shown.options.hands}` : '' }} 手</span><span :data-tip="levelTip">盲注 {{ shown.small }} / {{ shown.big }}<i> 积分</i></span></p>
           </div>
           <SeatPlate v-for="(seat, i) in rivals" :key="seat" v-anchor.main="session.players[seat]?.id" class="spot" :style="places[i]" v-bind="plate(seat)" />

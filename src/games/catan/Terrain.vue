@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /** 一格地形上半部的小景，以格子中心为原点；下半部留给点数牌。-1 是沙漠。需放在 <svg> 内使用。 */
-defineProps<{ land: number }>()
+defineProps<{ land: number; /** 羊低头吃草，见 View 里的 idle */ graze?: boolean }>()
 </script>
 
 <template>
@@ -11,7 +11,7 @@ defineProps<{ land: number }>()
     </g>
     <g v-else-if="land === 2">
       <path d="M-36-10l-3-7M-34-10l1-8M-32-10l4-6M30-26l-3-7M32-26l1-8M34-26l4-6" fill="none" stroke="#5c8238" stroke-width="2.200" />
-      <path d="M-9-12v7M7-12v7" fill="none" stroke-width="2.600" /><path d="M-14-13a6.500 6.500 0 0 1-2-12 7 7 0 0 1 9-7 8 8 0 0 1 13 0 7 7 0 0 1 8 7 6.500 6.500 0 0 1-2 12 7 7 0 0 1-9 2 8 8 0 0 1-9 0 6 6 0 0 1-8-2Z" fill="#fffdf7" /><path d="M13-26q9-5 12 1 1 7-6 8-6-1-6-9Z" fill="#4a4037" /><path d="M-7-22q3-4 6 0M0-17q3-4 6 0" fill="none" stroke-width="1.300" stroke-opacity=".5" />
+      <path d="M-9-12v7M7-12v7" fill="none" stroke-width="2.600" /><path d="M-14-13a6.500 6.500 0 0 1-2-12 7 7 0 0 1 9-7 8 8 0 0 1 13 0 7 7 0 0 1 8 7 6.500 6.500 0 0 1-2 12 7 7 0 0 1-9 2 8 8 0 0 1-9 0 6 6 0 0 1-8-2Z" fill="#fffdf7" /><path class="muzzle" :class="{ graze }" d="M13-26q9-5 12 1 1 7-6 8-6-1-6-9Z" fill="#4a4037" /><path d="M-7-22q3-4 6 0M0-17q3-4 6 0" fill="none" stroke-width="1.300" stroke-opacity=".5" />
     </g>
     <g v-else-if="land === 3">
       <g v-for="[x, y] in [[-26, -5], [26, -5], [-9, -9], [9, -9]]" :key="x" :transform="`translate(${x} ${y})`"><path d="M0 1V-22" fill="none" stroke-width="1.900" /><path d="M0-34q4 4 0 9-4-5 0-9ZM0-22q-8-1-8-8 7 0 8 8ZM0-22q8-1 8-8-7 0-8 8ZM0-13q-8-1-8-8 7 0 8 8ZM0-13q8-1 8-8-7 0-8 8Z" fill="#fbe08a" stroke-width="1.400" /></g>
@@ -20,3 +20,10 @@ defineProps<{ land: number }>()
     <g v-else><path d="M-40-6Q-22-30-2-12 16-30 40-6Z" fill="#dcc48a" /><path d="M-26-14q8-7 16 1M8-14q9-7 18 3" fill="none" stroke-width="1.300" stroke-opacity=".5" /><path d="M-6-12v-24a4 4 0 0 1 8 0v24ZM-6-20h-6v-8M2-24h6v-8" fill="#6f9a5a" /></g>
   </g>
 </template>
+
+<style scoped>
+/* 绕着脖根低下去，嚼两口再抬头；只在没轮到自己时挂上，摘掉就回到原位 */
+.muzzle { transform-origin: 14px -22px; }
+.graze { animation: graze 5.2s ease-in-out infinite; animation-delay: var(--late, 0s); }
+@keyframes graze { 0%, 14%, 84%, 100% { transform: none; } 28%, 40%, 52%, 70% { transform: translate(1.5px, 7px) rotate(24deg); } 34%, 46%, 58% { transform: translate(1.5px, 5.5px) rotate(18deg); } }
+</style>

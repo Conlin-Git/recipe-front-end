@@ -25,7 +25,7 @@ export const useUiStore = defineStore('ui', {
     /** 桌子的抽屉：票根、徽章、纸带、御神签 */
     drawerOpen: false,
     /** 打开抽屉时直接看哪一处，看过就清掉 */
-    drawerView: '' as '' | 'plates' | 'toys' | 'under',
+    drawerView: '' as '' | 'plates' | 'toys' | 'under' | 'trophies',
     /** 借桌灵的口说一句话，首页看板读到后显示 */
     say: '',
   }),

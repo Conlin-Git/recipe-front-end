@@ -7,6 +7,7 @@ import UiButton from '../../components/ui/UiButton.vue'
 import { flyTo, reducedMotion } from '../../design-system/motion'
 import { play, vibrate } from '../../design-system/sound'
 import type { GameEvent, GameSession, Seat } from '../core/types'
+import { useAlive } from '../shared/moments'
 import BetCard from './BetCard.vue'
 import CamelPiece from './CamelPiece.vue'
 import GoldCoin from './GoldCoin.vue'
@@ -24,6 +25,8 @@ import { DROP, flipPace, POP, SETTLE_HOLD, SETTLE_IN, SHAKE, STEP } from './timi
 const props = defineProps<{ session: GameSession<CamelState, CamelAction>; conn: unknown }>()
 const PILE_NAMES: Record<Pile, string> = { win: '冠军', lose: '垫底' }
 const PILES: Pile[] = ['win', 'lose']
+/** 等别人走的时候，赛道上才有小动静 */
+const idle = useAlive(() => props.session)
 
 // ---------------- 演出队列：界面显示的局面跟着动画走，放完才追上真实局面 ----------------
 const shown = shallowRef<CamelState>(props.session.state)
@@ -230,6 +233,8 @@ const herd = computed(() => [...RACERS, ...(shown.value.crazy ? [BLACK, PALE] : 
   const at = spaceOf(shown.value.track, camel), stack = shown.value.track[at]!
   return { camel, at, level: stack.indexOf(camel), size: stack.length }
 }))
+/** 打瞌睡的那一头：驮得最多的一摞里最底下的；一样多就挑走得最慢的。疯骆驼瞪着眼睛，不睡 */
+const dozer = computed(() => (idle.value ? herd.value.filter((c) => !c.level && !isCrazy(c.camel)).sort((a, b) => b.size - a.size || a.at - b.at)[0]?.camel ?? null : null))
 const cells = computed(() => Array.from({ length: SPACES }, (_, i) => {
   const at = i + 1, stack = shown.value.track[at]!, tile = shown.value.tiles.findIndex((t) => t?.at === at)
   const text = stack.length ? `从下到上：${stack.map((c) => CAMEL_NAMES[c]).join('、')}` : tile >= 0 ? `${nameOf(tile)}的${shown.value.tiles[tile]!.kind > 0 ? '绿洲：骆驼停到这里再走 1 格' : '沙漠：骆驼停到这里退 1 格'}` : at === 1 ? '起点，不能放地形板' : '空格'
@@ -348,7 +353,7 @@ const hold = computed(() => wallet.value.bets.length + myFinals.value.length)
             <button v-if="shown.last && !animating" type="button" class="recap" @click="openLast"><History :size="14" /><span>上赛段<br>结算</span></button>
           </div>
 
-          <span v-for="c in herd" :key="c.camel" class="spot racer" :class="{ rogue: isCrazy(c.camel) }" :style="{ ...spotStyle(c.at), '--level': c.level, '--size': c.size }" :data-camel="c.camel"><span class="stand"><span class="bounce"><CamelPiece :camel="c.camel" /></span></span></span>
+          <span v-for="c in herd" :key="c.camel" class="spot racer" :class="{ rogue: isCrazy(c.camel) }" :style="{ ...spotStyle(c.at), '--level': c.level, '--size': c.size }" :data-camel="c.camel"><span class="stand"><span class="bounce"><CamelPiece :camel="c.camel" :doze="c.camel === dozer" /></span></span></span>
         </div>
       </section>
 

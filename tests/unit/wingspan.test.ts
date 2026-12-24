@@ -1,4 +1,7 @@
-import { describe, expect, it } from 'vitest'
+// @vitest-environment jsdom
+import { describe, expect, it, vi } from 'vitest'
+import { createApp, h, nextTick, shallowReactive } from 'vue'
+import { setLively } from '../../src/design-system/lively'
 import { rngFrom } from '../../src/games/core/rng'
 import type { Difficulty, GameEvent } from '../../src/games/core/types'
 import { ANY, BIRDS, birdOf, BONUSES, EGG_COST, GOAL_POINTS, GOALS, KINDS, TIERS, TURNS } from '../../src/games/wingspan/data'
@@ -8,7 +11,11 @@ import {
   cheapest, goalCount, goalPoints, lacking, owed, perches, sum, tally, type Perch, type Side, type WingAction, type WingOptions, type WingState,
 } from '../../src/games/wingspan/rules'
 import { opLong, opShort, powerLong } from '../../src/games/wingspan/text'
+import View from '../../src/games/wingspan/View.vue'
 import { playToEnd, seats, start } from './helpers'
+
+vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
+vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} })
 
 const id = (name: string) => { const b = BIRDS.find((x) => x.name === name); if (!b) throw new Error(`没有这种鸟：${name}`); return b.id }
 const bird = (name: string, extra: Partial<Perch> = {}): Perch => ({ card: id(name), eggs: 0, tucked: 0, stored: 0, used: false, ...extra })
@@ -716,5 +723,43 @@ describe('健壮性', () => {
   it('座位数与默认设置', () => {
     for (const n of [2, 3, 4]) expect(engine.init(seats(n), 1, engine.defaultOptions, 0).sides).toHaveLength(n)
     expect(engine.init(seats(2), 1, { goals: 'x' } as unknown as WingOptions, 0).options.goals).toBe('rank')
+  })
+})
+
+/** 把界面摆出来，正等着别人走；改 s 就换成别的时候 */
+function bench(state: WingState, over: object = {}) {
+  const s = shallowReactive({ mode: 'local', state, players: state.sides.map((_, seat) => ({ seat, id: `p${seat}`, name: `P${seat}`, kind: seat ? 'ai' : 'human', connected: true, avatar: null })), mySeat: 0, active: [1], isMyTurn: false, busy: false, result: null as object | null, dispatch() {}, onEvents: () => () => {}, ...over })
+  const app = createApp({ render: () => h(View, { session: s as never, conn: null }) })
+  app.mount(document.body.appendChild(document.createElement('div')))
+  return { s, count: async (selector: string) => { await nextTick(); return document.querySelectorAll(selector).length }, close: () => { app.unmount(); document.body.replaceChildren() } }
+}
+describe('等别人走的时候', () => {
+  const nest = (rows: Perch[][]): WingState => { const s = structuredClone(start(engine, 3).state); s.phase = 'play'; s.turn = 1; s.sides[0]!.rows = rows; s.sides[1]!.rows = [[bird('麻雀')], [], []]; return s }
+  const looking = () => [...new Set([...document.querySelectorAll('.cock')].map((e) => e.closest<HTMLElement>('[data-slot]')?.dataset.slot))]
+  it('自己的一只鸟歪头张望；轮到自己、结束、复盘、安静档都站好', async () => {
+    const t = bench(nest([[bird('麻雀'), bird('乌鸫')], [], [bird('夜鹭')]]))
+    // 一只鸟分两层画：垫底的墨线和上面的羽色一起转
+    expect(await t.count('.cock')).toBe(2)
+    expect(looking()).toEqual(['0'])
+    for (const [name, on, off] of [
+      ['轮到自己', () => { t.s.isMyTurn = true }, () => { t.s.isMyTurn = false }],
+      ['对局结束', () => { t.s.result = { winners: [0] } }, () => { t.s.result = null }],
+      ['复盘', () => { t.s.mode = 'replay' }, () => { t.s.mode = 'local' }],
+      ['安静档', () => setLively('quiet'), () => setLively('normal')],
+    ] as const) {
+      on(); expect(await t.count('.cock'), name).toBe(0)
+      off(); expect(await t.count('.cock'), `${name}之后`).toBe(2)
+    }
+    t.close()
+  })
+  it('自己还没有鸟，或者在看别人的栖息地时不动', async () => {
+    const none = bench(nest([[], [], []]))
+    expect(await none.count('.cock')).toBe(0)
+    none.close()
+    const t = bench(nest([[bird('麻雀')], [], []]))
+    expect(await t.count('.cock')).toBe(2)
+    document.querySelector<HTMLElement>('[data-seat="1"]')!.click()
+    expect(await t.count('.cock')).toBe(0)
+    t.close()
   })
 })

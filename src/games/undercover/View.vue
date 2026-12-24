@@ -15,6 +15,8 @@ import { pickPair } from './words'
 const props = defineProps<{ session: GameSession<UndercoverState, UndercoverAction>; conn: RoomConnection | null }>()
 const s = computed(() => props.session.state)
 const me = computed(() => props.session.mySeat)
+/** 被管理员禁言了：名单在房间信息里，到期或解除时服务端会重新发 */
+const gagged = computed(() => !!props.conn?.room.info?.gagged?.includes(props.conn!.room.you))
 const nameOf = (seat: number | null) => (seat === null ? '' : props.session.players[seat]?.name ?? '')
 const now = useNow(() => props.conn?.clockOffset ?? 0)
 const seconds = computed(() => Math.max(0, Math.ceil((s.value.endsAt - now.value) / 1000)))
@@ -108,7 +110,8 @@ const hint = computed(() => {
         <small>你的词</small><strong>{{ shown ? s.mine || '你是白板' : '点开看' }}</strong><component :is="shown ? EyeOff : Eye" :size="17" />
       </button>
       <p v-if="s.words" class="words">平民词 <b>{{ s.words.civilian }}</b>，卧底词 <b>{{ s.words.undercover }}</b></p>
-      <form v-if="s.phase === 'describe' && talking === me && session.mode !== 'replay'" @submit.prevent="say"><input v-model="text" class="input" maxlength="40" autocomplete="off" enterkeyhint="send" placeholder="别太直白，也别太离谱" aria-label="描述" /><UiButton type="submit" variant="primary" :disabled="!text.trim() || session.busy"><SendHorizontal :size="17" />说</UiButton></form>
+      <div v-if="gagged && s.phase === 'describe' && talking === me && session.mode !== 'replay'" class="ballot"><p class="hush">禁言中，不能打字</p><UiButton variant="primary" :disabled="session.busy" @click="session.dispatch({ type: 'say', text: '（禁言中，没有发言）' })">跳过发言</UiButton></div>
+      <form v-else-if="s.phase === 'describe' && talking === me && session.mode !== 'replay'" @submit.prevent="say"><input v-model="text" class="input" maxlength="40" autocomplete="off" enterkeyhint="send" placeholder="别太直白，也别太离谱" aria-label="描述" /><UiButton type="submit" variant="primary" :disabled="!text.trim() || session.busy"><SendHorizontal :size="17" />说</UiButton></form>
       <div v-if="canVote" class="ballot"><UiButton @click="session.dispatch({ type: 'vote', target: -1 })">弃票</UiButton><UiButton variant="primary" :disabled="choice === null || session.busy" @click="session.dispatch({ type: 'vote', target: choice! })">{{ choice === null ? '先选一个人' : `投给 ${nameOf(choice)}` }}</UiButton></div>
     </div>
 
@@ -159,6 +162,6 @@ const hint = computed(() => {
 .secret:not(.shown) strong { font-size: 16px; font-weight: 500; }
 .words { font-size: 15px; } .words b { color: var(--text-h); }
 form { flex: 1; min-width: 240px; display: flex; gap: 8px; }
-.ballot { display: flex; gap: 8px; margin-left: auto; }
+.ballot { display: flex; gap: 8px; margin-left: auto; } .hush { align-self: center; margin-right: 6px; font-size: 14px; color: var(--text-faint); }
 @media (max-width: 640px) { .undercover { padding-inline: 12px; } .players { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } .players button { min-height: 96px; padding: 10px; } .who { gap: 7px; } .secret { flex: 1 1 100%; justify-content: space-between; min-height: 50px; } form, .ballot { flex: 1 1 100%; } .ballot .ui-button:last-child { flex: 1; } }
 </style>

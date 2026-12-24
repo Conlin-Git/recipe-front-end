@@ -7,6 +7,7 @@ import { useTickets } from './tickets'
 
 const { items, more, busy, state, load } = useTickets(12)
 onMounted(load)
+defineExpose({ state, load })
 </script>
 
 <template>

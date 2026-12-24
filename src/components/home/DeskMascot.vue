@@ -15,14 +15,16 @@ import { earn, trackAct } from '../../composables/useAchievements'
 import { useIdle } from '../../composables/useIdle'
 import { toast } from '../../composables/useToast'
 import { burstSparks, comicPop, confettiRain, pointOf, TINTS, type Point } from '../../design-system/comicPop'
+import { ambient, lively } from '../../design-system/lively'
 import { reducedMotion } from '../../design-system/motion'
-import { festival, night, season, SEASON_META } from '../../design-system/season'
+import { festival, night, season, SEASON_META, type Season } from '../../design-system/season'
 import { play, vibrate } from '../../design-system/sound'
 import { prefetch } from '../../router/prefetch'
 import { useAuthStore } from '../../stores/auth'
 import { useUiStore } from '../../stores/ui'
 import { crumbOf, takeCooked } from '../mascot/crumb'
 import MascotFigure from '../mascot/MascotFigure.vue'
+import HandIcon from '../ui/HandIcon.vue'
 
 const props = defineProps<{ rooms: number; name: string }>()
 const router = useRouter()
@@ -57,7 +59,7 @@ onMounted(async () => {
     say('这么晚还没睡呀？方糖给你捧杯热牛奶🥛')
     try { const r = await pullSlot('', 'quick', []); if (!gone) say({ text: `饿了的话，十分钟能做好「${r.title}」🌙`, go: go('/kitchen') }) } catch { /* 没摇到就只陪着 */ }
   } else if (new Date().getDate() <= 7) {
-    try { const [latest] = (await listZines()).filter((i) => i.includes('-')); if (latest && !gone && !spoken) say({ text: `📖 ${Number(latest.slice(5))} 月的亲友手账刊出炉啦，点我翻翻看`, go: go(`/life/zine/${latest}`) }) } catch { /* 还没有内容就不提 */ }
+    try { const [latest] = (await listZines()).filter((i) => i.includes('-')); if (latest && !gone && !spoken) say({ text: `${Number(latest.slice(5))} 月的亲友手账刊出炉啦，点我翻翻看`, go: go(`/life/zine/${latest}`) }) } catch { /* 还没有内容就不提 */ }
   }
 })
 onBeforeUnmount(() => { gone = true })
@@ -88,9 +90,11 @@ function pet(e: Event) {
 // ---- 发呆 40 秒，方糖开始推杯子。演的那一段等要用时才下载 ----
 const cupShow = shallowRef<Component | null>(null)
 const toyShow = shallowRef<Component | null>(null)
-/** 有弹窗、正在输入、系统减弱动效时不演 */
-const busy = () => document.hidden || reducedMotion() || !!document.querySelector('[role="dialog"]') || !!document.activeElement?.matches('input, textarea, select, [contenteditable]')
-const stopIdle = useIdle(40_000, () => {
+/** 有弹窗、正在输入、安静档、系统减弱动效时不演 */
+const busy = () => document.hidden || !ambient() || !!document.querySelector('[role="dialog"]') || !!document.activeElement?.matches('input, textarea, select, [contenteditable]')
+/** 热闹档来得勤一倍 */
+const often = (ms: number) => () => (lively.value === 'lively' ? ms / 2 : ms)
+const stopIdle = useIdle(often(40_000), () => {
   if (cupsLeft < 1) stopIdle()
   if (cupsLeft > 0 && !cupShow.value && !toyShow.value && !busy()) void playCup(Date.now())
 })
@@ -108,21 +112,36 @@ function cupDone(text: string) { cupShow.value = null; if (text) say(text) }
 let alone = false
 const STIR = ['pointermove', 'pointerdown', 'keydown'] as const
 function stirred() { alone = false; for (const type of STIR) removeEventListener(type, stirred, { capture: true }) }
-const stopNap = useIdle(20_000, () => {
+const stopNap = useIdle(often(20_000), () => {
   if (sneaksLeft < 1) return stopNap()
   if (!alone && !toyShow.value && !cupShow.value && !busy()) void playToy(Date.now())
 })
+/** 当季小景在屏幕上看得见时，一半的机会改去串门 */
+const spot = shallowRef<{ spot: HTMLElement; season: Season } | null>(null)
+function perch() {
+  const el = season.value && Math.random() < 0.5 ? document.querySelector<HTMLElement>('.home .cap-wrap .prop') : null, r = el?.getBoundingClientRect()
+  return el && r && r.width > 0 && r.top > 0 && r.bottom < innerHeight ? { spot: el, season: season.value! } : null
+}
+/** 两个下载要分开写：写成一个三元，打包后会合并成一次调用，Roam 的样式表就漏在外面，方糖掉到屏幕底下去 */
+const loadRoam = () => import('./Roam.vue'), loadToy = () => import('./SneakToy.vue')
+const AWAY = '我去那边坐坐，马上回来～'
+/** 出门前正说着的话，回来接着说 */
+let parting: Line | null = null
 async function playToy(asked: number) {
   sneaksLeft--
-  const act = await import('./SneakToy.vue').catch(() => null)
+  const out = perch(), act = await (out ? loadRoam() : loadToy()).catch(() => null)
   // 下载慢了就算了：人可能回来了，再晚也会撞上推杯子
   if (!act || gone || busy() || cupShow.value || Date.now() - asked > 3000) return
+  spot.value = out
   toyShow.value = act.default
+  if (out && !line.value.go) { parting = line.value; say(AWAY) }
 }
 /** 被撞见了嘴硬一句。正说着能点的话（出刊了、去做饭）时不抢，人多半就是回来点它的 */
 function caught(excuse: string) { if (!line.value.go) say(excuse) }
 function toyDone(quiet: boolean) {
   toyShow.value = null
+  if (parting && line.value.text === AWAY) line.value = parting
+  parting = null
   if (!quiet) return
   alone = true
   for (const type of STIR) addEventListener(type, stirred, { capture: true, passive: true })
@@ -174,19 +193,19 @@ const seasonHint = computed(() => (season.value ? SEASON_META[season.value].name
 </script>
 
 <template>
-  <section class="mascot-bar card" :class="{ pushing: cupShow || toyShow }" aria-label="桌灵方糖">
+  <section class="mascot-bar card" :class="{ pushing: cupShow || (toyShow && !spot) }" aria-label="桌灵方糖">
     <button ref="figure" type="button" class="figure" data-silent aria-label="摸摸方糖的头" title="点我摸摸头，连摸 5 下有惊喜～" @click="pet"><span :key="bounced" :class="{ bounce: bounced }"><MascotFigure :size="46" :mood="happy ? 'happy' : 'calm'" :level="level" :crumb="crumb || undefined" look="pointer" /></span></button>
     <div class="say">
-      <strong>方糖 · 桌灵 <i :title="tip">LV.{{ level }}</i><button type="button" class="feed" data-silent :title="tip" :aria-label="`投喂方糖。${tip}`" @click="feed">🍡 投喂</button></strong>
+      <strong>方糖 · 桌灵 <i :title="tip">LV.{{ level }}</i><button type="button" class="feed" data-silent :title="tip" :aria-label="`投喂方糖。${tip}`" @click="feed"><HandIcon name="dango" :size="13" /> 投喂</button></strong>
       <button v-if="line.go" type="button" class="line link" @click="line.go()">{{ line.text }}</button>
       <p v-else class="line" aria-live="polite" :title="line.text" :data-season="seasonHint">{{ line.text }}</p>
     </div>
     <div class="pills">
       <button type="button" class="pill live" @pointerdown="prefetch('/games')" @click="go('/games')()"><i class="pulse" />{{ rooms ? `${rooms} 桌在玩` : '开一桌' }}</button>
-      <button type="button" class="pill draw" @click="ui.omikujiOpen = true">🎋 今日抽签</button>
+      <button type="button" class="pill draw" @click="ui.omikujiOpen = true"><HandIcon name="omikuji" :size="17" />今日抽签</button>
     </div>
     <component :is="cupShow" v-if="cupShow && figure" :figure="figure" @done="cupDone" />
-    <component :is="toyShow" v-if="toyShow && figure" :figure="figure" @caught="caught" @done="toyDone" />
+    <component :is="toyShow" v-if="toyShow && figure" :figure="figure" v-bind="spot" @caught="caught" @done="toyDone" />
   </section>
 </template>
 

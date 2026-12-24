@@ -8,12 +8,15 @@ import UiButton from '../../components/ui/UiButton.vue'
 import { flyTo } from '../../design-system/motion'
 import { play, vibrate } from '../../design-system/sound'
 import type { GameEvent, GameSession, Seat } from '../core/types'
+import { useWin } from '../shared/moments'
 import { MARK_ART } from './art'
 import BuildingCard from './BuildingCard.vue'
 import { CARD, MARK, rangeText, type CardId, type Color, type MarkId } from './cards'
 import Coin from './Coin.vue'
 import Die from './Die.vue'
 import { canPlus, canReroll, count, goal, has, minor, settle, total, type MachiAction, type MachiState, type Town } from './rules'
+import Scenery from './Scenery.vue'
+import TownStreet from './TownStreet.vue'
 
 const props = defineProps<{ session: GameSession<MachiState, MachiAction>; conn: unknown }>()
 const COLORS: Array<{ id: Color; name: string }> = [{ id: 'red', name: '红' }, { id: 'blue', name: '蓝' }, { id: 'green', name: '绿' }, { id: 'purple', name: '紫' }]
@@ -218,6 +221,8 @@ const shared = computed(() => props.session.mode === 'local' && props.session.pl
 const nameOf = (seat: Seat) => (seat === props.session.mySeat && !shared.value ? '我' : props.session.players[seat]?.name ?? `玩家 ${seat + 1}`)
 const gainsOf = (seat: Seat) => gains.value.filter((g) => g.seat === seat)
 const marks = computed(() => goal(shown.value))
+/** 赢下那一刻：全城亮灯 */
+const won = useWin(() => props.session)
 const sum = computed(() => total(shown.value))
 
 const tip = computed(() => {
@@ -237,6 +242,7 @@ const tip = computed(() => {
 
 <template>
   <div ref="root" class="mk">
+    <Scenery :won="won" /><TownStreet class="hill" :town="myTown" :harbor="shown.harbor" :lit="won" />
     <div class="layout" :class="`n${shown.towns.length}`">
       <section class="foes" aria-label="其他玩家的城">
         <button v-for="seat in others" :key="seat" type="button" class="foe" :class="{ on: shown.turn === seat && !session.result }" :data-town="seat" @click="main = seat">
@@ -247,6 +253,7 @@ const tip = computed(() => {
       </section>
 
       <section class="mid" aria-label="骰子与结算" :style="{ '--spin': `${spin}s` }">
+        <TownStreet strip class="front" :town="myTown" :harbor="shown.harbor" :lit="won" />
         <span class="bank" data-bank><Coin /><Coin /><Coin /><small>银行</small></span>
         <span class="dice"><Die v-for="(v, i) in shown.dice.length ? shown.dice : [1]" :key="i" :value="v" :roll="roll" :index="i" :faded="!shown.dice.length" /></span>
         <span class="sum"><b class="num">{{ rolling || !shown.dice.length ? '·' : sum }}</b><small v-if="shown.plus && !rolling">含港口 +2</small></span>
@@ -319,7 +326,9 @@ const tip = computed(() => {
 </template>
 
 <style scoped>
-.mk { --mk-ink: #211b16; --mk-ink-2: #7a6b5a; height: 100%; container-type: size; overflow: hidden; }
+.mk { --mk-ink: #211b16; --mk-ink-2: #7a6b5a; position: relative; isolation: isolate; height: 100%; container-type: size; overflow: hidden; }
+/* 自己的城：宽屏盖在左下角的空桌面上，窄屏没有空地，排到骰子台后面 */
+.mk .hill { display: none; }
 .layout { display: grid; grid-template: "foes" auto "mid" auto "shop" minmax(0, 1fr) "mine" auto "act" auto / minmax(0, 1fr); gap: 7px; height: 100%; padding: 4px 8px max(6px, env(safe-area-inset-bottom)); }
 .red { --tone: #d0452a; }
 .blue { --tone: #2d6699; }
@@ -350,9 +359,10 @@ const tip = computed(() => {
 @keyframes glow { 0% { box-shadow: 0 0 0 0 var(--tone); } 35% { transform: scale(1.3); box-shadow: 0 0 0 4px color-mix(in srgb, var(--tone) 55%, transparent), 0 0 16px var(--tone); } }
 
 .mid { grid-area: mid; position: relative; display: flex; align-items: center; gap: 12px; min-height: 66px; padding: 6px 12px; border: 1.5px solid var(--border-strong); border-radius: 14px; background: var(--surface-2); --d: 40px; }
-/* 小城的铅笔草图垫在骰子台后面 */
-.mid::before { content: ''; position: absolute; inset: auto 8px 0; height: 44px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='44' fill='none' stroke='%238f7f69' stroke-width='1.500' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M0 43h260M8 43V27l11-9 11 9v16M16 43v-8h6v8M40 43V13h20v30M45 19h3M52 19h3M45 26h3M52 26h3M45 33h3M52 33h3M70 43V29h28v14M66 29l6-9h24l6 9ZM112 43V33M112 33c-9 0-9-13 0-15 9 2 9 15 0 15M126 43V24h16v19M126 24l8-8 8 8M150 43V8l7-5 7 5v35M154 14h6M154 21h6M154 28h6M174 43V31l10-8 10 8v12M206 43V33M206 33c-8 0-8-12 0-14 8 2 8 14 0 14M220 43V20h26v23M225 26h4M236 26h4M225 34h4M236 34h4'/%3E%3C/svg%3E") center bottom / auto 100% repeat-x; opacity: .26; pointer-events: none; }
-.mid > * { position: relative; }
+.mid { isolation: isolate; }
+/* 小字压在街景上，描一圈底色 */
+.bank small, .track small { text-shadow: 0 0 2px var(--surface-2), 0 0 2px var(--surface-2), 0 0 4px var(--surface-2), 0 0 4px var(--surface-2); }
+.mid > :not(.front) { position: relative; }
 .bank { position: relative; display: grid; grid-template-columns: repeat(3, 9px); justify-items: center; padding-right: 9px; --coin: 20px; }
 .bank small { grid-column: 1 / -1; margin: 1px -9px 0 0; font-size: 11.5px; color: var(--text); white-space: nowrap; }
 .dice { display: flex; gap: 20px; padding: 0 6px; }
@@ -439,6 +449,9 @@ const tip = computed(() => {
   .chip-card em { display: inline; padding-right: 5px; }
   .chip-card b { padding: 0 5px; background: rgba(33, 27, 22, .22); border-radius: 6px 0 0 6px; margin-right: 5px; }
   .mid { gap: 22px; min-height: 92px; padding: 10px 22px; --d: 54px; }
+  .mk .hill { display: flex; } .mid .front { display: none; }
+  /* 小城的铅笔草图垫在骰子台后面 */
+  .mid::before { content: ''; position: absolute; inset: auto 8px 0; height: 44px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='44' fill='none' stroke='%238f7f69' stroke-width='1.500' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M0 43h260M8 43V27l11-9 11 9v16M16 43v-8h6v8M40 43V13h20v30M45 19h3M52 19h3M45 26h3M52 26h3M45 33h3M52 33h3M70 43V29h28v14M66 29l6-9h24l6 9ZM112 43V33M112 33c-9 0-9-13 0-15 9 2 9 15 0 15M126 43V24h16v19M126 24l8-8 8 8M150 43V8l7-5 7 5v35M154 14h6M154 21h6M154 28h6M174 43V31l10-8 10 8v12M206 43V33M206 33c-8 0-8-12 0-14 8 2 8 14 0 14M220 43V20h26v23M225 26h4M236 26h4M225 34h4M236 34h4'/%3E%3C/svg%3E") center bottom / auto 100% repeat-x; opacity: .26; pointer-events: none; }
   .bank { --coin: 28px; grid-template-columns: repeat(3, 13px); padding-right: 13px; }
   .bank small { margin-right: -13px; }
   .dice { gap: 28px; padding: 0 12px; }

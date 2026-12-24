@@ -1,8 +1,14 @@
 /** 跳一跳：2.5D 等距投影的自研小引擎，只依赖 Canvas 2D。 */
+import { ambient } from '../../design-system/lively'
+import { season, type Season } from '../../design-system/season'
 import { chargeTone, play, vibrate } from '../../design-system/sound'
+import { paintSouvenir } from './souvenirs'
 
-interface Platform { x: number; z: number; r: number; h: number; round: boolean; tone: Tone; born: number; squash: number }
-interface Particle { x: number; y: number; vx: number; vy: number; life: number; color: string; size: number }
+interface Platform { x: number; z: number; r: number; h: number; round: boolean; tone: Tone; born: number; squash: number
+  /** 跳过之后换成当季物件：第几件、从什么时候开始换；贴图按这块台子的大小画一次，look 记着画的时候是哪一季、什么主题 */
+  kept: { item: number; at: number; look: string; art: HTMLCanvasElement | null } | null
+}
+interface Particle { x: number; y: number; vx: number; vy: number; life: number; color: string; size: number; /** 花瓣：扁的、打着转往下落 */ petal?: boolean }
 interface Popup { x: number; y: number; text: string; life: number; gold: boolean }
 type Phase = 'idle' | 'charge' | 'jump' | 'fall' | 'over'
 
@@ -20,6 +26,8 @@ const TONES: readonly Tone[] = [
   ['#f3a9bb', '#b04a68', '#d6748f', '#fdeaee'],
   ['#ebc78f', '#8c6239', '#b98a4f', '#fbeccb'],
 ]
+/** 破纪录时撒的花 */
+const PETALS = ['#e66487', '#ffb8ce', '#f6d365', '#d94a2b', '#8fce9f', '#8ab6da']
 /** 往黑胡桃木色里掺两成 */
 const dim = (hex: string) => `#${[1, 3, 5].map((i, k) => Math.round(parseInt(hex.slice(i, i + 2), 16) * 0.8 + [23, 20, 18][k]! * 0.2).toString(16).padStart(2, '0')).join('')}`
 const NIGHT = new Map(TONES.map((t) => [t, t.map(dim) as unknown as Tone]))
@@ -56,6 +64,11 @@ export class JumpWorld {
   score = 0
   combo = 0
   jumps = 0
+  /** 以前的最好成绩，由界面填；0 是还不知道 */
+  best = 0
+  private cheered = false
+  /** 这一局换了几件，决定下一件是什么。不用随机数，台子的随机顺序和原来一样 */
+  private kept = 0
 
   constructor(canvas: HTMLCanvasElement, events: WorldEvents) {
     this.canvas = canvas
@@ -81,7 +94,8 @@ export class JumpWorld {
     this.particles = []
     this.popups = []
     this.me = { x: 0, y: 0, z: 0, spin: 0, squash: 0 }
-    this.score = this.combo = this.jumps = 0
+    this.score = this.combo = this.jumps = this.kept = 0
+    this.cheered = false
     this.fallTilt = 0
     this.phase = 'idle'
     const c = this.focus()
@@ -89,7 +103,7 @@ export class JumpWorld {
     this.events.score(0, 0)
   }
   private make(x: number, z: number, r: number): Platform {
-    return { x, z, r, h: 46, round: Math.random() < 0.35, tone: TONES[Math.floor(Math.random() * 7)]!, born: this.time, squash: 0 }
+    return { x, z, r, h: 46, round: Math.random() < 0.35, tone: TONES[Math.floor(Math.random() * 7)]!, born: this.time, squash: 0, kept: null }
   }
   private get current() { return this.platforms[this.platforms.length - 2]! }
   private get next() { return this.platforms[this.platforms.length - 1]! }
@@ -138,6 +152,10 @@ export class JumpWorld {
       const p = this.project(x, 74, z)
       this.popups.push({ ...p, text: perfect ? `Perfect ×${this.combo}  +${gain}` : `+${gain}`, life: 1, gold: perfect })
       this.spawn()
+      // 刚离开的那块已经用不上了，碰撞只看脚下和下一块
+      const left = this.platforms[this.platforms.length - 3]
+      if (left) left.kept = { item: this.kept++, at: ambient() ? this.time : -1, look: '', art: null }
+      if (this.best && !this.cheered && this.score > this.best) this.cheer()
       this.phase = 'idle'
       this.events.score(this.score, this.combo)
     } else if (this.inside(this.current, x, z)) {
@@ -165,6 +183,21 @@ export class JumpWorld {
       const a = Math.random() * Math.PI * 2, v = 40 + Math.random() * 110
       this.particles.push({ x: p.x, y: p.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.5 - 60, life: 1, color, size: 1.5 + Math.random() * 2.5 })
     }
+  }
+
+  /** 超过自己以前的最好成绩：跳过的台子一起撒花，一局一次 */
+  private cheer() {
+    this.cheered = true
+    if (!ambient()) return
+    play('sparkle')
+    this.platforms.slice(0, -2).forEach((p, i) => {
+      const o = this.project(p.x, 4, p.z)
+      for (let k = 0; k < 12; k++) {
+        // 用两组无理数错开，看着散，又不动用随机数
+        const a = (k * 0.7549 + i * 0.31) % 1, b = (k * 0.5698 + i * 0.47) % 1
+        this.particles.push({ x: o.x, y: o.y, vx: (a - 0.5) * 170, vy: -130 - b * 150, life: 1.9 + b * 0.4, color: PETALS[(k + i) % PETALS.length]!, size: 2.6 + a * 1.6, petal: true })
+      }
+    })
   }
 
   private readonly frame = (now: number) => {
@@ -207,7 +240,7 @@ export class JumpWorld {
     this.camera.x += (f.x - this.camera.x) * k
     this.camera.y += (f.y - this.camera.y) * k
     this.ripple.t = Math.min(1, this.ripple.t + dt * 1.9)
-    this.particles = this.particles.filter((p) => { p.life -= dt * 1.7; p.x += p.vx * dt; p.y += p.vy * dt; return p.life > 0 })
+    this.particles = this.particles.filter((p) => { p.life -= dt * 1.7; if (p.petal) p.vy += dt * 300; p.x += p.vx * dt; p.y += p.vy * dt; return p.life > 0 })
     this.popups = this.popups.filter((p) => { p.life -= dt * 1.1; p.y -= dt * 38; return p.life > 0 })
   }
 
@@ -224,11 +257,11 @@ export class JumpWorld {
     for (const p of order) {
       // 坠落时棋子可能被前面的平台遮住，按深度插入
       if (!drawn && this.phase === 'fall' && p.x + p.z > depth) { this.drawMe(); drawn = true }
-      this.drawPlatform(p)
+      if (p.kept && season.value) this.drawKept(p, season.value); else this.drawPlatform(p)
       if (p === this.next || p === this.current) this.drawRipple(p)
     }
     if (!drawn && this.phase !== 'over') this.drawMe()
-    for (const p of this.particles) { c.globalAlpha = Math.min(1, p.life * 1.4); c.fillStyle = p.color; c.beginPath(); c.arc(p.x, p.y, p.size, 0, 7); c.fill() }
+    for (const p of this.particles) { c.globalAlpha = Math.min(1, p.life * 1.4); c.fillStyle = p.color; c.beginPath(); if (p.petal) c.ellipse(p.x, p.y, p.size * 1.5, p.size * 0.8, p.life * 5, 0, 7); else c.arc(p.x, p.y, p.size, 0, 7); c.fill() }
     c.globalAlpha = 1
     c.textAlign = 'center'
     for (const p of this.popups) {
@@ -241,6 +274,15 @@ export class JumpWorld {
       c.fillText(p.text, p.x, p.y)
     }
     c.restore()
+  }
+  /** 跳过的台子换成当季物件，占地和原来那块差不多；季节、主题、画布大小变了才重画贴图 */
+  private drawKept(p: Platform, now: Season) {
+    const c = this.ctx, kept = p.kept!, size = p.r * 2.5, scale = this.zoom * Math.min(devicePixelRatio || 1, 2), look = `${now}${this.dark}${scale}`
+    if (kept.look !== look) { kept.look = look; kept.art = paintSouvenir(now, kept.item, size * scale, this.dark) }
+    const g = this.project(p.x, -p.h, p.z), t = kept.at < 0 ? 1 : Math.min(1, (this.time - kept.at) / 0.34), k = 1 + 2.2 * (t - 1) ** 3 + 1.2 * (t - 1) ** 2
+    c.fillStyle = this.dark ? 'rgba(8,6,4,.42)' : 'rgba(92,62,28,.17)'
+    c.beginPath(); c.ellipse(g.x + 8, g.y + 4, p.r * 1.12, p.r * 0.5, 0, 0, 7); c.fill()
+    c.drawImage(kept.art!, g.x - (size * k) / 2, g.y - size * k * 0.8, size * k, size * k)
   }
   private drawPlatform(p: Platform) {
     const c = this.ctx

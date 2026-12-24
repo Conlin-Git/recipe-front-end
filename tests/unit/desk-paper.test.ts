@@ -271,6 +271,15 @@ describe('刮刮乐金箔', () => {
     await flush()
   }
   beforeEach(() => { props.mark = 'wordle:1:口味' })
+  it('读屏、语音控制只会点一下：直接揭开；手指点一下不算', async () => {
+    await open()
+    foil()!.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }))
+    await flush()
+    expect(revealed).not.toHaveBeenCalled()
+    foil()!.click()
+    await wait(600)
+    expect([revealed.mock.calls.length, foil()]).toEqual([1, null])
+  })
   it('没刮够不揭；刮过 45% 自己掉光，只报一次，底下的字读屏才念得到', async () => {
     await open()
     expect(secret().getAttribute('aria-hidden')).toBe('true')

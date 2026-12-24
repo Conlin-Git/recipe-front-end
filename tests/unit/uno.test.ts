@@ -1,9 +1,14 @@
-import { describe, expect, it } from 'vitest'
+// @vitest-environment jsdom
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
+import { createApp, h, shallowReactive } from 'vue'
 import { rngFrom } from '../../src/games/core/rng'
 import type { Difficulty } from '../../src/games/core/types'
 import { engine } from '../../src/games/uno/engine'
 import { DECK, faceOf, pointsOf, type UnoAction, type UnoOptions, type UnoState } from '../../src/games/uno/model'
 import { playToEnd, seats, start } from './helpers'
+
+vi.hoisted(() => { Object.assign(globalThis, { matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }), ResizeObserver: class { observe() {} unobserve() {} disconnect() {} } }) })
+vi.mock('../../src/design-system/sound', () => ({ play: () => {}, vibrate: () => {} }))
 
 const ctx = { rand: 7, now: 0 }
 /** 按给定手牌与顶牌摆一个局面，剩余的牌全部进摸牌堆（末尾为堆顶） */
@@ -247,5 +252,68 @@ describe('自对弈', () => {
     const t = performance.now()
     engine.ai(engine.view!(s, 0), 0, 'hard', rngFrom(1))
     expect(performance.now() - t).toBeLessThan(1000)
+  })
+})
+
+// ---------------- 界面：桌景和赢下那一刻 ----------------
+/** 坐到 0 号，界面收到的和联机时一样；finish 走最后一步 */
+/* eslint-disable @typescript-eslint/no-explicit-any */
+async function sit(first: UnoState, over: { mode?: 'online' | 'replay'; mySeat?: number | null } = {}) {
+  vi.useFakeTimers()
+  Element.prototype.animate = (() => ({ finished: Promise.resolve() })) as never
+  const seat = over.mySeat === undefined ? 0 : over.mySeat, listeners = new Set<any>()
+  const session: any = shallowReactive({
+    mode: over.mode ?? 'online', state: engine.view!(first, seat), mySeat: seat, result: null, busy: false, active: [], isMyTurn: false, dispatch() {}, onEvents(fn: any) { listeners.add(fn); return () => listeners.delete(fn) },
+    players: first.hands.map((_: unknown, i: number) => ({ seat: i, id: `p${i}`, name: `玩家${i}`, avatar: null, kind: 'human', difficulty: 'normal', connected: true, autopilot: false })),
+  })
+  const View = (await import('../../src/games/uno/View.vue')).default
+  const app = createApp({ render: () => h(View as any, { session, conn: null }) })
+  app.mount(document.body.appendChild(document.createElement('div')))
+  await vi.advanceTimersByTimeAsync(20)
+  onTestFinished(() => { app.unmount(); document.body.replaceChildren(); vi.useRealTimers(); localStorage.clear() })
+  return {
+    session,
+    async finish(who: number, action: UnoAction, wait: number) {
+      const { state, events } = engine.reduce(first, who, action, ctx), before = session.state
+      session.result = engine.result(state)
+      session.state = engine.view!(state, seat)
+      listeners.forEach((fn: any) => fn(engine.viewEvents ? engine.viewEvents(events, seat, state) : events, session.state, before))
+      await vi.advanceTimersByTimeAsync(wait)
+      return state
+    },
+  }
+}
+const settle = async () => { const { setLively } = await import('../../src/design-system/lively'); return setLively }
+describe('最后一张慢慢落下', () => {
+  const last = (who: number) => setup([who ? ['g3a', 'g4a'] : ['r7a'], who ? ['r7a'] : ['g3a', 'g4a']], 'r5a', { turn: who })
+  it('我打光手牌：牌堆上这一张走慢动作；换下一局就收掉，能重放', async () => {
+    const t = await sit(last(0))
+    expect(document.querySelector('.uno > .table-scene')).not.toBeNull()
+    expect(document.querySelector('.finale')).toBeNull()
+    await t.finish(0, { type: 'play', card: 'r7a' }, 30)
+    expect(document.querySelector('.finale .tossed:last-of-type [aria-label]')?.getAttribute('aria-label')).toContain('7')
+    t.session.result = null
+    await vi.advanceTimersByTimeAsync(20)
+    expect(document.querySelector('.finale')).toBeNull()
+    await t.finish(0, { type: 'play', card: 'r7a' }, 30)
+    expect(document.querySelector('.finale')).not.toBeNull()
+  })
+  it.each([['输了', 1, {}], ['复盘', 0, { mode: 'replay' as const }], ['观战', 0, { mySeat: null }]])('%s不演', async (_, who, over) => {
+    const t = await sit(last(who), over)
+    await t.finish(who, { type: 'play', card: 'r7a' }, 30)
+    expect(document.querySelector('.finale')).toBeNull()
+  })
+  it('安静档不演', async () => {
+    (await settle())('quiet')
+    const t = await sit(last(0))
+    await t.finish(0, { type: 'play', card: 'r7a' }, 30)
+    expect(document.querySelector('.finale')).toBeNull()
+    ;(await settle())('normal')
+  })
+  it('慢动作在结算弹窗之前放完', async () => {
+    const { readFileSync } = await import('node:fs')
+    const module = (await import('../../src/games/uno/index')).default, source = readFileSync('src/games/uno/View.vue', 'utf8')
+    expect(Number(source.match(/animation: last-card ([\d.]+)s/)![1]) * 1000).toBeLessThan(module.outro)
+    expect(module.outro).toBeLessThanOrEqual(1500)
   })
 })

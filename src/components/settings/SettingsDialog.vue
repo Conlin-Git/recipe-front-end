@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ChevronRight, Info, LogOut, Volume2 } from 'lucide-vue-next'
 import { computed } from 'vue'
+import { drained, LIVELY, livelyPref, setLively } from '../../design-system/lively'
 import { SEASON_META, seasonPref, SEASONS, setSeason, type SeasonPref } from '../../design-system/season'
 import { soundOn } from '../../design-system/sound'
 import { theme, toggleTheme } from '../../design-system/theme'
@@ -16,7 +17,7 @@ import UiSwitch from '../ui/UiSwitch.vue'
 defineProps<{ open: boolean }>()
 const emit = defineEmits<{ close: []; about: [] }>()
 const auth = useAuthStore()
-const SEASON_CHOICES: Array<{ value: SeasonPref; label: string }> = [{ value: 'auto', label: '跟月份' }, ...SEASONS.map((s) => ({ value: s as SeasonPref, label: SEASON_META[s].icon + SEASON_META[s].name })), { value: 'off', label: '关闭' }]
+const SEASON_CHOICES: Array<{ value: SeasonPref; label: string }> = [{ value: 'auto', label: '跟月份' }, ...SEASONS.map((s) => ({ value: s as SeasonPref, label: SEASON_META[s].name })), { value: 'off', label: '关闭' }]
 const dark = computed({ get: () => theme.value === 'dark', set: () => toggleTheme() })
 function logout() { auth.logout(); emit('close') }
 </script>
@@ -29,6 +30,10 @@ function logout() { auth.logout(); emit('close') }
       <section class="voice" aria-label="四季物候">
         <p><b>四季物候</b><small>雪花、樱花、风铃和落叶，桌灵也会跟着换装</small></p>
         <SegmentedControl :model-value="seasonPref" block small label="季节" :options="SEASON_CHOICES" @update:model-value="setSeason" />
+      </section>
+      <section class="voice" aria-label="热闹程度">
+        <p><b>热闹程度</b><small>{{ drained ? '手机快没电了，先安静一会儿，充上电就恢复' : '管着落叶、飞蛾、偷玩的方糖这些自己会动的小东西' }}</small></p>
+        <SegmentedControl :model-value="livelyPref" block small label="热闹程度" :options="LIVELY" @update:model-value="setLively" />
       </section>
       <section class="voice" aria-label="快捷语音">
         <p><b>快捷语音</b><small>游戏房间里喊的话术，由 AI 合成</small></p>

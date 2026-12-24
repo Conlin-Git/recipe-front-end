@@ -7,6 +7,8 @@ export default {
   engine,
   view: () => import('./View.vue'),
   hotseat: true,
+  // 贵族起身、鞠躬、坐下
+  outro: 1500,
   explain,
   summarize,
   hint: true,

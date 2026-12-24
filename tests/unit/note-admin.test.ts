@@ -62,12 +62,14 @@ let host: HTMLElement
 const settle = async () => { for (let i = 0; i < 10; i++) await Promise.resolve(); await nextTick() }
 const button = (label: string) => [...document.querySelectorAll('button')].find((b) => b.textContent!.trim().startsWith(label) || b.getAttribute('aria-label') === label)
 const click = async (label: string) => { const b = button(label); expect(b, label).toBeTruthy(); b!.click(); await settle() }
+/** 批量管理、回收站都从管理台里进；等管理台收起来 */
+const manage = async (what = '批量管理') => { await click('管理台'); await click(what); vi.advanceTimersByTime(50); await settle() }
 const onPage = () => [...host.querySelectorAll<HTMLElement>('.note-shell[data-id]')].map((el) => Number(el.dataset.id))
 const checked = () => [...host.querySelectorAll<HTMLElement>('.note-shell[aria-checked="true"]')].map((el) => Number(el.dataset.id))
 const noteEl = (id: number) => host.querySelector<HTMLElement>(`.note-shell[data-id="${id}"]`)!
-async function open(admin: boolean, notes: Note[]) {
+async function open(admin: boolean, notes: Note[], latest = 1) {
   vi.mocked(api.listNotes).mockImplementation(async () => ({ admin, notes: structuredClone(notes) }))
-  vi.mocked(api.getNotePages).mockResolvedValue({ total_pages: 100, latest: 1, counts: { 1: notes.length } })
+  vi.mocked(api.getNotePages).mockResolvedValue({ total_pages: 100, latest, counts: { 1: notes.length } })
   host = document.body.appendChild(document.createElement('div'))
   app = createApp({ render: () => [h(WallPage), h(BaseToast)] })
   app.mount(host)
@@ -88,8 +90,9 @@ afterEach(() => { app?.unmount(); app = null; nav.query = {}; document.body.inne
 describe('手账本管理模式', () => {
   it('从首页点「贴一张」过来直接打开写便条，并去掉地址里的参数', async () => {
     nav.query = { compose: '1' }
-    await open(false, journal())
-    expect(document.querySelector('[role="dialog"] h2')?.textContent).toContain('贴在第 1 页')
+    await open(false, journal(), 6)
+    expect(document.querySelector('[role="dialog"] h2')?.textContent).toContain('贴一张新手账')
+    expect(document.querySelector<HTMLInputElement>('[role="dialog"] input[aria-label="页码"]')?.value).toBe('6') // 和首页一样，挑到最近有新留言的那页
     expect(nav.replace).toHaveBeenCalledWith({ query: {} })
   })
   it('普通用户看不到任何管理入口', async () => {
@@ -104,7 +107,7 @@ describe('手账本管理模式', () => {
   it('进入后暂停轮询与拖拽，点便条、按空格切换勾选，Esc 退出后马上刷新', async () => {
     await open(true, journal().map((n) => ({ ...n, likes: 1 })))
     expect(host.querySelectorAll('.peel-hit, button.like-seal')).toHaveLength(10)
-    await click('批量管理')
+    await manage()
     expect(vi.mocked(api.listNotes).mock.calls).toEqual([['', { from: 1, span: 2 }], []]) // 进来时把整本取一次，之后不再问
     vi.advanceTimersByTime(65_000)
     await settle()
@@ -129,7 +132,7 @@ describe('手账本管理模式', () => {
     dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
     await settle()
     expect(host.querySelector('[role=checkbox], .picker')).toBeNull()
-    expect(button('批量管理')).toBeTruthy()
+    expect(button('管理台')).toBeTruthy()
     expect(api.listNotes).toHaveBeenCalledTimes(3)
     expect(api.listNotes).toHaveBeenLastCalledWith('', { from: 1, span: 2 })
     vi.advanceTimersByTime(20_000)
@@ -139,7 +142,7 @@ describe('手账本管理模式', () => {
 
   it('作者全选、关键词选中，筛选时全选与反选只作用于匹配的便条', async () => {
     await open(true, journal())
-    await click('批量管理')
+    await manage()
     await click('小明 的 4 张')
     expect(checked()).toEqual([1, 3, 4, 5])
     const input = host.querySelector<HTMLInputElement>('input[type=search]')!
@@ -160,7 +163,7 @@ describe('手账本管理模式', () => {
 
   it('确认框列出总数和前 3 条；揭掉后可以撤销，便条回到原位', async () => {
     await open(true, journal())
-    await click('批量管理')
+    await manage()
     await click('全选')
     noteEl(5).click()
     await settle()
@@ -185,7 +188,7 @@ describe('手账本管理模式', () => {
 
   it('揭掉失败时便条和勾选都还在', async () => {
     await open(true, journal())
-    await click('批量管理')
+    await manage()
     await click('全选')
     await click('批量揭掉')
     vi.mocked(api.batchDeleteNotes).mockRejectedValue(new Error('操作太快啦'))
@@ -201,7 +204,7 @@ describe('手账本管理模式', () => {
     vi.advanceTimersByTime(20_000)
     await settle()
     expect(api.listNotes).toHaveBeenCalledTimes(2)
-    await click('批量管理')
+    await manage()
     await click('全选')
     await click('批量揭掉')
     vi.mocked(api.batchDeleteNotes).mockResolvedValue({ deleted: 5, ids: [1, 2, 3, 4, 5] })
@@ -213,7 +216,7 @@ describe('手账本管理模式', () => {
 
   it('空白处拖动框选：页面滚动后仍对得上，Shift 追加，Esc 取消，轻点不清空', async () => {
     await open(true, journal())
-    await click('批量管理')
+    await manage()
     const board = host.querySelector<HTMLElement>('.spread')!, paper = host.querySelector<HTMLElement>('.sheet')!
     Object.defineProperties(board, { clientWidth: { value: 1000 }, clientHeight: { value: 2000 } })
     let scrolled = 0
@@ -255,7 +258,7 @@ describe('回收站', () => {
   it('可以勾选恢复；彻底清除要再确认一次；按钮换掉后焦点仍留在弹窗里', async () => {
     await open(true, journal())
     vi.mocked(api.getNoteTrash).mockResolvedValue(trash(7, 8, 9))
-    await click('回收站')
+    await manage('回收站')
     const dialog = document.querySelector<HTMLElement>('[role=dialog]')!
     const boxes = () => [...dialog.querySelectorAll<HTMLInputElement>('input[type=checkbox]')]
     const press = async (label: string) => { const b = [...dialog.querySelectorAll('button')].find((el) => el.textContent!.trim().startsWith(label))!; b.focus(); b.click(); await settle() }

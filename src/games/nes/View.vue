@@ -14,6 +14,7 @@ import { play } from '../../design-system/sound'
 import { useUiStore } from '../../stores/ui'
 import { idbGet } from '../../utils/idb'
 import { copyText, inviteOf, inviteText } from '../../utils/share'
+import { award } from '../../utils/trophies'
 import type { GameMeta } from '../catalog'
 import type { RoomConnection } from '../core/connection'
 import { rtcSupported, StreamHost, StreamViewer, type ViewerState } from '../core/rtc'
@@ -196,6 +197,7 @@ function rescale() { const el = screen.value; if (el) canvasBox.value?.style.set
 watch(spec, rescale, { flush: 'post' })
 onMounted(() => {
   ui.immersive = true
+  award('nes') // 没有输赢，坐下来就有一件纪念品
   fit = new ResizeObserver(rescale)
   fit.observe(screen.value!)
   void refresh()

@@ -7,6 +7,7 @@ import { play } from '../../design-system/sound'
 import BaseDialog from '../common/BaseDialog.vue'
 import EmptyState from '../ui/EmptyState.vue'
 import UiButton from '../ui/UiButton.vue'
+import { DOODLE_MAP } from './journalAssets'
 import { noteWords } from './noteColors'
 import { hasAll, toggleAll } from './NotePicker.vue'
 
@@ -77,8 +78,8 @@ const when = (iso: string) => new Date(iso).toLocaleString('zh-CN', { month: 'nu
           <li v-for="n in items" :key="n.id">
             <label :class="{ picked: picked.has(n.id) }">
               <input type="checkbox" :checked="picked.has(n.id)" :disabled="!!busy" :aria-label="`选择 ${n.author} 的便条：${noteWords(n)}`" @change="pick(n.id)" />
-              <i :style="{ background: colors[n.color] ?? colors.yellow }" aria-hidden="true">{{ n.emoji }}</i>
-              <span class="words"><b>{{ noteWords(n) }}</b><small>{{ n.author }} 贴的，{{ n.deleted_by || '已注销的管理员' }} {{ when(n.deleted_at) }} 揭掉</small></span>
+              <i :style="{ background: colors[n.color] ?? colors.yellow }" aria-hidden="true"><span v-if="n.doodle && DOODLE_MAP[n.doodle]" class="doodle" v-html="DOODLE_MAP[n.doodle]" /><template v-else>{{ n.emoji }}</template></i>
+              <span class="words"><b>{{ noteWords(n) }}</b><small>{{ n.author }} 贴{{ n.page ? `在第 ${n.page} 页` : '的' }}，{{ n.deleted_by || '已注销的管理员' }} {{ when(n.deleted_at) }} 揭掉</small></span>
             </label>
           </li>
         </ul>
@@ -92,7 +93,7 @@ const when = (iso: string) => new Date(iso).toLocaleString('zh-CN', { month: 'nu
 </template>
 
 <style scoped>
-.lead { font-size: 14px; }
+.lead { font-size: 14px; } .doodle { display: block; width: 26px; height: 26px; }
 ul { display: grid; gap: 10px; margin: 18px 0 0; padding: 0; list-style: none; }
 label { display: flex; align-items: center; gap: 16px; padding: 14px 18px; border: 1px solid var(--border); border-radius: 14px; cursor: pointer; transition: background-color .15s, border-color .15s; }
 label:hover { border-color: var(--border-strong); }

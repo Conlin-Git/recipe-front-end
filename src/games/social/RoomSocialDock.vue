@@ -2,7 +2,7 @@
 /** 互动悬浮坞：一个可以拖到任意边上的小按钮，点开是道具、动态表情和方言话术。位置记在本机，不挡牌桌。 */
 import { Smile, X } from 'lucide-vue-next'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import UserAvatar from '../../components/common/UserAvatar.vue'
+import PlayerFace from '../../components/games/PlayerFace.vue'
 import SegmentedControl from '../../components/ui/SegmentedControl.vue'
 import { play, soundOn } from '../../design-system/sound'
 import { preloadPack, voicePref } from '../../design-system/voicePack'
@@ -71,7 +71,7 @@ function fold(line: PlaneLine) { if (!waiting.value) props.acts?.plane(target.va
     <Transition name="sheet">
       <section v-if="s.open" ref="panel" class="panel" tabindex="-1" role="dialog" aria-label="互动">
         <header><SegmentedControl v-model="tab" small label="互动类型" :options="tabs" /><span class="wait" aria-live="polite">{{ waiting }}</span><button type="button" class="icon-button" aria-label="关闭" @click="close(true)"><X :size="18" /></button></header>
-        <div v-if="aimed && people.length > 1" class="people" role="radiogroup" aria-label="对谁用"><button v-for="p in people" :key="p.id" type="button" role="radio" :aria-checked="target?.id === p.id" @click="social.state.target = p.id"><UserAvatar role="user" :avatar-url="p.avatar" :size="24" />{{ p.name }}</button></div>
+        <div v-if="aimed && people.length > 1" class="people" role="radiogroup" aria-label="对谁用"><button v-for="p in people" :key="p.id" type="button" role="radio" :aria-checked="target?.id === p.id" @click="social.state.target = p.id"><PlayerFace :player="p" :size="24" />{{ p.name }}</button></div>
         <ul v-if="tab === 'prop'" class="items" :class="{ off: waiting }"><li v-for="p in PROPS" :key="p.id"><button type="button" data-silent :aria-disabled="!!waiting" :aria-label="target ? `对${target.name}${p.name}` : p.name" @click="throwAt(p.id)"><img :src="p.image" alt="" width="42" height="42" draggable="false" /><small>{{ p.name }}</small></button></li></ul>
         <template v-else-if="tab === 'plane'">
           <ul class="lines slips" :class="{ off: waiting }"><li v-for="l in PLANE_LINES" :key="l.id"><button type="button" data-silent :aria-disabled="!!waiting" :aria-label="target ? `折纸飞机飞给${target.name}：${l.text}` : l.text" @click="fold(l.id)"><span>{{ l.text }}</span></button></li></ul>

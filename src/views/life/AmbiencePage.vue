@@ -40,17 +40,19 @@ const clock = computed(() => { const s = Math.ceil(pomodoro.left / 1000); return
 const part = computed(() => 1 - pomodoro.left / total.value)
 const stop = watch(clock, (text) => { document.title = pomodoro.running ? `${text} ${pomodoro.phase === 'focus' ? '专注中' : '休息中'}` : '白噪音调音台 · 方桌' })
 onBeforeUnmount(stop)
+/** 只有又窄又矮的屏幕推子是横着的，和样式里的条件一致 */
+const flat = matchMedia('(max-width: 640px) and (max-height: 599px)').matches
 </script>
 
 <template>
-  <div class="page">
+  <div class="page fit-page">
     <header><h1 class="page-title">白噪音调音台</h1><p class="page-lead">推几条喜欢的声音，开一个番茄钟。离开这个页面也会继续响。</p></header>
     <div class="cols">
       <section class="card mixer" aria-label="调音台">
         <div class="presets"><button v-for="p in PRESETS" :key="p.name" type="button" class="chip" :aria-pressed="active(p.mix)" data-silent @click="usePreset(p.mix); play('stamp')">{{ p.name }}</button></div>
         <div class="tracks">
           <div v-for="t in TRACKS" :key="t.id" class="track" :style="{ '--v': ambience.mix[t.id], '--c': HUES[t.id] }" :class="{ live: ambience.playing && ambience.mix[t.id] > 0 }">
-            <div class="fader" role="slider" tabindex="0" :aria-label="t.name" aria-valuemin="0" aria-valuemax="100" :aria-valuenow="Math.round(ambience.mix[t.id] * 100)" @pointerdown="drag(t.id, $event)" @pointermove="drag(t.id, $event)" @keydown="onKey(t.id, $event)"><i class="fill" /><component :is="ICONS[t.id]" class="icon" :size="24" :stroke-width="1.8" /></div>
+            <div class="fader" role="slider" tabindex="0" :aria-label="t.name" :aria-orientation="flat ? 'horizontal' : 'vertical'" aria-valuemin="0" aria-valuemax="100" :aria-valuenow="Math.round(ambience.mix[t.id] * 100)" @pointerdown="drag(t.id, $event)" @pointermove="drag(t.id, $event)" @keydown="onKey(t.id, $event)"><i class="fill" /><component :is="ICONS[t.id]" class="icon" :size="24" :stroke-width="1.8" /></div>
             <b>{{ t.name }}</b>
           </div>
         </div>
@@ -85,10 +87,22 @@ circle { fill: none; stroke-width: 12; } .base { stroke: var(--surface-3); } .ru
 .dial div { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; } .dial strong { font-size: clamp(38px, 5vw, 52px); line-height: 1; letter-spacing: -.03em; color: var(--text-h); } .dial small { margin-top: 6px; font-size: 15px; }
 .ctl { display: flex; align-items: center; gap: 17px; } .done { font-size: 14px; }
 @media (max-width: 860px) { .cols { grid-template-columns: minmax(0, 1fr); } }
-@media (max-width: 640px) {
+@media (max-width: 640px) and (max-height: 599px) {
   .mixer, .timer { padding: 15px; } .mixer { gap: 18px; }
   .presets { flex-wrap: nowrap; margin-inline: -15px; padding: 0 15px 3px; overflow-x: auto; scrollbar-width: none; } .presets .chip { flex: none; }
   .tracks { grid-template-columns: minmax(0, 1fr); gap: 13px; } .track { grid-template-columns: 62px minmax(0, 1fr); align-items: center; } .track b { order: -1; justify-self: start; }
   .fader { max-width: none; height: 52px; border-radius: 17px; cursor: ew-resize; touch-action: pan-y; } .fill { transform: scaleX(var(--v)); transform-origin: left; } .icon { left: 16px; bottom: 50%; transform: translateY(50%); }
+}
+/* 手机一屏：和电脑一样是七根竖推子，推子吃掉剩下的高度；番茄钟收成一条，表盘在左 */
+@media (max-width: 767px) and (min-height: 600px) {
+  header { flex: none; margin-bottom: 10px; }
+  .cols { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 11px; }
+  .mixer { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 11px; padding: 12px 13px; }
+  .presets { flex: none; flex-wrap: nowrap; gap: 8px; margin-inline: -13px; padding: 0 13px 3px; overflow-x: auto; scrollbar-width: none; } .presets .chip { flex: none; }
+  .tracks { flex: 1; min-height: 0; gap: 6px; } .track { grid-template-rows: minmax(0, 1fr) auto; justify-items: stretch; gap: 6px; } .track b { font-size: 10.5px; text-align: center; white-space: nowrap; }
+  .fader { height: 100%; max-width: none; border-width: 1.5px; border-radius: 14px; } .icon { bottom: 10px; width: 20px; }
+  .timer { flex: none; grid-template: 'dial len' auto 'dial ctl' auto 'dial done' auto / 108px minmax(0, 1fr); align-content: center; gap: 7px 14px; padding: 11px 13px; }
+  .timer > :first-child { grid-area: len; } .timer :deep(.segmented button) { padding: 0 8px; } .dial { grid-area: dial; align-self: center; width: 108px; } .dial strong { font-size: 27px; } .dial small { margin-top: 3px; font-size: 12px; }
+  .ctl { grid-area: ctl; gap: 8px; } .done { grid-area: done; font-size: 12.5px; }
 }
 </style>

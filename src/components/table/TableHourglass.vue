@@ -28,7 +28,7 @@ function run() {
     play('ceramic', 2)
     setTimeout(() => play('clink'), 260)
     vibrate([20, 60, 20])
-    toast.success('⏳ 沙漏流完啦！时间到～', { silent: true, duration: 4000 })
+    toast.success('沙漏流完啦！时间到～', { silent: true, duration: 4000 })
   }, 200)
 }
 function flip(e: Event) {
@@ -51,7 +51,7 @@ const flipped = computed(() => glass.turns % 2 === 1)
 </script>
 
 <template>
-  <BaseDialog open title="⏳ 方桌玻璃沙漏" @close="emit('close')">
+  <BaseDialog open icon="hourglass" title="方桌玻璃沙漏" @close="emit('close')">
     <div class="wrap">
       <button type="button" class="glass" data-silent :style="{ transform: `rotate(${glass.turns * 180}deg)` }" aria-label="翻转沙漏，重新计时" @click="flip">
         <svg viewBox="0 0 96 124">

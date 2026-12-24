@@ -8,6 +8,7 @@ import UiButton from '../../components/ui/UiButton.vue'
 import { flyTo } from '../../design-system/motion'
 import { play, vibrate } from '../../design-system/sound'
 import type { GameEvent, GameSession, Seat } from '../core/types'
+import { useWin } from '../shared/moments'
 import { usePlacing } from '../shared/placing'
 import type { Cell } from '../shared/polyomino'
 import TilePreview from '../shared/TilePreview.vue'
@@ -19,6 +20,7 @@ import HalfArt from './HalfArt.vue'
 import Lane, { type Stand } from './Lane.vue'
 import RealmBoard, { type Lit } from './RealmBoard.vue'
 import { cellsOf, gridOf, HARMONY_BONUS, inHand, MIDDLE_BONUS, seatOf, SHAPE, spotProblem, spotsFor, tallies, type KdAction, type KdState, type Spot } from './rules'
+import Scenery from './Scenery.vue'
 import { FINALE, PALETTE } from './theme'
 
 const props = defineProps<{ session: GameSession<KdState, KdAction>; conn: unknown }>()
@@ -26,6 +28,12 @@ const props = defineProps<{ session: GameSession<KdState, KdAction>; conn: unkno
 // ---------------- 演出队列：界面显示的局面跟着动画走，放完才追上真实局面 ----------------
 const shown = shallowRef<KdState>(props.session.state)
 const animating = ref(false)
+/** 赢下那一刻：清点到最后一片时，赢家的城堡放两朵烟花，放完就撤掉。清点得久时也不再等，赶在结算弹窗之前放完 */
+const won = useWin(() => props.session), cheering = ref(false)
+let saluted = false
+watch(won, (now) => { saluted = cheering.value = false; if (now) { if (animating.value) later(salute, FINALE - 100); else salute() } })
+function salute() { if (!won.value || saluted) return; saluted = cheering.value = true; later(() => { cheering.value = false }, 1000) }
+const cheers = (seat: Seat) => cheering.value && !!props.session.result?.winners.includes(seat)
 /** 演出里手上地块的朝向；自己摆的时候用 placing.turn */
 const carried = ref(0)
 /** 地块已经飞出去，手上先空着 */
@@ -141,9 +149,11 @@ async function settleUp(state: KdState) {
     }
     plans.forEach((p, seat) => { if (p[i]) delta(seat, p[i]!.points) })
     play('combo', Math.min(9, i))
+    if (i === steps - 1) salute()
     await wait(beat)
   }
   if (count.value) count.value = { ...count.value, lit: all.map(() => null) }
+  if (!steps) salute()
   await wait(400)
 }
 
@@ -315,6 +325,7 @@ onBeforeUnmount(() => { alive = false; timers.forEach(clearTimeout); observer?.d
 <template>
   <div ref="root" class="kingdom">
     <ArtDefs />
+    <Scenery :kingdom="kingdom" />
     <div class="layout" :class="[`n${shown.kingdoms.length}`, { grand: zoomable }]" :style="{ '--n': shown.opening.length }">
       <div class="lanes" data-tour="step-1">
         <Lane :key="`row-${shown.row[0]?.id ?? 'open'}`" kind="row" :title="shown.row.length ? '本轮' : '顺序'" :stands="stands.row" :leaving="leaving" />
@@ -324,7 +335,7 @@ onBeforeUnmount(() => { alive = false; timers.forEach(clearTimeout); observer?.d
 
       <section class="foes" aria-label="其他人的王国">
         <button v-for="seat in others" :key="seat" v-anchor.main="session.players[seat]?.id" type="button" class="foe" :class="{ on: turnSeat === seat }" :aria-label="`${nameOf(seat)}的王国，${scoreOf(seat)} 分，点开放大`" @click="main = seat">
-          <RealmBoard mini class="small" :kingdom="shown.kingdoms[seat]!" :size="shown.size" :seat="seat" :landing="landing?.seat === seat ? landing.cells : null" :fresh="fresh" :lit="count?.lit[seat]" />
+          <RealmBoard mini class="small" :kingdom="shown.kingdoms[seat]!" :size="shown.size" :seat="seat" :landing="landing?.seat === seat ? landing.cells : null" :fresh="fresh" :lit="count?.lit[seat]" :cheer="cheers(seat)" />
           <span class="who"><b>{{ nameOf(seat) }}</b><em class="num"><RollingNumber :value="scoreOf(seat)" /><FloatingDelta :items="deltasOf(seat)" /></em></span>
         </button>
       </section>
@@ -335,7 +346,7 @@ onBeforeUnmount(() => { alive = false; timers.forEach(clearTimeout); observer?.d
       </header>
 
       <section :key="main" v-anchor.main="session.players[main]?.id" class="field" data-tour="step-2">
-        <component :is="zoomable ? PanZoom : 'div'" v-bind="canvas" class="canvas"><RealmBoard :kingdom="shown.kingdoms[main]!" :size="shown.size" :seat="main" :hot="hot" :ghost="ghost" :landing="landing?.seat === main ? landing.cells : null" :fresh="fresh" :lit="count?.lit[main]" @hover="hover" @leave="hover(null)" @press="press" /></component>
+        <component :is="zoomable ? PanZoom : 'div'" v-bind="canvas" class="canvas"><RealmBoard :kingdom="shown.kingdoms[main]!" :size="shown.size" :seat="main" :hot="hot" :ghost="ghost" :landing="landing?.seat === main ? landing.cells : null" :fresh="fresh" :lit="count?.lit[main]" :cheer="cheers(main)" @hover="hover" @leave="hover(null)" @press="press" /></component>
       </section>
 
       <footer class="tray" data-tour="step-3">
@@ -352,7 +363,7 @@ onBeforeUnmount(() => { alive = false; timers.forEach(clearTimeout); observer?.d
 </template>
 
 <style scoped>
-.kingdom { position: relative; height: 100%; container-type: size; overflow: hidden; }
+.kingdom { position: relative; isolation: isolate; height: 100%; container-type: size; overflow: hidden; }
 .layout { --tw: min((100cqw - 34px - 6px * var(--n)) / var(--n), 13.4cqh, 170px); display: grid; grid-template: "lanes" auto "foes" auto "head" auto "field" minmax(0, 1fr) "tray" auto / minmax(0, 1fr); gap: 8px; height: 100%; padding: 6px 8px max(6px, env(safe-area-inset-bottom)); }
 
 .lanes { grid-area: lanes; display: grid; justify-content: center; gap: 9px; min-width: 0; }

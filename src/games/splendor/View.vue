@@ -8,13 +8,16 @@ import { flyTo } from '../../design-system/motion'
 import { play, vibrate } from '../../design-system/sound'
 import type { GameSession, Seat } from '../core/types'
 import CardBack from '../shared/CardBack.vue'
+import { useWin } from '../shared/moments'
 import { cardOf, GEM_NAMES, GOLD, NOBLE_POINTS, nobleOf } from './cards'
+import Court from './Court.vue'
 import DevCard from './DevCard.vue'
 import { engine } from './engine'
 import GemChip from './GemChip.vue'
 import GemIcon from './GemIcon.vue'
 import NobleArt from './NobleArt.vue'
 import { bonusOf, HAND_LIMIT, pointsOf, quote, RESERVE_LIMIT, type SplendorAction, type SplendorState, sum } from './model'
+import Scenery from './Scenery.vue'
 
 const props = defineProps<{ session: GameSession<SplendorState, SplendorAction> }>()
 const root = ref<HTMLElement | null>(null)
@@ -157,6 +160,10 @@ props.session.onEvents((events) => {
     if (e.seat === props.session.mySeat) vibrate(10)
   }
 })
+/** 赢下那一刻：桌边的贵族起身鞠躬。请到赢家门下的站在前面，还坐在桌边的跟在后面 */
+const won = useWin(() => props.session)
+const court = computed(() => [...(props.session.result?.winners ?? []).flatMap((seat) => s.value.players[seat]!.nobles), ...s.value.nobles, ...s.value.players.flatMap((p) => p.nobles)].filter((id, i, all) => all.indexOf(id) === i))
+
 /** 贵族的来访条件，以及我还差几张 */
 function nobleTip(id: string) {
   const need = costs(nobleOf(id).cost), lack = need.flatMap((x) => (my.value.bonus[x.c]! < x.n ? [`${x.n - my.value.bonus[x.c]!} 张${GEM_NAMES[x.c]}卡`] : []))
@@ -168,6 +175,7 @@ const onHover = (e: PointerEvent, id: string | null) => { if (e.pointerType === 
 
 <template>
   <div ref="root" class="sp">
+    <Scenery />
     <div class="grid" :class="{ act: canAct && s.phase === 'main' }">
       <section class="rivals" aria-label="对手">
         <article v-for="b in rivals" :key="b.seat" class="rival" :class="{ on: session.active.includes(b.seat) }">
@@ -206,7 +214,8 @@ const onHover = (e: PointerEvent, id: string | null) => { if (e.pointerType === 
         </button>
       </section>
 
-      <section class="mine" :class="{ on: session.isMyTurn }">
+      <section class="mine" :class="{ on: session.isMyTurn, hosting: won }">
+        <Court v-if="won" :nobles="court" />
         <div class="bar">
           <p aria-live="polite"><span v-if="s.final && !s.over" class="last">最后一轮</span>{{ hint }}<template v-if="payment?.ok"><i v-for="x in costs(payment.pay)" :key="x.c" class="pay num"><span><GemIcon :color="x.c" /></span>{{ x.n }}</i><template v-if="payment.pay[GOLD]"><small class="cover">代</small><i v-for="x in costs(payment.short)" :key="`s${x.c}`" class="pay sub num"><span><GemIcon :color="x.c" /></span>{{ x.n }}</i></template></template></p>
           <div v-if="live" class="acts">
@@ -250,7 +259,7 @@ const onHover = (e: PointerEvent, id: string | null) => { if (e.pointerType === 
 
 <style scoped>
 /* 深木托盘：外圈胡桃木，里面一层沙色绒布，六色筹码放上去都分得清 */
-.sp { --sp-wood: #7a5232; --sp-velvet: radial-gradient(90% 90% at 50% 40%, #ecd9b6, #d9bf93); --sp-rim: inset 0 0 0 1.5px var(--ink), inset 0 0 0 5px var(--sp-wood), inset 0 0 0 6px rgba(33, 27, 22, .55), inset 0 5px 8px rgba(38, 28, 16, .4); position: relative; height: 100%; overflow: hidden; container-type: size; }
+.sp { --sp-wood: #7a5232; --sp-velvet: radial-gradient(90% 90% at 50% 40%, #ecd9b6, #d9bf93); --sp-rim: inset 0 0 0 1.5px var(--ink), inset 0 0 0 5px var(--sp-wood), inset 0 0 0 6px rgba(33, 27, 22, .55), inset 0 5px 8px rgba(38, 28, 16, .4); position: relative; isolation: isolate; height: 100%; overflow: hidden; container-type: size; }
 [data-theme='dark'] .sp { --sp-wood: #553722; --sp-velvet: radial-gradient(90% 90% at 50% 40%, #6b573d, #54432f); }
 /* 手机竖屏为默认：自上而下，三级卡一屏放完，底部固定自己的资源栏 */
 .grid { --gap: 5px; --cw: min(calc((100cqw - 66px) / 4), 118px); --ch: min(calc(var(--cw) * 1.38), calc((100cqh - 346px) / 3)); display: flex; flex-direction: column; gap: 7px; height: 100%; padding: 2px 8px max(6px, env(safe-area-inset-bottom)); }
@@ -320,6 +329,7 @@ i { font-style: normal; }
 
 .mine { flex: none; padding: 7px 8px 8px; border: 1.5px solid var(--border); border-radius: 16px; background: var(--surface); box-shadow: var(--shadow-2); transition: border-color .2s; }
 .mine.on { border-color: var(--accent); }
+.hosting { position: relative; }
 .bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 42px; }
 .bar p { flex: 1; min-width: 0; font-size: 14px; line-height: 1.35; color: var(--text-h); }
 .last { display: inline-block; margin-right: 6px; padding: 0 7px; border-radius: 7px; background: var(--danger); color: var(--surface); font-size: 12px; font-weight: 600; line-height: 20px; }

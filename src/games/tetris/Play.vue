@@ -12,16 +12,19 @@ import RollingNumber from '../../components/ui/RollingNumber.vue'
 import SegmentedControl from '../../components/ui/SegmentedControl.vue'
 import UiButton from '../../components/ui/UiButton.vue'
 import { announceUnlocked } from '../../composables/useAchievements'
+import { ambient } from '../../design-system/lively'
 import { celebrate, reducedMotion } from '../../design-system/motion'
 import { play, vibrate } from '../../design-system/sound'
 import { useAuthStore } from '../../stores/auth'
 import { draftScore, leaveWithScore, newScoreId, settleScore } from '../../utils/scoreBox'
+import { reach } from '../../utils/trophies'
 import type { RoomConnection } from '../core/connection'
 import { freshSeed } from '../core/rng'
 import type { GameSession } from '../core/types'
 import { vAnchor } from '../social/anchor'
 import { emptyBoard } from './board'
 import { clock, OFFLINE_LIMIT, type Action, type State } from './engine'
+import Cabinet from './Cabinet.vue'
 import { Gesture, type Command } from './gesture'
 import MiniBoard from './MiniBoard.vue'
 import Mino from './Mino.vue'
@@ -155,6 +158,12 @@ function pop(text: string, tone = '') {
   pops.value = [...pops.value.slice(-3), { id, text, tone }]
   setTimeout(() => { pops.value = pops.value.filter((p) => p.id !== id) }, 1150)
 }
+/** 四行一起推进去：连木框带里面的积木一震，只放一次 */
+const crate = ref<HTMLElement | null>(null)
+function slam() {
+  if (!stage || stage.calm || !ambient()) return
+  crate.value?.animate([[0, 0], [7, 0.5], [-5, -0.45], [3, 0.25], [-1, -0.1], [0, 0]].map(([y, a]) => ({ transform: `translateY(${y}px) rotate(${a}deg)` })), { duration: 340, delay: 90, easing: 'ease-out' })
+}
 const COUNT = ['', '单消', '双消', '三消', '四消']
 function react(e: SimEvent) {
   const now = performance.now()
@@ -167,7 +176,7 @@ function react(e: SimEvent) {
     case 'clear':
       stage?.clear(e.rows, e.before, now)
       if (e.lines) play('combo', e.combo)
-      if (e.spin) { pop(`${e.spin === 1 ? '小 ' : ''}T 旋${COUNT[e.lines]}`, 'spin'); play('sparkle') } else if (e.lines === 4) { pop('四消', 'quad'); play('gem', 4); vibrate(24) }
+      if (e.spin) { pop(`${e.spin === 1 ? '小 ' : ''}T 旋${COUNT[e.lines]}`, 'spin'); play('sparkle') } else if (e.lines === 4) { slam(); pop('四消', 'quad'); play('gem', 4); vibrate(24) }
       if (e.back) pop('背靠背', 'back')
       if (e.combo > 0) pop(`连击 ×${e.combo}`, 'combo')
       if (e.perfect) { pop('全清', 'quad'); play('success') }
@@ -197,11 +206,12 @@ function draft(now = false) {
   draftScore(scoreNow())
 }
 function leaveEarly() {
-  if (unfinished()) void leaveWithScore(scoreNow(), '俄罗斯方块')
+  if (unfinished()) { reach('tetris', game.lines); void leaveWithScore(scoreNow(), '俄罗斯方块') }
   drafted = 0
 }
 async function finish() {
   const mine = game, score = Math.min(MAX_SCORE, mine.score)
+  reach('tetris', mine.lines)
   const patch = (v: object) => { if (game === mine && result.value) result.value = { ...result.value, ...v } }
   // 成绩马上就交，成绩单等顶死的动画放完再出来
   const curtain = new Promise((done) => setTimeout(done, stage?.calm ? 200 : 900)).then(() => { if (game === mine && !disposed) phase.value = 'over' })
@@ -389,6 +399,7 @@ const HELP = [['← →', '移动，长按连走'], ['↓', '软降'], ['空格'
 
 <template>
   <div ref="root" class="tetris" :class="[tall ? 'tall' : 'flat', { duo: !!foe, 'with-pad': pad, touchable }]">
+    <Cabinet />
     <div class="layout">
       <aside class="mine" data-tour="step-2">
         <b v-if="foe" v-anchor.main="me.id" class="plate">{{ me.name }}</b>
@@ -409,7 +420,7 @@ const HELP = [['← →', '移动，长按连走'], ['↓', '软降'], ['空格'
       </aside>
 
       <div ref="center" class="center" :style="{ width: size.w ? `${size.w}px` : undefined }">
-        <div class="screen" data-tour="step-1" :style="{ width: `${size.w}px`, height: `${size.h}px` }" @pointerdown="touchDown" @pointermove="touchMove" @pointerup="touchUp" @pointercancel="touchUp" @contextmenu.prevent>
+        <div ref="crate" class="screen" data-tour="step-1" :style="{ width: `${size.w}px`, height: `${size.h}px` }" @pointerdown="touchDown" @pointermove="touchMove" @pointerup="touchUp" @pointercancel="touchUp" @contextmenu.prevent>
           <canvas ref="canvas" role="img" aria-label="俄罗斯方块场地" />
           <p v-if="status.over" class="status" :class="{ warn: status.warn }" role="status">{{ status.text }}</p>
           <TransitionGroup name="pop" tag="div" class="pops" aria-hidden="true"><b v-for="p in pops" :key="p.id" :class="p.tone && `is-${p.tone}`">{{ p.text }}</b></TransitionGroup>
@@ -473,7 +484,7 @@ const HELP = [['← →', '移动，长按连走'], ['↓', '软降'], ['空格'
 </template>
 
 <style scoped>
-.tetris { container: tetris / size; position: relative; height: 100%; min-height: 0; overflow: hidden; }
+.tetris { container: tetris / size; position: relative; isolation: isolate; height: 100%; min-height: 0; overflow: hidden; }
 .layout { display: grid; grid-template: 'mine center queue' minmax(0, 1fr) / minmax(0, 1fr) auto minmax(0, 1fr); gap: 10px 22px; height: 100%; padding: 12px 18px 18px; }
 .duo .layout { grid-template: 'mine center queue rival' minmax(0, 1fr) / minmax(0, 1fr) auto auto minmax(0, 1fr); }
 aside { min-width: 0; min-height: 0; overflow: hidden; }

@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import { ChevronLeft, ChevronRight, School } from 'lucide-vue-next'
-import { computed, onMounted, reactive, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { ChevronLeft, ChevronRight, School, SlidersHorizontal } from 'lucide-vue-next'
+import { computed, onActivated, onDeactivated, onMounted, reactive, ref, watch } from 'vue'
+import { onBeforeRouteLeave, useRouter } from 'vue-router'
 import { getCatalog, getOptions, type CatalogItem, type Options } from '../../api/gaokao'
+import BaseDialog from '../../components/common/BaseDialog.vue'
+import CatalogPicks from '../../components/gaokao/CatalogPicks.vue'
 import GaokaoNav from '../../components/gaokao/GaokaoNav.vue'
 import SchoolTags from '../../components/gaokao/SchoolTags.vue'
 import EmptyState from '../../components/ui/EmptyState.vue'
@@ -22,6 +24,20 @@ const tracks = computed(() => options.value?.province_tracks[form.province] ?? [
 const years = computed(() => Object.keys(options.value?.province_reference_batches[form.province] ?? {}).map(Number).sort((a, b) => b - a))
 const batches = computed(() => [...new Set(Object.values(options.value?.province_reference_batches[form.province] ?? {}).flat())])
 const pages = computed(() => Math.max(1, Math.ceil(total.value / SIZE)))
+const picks = computed(() => ({ form, provinces: options.value?.provinces ?? [form.province], tracks: tracks.value, years: years.value, batches: batches.value, regions: options.value?.school_provinces ?? [] }))
+
+// ---- 手机：下拉收进抽屉，列表在自己的区域里滚 ----
+const sifting = ref(false)
+/** 省份、科类写在按钮上，另外三样选了几个用数字提示 */
+const extra = computed(() => [form.year, form.batch, form.region].filter(Boolean).length)
+const roll = ref<HTMLElement | null>(null)
+/** 路由只记得整页滚到哪，列表自己的位置要自己记：后退回到同一条历史时放回原处，重新点进来从头看 */
+const entry = () => Number(history.state?.position ?? 0)
+let here = entry(), left = { at: -1, top: 0 }
+onBeforeRouteLeave(() => { left = { at: here, top: roll.value?.scrollTop ?? 0 } })
+onActivated(() => { here = entry(); if (roll.value) roll.value.scrollTop = here === left.at ? left.top : 0 })
+// 抽屉挂在 body 上，页面留在内存里时不会跟着走
+onDeactivated(() => { sifting.value = false })
 
 let controller: AbortController | null = null
 async function load() {
@@ -29,6 +45,7 @@ async function load() {
   const own = (controller = new AbortController())
   loading.value = true
   error.value = ''
+  if (roll.value) roll.value.scrollTop = 0 // 换了条件或翻了页，从头看
   try {
     const data = await getCatalog({
       admission_province: form.province, school_provinces: form.region ? [form.region] : [], year: form.year || undefined, track: form.track || undefined,
@@ -68,39 +85,45 @@ const open = (s: CatalogItem) => s.school_code && router.push(`/gaokao/school/${
 </script>
 
 <template>
-  <div class="page">
-    <GaokaoNav title="院校库" lead="已收录的官方投档记录，按学校汇总。" />
+  <div class="page fit-page">
+    <GaokaoNav fit title="院校库" lead="已收录的官方投档记录，按学校汇总。" />
     <div class="filters">
-      <select v-model="form.province" class="input" aria-label="考生省份"><option v-for="p in options?.provinces ?? [form.province]" :key="p">{{ p }}</option></select>
-      <select v-model="form.track" class="input" aria-label="科类"><option v-for="t in tracks" :key="t">{{ t }}</option></select>
-      <select v-model.number="form.year" class="input" aria-label="年份"><option :value="0">全部年份</option><option v-for="y in years" :key="y" :value="y">{{ y }} 年</option></select>
-      <select v-model="form.batch" class="input" aria-label="批次"><option value="">全部批次</option><option v-for="b in batches" :key="b">{{ b }}</option></select>
-      <select v-model="form.region" class="input" aria-label="院校所在地"><option value="">全国院校</option><option v-for="r in options?.school_provinces ?? []" :key="r">{{ r }}</option></select>
+      <div class="picks"><CatalogPicks v-bind="picks" /></div>
       <input v-model="form.keywords" class="input key" type="search" maxlength="40" placeholder="搜院校或专业组" aria-label="搜院校或专业组" />
+      <button class="sift" type="button" aria-haspopup="dialog" @click="sifting = true"><SlidersHorizontal :size="16" /><span>{{ form.province }} · {{ form.track || '科类' }}</span><b v-if="extra" class="num" :aria-label="`另选了 ${extra} 项`">{{ extra }}</b></button>
     </div>
-    <EmptyState v-if="error" :icon="School" title="加载失败" :description="error"><UiButton variant="primary" @click="options ? load() : init()">重试</UiButton></EmptyState>
-    <div v-else-if="loading && !items.length" class="list"><div v-for="i in 8" :key="i" class="skeleton" style="height: 66px" /></div>
-    <EmptyState v-else-if="!items.length" :icon="School" title="没有找到学校" description="换个关键词，或放宽省份、年份、批次。" />
-    <ul v-else class="list" :class="{ stale: loading }">
-      <li v-for="s in items" :key="s.school_code ?? s.university_code + s.university_name">
-        <button type="button" class="card row press" :disabled="!s.school_code" @click="open(s)">
-          <span class="who"><span class="title"><strong>{{ s.university_name }}</strong><SchoolTags :tags="tagsOf(s)" /></span><small>{{ [s.city || s.school_province || '所在地未标注', s.category, `${s.years.join('、')} 年`].filter(Boolean).join(' · ') }}</small></span>
-          <span class="stat num"><b>{{ s.min_score ?? '—' }}<template v-if="s.top_score && s.top_score !== s.min_score"> – {{ s.top_score }}</template></b><small>投档分</small></span>
-          <span class="stat num"><b>{{ fmt(s.min_rank) }}</b><small>最低位次</small></span>
-          <span class="stat num"><b>{{ s.record_count }}</b><small>条记录</small></span>
-        </button>
-      </li>
-    </ul>
-    <nav v-if="total > SIZE" class="pager" aria-label="分页">
-      <button class="icon-button" type="button" aria-label="上一页" :disabled="page <= 1" @click="page--"><ChevronLeft :size="20" /></button>
-      <span class="num">{{ page }} / {{ pages }}，共 {{ total }} 所</span>
-      <button class="icon-button" type="button" aria-label="下一页" :disabled="page >= pages" @click="page++"><ChevronRight :size="20" /></button>
-    </nav>
-    <p class="note">只包含已收录的记录，不代表对应省份的全部本科院校。数据仅供参考，请以省教育考试院和招生院校发布为准。</p>
+    <div ref="roll" class="roll">
+      <EmptyState v-if="error" :icon="School" title="加载失败" :description="error"><UiButton variant="primary" @click="options ? load() : init()">重试</UiButton></EmptyState>
+      <div v-else-if="loading && !items.length" class="list"><div v-for="i in 8" :key="i" class="skeleton" style="height: 66px" /></div>
+      <EmptyState v-else-if="!items.length" :icon="School" title="没有找到学校" description="换个关键词，或放宽省份、年份、批次。" />
+      <ul v-else class="list" :class="{ stale: loading }">
+        <li v-for="s in items" :key="s.school_code ?? s.university_code + s.university_name">
+          <button type="button" class="card row press" :disabled="!s.school_code" @click="open(s)">
+            <span class="who"><span class="title"><strong>{{ s.university_name }}</strong><SchoolTags :tags="tagsOf(s)" /></span><small>{{ [s.city || s.school_province || '所在地未标注', s.category, `${s.years.join('、')} 年`].filter(Boolean).join(' · ') }}</small></span>
+            <span class="stat num"><b>{{ s.min_score ?? '—' }}<template v-if="s.top_score && s.top_score !== s.min_score"> – {{ s.top_score }}</template></b><small>投档分</small></span>
+            <span class="stat num"><b>{{ fmt(s.min_rank) }}</b><small>最低位次</small></span>
+            <span class="stat num"><b>{{ s.record_count }}</b><small>条记录</small></span>
+          </button>
+        </li>
+      </ul>
+      <nav v-if="total > SIZE" class="pager" aria-label="分页">
+        <button class="icon-button" type="button" aria-label="上一页" :disabled="page <= 1" @click="page--"><ChevronLeft :size="20" /></button>
+        <span class="num">{{ page }} / {{ pages }}，共 {{ total }} 所</span>
+        <button class="icon-button" type="button" aria-label="下一页" :disabled="page >= pages" @click="page++"><ChevronRight :size="20" /></button>
+      </nav>
+      <p class="note">只包含已收录的记录，不代表对应省份的全部本科院校。数据仅供参考，请以省教育考试院和招生院校发布为准。</p>
+    </div>
+
+    <BaseDialog :open="sifting" title="筛选院校" @close="sifting = false">
+      <div class="sheet"><CatalogPicks v-bind="picks" labelled /></div>
+      <template #footer><UiButton variant="primary" block @click="sifting = false">{{ total && !loading ? `看这 ${total} 所` : '选好了' }}</UiButton></template>
+    </BaseDialog>
   </div>
 </template>
 
 <style scoped>
+.picks { display: contents; } .sift { display: none; }
+.sheet { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 15px 12px; }
 .filters { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)) minmax(0, 1.6fr); gap: 10px; margin-bottom: 16px; }
 .list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; margin: 0; padding: 0 0 3px; list-style: none; transition: opacity .15s; }
 .stale { opacity: .55; }
@@ -116,4 +139,17 @@ small { display: block; margin-top: 4px; font-size: 12.5px; color: var(--text); 
 .note { margin-top: 20px; font-size: 12.5px; color: var(--text-faint); }
 @media (max-width: 900px) { .filters { grid-template-columns: repeat(2, minmax(0, 1fr)); } .key { grid-column: 1 / -1; } }
 @media (max-width: 640px) { .row { grid-template-columns: repeat(3, 1fr); gap: 10px; padding: 13px 15px; } .who { grid-column: 1 / -1; } .stat { text-align: left; } }
+/* 手机：筛选收成一行，下拉都在抽屉里 */
+@media (max-width: 767px) {
+  .picks { display: none; } .filters { grid-template-columns: minmax(0, 1fr) auto; gap: 9px; margin-bottom: 11px; } .key { grid-column: auto; padding-inline: 13px 8px; }
+  .sift { display: flex; align-items: center; gap: 6px; max-width: 190px; min-height: 46px; padding: 0 12px; border: 1.5px solid var(--border-strong); border-radius: var(--radius-ctl); background: var(--surface); color: var(--text-h); font-size: 13px; font-weight: 700; white-space: nowrap; box-shadow: 0 2.5px 0 var(--edge-3d); transition: transform .18s var(--ease-spring), box-shadow .14s; } .sift:active { transform: translateY(2.5px); box-shadow: 0 0 0 var(--edge-3d); }
+  .sift span { overflow: hidden; text-overflow: ellipsis; } .sift b { min-width: 18px; padding: 0 5px; border-radius: 9px; background: var(--accent-solid); color: var(--on-accent); font-size: 11px; line-height: 18px; text-align: center; }
+}
+/* 手机一屏：只有列表自己滚，翻页条贴在它的下沿 */
+@media (max-width: 767px) and (min-height: 600px) {
+  .filters { flex: none; } .roll { --side: 15px; flex: 1; min-height: 0; margin: 0 calc(-1 * var(--side)) -12px; padding: 0 var(--side); overflow-y: auto; overscroll-behavior: contain; }
+  .pager { position: sticky; z-index: 2; bottom: 0; margin: 10px calc(-1 * var(--side)) 0; padding: 3px 0; border-top: 1px solid var(--border); background: var(--canvas); } .pager .icon-button { width: 44px; height: 42px; }
+  .note { margin: 12px 0 14px; line-height: 1.6; }
+}
+@media (max-width: 375px) and (min-height: 600px) { .roll { --side: 12px; } }
 </style>

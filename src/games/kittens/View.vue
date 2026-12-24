@@ -8,6 +8,7 @@ import { play, vibrate } from '../../design-system/sound'
 import type { RoomConnection } from '../core/connection'
 import type { GameEvent, GameSession, Seat } from '../core/types'
 import CardFan from '../shared/CardFan.vue'
+import { useWin } from '../shared/moments'
 import { vAnchor } from '../social/anchor'
 import BuryDialog from './BuryDialog.vue'
 import CountBar from './CountBar.vue'
@@ -16,8 +17,10 @@ import { MOVE_NAMES } from './explain'
 import KittyCard from './KittyCard.vue'
 import NopeBar from './NopeBar.vue'
 import PlayLog from './PlayLog.vue'
+import Playroom from './Playroom.vue'
 import { attackTurns, bombOdds, GIVE_MS, type KittensAction, type KittensState, type Move, moveOf, needsTarget, nextAlive, pileKinds, standing, targetsOf } from './rules'
 import SeatPanel from './SeatPanel.vue'
+import Stretch from './Stretch.vue'
 import WantSheet from './WantSheet.vue'
 
 const props = defineProps<{ session: GameSession<KittensState, KittensAction>; conn: RoomConnection | null }>()
@@ -271,11 +274,14 @@ props.session.onEvents((events: GameEvent[]) => {
 })
 // 透视的三张：点一下或过几秒收起，之后位置仍标在牌堆旁
 watch(peek, (list) => { if (list) { const current = list; later(() => { if (peek.value === current) peek.value = null }, 6000) } })
+/** 只剩我没炸 */
+const won = useWin(() => props.session)
 const danger = computed(() => ({ '--p': odds.value.toFixed(3), '--beat': `${(1.75 - odds.value * 1.15).toFixed(2)}s` }))
 </script>
 
 <template>
   <div ref="root" class="kit" :class="{ shaking, hot: odds >= 0.3, rerun: replaying }" :style="danger">
+    <Playroom />
     <div class="board">
       <section class="rivals" aria-label="对手">
         <SeatPanel
@@ -341,6 +347,7 @@ const danger = computed(() => ({ '--p': odds.value.toFixed(3), '--beat': `${(1.7
       </div>
     </div>
 
+    <Stretch v-if="won" />
     <div v-if="burying && !alarmed" class="veil"><BuryDialog :left="s.left" :mine="s.turns - 1" :heir="nameOf(heir)" :busy="session.busy" @bury="(at) => send({ type: 'bury', at })" /></div>
     <div v-else-if="peek && !fx" class="veil" @click="peek = null">
       <div class="peek" role="dialog" aria-label="牌堆最上面的牌"><h3>牌堆最上面 {{ peek.length }} 张</h3><div><span v-for="(k, i) in peek" :key="i" :style="{ '--i': i }"><KittyCard :kind="k" /><em>第 {{ i + 1 }} 张</em></span></div><p>只有你看得到，点一下收起。位置会一直标在牌堆旁边。</p></div>
@@ -351,7 +358,7 @@ const danger = computed(() => ({ '--p': odds.value.toFixed(3), '--beat': `${(1.7
 </template>
 
 <style scoped>
-.kit { --p: 0; --beat: 1.7s; position: relative; height: 100%; overflow: hidden; container: kit / size; }
+.kit { --p: 0; --beat: 1.7s; position: relative; isolation: isolate; height: 100%; overflow: hidden; container: kit / size; }
 /* 桌面四周的红光：越危险越明显 */
 .kit::before { content: ''; position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 42%, transparent 48%, #d94a2b); opacity: calc(var(--p) * .55); pointer-events: none; transition: opacity .5s; }
 .board { position: relative; display: grid; grid-template: 'rivals' auto 'center' minmax(0, 1fr) 'bar' auto 'mine' auto / minmax(0, 1fr); height: 100%; }

@@ -1,4 +1,6 @@
-import { describe, expect, it } from 'vitest'
+// @vitest-environment jsdom
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
+import { createApp, h, shallowReactive } from 'vue'
 import { rngFrom } from '../../src/games/core/rng'
 import type { Difficulty, GameEvent } from '../../src/games/core/types'
 import { gameById } from '../../src/games/catalog'
@@ -9,6 +11,9 @@ import { explain, outcome, summarize } from '../../src/games/loveletter/explain'
 import game from '../../src/games/loveletter/index'
 import { type LoveAction, type LoveState, play, REST_MS, targetsOf, waitingFor } from '../../src/games/loveletter/rules'
 import { playToEnd, seats, start } from './helpers'
+
+vi.hoisted(() => { Object.assign(globalThis, { matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }), ResizeObserver: class { observe() {} unobserve() {} disconnect() {} } }) })
+vi.mock('../../src/design-system/sound', () => ({ play: () => {}, vibrate: () => {} }))
 
 const ctx = { rand: 7, now: 1000 }
 /** 摆一个局面：0 号行动、手里两张，其他人各一张；deck 末尾先摸，没指定的牌都算暗弃之外的废牌 */
@@ -433,5 +438,61 @@ describe('模块', () => {
     play(mine, 0, { type: 'play', card: 4 }, 0, null)
     expect(mine.log).toHaveLength(1)
     expect(JSON.stringify(s)).toBe(copy)
+  })
+})
+
+// ---------------- 界面：桌景和赢下那一刻 ----------------
+/** 坐到 0 号，界面收到的和联机时一样；finish 走最后一步 */
+/* eslint-disable @typescript-eslint/no-explicit-any */
+async function sit(first: LoveState, over: { mode?: 'online' | 'replay'; mySeat?: number | null } = {}) {
+  vi.useFakeTimers()
+  Element.prototype.animate = (() => ({ finished: Promise.resolve() })) as never
+  const seat = over.mySeat === undefined ? 0 : over.mySeat, listeners = new Set<any>()
+  const session: any = shallowReactive({
+    mode: over.mode ?? 'online', state: engine.view!(first, seat), mySeat: seat, result: null, busy: false, active: [], isMyTurn: false, dispatch() {}, onEvents(fn: any) { listeners.add(fn); return () => listeners.delete(fn) },
+    players: first.players.map((_: unknown, i: number) => ({ seat: i, id: `p${i}`, name: `玩家${i}`, avatar: null, kind: 'human', difficulty: 'normal', connected: true, autopilot: false })),
+  })
+  const View = (await import('../../src/games/loveletter/View.vue')).default
+  const app = createApp({ render: () => h(View as any, { session, conn: null }) })
+  app.mount(document.body.appendChild(document.createElement('div')))
+  await vi.advanceTimersByTimeAsync(20)
+  onTestFinished(() => { app.unmount(); document.body.replaceChildren(); vi.useRealTimers(); localStorage.clear() })
+  return {
+    session,
+    async finish(who: number, action: LoveAction, wait: number) {
+      const { state, events } = engine.reduce(first, who, action, ctx), before = session.state
+      session.result = engine.result(state)
+      session.state = engine.view!(state, seat)
+      listeners.forEach((fn: any) => fn(engine.viewEvents ? engine.viewEvents(events, seat, state) : events, session.state, before))
+      await vi.advanceTimersByTimeAsync(wait)
+      return state
+    },
+  }
+}
+describe('信飞出去', () => {
+  /** 差一枚徽章就赢整场，who 用卫兵猜中对方 */
+  const brink = (who: number) => { const s = setup(who ? [[5], [1, 4]] : [[1, 4], [5]], { turn: who }); return { ...s, badges: s.badges.map((_, i) => (i === who ? s.goal - 1 : 0)) } }
+  const hit = (who: number): LoveAction => ({ type: 'play', card: 1, target: 1 - who, guess: 5 })
+  it('赢下整场：最后一手演完信才出来，不抢在前面', async () => {
+    const t = await sit(brink(0))
+    expect(document.querySelector('.ll > .table-scene')).not.toBeNull()
+    await t.finish(0, hit(0), 800)
+    expect(document.querySelector('.ltr')).toBeNull()
+    await vi.advanceTimersByTimeAsync(4000)
+    expect(document.querySelector('.ltr')).not.toBeNull()
+    t.session.result = null
+    await vi.advanceTimersByTimeAsync(20)
+    expect(document.querySelector('.ltr')).toBeNull()
+  })
+  it('只赢一小局不演', async () => {
+    const t = await sit({ ...brink(0), badges: [0, 0] })
+    await t.finish(0, hit(0), 5000)
+    expect([t.session.result, document.querySelector('.ltr')]).toEqual([null, null])
+  })
+  it.each([['输了', 1, {}], ['复盘', 0, { mode: 'replay' as const }], ['观战', 0, { mySeat: null }]])('%s不演', async (_, who, over) => {
+    const t = await sit(brink(who), over)
+    await t.finish(who, hit(who), 5000)
+    expect(t.session.result).not.toBeNull()
+    expect(document.querySelector('.ltr')).toBeNull()
   })
 })

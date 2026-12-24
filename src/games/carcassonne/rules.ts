@@ -83,6 +83,11 @@ export function boardOf(tiles: Placed[]): Board {
   cache.set(tiles, board)
   return board
 }
+/** 终局升旗的地方：每座闭合的城挑一处；一座都没有时，就升在起始块那座城上 */
+export function castles(tiles: Placed[]): Array<readonly [tile: number, feat: number]> {
+  const done = boardOf(tiles).groups.filter((g) => g.kind === 'city' && closed(g)).map((g) => g.nodes[Math.floor((g.nodes.length - 1) / 2)]!)
+  return done.length ? done : [[0, TYPES[tiles[0]!.t]!.feats.findIndex((f) => f.kind === 'city')]]
+}
 /** 以某格为中心的九格里已有的块，含中心自己 */
 export function around(at: Map<number, number>, x: number, y: number): number[] {
   const out: number[] = []

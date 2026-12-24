@@ -48,7 +48,7 @@ describe('四季物候', () => {
 })
 
 describe('四大空间', () => {
-  it.each([['/', '客厅'], ['/games', '开桌'], ['/games/uno', '开桌'], ['/life/ambience', '开桌'], ['/life/beat', '开桌'], ['/life/pixel', '开桌'], ['/kitchen', '厨房'], ['/life/fridge', '厨房'], ['/life/wall', '厨房'], ['/life/zine/2026-11', '厨房'], ['/study', '书房'], ['/chat/12', '书房'], ['/gaokao/convert', '书房']])('%s 高亮%s', (path, label) => {
+  it.each([['/', '客厅'], ['/games', '开桌'], ['/games/uno', '开桌'], ['/life/ambience', '开桌'], ['/life/beat', '开桌'], ['/life/pixel', '开桌'], ['/kitchen', '厨房'], ['/life/fridge', '厨房'], ['/life/wall', '客厅'], ['/life/zine/2026-11', '厨房'], ['/study', '书房'], ['/chat/12', '书房'], ['/gaokao/convert', '书房']])('%s 高亮%s', (path, label) => {
     expect(spaceOf(path)?.label).toBe(label)
   })
   it('个人中心不占底栏；相近的地址不会认错', () => {

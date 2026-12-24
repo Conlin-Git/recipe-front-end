@@ -1,4 +1,7 @@
-import { describe, expect, it } from 'vitest'
+// @vitest-environment jsdom
+import { describe, expect, it, vi } from 'vitest'
+import { createApp, h, nextTick, shallowReactive } from 'vue'
+import { setLively } from '../../src/design-system/lively'
 import { rngFrom } from '../../src/games/core/rng'
 import type { Difficulty, GameEvent } from '../../src/games/core/types'
 import { CITIES, COLORS, DECK, KINDS, LOCO, LONGEST_BONUS, MAP_H, MAP_W, otherEnd, PER_COLOR, POINTS, TICKETS, TOUCH, TRACKS } from '../../src/games/ticket/data'
@@ -8,7 +11,11 @@ import { labelAt, labelSize, labelText, nearest, SHAPES } from '../../src/games/
 import { connected, longest, path } from '../../src/games/ticket/graph'
 import game from '../../src/games/ticket/index'
 import { claimReason, FLUSH, isMade, MARKET, ownedBy, payments, spend, sum, takeReason, TRAINS, type RailAction, type RailState } from '../../src/games/ticket/rules'
+import View from '../../src/games/ticket/View.vue'
 import { playToEnd, seats, start } from './helpers'
+
+vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
+vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} })
 
 const CTX = { rand: 12345, now: 0 }
 const RED = 0, BLUE = 1
@@ -515,5 +522,38 @@ describe('自对弈', () => {
     expect(c.rate).toBeGreaterThan(0.52)
     expect(d.rate).toBeGreaterThan(0.65)
     expect(Math.max(a.slow, b.slow, c.slow)).toBeLessThan(300)
+  })
+})
+
+/** 把界面摆出来，正等着别人走；改 s 就换成别的时候 */
+function bench(state: RailState, over: object = {}) {
+  const s = shallowReactive({ mode: 'local', state, players: state.players.map((_, seat) => ({ seat, id: `p${seat}`, name: `P${seat}`, kind: seat ? 'ai' : 'human', connected: true, avatar: null })), mySeat: 0, active: [1], isMyTurn: false, busy: false, result: null as object | null, dispatch() {}, onEvents: () => () => {}, ...over })
+  const app = createApp({ render: () => h(View, { session: s as never, conn: null }) })
+  app.mount(document.body.appendChild(document.createElement('div')))
+  return { s, count: async (selector: string) => { await nextTick(); return document.querySelectorAll(selector).length }, close: () => { app.unmount(); document.body.replaceChildren() } }
+}
+describe('等别人走的时候', () => {
+  const rails = (own: number[]): RailState => { const s = structuredClone(start(engine, 3).state); s.phase = 'play'; s.turn = 1; own.forEach((id) => { s.owner[id] = 1 }); return s }
+  it('最长的那列车冒一缕烟，停在车头上；轮到自己、结束、复盘、安静档都没有烟', async () => {
+    const long = TRACKS.reduce((a, b) => (b.len > a.len ? b : a)), short = TRACKS.find((t) => t.len === 1 || t.len === 2)!
+    const t = bench(rails([short.id, long.id]))
+    expect(await t.count('.puff')).toBe(3)
+    const at = document.querySelector('.smoke')!.getAttribute('transform')!, ends = [SHAPES[long.id]!.slots[0]!, SHAPES[long.id]!.slots.at(-1)!].sort((a, b) => a.y - b.y)
+    expect(at).toContain(`translate(${ends[0]!.x} ${ends[0]!.y - 11})`)
+    for (const [name, on, off] of [
+      ['轮到自己', () => { t.s.isMyTurn = true }, () => { t.s.isMyTurn = false }],
+      ['对局结束', () => { t.s.result = { winners: [0] } }, () => { t.s.result = null }],
+      ['复盘', () => { t.s.mode = 'replay' }, () => { t.s.mode = 'local' }],
+      ['安静档', () => setLively('quiet'), () => setLively('normal')],
+    ] as const) {
+      on(); expect(await t.count('.puff'), name).toBe(0)
+      off(); expect(await t.count('.puff'), `${name}之后`).toBe(3)
+    }
+    t.close()
+  })
+  it('还没人铺轨：什么都不动', async () => {
+    const t = bench(rails([]))
+    expect(await t.count('.smoke')).toBe(0)
+    t.close()
   })
 })

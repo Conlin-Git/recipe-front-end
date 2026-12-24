@@ -22,6 +22,8 @@ const drawerInfo = computed(() => props.session.players[drawer.value])
 const isDrawer = computed(() => props.session.mySeat === drawer.value)
 const canDraw = computed(() => isDrawer.value && s.value.phase === 'draw')
 const solved = computed(() => props.session.mySeat !== null && s.value.solved.includes(props.session.mySeat))
+/** 被管理员禁言了：名单在房间信息里，到期或解除时服务端会重新发 */
+const gagged = computed(() => !!props.conn?.room.info?.gagged?.includes(props.conn!.room.you))
 const canGuess = computed(() => s.value.phase === 'draw' && props.session.mySeat !== null && !isDrawer.value && !solved.value)
 const now = useNow(() => props.conn?.clockOffset ?? 0)
 const left = computed(() => Math.max(0, s.value.endsAt - now.value))
@@ -155,6 +157,7 @@ const status = computed(() => {
         <UiButton size="sm" @click="session.dispatch({ type: 'giveup' })"><SkipForward :size="15" />跳过</UiButton>
       </div>
     </div>
+    <p v-else-if="canGuess && gagged" class="guess hush" data-tour="step-3">禁言中，不能打字，看大家猜吧</p>
     <form v-else-if="canGuess" class="guess" data-tour="step-3" @submit.prevent="guess">
       <input v-model="text" class="input" maxlength="20" autocomplete="off" enterkeyhint="send" :placeholder="`${s.length} 个字`" aria-label="猜词" />
       <UiButton type="submit" variant="primary" :disabled="!text.trim() || session.busy"><SendHorizontal :size="17" />猜</UiButton>
@@ -212,6 +215,7 @@ figure img { background: #fff; }
 .ops .icon-button:disabled { opacity: .35; }
 .size i { display: block; border-radius: 50%; }
 .guess { flex: none; display: flex; gap: 8px; width: min(520px, 100%); margin: 0 auto; }
+.hush { align-items: center; justify-content: center; min-height: 44px; font-size: 14px; color: var(--text-faint); }
 @container (max-width: 700px) {
   .main { flex-direction: column; gap: 10px; justify-content: flex-start; }
   .paper { align-self: center; width: min(100cqw - 24px, (100cqh - 250px) * 4 / 3); }

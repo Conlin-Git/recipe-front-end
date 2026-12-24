@@ -7,6 +7,8 @@ export default {
   engine,
   view: () => import('./View.vue'),
   hotseat: true,
+  // 最后一座地标盖好以后，全城的灯一栋一栋亮起来
+  outro: 1400,
   options: [{ key: 'harbor', label: '港口扩展', hint: '多 10 种建筑，港口和机场也要建成；市场改为 10 摞随机供应', type: 'switch' }],
   explain,
   hint: true,

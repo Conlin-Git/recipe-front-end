@@ -10,6 +10,7 @@ import { play, vibrate } from '../../design-system/sound'
 import type { GameEvent, GameSession, Seat } from '../core/types'
 import { vAnchor } from '../social/anchor'
 import CardBack from '../shared/CardBack.vue'
+import { useAlive } from '../shared/moments'
 import BirdCard from './BirdCard.vue'
 import BirdDetail from './BirdDetail.vue'
 import { ACTIONS, birdOf, BONUSES, COLS, EGG_COST, FOODS, GOAL_POINTS, GOALS, HABITATS, ROUNDS, TRAY, TURNS } from './data'
@@ -28,6 +29,8 @@ import { opShort } from './text'
 const props = defineProps<{ session: GameSession<WingState, WingAction>; conn: unknown }>()
 const SEAT_COLORS = ['#2d6699', '#d94a2b', '#3f8f63', '#8a5a7c']
 const UNITS = ['个', '颗', '张']
+/** 等别人走的时候，自己的栖息地里才有小动静 */
+const idle = useAlive(() => props.session)
 
 // ---------------- 演出队列：界面显示的局面跟着动画走，放完才追上真实局面 ----------------
 const shown = shallowRef<WingState>(props.session.state)
@@ -210,6 +213,12 @@ const ready = computed(() => props.session.isMyTurn && !props.session.busy && !a
 const w = computed(() => (ready.value ? shown.value.wait : null))
 const free = computed(() => ready.value && !shown.value.wait)
 const home = computed(() => main.value === me.value)
+/** 歪头张望的那一只在第几格：每轮换一只，等的时候不换。看别人的栖息地时不动 */
+const lookout = computed(() => {
+  if (!idle.value || !home.value) return -1
+  const all = side.value.rows.flatMap((r, row) => r.map((_, col) => slotOf(row, col)))
+  return all.length ? all[shown.value.round % all.length]! : -1
+})
 const act = (a: WingAction) => { if (ready.value) { play('tap'); props.session.dispatch(a) } }
 const draft = ref<number[]>([])
 const chosen = ref<number | null>(null)
@@ -350,7 +359,7 @@ const perch = (row: number, col: number): Perch | null => side.value.rows[row]![
           <div class="cells">
             <template v-for="col in COLS" :key="col">
               <button v-if="perch(row - 1, col - 1)" type="button" class="slot" :class="{ open: slotOpen(slotOf(row - 1, col - 1)), source: w?.at && home && w.at.row === row - 1 && w.at.col === col - 1, bloom: pulse === `${main}-${slotOf(row - 1, col - 1)}` }" :data-slot="slotOf(row - 1, col - 1)" @click="tapSlot(slotOf(row - 1, col - 1))">
-                <BirdCard :card="perch(row - 1, col - 1)!.card" :perch="perch(row - 1, col - 1)" :extra="home ? extraAt(slotOf(row - 1, col - 1)) : 0" :skip="home && skips.includes(slotOf(row - 1, col - 1))" />
+                <BirdCard :card="perch(row - 1, col - 1)!.card" :perch="perch(row - 1, col - 1)" :extra="home ? extraAt(slotOf(row - 1, col - 1)) : 0" :skip="home && skips.includes(slotOf(row - 1, col - 1))" :cock="lookout === slotOf(row - 1, col - 1)" />
                 <span class="pops" aria-hidden="true"><i v-for="x in popsAt(slotOf(row - 1, col - 1))" :key="x.id">+{{ x.n }}<EggIcon v-if="x.kind === 'egg'" /><FoodIcon v-else-if="x.kind === 'food'" :food="x.food" /><Layers v-else :size="14" /></i></span>
               </button>
               <span v-else class="slot vacant" :data-slot="slotOf(row - 1, col - 1)"><span v-if="EGG_COST[col - 1]" class="toll"><EggIcon v-for="n in EGG_COST[col - 1]" :key="n" /></span></span>

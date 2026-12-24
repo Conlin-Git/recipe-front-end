@@ -7,18 +7,19 @@ import { play } from '../../design-system/sound'
 import type { GameMeta } from '../../games/catalog'
 import type { VoiceRoom } from '../../games/core/voice'
 import { vAnchor } from '../../games/social/anchor'
+import { palName, palOf } from '../../games/pals'
 import { hasHands } from '../../games/social/handZones'
 import { SOCIAL } from '../../games/social/social'
 import type { RoomConnection } from '../../games/core/connection'
 import { isCustom, type GameModule, type RoomModule } from '../../games/core/registry'
 import { copyText, inviteLines, inviteLink, inviteOf, inviteText } from '../../utils/share'
-import UserAvatar from '../common/UserAvatar.vue'
 import SegmentedControl from '../ui/SegmentedControl.vue'
 import UiButton from '../ui/UiButton.vue'
 import ChatPanel from './ChatPanel.vue'
 import { echoAt, TINTS } from '../../design-system/comicPop'
 import GameArt from './GameArt.vue'
 import GameOptions from './GameOptions.vue'
+import PlayerFace from './PlayerFace.vue'
 import VoiceControl from './VoiceControl.vue'
 
 /** 海报连同二维码点开才下载 */
@@ -42,8 +43,7 @@ watch(() => info.value.options, (next) => Object.assign(options, next))
 watch(options, () => { if (props.conn.isHost && JSON.stringify(options) !== JSON.stringify(info.value.options)) props.conn.send({ t: 'options', options: { ...options } }) })
 watch(filled, (n, old) => { if (n > old) play('notify') })
 
-const NAMES = ['小麦', '阿橘', '团子', '豆包', '芝麻', '年糕', '布丁', '可乐', '汤圆', '麻薯']
-const addAi = (seat: number) => props.conn.send({ t: 'seat', op: 'ai', seat, difficulty: level.value, name: NAMES[seat % NAMES.length] })
+const addAi = (seat: number) => props.conn.send({ t: 'seat', op: 'ai', seat, difficulty: level.value, name: palName(seat) })
 function fillAi() { info.value.seats.filter((s) => s.kind === 'empty').forEach((s) => addAi(s.seat)) }
 async function copy(e: Event) {
   if (!(await copyText(inviteText(invite.value)))) { toast.error('复制失败，请长按链接手动复制'); return }
@@ -76,10 +76,8 @@ const share = () => navigator.share({ title: `来玩${props.meta.name}`, text: i
         <li v-for="s in info.seats" :key="`${s.seat}-${s.kind}-${s.id}`" :class="s.kind">
           <template v-if="s.kind !== 'empty'">
             <component :is="s.id === conn.room.you ? 'span' : 'button'" v-anchor.main="s.id" class="face" :type="s.id === conn.room.you ? undefined : 'button'" :aria-label="s.id === conn.room.you ? undefined : `和${s.name}互动`" @click="s.id !== conn.room.you && social?.openRing(s.id, $event.currentTarget)">
-              <!-- AI 是一只戴眼镜的发条小木偶 -->
-              <svg v-if="s.kind === 'ai'" class="puppet" viewBox="0 0 44 44" aria-hidden="true" stroke="#211b16" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M38 20h4M40 16v8" stroke-width="2.4" /><rect x="8" y="10" width="28" height="26" rx="9" fill="#e2b574" /><path d="M22 10V5" /><circle cx="22" cy="4" r="2.200" fill="#d94a2b" /><g fill="#bfe6f7"><circle cx="16" cy="21" r="5" /><circle cx="28" cy="21" r="5" /></g><path d="M21 21h2" /><circle cx="16" cy="21" r="1.300" fill="#211b16" stroke="none" /><circle cx="28" cy="21" r="1.300" fill="#211b16" stroke="none" /><path d="M16 30h12M20 30v3M24 30v3" /></svg>
-              <UserAvatar v-else role="user" :avatar-url="s.avatar" :size="42" /></component>
-            <span class="name"><b>{{ s.name }}<Crown v-if="s.id === info.host" :size="14" aria-label="房主" /></b><small>{{ s.kind === 'ai' ? `AI · ${{ easy: '轻松', normal: '普通', hard: '大师' }[s.difficulty]}` : s.connected ? (s.id === conn.room.you ? '你' : '已就位') : '掉线' }}</small></span>
+              <PlayerFace :player="s" :size="42" :class="{ puppet: s.kind === 'ai' }" /></component>
+            <span class="name"><b>{{ s.name }}<Crown v-if="s.id === info.host" :size="14" aria-label="房主" /></b><small>{{ s.kind === 'ai' ? [{ easy: '轻松', normal: '普通', hard: '大师' }[s.difficulty], palOf(s.name)?.trait].filter(Boolean).join(' · ') : s.connected ? (s.id === conn.room.you ? '你' : '已就位') : '掉线' }}</small></span>
             <svg class="drink" viewBox="0 0 30 30" aria-hidden="true" stroke="#211b16" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"><template v-if="s.kind !== 'ai' && s.seat % 2"><path d="M9 10h12l-1.500 16h-9Z" fill="#ffd166" /><path d="M9.500 15h11" stroke="#d94a2b" /><path d="m16 10 3-7 3 1" fill="none" stroke="#2d7353" /></template><template v-else-if="s.kind !== 'ai'"><path class="steam" d="M11 9q-2-3 0-5M16 9q-2-3 0-5" stroke="#988c7d" fill="none" /><path d="M6 13h15v6q0 6-7.500 6T6 19Z" fill="#fffdf7" /><path d="M21 15h2.500a3 3 0 0 1 0 6H20" fill="none" /><path d="M7.500 15.500h12" stroke="#2d7353" stroke-width="2.200" /></template><template v-else><path d="M8 12h14v13H8Z" fill="#c4821a" /><path d="M10 12V8h10v4M15 15v6M12 18h6" fill="none" /></template></svg>
             <button v-if="conn.isHost && s.id !== conn.room.you" class="icon-button" type="button" :aria-label="s.kind === 'ai' ? '移除 AI' : `请 ${s.name} 离开`" @click="conn.send(s.kind === 'ai' ? { t: 'seat', op: 'clear', seat: s.seat } : { t: 'kick', member: s.id })"><X :size="17" /></button>
             <UiButton v-else-if="s.id === conn.room.you" size="sm" variant="ghost" @click="conn.send({ t: 'seat', op: 'leave' })">改为观战</UiButton>

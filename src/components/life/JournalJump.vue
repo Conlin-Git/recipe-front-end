@@ -25,7 +25,7 @@ function jump() {
 </script>
 
 <template>
-  <BaseDialog :open="open" title="📖 手账目录（共 100 页）" @close="emit('close')">
+  <BaseDialog :open="open" icon="book" title="手账目录（共 100 页）" @close="emit('close')">
     <div class="jump">
       <h3>已有留言的页</h3>
       <div v-if="written.length" class="pages"><button v-for="[p, n] in written" :key="p" type="button" class="num" :class="{ on: shown.includes(p) }" :aria-label="`第 ${p} 页，${n} 张`" :aria-current="shown.includes(p) ? 'page' : undefined" @click="go(p)">P.{{ pageLabel(p) }}<b>{{ n }}</b></button></div>

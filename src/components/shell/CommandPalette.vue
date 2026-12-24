@@ -43,7 +43,7 @@ const items = computed<Item[]>(() => [
   { label: '冰箱清道夫 / 今天吃什么', hint: '厨房', icon: Refrigerator, keywords: '食材 老虎机', run: go('/life/fridge') },
   { label: '猜猜这道菜', hint: '厨房', icon: ChefHat, keywords: 'wordle 每日', run: go('/life/wordle') },
   { label: '美食打卡', hint: '厨房', icon: Camera, keywords: '做饭 照片 菜谱', run: go('/life/checkins') },
-  { label: '亲友手账本', hint: '厨房', icon: StickyNote, keywords: '手账 留言 便条 语音 翻页', run: go('/life/wall') },
+  { label: '亲友手账本', hint: '客厅', icon: StickyNote, keywords: '手账 留言 便条 语音 翻页', run: go('/life/wall') },
   { label: '亲友手账刊', hint: '厨房', icon: BookOpen, keywords: '月刊 年度 纪念册', run: go('/life/zine') },
   { label: '掷骰子 / 抛硬币', hint: '桌面小物', icon: Dices, keywords: '决定 谁先手 洗碗', run: () => { ui.deciderOpen = true } },
   { label: '玻璃沙漏', hint: '桌面小物', icon: Hourglass, keywords: '计时 倒计时 煮面', run: () => { ui.hourglassOpen = true } },

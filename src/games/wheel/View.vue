@@ -7,6 +7,7 @@ import { play, vibrate } from '../../design-system/sound'
 import type { RoomConnection } from '../core/connection'
 import type { GameSession } from '../core/types'
 import { quota, type WheelAction, type WheelItem, type WheelState } from './engine'
+import { award } from '../../utils/trophies'
 
 const props = defineProps<{ session: GameSession<WheelState, WheelAction>; conn: RoomConnection | null }>()
 const COLORS = ['#d94a2b', '#e0a83f', '#2d7353', '#2d6699', '#e66487', '#8c6239', '#4a9a94', '#8a5a7c']
@@ -89,6 +90,7 @@ props.session.onEvents((events, state) => {
   }
 })
 onMounted(() => {
+  award('wheel') // 没有输赢，转过就有一件纪念品
   // 中途进来或复盘：直接停在上次的结果
   const info = s.value.spin
   if (!info) return

@@ -57,8 +57,8 @@ onBeforeUnmount(() => { player.stop(); cancelAnimationFrame(raf); removeEventLis
 </script>
 
 <template>
-  <div class="page">
-    <header><h1 class="page-title">8-bit 节拍器</h1><p class="page-lead">{{ received ? '朋友发来了一段旋律，点播放听听看，也可以接着改。' : '点亮格子就是一个音，按住拖动可以连着点。写好了发给朋友。' }}</p></header>
+  <div class="page fit-page">
+    <header :class="{ received }"><h1 class="page-title">8-bit 节拍器</h1><p class="page-lead">{{ received ? '朋友发来了一段旋律，点播放听听看，也可以接着改。' : '点亮格子就是一个音，按住拖动可以连着点。写好了发给朋友。' }}</p></header>
     <section class="deck">
       <div class="bar"><UiButton variant="primary" size="lg" @click="toggle"><component :is="playing ? Pause : Play" :size="19" />{{ playing ? '停' : '播放' }}</UiButton>
         <label class="bpm"><span>速度</span><input v-model.number="song.bpm" type="range" min="60" max="200" step="2" /><b class="num">{{ song.bpm }}</b></label>
@@ -95,5 +95,15 @@ header { margin-bottom: 18px; }
   .grid { grid-template-columns: repeat(8, minmax(0, 1fr)); grid-template-rows: auto repeat(16, 30px); grid-auto-flow: column; gap: 5px; margin: 14px 0; }
   .name { justify-self: center; font-size: 11px; } .cell { aspect-ratio: auto; height: 30px; }
   .right { margin-left: 0; } .bpm { flex: 1; } .bpm input { flex: 1; width: 60px; }
+}
+/* 手机一屏：十六步平分剩下的高度，清空和分享挪到标题右边。再矮格子就按不准了，退回滚动 */
+@media (max-width: 767px) and (max-height: 699px), (min-width: 721px) and (max-width: 767px) { .fit-page { height: auto; min-height: 100%; } }
+@media (max-width: 720px) and (min-height: 700px) {
+  header { flex: none; display: grid; align-content: center; min-height: 42px; margin-bottom: 9px; padding-right: 176px; } header:not(.received) .page-lead { display: none; }
+  .right { position: absolute; top: 12px; right: max(15px, env(safe-area-inset-right)); } .right > * { min-height: 40px; padding-inline: 12px; }
+  .deck { flex: 1; display: flex; flex-direction: column; padding: 10px 11px; } .bar { flex: none; flex-wrap: nowrap; gap: 14px; }
+  .grid { flex: 1; min-height: 0; grid-template-rows: auto repeat(16, minmax(0, 1fr)); gap: 4px; margin: 9px 0; } .cell { height: auto; border-radius: 7px; }
+  .low { gap: 6px; } .low :deep(button) { padding: 0 8px; font-size: 12px; }
+  .demos { flex: none; flex-wrap: nowrap; gap: 9px; margin-top: 11px; font-size: 13px; white-space: nowrap; overflow-x: auto; scrollbar-width: none; } .demos > * { flex: none; }
 }
 </style>
