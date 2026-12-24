@@ -50,6 +50,16 @@ export async function changePassword(oldPassword: string, newPassword: string) {
   }
 }
 
+/** 注销账号：再输一次密码，成功后这个账号的所有凭证都失效。 */
+export async function deleteAccount(password: string) {
+  try {
+    return await request<void>('/users/me/delete', { method: 'POST', body: JSON.stringify({ password: await encryptPassword(password) }) })
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 400 && /密文/.test(e.message)) clearCachedPublicKey()
+    throw e
+  }
+}
+
 export function logout() {
   return request<void>('/auth/logout', { method: 'POST' })
 }

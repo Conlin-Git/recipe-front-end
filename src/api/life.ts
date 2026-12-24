@@ -60,6 +60,8 @@ export const moveNote = (id: number, x: number, y: number) => request<void>(`/li
 export const deleteNote = (id: number) => request<void>(`/life/notes/${id}`, { method: 'DELETE' })
 export const likeNote = (id: number) => request<{ liked: boolean; likes: number }>(`/life/notes/${id}/like`, { method: 'POST' })
 
+export const reportNote = (id: number) => request<void>(`/life/notes/${id}/report`, { method: 'POST' })
+
 /** 以下仅管理员可用。ids 一次最多 200 个，返回的是真正处理了的那些 */
 export interface TrashNote extends Pick<Note, 'id' | 'text' | 'color' | 'emoji' | 'author' | 'created_at'> { deleted_at: string; deleted_by: string; /** 没写字的便条附了什么；旧后端不给 */ kind?: 'voice' | 'art' | '' }
 export const batchDeleteNotes = (ids: number[], hard = false) => request<{ deleted: number; ids: number[] }>('/life/notes/batch-delete', { method: 'POST', body: JSON.stringify({ ids, hard }) })
@@ -87,6 +89,8 @@ export function createCheckin(data: { recipeId?: number | null; recipeName: stri
 }
 export const deleteCheckin = (id: number) => request<void>(`/life/checkins/${id}`, { method: 'DELETE' })
 export const likeCheckin = (id: number) => request<{ liked: boolean; likes: number }>(`/life/checkins/${id}/like`, { method: 'POST' })
+
+export const reportCheckin = (id: number) => request<void>(`/life/checkins/${id}/report`, { method: 'POST' })
 
 // ---- 桌灵方糖：全站共喂一只 ----
 export type Snack = 'dango' | 'berry' | 'fish' | 'cookie' | 'cupcake'

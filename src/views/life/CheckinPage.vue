@@ -7,6 +7,7 @@ import BaseDialog from '../../components/common/BaseDialog.vue'
 import CheckinCard from '../../components/life/CheckinCard.vue'
 import CheckinForm from '../../components/life/CheckinForm.vue'
 import RecipeDialog from '../../components/life/RecipeDialog.vue'
+import ReportDialog, { type ReportTarget } from '../../components/life/ReportDialog.vue'
 import EmptyState from '../../components/ui/EmptyState.vue'
 import SegmentedControl from '../../components/ui/SegmentedControl.vue'
 import UiButton from '../../components/ui/UiButton.vue'
@@ -22,6 +23,7 @@ const failed = ref('')
 const writing = ref(false)
 const recipe = ref<number | null>(null)
 const removing = ref<Checkin | null>(null)
+const reporting = ref<ReportTarget | null>(null)
 
 /** 切换范围后，旧请求的结果不再写进来 */
 let version = 0
@@ -80,13 +82,14 @@ async function remove() {
     <header class="head"><div><h1 class="page-title">美食打卡</h1><p class="page-lead">做了什么好吃的，拍下来，记一笔怎么改更好。</p></div>
       <div class="tools"><SegmentedControl v-model="scope" label="范围" :options="[{ value: 'all', label: '大家的' }, { value: 'mine', label: '我的' }]" /><UiButton variant="primary" @click="writing = true"><Plus :size="18" />打卡</UiButton></div></header>
     <div ref="wall" class="wall" :style="{ '--n': columns.length }">
-      <div v-for="(col, c) in columns" :key="c" class="col"><CheckinCard v-for="item in col" :key="item.id" :item="item" :removable="item.mine || admin" @liked="Object.assign(item, $event)" @remove="removing = item" @recipe="recipe = $event" /></div>
+      <div v-for="(col, c) in columns" :key="c" class="col"><CheckinCard v-for="item in col" :key="item.id" :item="item" :removable="item.mine || admin" @liked="Object.assign(item, $event)" @remove="removing = item" @report="reporting = { kind: 'checkin', id: item.id, words: item.note ? `${item.recipe_name}：${item.note}` : item.recipe_name }" @recipe="recipe = $event" /></div>
     </div>
     <EmptyState v-if="failed" mood="mend" title="打卡没有取到" :description="failed"><UiButton @click="load(items.length > 0)">重试</UiButton></EmptyState>
     <EmptyState v-else-if="!loading && !items.length" mood="cheer" :title="scope === 'mine' ? '你还没有打过卡' : '还没有人打卡'" description="从冰箱清道夫挑一道菜，做完拍张照。"><UiButton variant="primary" @click="writing = true">第一个打卡</UiButton></EmptyState>
     <div ref="tail" class="tail" aria-live="polite">{{ loading && items.length ? '正在加载…' : '' }}</div>
     <CheckinForm :open="writing" @close="writing = false" @done="items = [$event, ...items]" />
     <RecipeDialog :open="recipe !== null" :id="recipe" @close="recipe = null" @checkin="items = [$event, ...items]" />
+    <ReportDialog :target="reporting" @close="reporting = null" />
     <BaseDialog :open="!!removing" title="删除这条打卡？" @close="removing = null"><p>照片和笔记会一起删掉，不能恢复。</p><div class="acts"><UiButton @click="removing = null">留着</UiButton><UiButton variant="danger" @click="remove">删除</UiButton></div></BaseDialog>
   </div>
 </template>

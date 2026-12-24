@@ -1,10 +1,12 @@
 <script setup lang="ts">
 /** 冰箱贴留言墙：自由拖拽、点赞、贴 emoji。内容一律纯文本渲染；位置用百分比，手机和电脑看到的是同一面墙。管理员另有批量管理与回收站。 */
-import { ArchiveRestore, Check, Heart, ListChecks, Plus, Trash2 } from 'lucide-vue-next'
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { ArchiveRestore, Check, Flag, Heart, ListChecks, Plus, ShieldCheck, Trash2 } from 'lucide-vue-next'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { getReports } from '../../api/admin'
 import { batchDeleteNotes, batchRestoreNotes, deleteNote, likeNote, listNotes, moveNote, type Note } from '../../api/life'
 import BaseDialog from '../../components/common/BaseDialog.vue'
+import AdminDesk from '../../components/life/AdminDesk.vue'
 import { NOTE_COLORS as COLORS, noteWords } from '../../components/life/noteColors'
 import NoteComposer from '../../components/life/NoteComposer.vue'
 import NotePickBar from '../../components/life/NotePickBar.vue'
@@ -12,6 +14,7 @@ import NotePicker, { boxOf, hasAll, hitNotes, invertPick, matchNotes, putBack, t
 import NoteTrash from '../../components/life/NoteTrash.vue'
 import { hang, still, type Swing } from '../../components/life/noteSwing'
 import { artUrl } from '../../components/life/pixelNote'
+import ReportDialog, { type ReportTarget } from '../../components/life/ReportDialog.vue'
 import TapeNote from '../../components/life/TapeNote.vue'
 import EmptyState from '../../components/ui/EmptyState.vue'
 import UiButton from '../../components/ui/UiButton.vue'
@@ -27,6 +30,7 @@ const board = ref<HTMLElement | null>(null)
 const width = ref(1000)
 const writing = ref(false)
 const removing = ref<Note | null>(null)
+const reporting = ref<ReportTarget | null>(null)
 const front = ref<number[]>([])
 
 /** 批量揭掉或撤销后加一：在那之前发出的列表请求已经过时，不再写进来 */
@@ -138,6 +142,11 @@ async function remove() {
   removing.value = null
   try { await deleteNote(n.id); version = ''; notes.value = notes.value.filter((x) => x.id !== n.id); play('card') } catch (e) { toast.error(e instanceof Error ? e.message : '没有揭掉，请重试') }
 }
+
+// ---- 管理员：管理台。按钮上标着还有几条举报没处理 ----
+const desk = ref(false)
+const waiting = ref(0)
+watch(admin, (on) => { if (on) getReports().then((list) => { waiting.value = list.length }, () => { /* 打开管理台时会再取一次 */ }) })
 
 // ---- 管理员：批量管理。期间暂停轮询和拖拽，点便条就是勾选 ----
 const managing = ref(false)
@@ -270,7 +279,7 @@ const when = (iso: string) => new Date(iso).toLocaleDateString('zh-CN', { month:
   <div class="page" :class="{ managing }">
     <header><div><h1 class="page-title">📌 冰箱贴手账墙</h1><p class="page-lead">给家人朋友留张便条，不想打字就留句话。自己的可以拖到任何地方。</p></div>
       <div v-if="!managing" class="tools">
-        <template v-if="admin"><UiButton @click="trash = true"><ArchiveRestore :size="17" />回收站</UiButton><UiButton ref="entry" :disabled="!notes.length" @click="enter"><ListChecks :size="17" />批量管理</UiButton></template>
+        <template v-if="admin"><UiButton @click="desk = true"><ShieldCheck :size="17" />管理台<b v-if="waiting" class="waiting num" :aria-label="`${waiting} 条举报`">{{ waiting }}</b></UiButton><UiButton @click="trash = true"><ArchiveRestore :size="17" />回收站</UiButton><UiButton ref="entry" :disabled="!notes.length" @click="enter"><ListChecks :size="17" />批量管理</UiButton></template>
         <UiButton variant="primary" @click="writing = true"><Plus :size="18" />贴一张</UiButton>
       </div>
     </header>
@@ -284,6 +293,7 @@ const when = (iso: string) => new Date(iso).toLocaleDateString('zh-CN', { month:
           <img v-if="n.art && artUrl(n.art)" class="art" :src="artUrl(n.art)" :alt="n.text ? '' : `${n.author}画的像素贴纸`" draggable="false" />
           <p v-if="n.text">{{ n.text }}</p>
           <TapeNote v-if="n.voice" :voice="n.voice" :still="managing" />
+          <button v-if="!managing && !canMove(n)" type="button" class="flag" aria-label="举报" @click="reporting = { kind: 'note', id: n.id, words: noteWords(n) }"><Flag :size="12" /></button>
           <footer><small>{{ n.author }} {{ when(n.created_at) }}</small>
             <button v-if="!managing && canMove(n)" type="button" aria-label="揭掉" @click="removing = n"><Trash2 :size="14" /></button>
             <button v-if="!managing" type="button" class="heart" :class="{ on: n.liked }" :aria-pressed="n.liked" :aria-label="`赞，${n.likes}`" data-silent @click="like(n, $event)"><Heart :key="String(n.liked)" :size="15" :fill="n.liked ? 'currentColor' : 'none'" /><span v-if="n.likes" class="num">{{ n.likes }}</span></button></footer>
@@ -293,6 +303,7 @@ const when = (iso: string) => new Date(iso).toLocaleDateString('zh-CN', { month:
     </div>
     <Transition name="pickbar"><NotePickBar v-if="managing" :count="chosen.length" :all="hasAll(picked, matched)" :empty="!matched.length" @all="picked = toggleAll(picked, matched)" @invert="picked = invertPick(picked, matched)" @peel="ask" @leave="leave" /></Transition>
 
+    <ReportDialog :target="reporting" @close="reporting = null" />
     <NoteComposer :open="writing" :spot="spot" @close="writing = false" @posted="posted" />
     <BaseDialog :open="!!removing" title="揭掉这张便条？" @close="removing = null"><p class="confirm">{{ removing ? noteWords(removing) : '' }}</p><div class="acts"><UiButton @click="removing = null">留着</UiButton><UiButton variant="danger" @click="remove">揭掉</UiButton></div></BaseDialog>
     <template v-if="admin">
@@ -301,6 +312,7 @@ const when = (iso: string) => new Date(iso).toLocaleDateString('zh-CN', { month:
         <p class="rest"><template v-if="batch.length > 3">还有 {{ batch.length - 3 }} 张。</template>揭掉后会在回收站放 30 天，期间可以找回。</p>
         <div class="acts"><UiButton :disabled="peeling" @click="confirming = false">留着</UiButton><UiButton variant="danger" :loading="peeling" @click="peel">揭掉 {{ batch.length }} 张</UiButton></div>
       </BaseDialog>
+      <AdminDesk :open="desk" @close="desk = false" @count="waiting = $event" @removed="load(true)" />
       <NoteTrash :open="trash" :colors="COLORS" @close="trash = false" @restored="load(true)" />
     </template>
   </div>
@@ -321,6 +333,9 @@ header { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content:
 .note p { flex: 1; font-size: 15px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
 .note footer { display: flex; align-items: center; margin: 6px -4px 0 0; } .note small { flex: 1; min-width: 0; overflow: hidden; font-size: 11.5px; color: #2d2718a8; text-overflow: ellipsis; white-space: nowrap; }
 .note button { display: inline-flex; align-items: center; justify-content: center; gap: 3px; min-width: 32px; height: 32px; padding: 0 5px; border: 0; background: none; color: #2d271899; font-size: 13px; }
+/* 放在左上角胶带旁边的空处：底栏窄，再多一个按钮日期就显示不下 */
+.note .flag { position: absolute; left: 0; top: 0; width: 32px; height: 26px; color: #2d27184d; } .note .flag:hover, .note .flag:focus-visible { color: #2d2718b0; }
+.waiting { display: inline-grid; place-items: center; min-width: 20px; height: 20px; margin-left: 2px; padding: 0 6px; border-radius: 99px; background: var(--danger); color: #fff; font-size: 12px; }
 .heart.on { color: #d2263c; } .heart.on svg { animation: thump .34s var(--ease-spring); } @keyframes thump { 0% { transform: scale(.4); } 45% { transform: scale(1.45); } }
 .note-enter-active { transition: transform .34s var(--ease-spring), opacity .2s; } .note-enter-from { opacity: 0; transform: rotate(12deg) scale(1.5); } .note-leave-active { transition: transform .35s ease-in, opacity .35s; } .note-leave-to { opacity: 0; transform: rotate(20deg) translateY(120px); }
 .tools { display: flex; flex-wrap: wrap; gap: 12px; }

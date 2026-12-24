@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /** 一条打卡。compact：菜谱弹窗里的横排小样式。 */
-import { Heart, Trash2 } from 'lucide-vue-next'
+import { Flag, Heart, Trash2 } from 'lucide-vue-next'
 import { ref } from 'vue'
 import { likeCheckin, type Checkin } from '../../api/life'
 import { toast } from '../../composables/useToast'
@@ -9,7 +9,7 @@ import UserAvatar from '../common/UserAvatar.vue'
 import StarRating from './StarRating.vue'
 
 const props = defineProps<{ item: Checkin; compact?: boolean; removable?: boolean }>()
-const emit = defineEmits<{ remove: []; recipe: [id: number]; liked: [value: { liked: boolean; likes: number }] }>()
+const emit = defineEmits<{ remove: []; report: []; recipe: [id: number]; liked: [value: { liked: boolean; likes: number }] }>()
 const busy = ref(false)
 async function like() {
   if (busy.value) return
@@ -31,6 +31,7 @@ const when = (iso: string) => new Date(iso).toLocaleDateString('zh-CN', { month:
       <p v-if="item.note">{{ item.note }}</p>
       <footer><UserAvatar role="user" :avatar-url="item.avatar" :size="26" /><small>{{ item.author }}<i>{{ when(item.created_at) }}</i></small>
         <button v-if="removable" type="button" class="act" aria-label="删除打卡" @click="emit('remove')"><Trash2 :size="15" /></button>
+        <button v-else-if="!compact" type="button" class="act" aria-label="举报" @click="emit('report')"><Flag :size="14" /></button>
         <button type="button" class="act heart" :class="{ on: item.liked }" :aria-pressed="item.liked" :aria-label="`赞，${item.likes}`" data-silent @click="like"><Heart :size="16" :fill="item.liked ? 'currentColor' : 'none'" /><span v-if="item.likes" class="num">{{ item.likes }}</span></button></footer>
     </div>
   </article>

@@ -1,0 +1,17 @@
+/** 管理员接口：看举报、禁言、停用账号。普通用户调用一律 403。 */
+import type { NoteArt, NoteColor, NoteVoice } from './life'
+import { request } from './request'
+
+interface ReportBase { id: number; times: number; last: string; created_at: string; author: string; author_id: number; text: string }
+export interface NoteReport extends ReportBase { kind: 'note'; emoji: string; color: NoteColor; art: NoteArt | null; voice: NoteVoice | null }
+export interface CheckinReport extends ReportBase { kind: 'checkin'; dish: string; photo: string }
+export type Report = NoteReport | CheckinReport
+export interface Account { id: number; username: string; nickname: string | null; avatar_url: string | null; created_at: string; muted_until: string | null; banned: boolean; admin: boolean }
+
+const post = <T>(path: string, body: object) => request<T>(`/admin${path}`, { method: 'POST', body: JSON.stringify(body) })
+export const getReports = () => request<Report[]>('/admin/reports')
+export const dismissReport = ({ kind, id }: Pick<Report, 'kind' | 'id'>) => post<void>('/reports/dismiss', { kind, id })
+export const findAccounts = (keyword = '') => request<Account[]>(`/admin/users?q=${encodeURIComponent(keyword)}`)
+/** days 为 0 是解除禁言 */
+export const muteAccount = (id: number, days: number) => post<Account>(`/users/${id}/mute`, { days })
+export const banAccount = (id: number, on: boolean) => post<Account>(`/users/${id}/ban`, { on })
