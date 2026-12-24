@@ -18,6 +18,7 @@ import { gameById } from '../../games/catalog'
 import { useAuthStore } from '../../stores/auth'
 import { useUiStore } from '../../stores/ui'
 import { loadTapes } from '../../utils/keepsakes'
+import PaperTape from '../games/PaperTape.vue'
 import EmptyState from '../ui/EmptyState.vue'
 import UiButton from '../ui/UiButton.vue'
 import { badgeIcon } from './badges'
@@ -237,8 +238,7 @@ const when = (iso: string) => new Date(iso).toLocaleDateString('zh-CN', { year: 
               <EmptyState v-if="!badges?.length" class="blank" mood="cheer" title="还没有徽章" description="玩一局、做顿饭，都可能解锁一枚。" />
               <ul v-else class="coins"><li v-for="a in badges" :key="a.code"><span class="coin"><component :is="badgeIcon(a.icon)" :size="22" :stroke-width="1.9" /></span><span><b>{{ a.name }}</b><small>{{ a.desc }}</small><small class="num">{{ when(a.unlocked_at!) }}</small></span></li></ul>
             </template>
-            <!-- 八音盒的播放组件从 player 插槽接进来，插槽参数是挑中的那条纸带 -->
-            <TapeShelf v-else-if="view === 'tapes'" @changed="tapes = $event" />
+            <TapeShelf v-else-if="view === 'tapes'" @changed="tapes = $event"><template #player="{ tape }"><PaperTape :key="tape.id" :tape="tape" /></template></TapeShelf>
             <template v-else>
               <EmptyState v-if="!fortunes.length" class="blank" mood="puzzled" title="还没抽过签" description="每天可以抽一支，抽过的都收在这里，最多留 30 支。" />
               <ul v-else class="slips"><li v-for="(f, i) in fortunes" :key="i"><em>{{ f.rank }}</em><span><b>{{ f.poem }}</b><small><span class="num">{{ f.day }}</span> · 宜玩{{ gameById(f.game)?.name }}<template v-if="f.dish"> · 宜吃{{ f.dish.title }}</template></small></span></li></ul>

@@ -3,12 +3,14 @@
  * 桌灵「方糖」：全站唯一的看板角色，原创矢量。平时自己眨眼、呼吸、抖耳朵。
  *
  * 换装由四季、节日、深夜自动决定（plain 关掉）；wear 是在某款游戏里客串时的配件，level 决定解锁了哪些小配饰。
+ * look 是眼睛看哪儿：'pointer' 跟着光标，或者直接给一个元素；不传就和从前一样平视。
  */
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { festival, night, season } from '../../design-system/season'
+import { useGaze, type Look } from './gaze'
 import type { Mood, Wear } from './wear'
 
-const props = withDefaults(defineProps<{ size?: number; mood?: Mood; wear?: Wear; plain?: boolean; level?: number; still?: boolean }>(), { size: 46, mood: 'calm', level: 0 })
+const props = withDefaults(defineProps<{ size?: number; mood?: Mood; wear?: Wear; plain?: boolean; level?: number; still?: boolean; look?: Look }>(), { size: 46, mood: 'calm', level: 0 })
 const INK = '#211b16'
 /** 戴着游戏配件时不再叠季节的帽子；深夜的睡帽优先于季节 */
 const cap = computed(() => (props.plain ? null : props.wear && ['straw', 'crown', 'chef', 'feather', 'headset', 'train'].includes(props.wear) ? null : night.value ? 'night' : season.value))
@@ -16,10 +18,14 @@ const scarf = computed(() => !props.plain && season.value === 'winter')
 const treat = computed(() => (props.plain || props.wear || props.mood !== 'calm' && props.mood !== 'happy' ? null : festival.value ?? (night.value ? 'milk' : null)))
 const shut = computed(() => props.mood === 'sleepy')
 const smile = computed(() => props.mood === 'happy' || props.mood === 'cheer')
+const svg = ref<SVGSVGElement | null>(null)
+const gaze = useGaze(() => props.look, svg)
+/** 没有朝向时是 undefined，标签上不多一个字 */
+const eyes = computed(() => (gaze.value ? { class: 'look', style: { transform: `translate(${gaze.value.x}px, ${gaze.value.y}px)` } } : undefined))
 </script>
 
 <template>
-  <svg class="mascot" :class="{ still }" viewBox="0 0 64 68" :width="size" :height="size * 68 / 64" aria-hidden="true">
+  <svg ref="svg" class="mascot" :class="{ still }" viewBox="0 0 64 68" :width="size" :height="size * 68 / 64" aria-hidden="true">
     <g class="ear"><path d="M14 26 12 9l14 8Z" fill="#f7d7b5" :stroke="INK" stroke-width="2.4" stroke-linejoin="round" /><path d="M15.500 22 15 13l8 5Z" fill="#f497b0" /></g>
     <path d="M50 26 52 9 38 17Z" fill="#f7d7b5" :stroke="INK" stroke-width="2.4" stroke-linejoin="round" /><path d="M48.500 22 49 13l-8 5Z" fill="#f497b0" />
     <circle cx="32" cy="36" r="21" fill="#fff3e0" :stroke="INK" stroke-width="2.4" />
@@ -28,7 +34,7 @@ const smile = computed(() => props.mood === 'happy' || props.mood === 'cheer')
 
     <g v-if="shut" class="eyes-shut" :stroke="INK" stroke-width="2.4" fill="none" stroke-linecap="round"><path d="M20.500 34q3.500 3.500 7 0M36.500 34q3.500 3.500 7 0" /></g>
     <template v-else>
-      <g class="eyes" :class="{ gone: smile }"><g :fill="INK"><circle cx="24" cy="35" r="3" /><circle cx="40" cy="35" :r="mood === 'puzzled' ? 2.2 : 3" /></g><g fill="#fff"><circle cx="25" cy="34" r="1" /><circle cx="41" cy="34" r="1" /></g></g>
+      <g class="eyes" :class="{ gone: smile }"><g :fill="INK" v-bind="eyes"><circle cx="24" cy="35" r="3" /><circle cx="40" cy="35" :r="mood === 'puzzled' ? 2.2 : 3" /></g><g fill="#fff" v-bind="eyes"><circle cx="25" cy="34" r="1" /><circle cx="41" cy="34" r="1" /></g></g>
       <g class="joy" :class="{ shown: smile }" :stroke="INK" stroke-width="2.4" fill="none" stroke-linecap="round"><path d="M20 35q4-4 8 0M36 35q4-4 8 0" /></g>
     </template>
     <path v-if="mood === 'sleepy'" d="M30 43q2 2.500 4 0" :stroke="INK" stroke-width="2" fill="none" stroke-linecap="round" />
@@ -85,6 +91,7 @@ const smile = computed(() => props.mood === 'happy' || props.mood === 'cheer')
 <style scoped>
 .mascot { overflow: visible; animation: breathe-float 3.2s ease-in-out infinite; }
 .eyes { transform-origin: 32px 35px; animation: auto-blink 4.2s infinite; transition: opacity .15s; } .eyes.gone { opacity: 0; }
+.look { transition: transform .16s ease-out; }
 .joy { opacity: 0; transition: opacity .15s; } .joy.shown { opacity: 1; }
 .ear { transform-origin: 20px 22px; animation: ear-twitch 5.8s infinite; }
 .float { animation: float-up 2.4s ease-in-out infinite; } .wave { transform-origin: 54px 60px; animation: wave 1.1s ease-in-out infinite; }

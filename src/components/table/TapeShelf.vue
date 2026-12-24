@@ -56,7 +56,7 @@ const holes = computed(() => {
 
 <style scoped>
 .tapes { display: grid; gap: 13px; } .blank { border-radius: 14px; background: var(--surface); }
-.stage { min-width: 0; padding: 12px; border: 1.5px solid #211b1633; border-radius: 14px; background: #fffaf0; color: #211b16; } [data-theme='dark'] .stage { background: #ddd2bd; }
+.stage { min-width: 0; padding: 12px; border: 1.5px solid var(--border-strong); border-radius: 14px; background: var(--surface); color: var(--text-h); }
 .strip { width: 100%; border-block: 1.5px solid #211b1626; background: repeating-linear-gradient(0deg, transparent 0 11px, #211b160f 11px 12px); } .strip circle { fill: #7a4a22; }
 ul { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
 li { display: flex; align-items: center; min-width: 0; border: 1.5px solid #211b162e; border-radius: 12px; background: #fffaf0; color: #211b16; box-shadow: 0 2.5px 0 #7d532a; } [data-theme='dark'] li { background: #ddd2bd; box-shadow: 0 2.5px 0 #0d0b09; } .on { border-color: #d94a2b; }

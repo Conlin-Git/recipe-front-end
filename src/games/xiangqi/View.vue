@@ -39,6 +39,8 @@ const board = ref<HTMLElement | null>(null)
 const slim = ref(false)
 const tight = ref(false)
 const geo = computed(() => geometry(slim.value))
+/** 棋格在整块木板里的位置（比例）：边上写不写路数会让木板高矮不同，两边屏幕要按格子对齐 */
+const frame = computed(() => [(geo.value.ox - 50) / geo.value.width, (geo.value.oy - 50) / geo.value.height, 900 / geo.value.width, 1000 / geo.value.height].map((n) => n.toFixed(4)).join(' '))
 const deckVars = computed(() => ({ '--ratio': geo.value.width / geo.value.height, '--oy': geo.value.oy / 100 - 0.5 }))
 function fit() {
   const w = root.value?.clientWidth ?? 0, h = root.value?.clientHeight ?? 0
@@ -273,7 +275,7 @@ const label = computed(() => `中国象棋棋盘，已走 ${s.value.moves.length
     </section>
 
     <div class="hold">
-      <div ref="board" class="board" data-tour="step-1" :class="{ quake, live: canPlay }" role="img" :aria-label="label" @pointerdown="onDown" @pointermove="onMove" @pointerup="onUp" @pointercancel="drag = null" @contextmenu.prevent>
+      <div ref="board" class="board" data-tour="step-1" data-open-zone="board" :data-open-frame="frame" :data-open-turn="flipped ? '' : undefined" :class="{ quake, live: canPlay }" role="img" :aria-label="label" @pointerdown="onDown" @pointermove="onMove" @pointerup="onUp" @pointercancel="drag = null" @contextmenu.prevent>
         <BoardArt :key="geo.height" :flipped="flipped" :geo="geo" :numbered="!slim" />
         <i v-for="at in cells" :key="at" class="cell" :data-at="at" :style="place(at)" :class="{ from: last?.from === at, to: last?.to === at, go: targets.has(at), eat: targets.has(at) && s.board[at], aim: aim === at && targets.has(at) }" />
         <span v-if="victim" class="man victim" :style="place(victim.at)"><Disc :piece="victim.piece" /></span>

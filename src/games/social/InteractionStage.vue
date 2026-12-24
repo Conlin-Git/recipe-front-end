@@ -106,6 +106,8 @@ const off = props.social.onEvent((e) => {
   if (e.kind === 'prop') void throwProp(e)
   if (e.kind === 'phrase') return say(e, e.pack as PackId, e.id as PhraseId)
   if (e.kind !== 'emote' || document.hidden) return
+  // 有人掀桌：只在他头像上冒一句。演出放在他自己屏幕上，我这边不放
+  if (e.id === 'flip-table') { if (e.from !== props.social.me) { announce.value = `${e.name}掀桌了`; bubble(e, 'say', '', '哗啦——掀桌了！', 2600); play('pop') } return }
   const emote = emoteById(e.id) ?? emoteByGlyph(e.id)
   if (emote) { bubble(e, 'emote', emote.id, '', 2300); if (e.from !== props.social.me) play('pop') }
 })

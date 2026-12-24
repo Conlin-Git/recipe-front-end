@@ -3,9 +3,10 @@
  * 对局外壳：玩家条、聊天、规则、托管、结算与复盘。具体棋盘由各游戏的 View 渲染在中间。
  * 桌面右侧常驻玩家与聊天；手机上玩家条压成一行，聊天收进抽屉，把高度让给棋盘。
  */
-import { BookOpen, ChevronLeft, Crown, Eye, Lightbulb, MessageCircle, Pause, Play, RotateCcw, SkipBack, SkipForward, Smartphone, Trophy, Undo2, X } from 'lucide-vue-next'
-import { computed, defineAsyncComponent, inject, onBeforeUnmount, onMounted, ref, shallowRef, watch, type Component } from 'vue'
+import { BookOpen, ChevronLeft, Crown, Eye, Lightbulb, MessageCircle, Music, Pause, Play, RotateCcw, SkipBack, SkipForward, Smartphone, Trophy, Undo2, X } from 'lucide-vue-next'
+import { computed, defineAsyncComponent, inject, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch, type Component } from 'vue'
 import { getRoomLog } from '../../api/rooms'
+import { useLongPress } from '../../composables/useLongPress'
 import { useStanding } from '../../composables/useStanding'
 import { toast } from '../../composables/useToast'
 import { celebrate } from '../../design-system/motion'
@@ -15,9 +16,11 @@ import { play, vibrate } from '../../design-system/sound'
 import type { GameMeta } from '../../games/catalog'
 import type { RoomConnection } from '../../games/core/connection'
 import type { Explained, GameModule } from '../../games/core/registry'
-import { LocalSession, ReplaySession, type OnlineSession } from '../../games/core/session'
+import { LocalSession, ReplaySession, type OnlineSession, type ReplayData } from '../../games/core/session'
 import type { PlayerInfo } from '../../games/core/types'
 import type { VoiceRoom } from '../../games/core/voice'
+import { anchorOf } from '../../games/social/anchor'
+import { handsOn, hasHands } from '../../games/social/handZones'
 import { SOCIAL } from '../../games/social/social'
 import { useAuthStore } from '../../stores/auth'
 import { useUiStore } from '../../stores/ui'
@@ -36,6 +39,9 @@ import TipLayer from './TipLayer.vue'
 import VoiceControl from './VoiceControl.vue'
 
 const PolaroidRecap = defineAsyncComponent(() => import('./PolaroidRecap.vue'))
+const TapeRecap = defineAsyncComponent(() => import('./TapeRecap.vue'))
+const TableFlip = defineAsyncComponent(() => import('./TableFlip.vue'))
+const HandsLayer = defineAsyncComponent(() => import('../../games/social/HandsLayer.vue'))
 
 const props = defineProps<{ meta: GameMeta; module: GameModule; view: Component; session: LocalSession | OnlineSession; conn: RoomConnection | null; voice?: VoiceRoom | null }>()
 const emit = defineEmits<{ again: []; exit: []; dissolve: [sure?: boolean] }>()
@@ -102,10 +108,26 @@ watch(() => props.session.result, (result, old) => {
     if (won.value || (props.session.mode === 'local' && winners.value.some((s) => props.session.players[s]?.kind === 'human'))) { play('win'); void celebrate(); if (won.value) confettiRain(season.value === 'spring' ? ['#ffb8ce', '#ffd1e0', '#e66487'] : undefined) } else play('lose')
   }, props.module.outro ?? 900)
 }, { immediate: true })
-watch(() => props.session.result, (result) => { if (!result) { showResult.value = false; replay.value = null; polaroid.value = false } })
+watch(() => props.session.result, (result) => { if (!result) { showResult.value = false; replay.value = null; polaroid.value = tape.value = flipping.value = false } })
 /** 破纪录：盖一枚朱砂印，带一声闷响和轻微震动 */
 watch(() => standing.value?.fresh && showResult.value, (now) => { if (now) { play('stamp'); vibrate([30, 40, 18]) } })
 const polaroid = ref(false)
+/** 一局一曲。联机的日志要登录才能取，游客不显示入口 */
+const tape = ref(false)
+/** 掀桌：只有对局结束后、这台设备上有人输了才行。长按「再来一局」或点「掀桌」，短按照旧是再来一局 */
+const flipping = ref(false)
+const canFlip = computed(() => {
+  const { session } = props
+  if (!session.result || replay.value || !winners.value.length) return false
+  return session.mode === 'online' ? session.mySeat !== null && !won.value : session.players.some((p) => p.kind === 'human' && !winners.value.includes(p.seat))
+})
+function flip() {
+  if (!canFlip.value || flipping.value) return
+  flipping.value = true
+  // 同桌的人只看到头像上冒一句话，不在他们屏幕上放
+  social?.value?.send('emote', 'flip-table')
+}
+const { holding, on: hold, click: tapped } = useLongPress(flip, () => canFlip.value && !flipping.value)
 const recap = computed(() => ranking.value.map((p) => ({ name: p.name, score: p.score, win: p.win, me: p.seat === props.session.mySeat })))
 // 轮到自己时轻提示一声，切到后台时在标题上标出来
 watch(() => props.session.isMyTurn, (mine) => {
@@ -116,14 +138,16 @@ watch(() => props.session.isMyTurn, (mine) => {
 watch(() => props.conn?.chat.at(-1)?.id, (id) => { if (id && !chat.value && props.conn?.chat.at(-1)?.from !== props.conn?.room.you) unread.value++ })
 watch(chat, (open) => { if (open) unread.value = 0 })
 
+/** 这一局的完整日志，复盘和「听听这一局」共用 */
+async function gameLog(): Promise<ReplayData> {
+  if (props.session instanceof LocalSession) return props.session.replay
+  const data = await getRoomLog(props.conn!.code)
+  const log = data.log.filter((e) => e.seat !== null).map((e) => ({ seat: e.seat!, action: e.action, rand: e.rand, now: e.now }))
+  return { players: props.session.players, seed: data.seed, options: data.options, startedAt: data.startedAt ?? log[0]?.now ?? 0, log }
+}
 async function startReplay() {
   try {
-    if (props.session instanceof LocalSession) replay.value = new ReplaySession(props.module, props.session.replay)
-    else {
-      const data = await getRoomLog(props.conn!.code)
-      const log = data.log.filter((e) => e.seat !== null).map((e) => ({ seat: e.seat!, action: e.action, rand: e.rand, now: e.now }))
-      replay.value = new ReplaySession(props.module, { players: props.session.players, seed: data.seed, options: data.options, startedAt: data.startedAt ?? log[0]?.now ?? 0, log })
-    }
+    replay.value = new ReplaySession(props.module, await gameLog())
     showResult.value = false
   } catch (e) { toast.error(e instanceof Error ? e.message : '复盘加载失败') }
 }
@@ -195,6 +219,15 @@ function act(message: Record<string, unknown> & { t: string }) { props.conn?.sen
 const leaving = ref(false)
 /** 联机房间里除了自己，没有别的真人在线 */
 const alone = computed(() => !!props.conn && !props.conn.room.info?.spectators.length && !props.session.players.some((p) => p.kind === 'human' && p.connected && p.seat !== props.session.mySeat))
+/** 看得见对面的手：联机、这款游戏有公共区域、房规没关掉。没轮到单独一个人行动时（一起选、一起弃牌）谁的手都不发 */
+const handsLive = computed(() => !!props.conn && hasHands(props.meta.id) && handsOn(props.conn.room.info?.options) && !props.session.result && !replay.value)
+const handsOut = computed(() => props.session.mySeat !== null && props.session.active.length === 1 && !alone.value)
+/** 方糖看向正在行动的人，别人优先 */
+const watched = shallowRef<HTMLElement | null>(null)
+watch(() => current.value.active.join(), () => nextTick(() => {
+  const { active, players, mySeat } = current.value, seat = active.find((s) => s !== mySeat) ?? active[0]
+  watched.value = seat === undefined ? null : anchorOf(players.find((p) => p.seat === seat)?.id ?? null)
+}), { immediate: true })
 const tryExit = () => { if (props.session.result || replay.value || watching.value) emit('exit'); else leaving.value = true }
 
 onMounted(() => { ui.immersive = true })
@@ -206,6 +239,8 @@ onBeforeUnmount(() => { ui.immersive = false; clearInterval(timer); clearTimeout
     <header class="bar">
       <button class="icon-button" type="button" aria-label="离开对局" @click="tryExit"><ChevronLeft :size="21" /></button>
       <PlayerStrip class="top-players" :players="current.players" :active="current.active" :me="session.mySeat" :scores="scores" :thinking="session.thinking" :speaking="speaking" :can-pick="!!conn && !replay" @select="pick" />
+      <!-- 桌灵趴在玩家条上沿，看着正在行动的人；只有电脑宽度放得下。只动眼睛，不做呼吸眨眼，对局里不多占一帧 -->
+      <span class="perch"><MascotFigure :size="40" :wear="wearOf(meta.id)" :look="watched" still /></span>
       <div class="acts">
         <button v-if="local && module.undo && !session.result" class="icon-button" type="button" aria-label="悔棋，回到上一步操作之前" title="悔棋" :disabled="!local.canUndo" @click="undo"><Undo2 :size="19" /></button>
         <button v-if="canHint" class="icon-button bulb" type="button" aria-label="让 AI 提示一步" title="提示一步" :class="{ busy: pondering }" :aria-pressed="!!hint" :disabled="!session.isMyTurn" @click="askHint"><Lightbulb :size="19" /></button>
@@ -224,6 +259,7 @@ onBeforeUnmount(() => { ui.immersive = false; clearInterval(timer); clearTimeout
         <button v-else-if="myPlayer?.autopilot" class="banner calm" type="button" @click="act({ t: 'seat', op: 'autopilot', seat: myPlayer.seat, on: false })">AI 正在替你打，点这里收回</button>
         <!-- 结束后保留棋盘，方便回看最后局面 -->
         <component :is="view" v-if="current.state" :key="replay ? `replay-${replay.seat}` : `live-${conn?.room.info?.round ?? 0}-${session.epoch}`" :session="current" :conn="conn" />
+        <HandsLayer v-if="handsLive && stage" :conn="conn!" :kind="meta.id" :root="stage" :sending="handsOut" :muted="social?.muted" />
         <div v-if="replay" class="replay card">
           <div class="talk"><p aria-live="polite">{{ narration }}</p>
             <label v-if="module.secrets" class="eye"><Eye :size="15" /><select :value="replay.seat ?? ''" aria-label="复盘视角" @change="replay.seat = ($event.target as HTMLSelectElement).value === '' ? null : Number(($event.target as HTMLSelectElement).value)"><option value="">全明牌</option><option v-for="p in replay.players" :key="p.seat" :value="p.seat">{{ p.name }}的视角</option></select></label></div>
@@ -262,9 +298,11 @@ onBeforeUnmount(() => { ui.immersive = false; clearInterval(timer); clearTimeout
         <thead><tr><th scope="col">项目</th><th v-for="p in session.players" :key="p.seat" scope="col">{{ p.name }}</th></tr></thead>
         <tbody><tr v-for="row in breakdown" :key="row.label" :class="{ plain: row.plain }"><th scope="row">{{ row.label }}</th><td v-for="p in session.players" :key="p.seat" class="num" :class="{ best: bestOf(row) === row.values[p.seat], minus: (row.values[p.seat] ?? 0) < 0 }"><Crown v-if="bestOf(row) === row.values[p.seat]" :size="13" aria-label="这一项最高" />{{ row.values[p.seat] ?? 0 }}</td></tr></tbody>
       </table></div>
-      <div class="result-acts"><UiButton @click="polaroid = true">📸 拍立得</UiButton><UiButton @click="startReplay"><RotateCcw :size="16" />复盘</UiButton><UiButton v-if="!conn || conn.isHost" variant="primary" @click="emit('again')">再来一局</UiButton><span v-else class="hint">等房主再开一局</span><UiButton v-if="conn?.isHost" variant="ghost" aria-label="解散房间" @click="showResult = false; emit('dissolve')">解散</UiButton><UiButton variant="ghost" @click="emit('exit')">离开</UiButton></div>
+      <div class="result-acts"><UiButton @click="polaroid = true">📸 拍立得</UiButton><UiButton v-if="!conn || auth.isLoggedIn" @click="tape = true"><Music :size="16" />听听这一局</UiButton><UiButton @click="startReplay"><RotateCcw :size="16" />复盘</UiButton><UiButton v-if="!conn || conn.isHost" variant="primary" :class="{ holding }" v-on="hold" @click="tapped(() => emit('again'))($event)">再来一局</UiButton><span v-else class="hint">等房主再开一局</span><UiButton v-if="canFlip" variant="ghost" @click="flip">掀桌</UiButton><UiButton v-if="conn?.isHost" variant="ghost" aria-label="解散房间" @click="showResult = false; emit('dissolve')">解散</UiButton><UiButton variant="ghost" @click="emit('exit')">离开</UiButton></div>
     </BaseDialog>
     <PolaroidRecap v-if="polaroid" :meta="meta" :ranking="recap" :headline="headline" :record="standing?.fresh" @close="polaroid = false" />
+    <TapeRecap v-if="tape" :meta="meta" :module="module" :code="conn?.code" :load="gameLog" @close="tape = false" />
+    <TableFlip v-if="flipping" :wear="wearOf(meta.id)" @done="flipping = false" />
     <BaseDialog :open="!!manage" :title="manage?.name ?? ''" @close="manage = null">
       <div v-if="manage" class="manage">
         <UiButton v-if="manage.kind === 'human'" block @click="act({ t: 'seat', op: 'autopilot', seat: manage.seat, on: !manage.autopilot })">{{ manage.autopilot ? '取消托管' : '让 AI 暂时接管' }}</UiButton>
@@ -290,7 +328,7 @@ onBeforeUnmount(() => { ui.immersive = false; clearInterval(timer); clearTimeout
 @keyframes think { to { color: var(--warning); transform: scale(1.12); } }
 .chat-toggle { position: relative; }
 .chat-toggle i { position: absolute; top: 3px; right: 2px; min-width: 17px; padding: 0 4px; border-radius: 9px; background: var(--danger); color: #fff; font-size: 10.5px; font-style: normal; font-weight: 700; line-height: 17px; text-align: center; }
-.rotate { display: none; }
+.rotate, .perch { display: none; }
 .body { flex: 1; min-height: 0; display: flex; }
 .stage { position: relative; flex: 1; min-width: 0; min-height: 0; }
 .replaying { padding-bottom: calc(112px + env(safe-area-inset-bottom)); }
@@ -327,6 +365,7 @@ onBeforeUnmount(() => { ui.immersive = false; clearInterval(timer); clearTimeout
 .detail tbody th { font-weight: 500; color: var(--text-h); } .detail td { color: var(--text-h); font-weight: 600; } .detail .best { color: var(--amber); } .detail .best svg { display: inline-block; margin-right: 4px; vertical-align: -1px; } .detail .minus { color: var(--danger); } .detail .plain > * { color: var(--text); font-weight: 400; }
 .result-acts { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 20px; }
 .hint { font-size: 14px; }
+.holding { animation: tremble .12s linear infinite; } @keyframes tremble { 25% { transform: translate(-1.5px, 2px) rotate(-.6deg); } 75% { transform: translate(1.5px, 2px) rotate(.6deg); } }
 .manage { display: grid; gap: 10px; }
 @media (max-width: 767px) and (orientation: portrait) {
   .rotate { flex: none; display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0 10px 4px; border-radius: 10px; background: var(--accent-bg); color: var(--accent); font-size: 12.5px; }
@@ -335,7 +374,8 @@ onBeforeUnmount(() => { ui.immersive = false; clearInterval(timer); clearTimeout
 }
 @media (min-width: 1080px) {
   .top-players, .chat-toggle { display: none; }
-  .bar { padding: 8px 16px 0; }
+  .bar { position: relative; padding: 8px 16px 0; }
+  .perch { position: absolute; left: calc(100% - 290px); bottom: -8px; display: block; line-height: 0; pointer-events: none; }
   .side { flex: none; width: 300px; display: flex; flex-direction: column; gap: 14px; min-height: 0; padding: 6px 16px 16px 0; }
   .side-chat { flex: 1; min-height: 0; padding: 14px; border: 1.5px solid var(--border); border-radius: 16px; background: var(--surface); box-shadow: 0 2.5px 0 var(--edge-3d); }
   .solo-tip { padding: 0 6px; font-size: 13px; color: var(--text-faint); }

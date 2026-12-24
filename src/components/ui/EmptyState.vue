@@ -8,7 +8,7 @@ withDefaults(defineProps<{ /** 旧参数，保留给既有调用，不再显示�
 
 <template>
   <div class="empty">
-    <span class="stage"><MascotFigure :size="78" :mood="mood" :wear="wear" /><i /><slot name="scene" /></span>
+    <span class="stage"><MascotFigure :size="78" :mood="mood" :wear="wear" look="pointer" /><i /><slot name="scene" /></span>
     <strong>{{ title }}</strong>
     <p v-if="description">{{ description }}</p>
     <div v-if="$slots.default" class="actions"><slot /></div>
