@@ -76,6 +76,23 @@ describe('带版本号的刷新', () => {
     expect(asked()).toEqual(['', '', ''])
     expect(noteEl(1).textContent).toContain('新内容')
   })
+  it('服务端读不到版本时给空串：不存、下次也不带参数', async () => {
+    await open()
+    Object.assign(server, { notes: [note(1)], version: 'v2' })
+    vi.mocked(api.listNotes).mockResolvedValueOnce({ admin: false, notes: [note(1)], version: '' })
+    await poll()
+    await poll()
+    await poll()
+    expect(asked()).toEqual(['', 'v1', '', 'v2'])
+  })
+  it('离开这一页（退出登录、换账号都会离开）再回来，从完整的开始', async () => {
+    await open()
+    await poll()
+    app!.unmount()
+    vi.mocked(api.listNotes).mockClear()
+    await open()
+    expect(asked()).toEqual([''])
+  })
   it('满 5 分钟拿一次完整的，然后接着用版本号', async () => {
     await open()
     for (let i = 0; i < 16; i++) await poll()

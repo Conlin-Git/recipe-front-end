@@ -29,6 +29,7 @@ const DailyOmikuji = defineAsyncComponent(() => import('../table/DailyOmikuji.vu
 const QuickDecider = defineAsyncComponent(() => import('../table/QuickDecider.vue'))
 const VinylPlayer = defineAsyncComponent(() => import('../table/VinylPlayer.vue'))
 const AgedTable = defineAsyncComponent(() => import('./AgedTable.vue'))
+const DrawerPull = defineAsyncComponent(() => import('../table/DrawerPull.vue'))
 
 const route = useRoute()
 const router = useRouter()
@@ -151,6 +152,7 @@ onBeforeUnmount(() => { drop(); removeEventListener('keydown', onKeydown); remov
     </header>
     <AgedTable v-if="auth.isLoggedIn" />
     <LampPullCord v-if="!ui.immersive && !route.meta.fill" />
+    <DrawerPull />
 
     <main id="main" class="main" :class="{ fill: route.meta.fill }">
       <RouterView v-slot="{ Component }">

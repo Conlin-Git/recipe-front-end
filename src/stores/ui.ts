@@ -17,6 +17,8 @@ export const useUiStore = defineStore('ui', {
     hourglassOpen: false,
     omikujiOpen: false,
     deciderOpen: false,
+    /** 桌子的抽屉：票根、徽章、纸带、御神签 */
+    drawerOpen: false,
     /** 借桌灵的口说一句话，首页看板读到后显示 */
     say: '',
   }),

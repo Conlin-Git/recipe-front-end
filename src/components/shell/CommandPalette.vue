@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { AudioLines, BookOpen, Camera, ChefHat, Disc3, Dices, Gamepad2, GraduationCap, Hourglass, House, KeyRound, Keyboard, Leaf, MessageCircle, Moon, Music4, Palette, Plus, Refrigerator, ScrollText, Search, Settings, StickyNote, TableProperties, User, Volume2 } from 'lucide-vue-next'
+import { Archive, AudioLines, BookOpen, Camera, ChefHat, Disc3, Dices, Gamepad2, GraduationCap, Hourglass, House, KeyRound, Keyboard, Leaf, MessageCircle, Moon, Music4, Palette, Plus, Refrigerator, ScrollText, Search, Settings, StickyNote, TableProperties, User, Volume2 } from 'lucide-vue-next'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch, type Component } from 'vue'
 import { useRouter } from 'vue-router'
 import { toast } from '../../composables/useToast'
@@ -45,6 +45,7 @@ const items = computed<Item[]>(() => [
   { label: '亲友手账刊', hint: '厨房', icon: BookOpen, keywords: '月刊 年度 纪念册', run: go('/life/zine') },
   { label: '掷骰子 / 抛硬币', hint: '桌面小物', icon: Dices, keywords: '决定 谁先手 洗碗', run: () => { ui.deciderOpen = true } },
   { label: '玻璃沙漏', hint: '桌面小物', icon: Hourglass, keywords: '计时 倒计时 煮面', run: () => { ui.hourglassOpen = true } },
+  { label: '桌子的抽屉', hint: '桌面小物', icon: Archive, keywords: '票根 徽章 纸带 八音盒 御神签 收藏', run: () => { ui.drawerOpen = true } },
   { label: '今日御神签', hint: '桌面小物', icon: ScrollText, keywords: '抽签 运势', run: () => { ui.omikujiOpen = true } },
   { label: `黑胶唱机：${season.value ? SEASON_DISC[season.value].name : '壁炉柴火'}`, hint: '桌面小物', icon: Disc3, keywords: '白噪音 音乐 氛围', run: () => { usePreset(SEASON_DISC[season.value ?? 'winter'].mix) } },
   ...SEASONS.map((s) => ({ label: `换成${SEASON_META[s].name}季`, hint: '四季', icon: Leaf, keywords: 'season 季节 主题', run: () => { setSeason(s); toast.success(SEASON_META[s].toast) } })),

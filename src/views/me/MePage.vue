@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Camera, Cat, ChefHat, Compass, Crown, Dices, Feather, Footprints, Gamepad2, Keyboard, KeyRound, LogOut, Moon, Music, Palette, Pencil, Refrigerator, Settings, StickyNote, Terminal, Trophy, type LucideIcon } from 'lucide-vue-next'
+import { Archive, Camera, KeyRound, LogOut, Palette, Pencil, Settings } from 'lucide-vue-next'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { changePassword } from '../../api/auth'
@@ -8,6 +8,8 @@ import { getMe, updateMe, uploadAvatar } from '../../api/user'
 import BaseDialog from '../../components/common/BaseDialog.vue'
 import UserAvatar from '../../components/common/UserAvatar.vue'
 import FriendBoard from '../../components/games/FriendBoard.vue'
+import { badgeIcon } from '../../components/table/badges'
+import TicketAlbum from '../../components/table/TicketAlbum.vue'
 import EmptyState from '../../components/ui/EmptyState.vue'
 import UiButton from '../../components/ui/UiButton.vue'
 import { toast } from '../../composables/useToast'
@@ -17,7 +19,6 @@ import { gameById } from '../../games/catalog'
 import { useAuthStore } from '../../stores/auth'
 import { useUiStore } from '../../stores/ui'
 
-const ICONS: Record<string, LucideIcon> = { gamepad: Gamepad2, terminal: Terminal, 'chef-hat': ChefHat, refrigerator: Refrigerator, music: Music, palette: Palette, 'sticky-note': StickyNote, trophy: Trophy, crown: Crown, dices: Dices, footprints: Footprints, feather: Feather, keyboard: Keyboard, compass: Compass, cat: Cat, moon: Moon }
 /** 行为型彩蛋没解锁时不剧透做法 */
 const SECRET = new Set(['konami', 'terminal', 'night_owl', 'sugar'])
 const router = useRouter()
@@ -98,19 +99,21 @@ const when = (iso: string) => new Date(iso).toLocaleDateString('zh-CN', { year: 
         <p>@{{ auth.user?.username }}<template v-if="auth.user?.created_at">，{{ when(auth.user.created_at) }} 加入</template></p>
       </div>
       <dl><div><dt>联机局数</dt><dd class="num">{{ totals.plays }}</dd></div><div><dt>赢了</dt><dd class="num">{{ totals.wins }}</dd></div><div><dt>徽章</dt><dd class="num">{{ unlocked }}<small>/{{ achievements.length }}</small></dd></div></dl>
-      <div class="acts"><UiButton size="sm" @click="router.push('/life/pixel')"><Palette :size="15" />画个像素头像</UiButton><UiButton size="sm" @click="passwordOpen = true"><KeyRound :size="15" />修改密码</UiButton><UiButton size="sm" @click="ui.settingsOpen = true"><Settings :size="15" />设置与关于</UiButton><UiButton size="sm" variant="ghost" @click="logout"><LogOut :size="15" />退出登录</UiButton></div>
+      <div class="acts"><UiButton size="sm" @click="router.push('/life/pixel')"><Palette :size="15" />画个像素头像</UiButton><UiButton size="sm" @click="passwordOpen = true"><KeyRound :size="15" />修改密码</UiButton><UiButton size="sm" @click="ui.drawerOpen = true"><Archive :size="15" />拉开抽屉</UiButton><UiButton size="sm" @click="ui.settingsOpen = true"><Settings :size="15" />设置与关于</UiButton><UiButton size="sm" variant="ghost" @click="logout"><LogOut :size="15" />退出登录</UiButton></div>
     </section>
 
     <h2>徽章墙 <small>点一下翻到背面</small></h2>
     <ul class="badges">
       <li v-for="(a, i) in achievements" :key="a.code" class="stagger-item" :class="{ got: a.unlocked_at }" :style="{ '--si': Math.min(i, 12) }">
         <button type="button" class="flip" :class="{ flipped: flipped.has(a.code) }" data-silent :aria-pressed="flipped.has(a.code)" :aria-label="`${a.name}，${a.unlocked_at ? `${when(a.unlocked_at)} 解锁` : '还没解锁'}`" @click="flip(a, i, $event)">
-          <span class="face"><span class="coin"><component :is="ICONS[a.icon] ?? Trophy" :size="24" :stroke-width="1.9" /></span><b>{{ a.name }}</b></span>
+          <span class="face"><span class="coin"><component :is="badgeIcon(a.icon)" :size="24" :stroke-width="1.9" /></span><b>{{ a.name }}</b></span>
           <span class="face back"><b>{{ a.name }}</b><small>{{ !a.unlocked_at && SECRET.has(a.code) ? '藏在某个地方' : a.desc }}</small><em>{{ a.unlocked_at ? when(a.unlocked_at) : '未解锁' }}</em></span>
         </button>
       </li>
       <li v-for="n in ready ? 0 : 8" :key="`s${n}`" class="skeleton wait" />
     </ul>
+
+    <TicketAlbum />
 
     <FriendBoard />
 
