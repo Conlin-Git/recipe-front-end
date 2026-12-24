@@ -5,6 +5,7 @@
  */
 import { BookOpen, ChevronLeft, Crown, Eye, Lightbulb, MessageCircle, Music, Pause, Play, RotateCcw, SkipBack, SkipForward, Smartphone, Trophy, Undo2, X } from 'lucide-vue-next'
 import { computed, defineAsyncComponent, inject, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch, type Component } from 'vue'
+import { onBeforeRouteLeave, onBeforeRouteUpdate, useRouter, type RouteLocationNormalized } from 'vue-router'
 import { getRoomLog } from '../../api/rooms'
 import { useLongPress } from '../../composables/useLongPress'
 import { useStanding } from '../../composables/useStanding'
@@ -46,6 +47,7 @@ const HandsLayer = defineAsyncComponent(() => import('../../games/social/HandsLa
 const props = defineProps<{ meta: GameMeta; module: GameModule; view: Component; session: LocalSession | OnlineSession; conn: RoomConnection | null; voice?: VoiceRoom | null }>()
 const emit = defineEmits<{ again: []; exit: []; dissolve: [sure?: boolean] }>()
 const ui = useUiStore()
+const router = useRouter()
 const rules = ref(false)
 /** 全站排行榜要登录才能看，游客不显示入口 */
 const auth = useAuthStore()
@@ -228,6 +230,29 @@ watch(() => current.value.active.join(), () => nextTick(() => {
   const { active, players, mySeat } = current.value, seat = active.find((s) => s !== mySeat) ?? active[0]
   watched.value = seat === undefined ? null : anchorOf(players.find((p) => p.seat === seat)?.id ?? null)
 }), { immediate: true })
+/** 单机桌游没打完：分数还没出来，走了就什么都没有。方块自己会按已经拿到的分记 */
+const wasted = computed(() => !props.conn && !props.module.realtime && !props.session.result && !replay.value && props.session instanceof LocalSession && props.session.replay.log.length > 0)
+/** 对 AI 的分数局才会上榜；同屏多人和只比胜场的本来就不记 */
+const counts = computed(() => props.meta.board === undefined && props.session.players.filter((p) => p.kind === 'human').length === 1)
+// 返回手势、底部导航、快捷跳转都会离开这一页，先问一句；确认后去他原来想去的地方
+let bound = '', sureToLeave = false
+const guard = (to: RouteLocationNormalized) => {
+  if (sureToLeave || !wasted.value) return
+  bound = to.fullPath
+  leaving.value = true
+  return false
+}
+onBeforeRouteLeave(guard)
+onBeforeRouteUpdate((to, from) => (to.params.kind === from.params.kind ? undefined : guard(to)))
+watch(leaving, (open) => { if (!open) bound = '' }, { flush: 'post' })
+function leaveNow() {
+  sureToLeave = true
+  if (bound) void router.replace(bound); else emit('exit')
+}
+// 刷新、关页面只能用浏览器自带的提示；iPhone 上不会出现
+const beforeUnload = (e: BeforeUnloadEvent) => { if (wasted.value) e.preventDefault() }
+onMounted(() => addEventListener('beforeunload', beforeUnload))
+onBeforeUnmount(() => removeEventListener('beforeunload', beforeUnload))
 const tryExit = () => { if (props.session.result || replay.value || watching.value) emit('exit'); else leaving.value = true }
 
 onMounted(() => { ui.immersive = true })
@@ -312,8 +337,8 @@ onBeforeUnmount(() => { ui.immersive = false; clearInterval(timer); clearTimeout
       </div>
     </BaseDialog>
     <BaseDialog :open="leaving" title="离开这局？" @close="leaving = false">
-      <p>{{ conn ? (alone ? '房间里没有别人了，离开后 1 分钟内没人回来就会关闭。' : module.realtime?.leave ?? '你的座位会由 AI 接着打，用同一个链接可以随时回来。') : module.realtime?.leaveSolo ?? '单机对局不会保存进度。' }}</p>
-      <div class="result-acts"><UiButton @click="leaving = false">继续玩</UiButton><UiButton v-if="conn?.isHost" variant="ghost" @click="leaving = false; emit('dissolve', alone)">解散房间</UiButton><UiButton variant="danger" @click="emit('exit')">{{ conn?.isHost ? '仅自己离开' : '离开' }}</UiButton></div>
+      <p>{{ conn ? (alone ? '房间里没有别人了，离开后 1 分钟内没人回来就会关闭，这一局不计成绩。' : module.realtime?.leave ?? '你的座位会由 AI 接着打，用同一个链接可以随时回来。') : module.realtime?.leaveSolo ?? `单机对局不会保存进度${counts ? '，没打完的这一局不计成绩' : ''}。` }}</p>
+      <div class="result-acts"><UiButton @click="leaving = false">继续玩</UiButton><UiButton v-if="conn?.isHost" variant="ghost" @click="leaving = false; emit('dissolve', alone)">解散房间</UiButton><UiButton variant="danger" @click="leaveNow">{{ conn?.isHost ? '仅自己离开' : '离开' }}</UiButton></div>
     </BaseDialog>
   </div>
 </template>

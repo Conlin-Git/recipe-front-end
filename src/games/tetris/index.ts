@@ -8,7 +8,7 @@ export default {
   soloSeats: [1],
   // 等顶死的动画放完再弹结算
   outro: 1500,
-  realtime: { leave: '这款游戏没有代打，离开就算认输。', leaveSolo: '没打完的这一局不会计入成绩，已经结束的都存好了。' },
+  realtime: { leave: '这款游戏没有代打，离开就算认输。', leaveSolo: '现在离开，就按已经拿到的分数记成绩。' },
   guide,
   explain: (_s: State, _seat: number, a: Action) => ({
     text: a.type === 'dead' ? `顶到顶了，坚持 ${clock(a.me.ms)}，得分 ${totalOf(a.me)}，消了 ${a.me.lines} 行`

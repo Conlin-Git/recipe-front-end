@@ -63,12 +63,21 @@ watch(() => route.path, (path) => {
   if (path === '/') warmUp([...SPACES.filter((s) => s.to !== '/').map((s) => () => prefetch(s.to)), loadSettings, loadAbout], () => route.path === '/')
 }, { immediate: true })
 
+/** 上次有没交上的成绩就补交：打开网站、登录、重新连上网时各来一次。平时盒子是空的，不下载这段代码 */
+function makeUpScores() {
+  try { if (auth.token && localStorage.getItem('fz_scores')) void import('../../utils/scoreBox').then((m) => m.flushScores()).catch(() => {}) } catch { /* 读不了本机存储，也就没有存下的成绩 */ }
+}
+let makeUp: ReturnType<typeof setTimeout> | undefined
+onMounted(() => { makeUp = setTimeout(makeUpScores, 2500); addEventListener('online', makeUpScores) })
+onBeforeUnmount(() => { clearTimeout(makeUp); removeEventListener('online', makeUpScores) })
+
 // 换账号或退出时清空上一位用户的数据，避免串号
 watch(() => auth.token, (token) => {
   chat.$reset()
   reports.clear()
   if (!token) ui.draft = ''
   if (!token && route.meta.auth === true) void router.replace('/')
+  if (token) makeUpScores()
 }, { flush: 'sync' })
 
 /** 刷新页面时 token 还在但资料为空：补拉一次。401 时 request 会清理登录态。 */

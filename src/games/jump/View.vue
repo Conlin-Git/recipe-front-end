@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { BookOpen, ChevronLeft, RotateCcw, Trophy } from 'lucide-vue-next'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { getLeaderboard, submitScore, type BoardRow } from '../../api/rooms'
+import { getLeaderboard, type BoardRow } from '../../api/rooms'
 import UserAvatar from '../../components/common/UserAvatar.vue'
 import OnboardingTour from '../../components/games/OnboardingTour.vue'
 import RulesDialog from '../../components/games/RulesDialog.vue'
@@ -12,6 +12,7 @@ import { play } from '../../design-system/sound'
 import { theme } from '../../design-system/theme'
 import { useAuthStore } from '../../stores/auth'
 import { useUiStore } from '../../stores/ui'
+import { draftScore, LATER, leaveWithScore, newScoreId, settleScore } from '../../utils/scoreBox'
 import type { GameMeta } from '../catalog'
 import type { RoomConnection } from '../core/connection'
 import type { CustomModule, GameGuide } from '../core/registry'
@@ -38,21 +39,23 @@ let world: JumpWorld | null = null
 let observer: ResizeObserver | null = null
 
 async function loadBoard() { try { board.value = (await getLeaderboard('jump')).items } catch { /* 榜单取不到不影响游玩 */ } }
+/** 这一局的编号。边跳边存，中途离开也按已经跳到的分数记 */
+let run = newScoreId()
 async function finish(final: number, jumps: number) {
   over.value = true
   failed.value = ''
   record.value = false
   if (!final) return void loadBoard()
-  try {
-    const result = await submitScore('jump', final, { jumps })
+  const result = await settleScore({ id: run, game: 'jump', score: final, detail: { jumps } })
+  if (result.ok) {
     best.value = result.best
     record.value = result.record
     if (result.record) { play('win'); void celebrate() }
     announceUnlocked(result.unlocked)
-  } catch (e) { failed.value = e instanceof Error ? e.message : '成绩没有保存成功' }
+  } else failed.value = result.kept ? `${result.message}。成绩${LATER}` : result.message
   void loadBoard()
 }
-function restart() { over.value = false; world?.reset() }
+function restart() { over.value = false; run = newScoreId(); world?.reset() }
 function down(e: Event) { if (over.value) return; e.preventDefault(); hint.value = false; world?.press() }
 function up() { world?.release() }
 function onKey(e: KeyboardEvent) {
@@ -63,7 +66,7 @@ function onKey(e: KeyboardEvent) {
 }
 onMounted(() => {
   ui.immersive = true
-  world = new JumpWorld(canvas.value!, { score: (s, c) => { score.value = s; combo.value = c }, over: finish })
+  world = new JumpWorld(canvas.value!, { score: (s, c) => { score.value = s; combo.value = c; if (s) draftScore({ id: run, game: 'jump', score: s, detail: { jumps: world?.jumps } }) }, over: finish })
   world.setDark(theme.value === 'dark')
   observer = new ResizeObserver(([e]) => world?.resize(e!.contentRect.width, e!.contentRect.height))
   observer.observe(box.value!)
@@ -72,6 +75,7 @@ onMounted(() => {
 })
 watch(theme, (t) => world?.setDark(t === 'dark'))
 onBeforeUnmount(() => {
+  if (!over.value && score.value) void leaveWithScore({ id: run, game: 'jump', score: score.value, detail: { jumps: world?.jumps } }, '跳一跳')
   ui.immersive = false
   world?.destroy(); observer?.disconnect()
   removeEventListener('keydown', onKey); removeEventListener('keyup', onKey); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); removeEventListener('blur', up)

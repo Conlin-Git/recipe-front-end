@@ -5,7 +5,7 @@
  */
 import { ArrowLeftRight, Pause, Play as PlayIcon, RotateCcw, Settings2, Trophy } from 'lucide-vue-next'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowReactive, shallowRef, watch } from 'vue'
-import { getLeaderboard, submitScore, type BoardRow } from '../../api/rooms'
+import { getLeaderboard, type BoardRow } from '../../api/rooms'
 import BaseDialog from '../../components/common/BaseDialog.vue'
 import UserAvatar from '../../components/common/UserAvatar.vue'
 import RollingNumber from '../../components/ui/RollingNumber.vue'
@@ -15,6 +15,7 @@ import { announceUnlocked } from '../../composables/useAchievements'
 import { celebrate, reducedMotion } from '../../design-system/motion'
 import { play, vibrate } from '../../design-system/sound'
 import { useAuthStore } from '../../stores/auth'
+import { draftScore, LATER, leaveWithScore, newScoreId, settleScore } from '../../utils/scoreBox'
 import type { RoomConnection } from '../core/connection'
 import { freshSeed } from '../core/rng'
 import type { GameSession } from '../core/types'
@@ -62,7 +63,9 @@ const elapsed = () => (duel ? duel.elapsed() : performance.now() - base)
 
 function begin() {
   if (online) return
+  leaveEarly() // 打到一半重开：上一局已经拿到的分照记
   game = new Tetris(freshSeed())
+  runId = newScoreId()
   stage?.reset()
   pops.value = []
   result.value = null
@@ -74,6 +77,7 @@ function begin() {
 function pause() {
   if (online || phase.value !== 'run') return
   game.release()
+  draft(true)
   phase.value = 'pause'
   dirty = true
 }
@@ -118,6 +122,7 @@ function advance() {
   // 切到后台时只推进，不演出
   for (const e of events) if (!document.hidden || e.type === 'dead') react(e)
   refresh()
+  draft()
 }
 let shown = -1
 function refresh() {
@@ -179,6 +184,22 @@ const board = ref<BoardRow[]>([])
 const myRank = computed(() => board.value.findIndex((r) => r.user_id === auth.user?.id) + 1)
 /** 后端接受的上限，超过也按上限存 */
 const MAX_SCORE = 5_000_000
+/** 这一局的编号，和已经存下的分数。分数只涨不跌，所以中途离开也按拿到的记 */
+let runId = newScoreId()
+let drafted = 0, draftedAt = 0
+const scoreNow = () => ({ id: runId, game: 'tetris', score: Math.min(MAX_SCORE, game.score), detail: { lines: game.lines, level: game.level, ms: game.time } })
+const unfinished = () => !online && !game.dead && game.score > 0 && (phase.value === 'run' || phase.value === 'pause')
+/** 软降每格都加分，隔一秒存一次就够；切到后台、暂停时马上存 */
+function draft(now = false) {
+  if (!unfinished() || game.score === drafted || (!now && performance.now() - draftedAt < 1000)) return
+  drafted = game.score
+  draftedAt = performance.now()
+  draftScore(scoreNow())
+}
+function leaveEarly() {
+  if (unfinished()) void leaveWithScore(scoreNow(), '俄罗斯方块')
+  drafted = 0
+}
 async function finish() {
   const mine = game, score = Math.min(MAX_SCORE, mine.score)
   const patch = (v: object) => { if (game === mine && result.value) result.value = { ...result.value, ...v } }
@@ -186,13 +207,13 @@ async function finish() {
   const curtain = new Promise((done) => setTimeout(done, stage?.calm ? 200 : 900)).then(() => { if (game === mine && !disposed) phase.value = 'over' })
   result.value = { score: mine.score, lines: mine.lines, level: mine.level, ms: mine.time, record: false, best: 0, failed: '', saving: score > 0 }
   if (score) {
-    try {
-      const saved = await submitScore('tetris', score, { lines: mine.lines, level: mine.level, ms: mine.time })
+    const saved = await settleScore({ id: runId, game: 'tetris', score, detail: { lines: mine.lines, level: mine.level, ms: mine.time } })
+    if (saved.ok) {
       patch({ record: saved.record, best: saved.best, saving: false })
       await curtain
       if (game === mine && saved.record && !disposed) { play('win'); void celebrate() }
       announceUnlocked(saved.unlocked)
-    } catch (e) { patch({ failed: e instanceof Error ? e.message : '成绩没有保存成功', saving: false }) }
+    } else patch({ failed: saved.kept ? `${saved.message}。成绩${LATER}` : saved.message, saving: false })
   }
   try { board.value = (await getLeaderboard('tetris', { mode: 'solo' })).items } catch { /* 榜单取不到不影响游玩 */ }
 }
@@ -357,6 +378,7 @@ onMounted(() => {
   run()
 })
 onBeforeUnmount(() => {
+  leaveEarly()
   disposed = true
   cancelAnimationFrame(raf); clearInterval(timer); clearTimeout(noticeTimer)
   observer?.disconnect(); duel?.dispose()

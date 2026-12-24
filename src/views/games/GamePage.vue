@@ -296,7 +296,7 @@ const waiting = computed(() => conn.value?.room.info?.status === 'waiting')
     <BellPulse v-if="conn?.room.info && !conn.status.fatal" :key="`bell-${conn.code}`" :conn="conn" />
     <RoomClosing v-if="conn?.room.info && !conn.status.fatal" :conn="conn" />
     <BaseDialog :open="dissolving && !!conn" title="解散房间？" @close="dissolving = false">
-      <p>房间里还有 {{ company }} 个人，解散后所有人都会离开，这个房间码也不能再用。</p>
+      <p>房间里还有 {{ company }} 个人，解散后所有人都会离开，这个房间码也不能再用。<template v-if="conn?.room.info?.status === 'playing'">这一局没打完，谁都不计成绩。</template></p>
       <div class="sure"><UiButton @click="dissolving = false">再等等</UiButton><UiButton variant="danger" @click="dissolve(true)">解散房间</UiButton></div>
     </BaseDialog>
     <RulesDialog v-if="module && meta" :open="rules" :wear="wearOf(meta.id)" :name="meta.name" :rules="module.rules" :guide="module.guide" @close="rules = false" />

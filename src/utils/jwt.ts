@@ -13,6 +13,12 @@ function readTokenClaims(token: string): Record<string, unknown> | null {
   }
 }
 
+/** 这个凭证是谁的；过期了也认得出来。游客和坏凭证返回 null */
+export function userIdOf(token: string): number | null {
+  const id = Number(readTokenClaims(token)?.sub)
+  return Number.isInteger(id) && id > 0 ? id : null
+}
+
 export function isTokenUnexpired(token: string, now = Date.now()): boolean {
   const claims = readTokenClaims(token)
   return typeof claims?.exp === 'number' && claims.exp * 1000 > now

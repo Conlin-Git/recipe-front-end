@@ -2,17 +2,19 @@
 /** 打字竞技场：单人冲榜和联机对战合在一页，联机的开局设置由对局页从插槽放进来。 */
 import { RotateCcw, Trophy } from 'lucide-vue-next'
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
-import { getLeaderboard, submitScore, type BoardRow } from '../../api/rooms'
+import { getLeaderboard, type BoardRow } from '../../api/rooms'
 import UserAvatar from '../../components/common/UserAvatar.vue'
 import TypingBoard, { type TypingProgress } from '../../components/games/TypingBoard.vue'
 import SegmentedControl from '../../components/ui/SegmentedControl.vue'
 import UiButton from '../../components/ui/UiButton.vue'
 import { announceUnlocked } from '../../composables/useAchievements'
+import { toast } from '../../composables/useToast'
 import { celebrate } from '../../design-system/motion'
 import { play } from '../../design-system/sound'
 import { freshSeed } from '../../games/core/rng'
 import { buildText, MODES, speedOf, unitOf, type TypingMode } from '../../games/typing/texts'
 import { useAuthStore } from '../../stores/auth'
+import { LATER, newScoreId, settleScore } from '../../utils/scoreBox'
 
 const side = ref<'solo' | 'online'>('solo')
 const auth = useAuthStore()
@@ -53,13 +55,12 @@ async function finish() {
   phase.value = 'done'
   play('win')
   if (!progress.correct) return
-  try {
-    const r = await submitScore('typing', speed.value, { mode: mode.value, seconds: seconds.value, accuracy: accuracy.value })
-    outcome.value = r
-    if (r.record) void celebrate()
-    announceUnlocked(r.unlocked)
-    void loadRanking()
-  } catch { /* 成绩没记上不影响查看结果 */ }
+  const r = await settleScore({ id: newScoreId(), game: 'typing', score: speed.value, detail: { mode: mode.value, seconds: seconds.value, accuracy: accuracy.value } })
+  if (!r.ok) { toast.error(r.kept ? `成绩${LATER}` : r.message); return }
+  outcome.value = r
+  if (r.record) void celebrate()
+  announceUnlocked(r.unlocked)
+  void loadRanking()
 }
 function restart(next = true) {
   clearInterval(timer)
