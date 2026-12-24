@@ -1,10 +1,26 @@
 <script setup lang="ts">
-/** 台灯拉绳：拉一下切换昼夜，新画面从绳头处以圆形光幕铺开。 */
-import { ref } from 'vue'
+/** 台灯拉绳：拉一下切换昼夜，新画面从绳头处以圆形光幕铺开；吊灯跟着荡几下，停稳就收走。 */
+import { defineAsyncComponent, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { trackAct } from '../../composables/useAchievements'
 import { comicPop, pointOf, TINTS } from '../../design-system/comicPop'
+import { reducedMotion } from '../../design-system/motion'
 import { play, vibrate } from '../../design-system/sound'
 import { theme, toggleTheme } from '../../design-system/theme'
+
+// 手一碰到绳子就去下载，松手时多半已经到了；没到也不耽误换主题
+const loadSwing = () => import('./LampSwing.vue')
+const swinging = ref(false)
+const LampSwing = defineAsyncComponent({ loader: loadSwing, onError: (_error, _retry, fail) => { swinging.value = false; fail() } })
+const pulls = ref(0)
+function sway() {
+  if (reducedMotion() || document.hidden) return
+  pulls.value++
+  swinging.value = true
+}
+// 换了页面，照着上一页卡片画的影子就不能留了
+const route = useRoute()
+watch(() => route.path, () => { swinging.value = false })
 
 const pulled = ref(false)
 let from: number | null = null
@@ -16,17 +32,19 @@ function pull(e: Event) {
   vibrate(10)
   comicPop({ x: at.x, y: at.y + 26 }, '咔嗒💡', TINTS.brass)
   toggleTheme(at)
+  sway()
   trackAct('cord')
 }
 // 往下拽也算拉绳；点按由 click 处理
 let dragged = false
-function down(e: PointerEvent) { from = e.clientY; dragged = false; (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId) }
+function down(e: PointerEvent) { loadSwing().catch(() => {}); from = e.clientY; dragged = false; (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId) }
 function up(e: PointerEvent) { if (from !== null && e.clientY - from > 14) { dragged = true; pull(e) } from = null }
 function click(e: MouseEvent) { if (!dragged) pull(e); dragged = false }
 </script>
 
 <template>
   <button type="button" class="cord" :class="{ pulled }" data-silent :aria-label="theme === 'dark' ? '拉一下灯绳，切换到白天' : '拉一下灯绳，切换到夜晚'" title="拉一下灯绳切换昼夜！" @pointerdown="down" @pointerup="up" @pointercancel="from = null" @click="click"><i class="line" /><i class="bead" /></button>
+  <LampSwing v-if="swinging" :kick="pulls" @rest="swinging = false" />
 </template>
 
 <style scoped>

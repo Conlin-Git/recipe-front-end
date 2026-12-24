@@ -28,6 +28,7 @@ const TableHourglass = defineAsyncComponent(() => import('../table/TableHourglas
 const DailyOmikuji = defineAsyncComponent(() => import('../table/DailyOmikuji.vue'))
 const QuickDecider = defineAsyncComponent(() => import('../table/QuickDecider.vue'))
 const VinylPlayer = defineAsyncComponent(() => import('../table/VinylPlayer.vue'))
+const WindowLight = defineAsyncComponent(() => import('./WindowLight.vue'))
 
 const route = useRoute()
 const router = useRouter()
@@ -81,7 +82,7 @@ function flipTheme(e: Event) {
 }
 function nextSeason(e: Event) {
   if (seasonPref.value === 'off') { setSeason('auto'); play('pop'); toast.success('四季物候已打开，跟着月份走', { silent: true }); return }
-  const meta = SEASON_META[cycleSeason()]
+  const meta = SEASON_META[cycleSeason(pointOf(e))]
   ui.say = meta.line
   play('pop')
   burstSparks(pointOf(e), meta.spark)
@@ -148,6 +149,7 @@ onBeforeUnmount(() => { drop(); removeEventListener('keydown', onKeydown); remov
         <button v-else class="me login" type="button" @click="ui.requireLogin()">登录</button>
       </div>
     </header>
+    <WindowLight v-if="!ui.immersive" />
     <LampPullCord v-if="!ui.immersive && !route.meta.fill" />
 
     <main id="main" class="main" :class="{ fill: route.meta.fill }">

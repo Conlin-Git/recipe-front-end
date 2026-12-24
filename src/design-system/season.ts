@@ -3,7 +3,9 @@
  * 写到 <html data-season>，卡片描边、底栏细边、桌灵换装、输入框小景都由样式跟着变；关闭时不写，全站回到无季节的样子。
  */
 import { computed, ref, watch, type Ref } from 'vue'
+import type { Point } from './comicPop'
 import { festivalOf, isNight } from './festival'
+import { reducedMotion } from './motion'
 import { paintSeason } from './seasonTexture'
 
 export type Season = 'spring' | 'summer' | 'autumn' | 'winter'
@@ -29,25 +31,41 @@ export const season = computed<Season | null>(() => (seasonPref.value === 'off' 
 export const festival = computed(() => (seasonPref.value === 'off' ? null : festivalOf(today.value)))
 export const night = computed(() => isNight(today.value))
 
-export function setSeason(next: SeasonPref) {
+/** 点按换季时的触点：季节色从这里晕开；从设置里改、到月份自动换都没有 */
+let touched: Point | null = null
+export function setSeason(next: SeasonPref, from?: Point) {
+  touched = from ?? null
   seasonPref.value = next
   try { localStorage.setItem(KEY, next) } catch { /* 不可写时只在本次生效 */ }
 }
 /** 顶栏胶囊：春夏秋冬轮着看；转到当月本来的季节时回到自动跟随 */
-export function cycleSeason(): Season {
+export function cycleSeason(from?: Point): Season {
   const next = SEASONS[(SEASONS.indexOf(season.value ?? 'winter') + 1) % SEASONS.length]!
-  setSeason(next === seasonOfMonth(today.value.getMonth()) ? 'auto' : next)
+  setSeason(next === seasonOfMonth(today.value.getMonth()) ? 'auto' : next, from)
   return next
 }
 
 /** 纹理要分明暗各画一套，所以把主题传进来；不直接引用 theme.ts，桌灵等小组件单独使用时就不会带上它的副作用 */
 export function installSeason(theme: Ref<'light' | 'dark'>) {
   const root = document.documentElement
-  watch([season, theme], ([now, tone]) => {
+  // 每次都读当下的季节和主题：晚一拍才轮到的旧任务，也只会写成最新的样子
+  const dress = () => {
+    const now = season.value
     if (now) root.dataset.season = now; else delete root.dataset.season
-    paintSeason(now, tone === 'dark')
+    paintSeason(now, theme.value === 'dark')
+  }
+  watch([season, theme], () => {
+    const from = touched
+    touched = null
+    if (from && season.value && !document.hidden && !reducedMotion()) void soak(from, SEASON_META[season.value].spark, dress); else dress()
   }, { immediate: true })
   watch(festival, (now) => { if (now) root.dataset.festival = now; else delete root.dataset.festival }, { immediate: true })
   setInterval(() => { today.value = new Date() }, 60_000)
   document.addEventListener('visibilitychange', () => { if (!document.hidden) today.value = new Date() })
+}
+
+/** 水彩用到时才下载；网慢就不等，直接换色 */
+async function soak(from: Point, color: string, dress: () => void) {
+  const paint = await Promise.race([import('./seasonBloom').catch(() => null), new Promise<null>((r) => setTimeout(r, 180, null))])
+  if (paint) paint.bloom(from, color, dress); else dress()
 }
