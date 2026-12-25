@@ -151,8 +151,8 @@ function choosePair(s: SeaState, seat: Seat, rng: Rng, smart: boolean): SeaActio
   if (!list.length) return null
   const order = ['hunt', 'fish', 'crab', 'boat'], pick = smart ? list.sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind))[0]! : list[randInt(rng, list.length)]!
   if (pick.kind !== 'hunt') return { type: 'pair', cards: pick.cards }
-  // 偷领先的人；分数接近时偷手牌多的
-  const target = smart ? prey.sort((a, b) => s.totals[b]! + s.counts[b]! * 1.2 - s.totals[a]! - s.counts[a]! * 1.2)[0]! : prey[randInt(rng, prey.length)]!
+  // 偷领先的人；分数接近时偷手牌多的；完全一样时随机，不总落到座位号最小的人
+  const target = smart ? shuffle(rng, prey).sort((a, b) => s.totals[b]! + s.counts[b]! * 1.2 - s.totals[a]! - s.counts[a]! * 1.2)[0]! : prey[randInt(rng, prey.length)]!
   return { type: 'pair', cards: pick.cards, target }
 }
 

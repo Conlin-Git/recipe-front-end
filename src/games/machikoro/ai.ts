@@ -1,5 +1,5 @@
 /** 骰子街 AI。核心是「还要几回合能建完全部地标」的估算：easy 随机，normal 看一步，hard 把之后的发展推演到终局。 */
-import { pick } from '../core/rng'
+import { pick, shuffle } from '../core/rng'
 import type { Difficulty, Seat } from '../core/types'
 import { CARD, CARDS, MARK, type CardId, type MarkId } from './cards'
 import { canPlus, canReroll, count, goal, has, minor, settle, total, yieldOf, type MachiAction, type MachiState, type Town } from './rules'
@@ -151,13 +151,14 @@ export function chooseAction(s: MachiState, seat: Seat, difficulty: Difficulty, 
     }
     case 'tv': {
       const threat = (i: Seat) => Math.min(5, s.towns[i]!.coins) - (hard ? horizon(s.towns[i]!, worldOf(s, i)) * 0.15 : 0) + s.towns[i]!.coins * 0.001
-      return { type: 'tv', target: rivals.reduce((a, b) => (threat(b) > threat(a) ? b : a)) }
+      return { type: 'tv', target: shuffle(rng, rivals).reduce((a, b) => (threat(b) > threat(a) ? b : a)) }
     }
     case 'trade': {
       const base = income(me, w).rate
       let best: MachiAction = { type: 'notrade' }, score = 0.05
       const mine = (Object.keys(me.cards) as CardId[]).filter(minor)
-      for (const target of rivals) {
+      // 几家都有想要的牌时随机挑一家，不总找座位号最小的人
+      for (const target of shuffle(rng, rivals)) {
         const foeTown = s.towns[target]!
         const foeWorld = hard ? worldOf(s, target) : null
         const foeBase = foeWorld ? income(foeTown, foeWorld).rate : 0

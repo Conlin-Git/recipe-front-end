@@ -3,7 +3,7 @@
  * easy：想到就打，不算概率；normal：按剩余炸弹的概率决定躲不躲，不记位置；
  * hard：记得自己塞回的位置和透视结果，会用攻击把炸弹送给下家，并掂量每一次否决值不值。
  */
-import { pick, randInt } from '../core/rng'
+import { pick, randInt, shuffle } from '../core/rng'
 import type { Difficulty, Seat } from '../core/types'
 import { isBomb, isCat, type Kind, kindOf } from './data'
 import { bombOdds, type KittensAction, type KittensState, lastActor, nextAlive, pileKinds, type PlayAction, standing, targetsOf } from './rules'
@@ -125,7 +125,8 @@ const softest = (s: KittensState, foes: Seat[]) => [...foes].sort((a, b) => hasC
 function master(s: KittensState, me: Seat, rng: Rng): KittensAction {
   const danger = sense(s, me), sure = s.known[me]![0] !== undefined && s.known[me]![0] !== null, cures = holds(s, me, 'defuse').length
   const [attack, skip, future, mix, favor] = (['attack', 'skip', 'future', 'shuffle', 'favor'] as const).map((k) => holds(s, me, k)[0])
-  const foes = targetsOf(s, me), groups = foes.length ? litters(s, me) : []
+  // 先打乱：下面都是排序取第一个，打平时不能总落到座位号最小的人（单机里就是玩家）
+  const foes = shuffle(rng, targetsOf(s, me)), groups = foes.length ? litters(s, me) : []
   const triple = foes.length ? trio(s, me) : undefined, five = scavenge(s, me)
   /** 摸到炸弹的代价：没有拆弹就是出局，有拆弹也要赔掉一张 */
   const loss = danger * (cures ? 0.3 / cures : 1)

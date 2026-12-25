@@ -3,7 +3,7 @@
  * easy：随机出一张能出的，经常忘喊 UNO；normal：优先甩高分牌、变成手里最多的颜色；
  * hard：按颜色衔接、留变色牌、压制剩牌少的对手逐项打分，并参考别人接不上的颜色。
  */
-import { pick, randInt } from '../core/rng'
+import { pick, randInt, shuffle } from '../core/rng'
 import type { Difficulty, Seat } from '../core/types'
 import { simulate } from './rollout'
 import { type Color, COLORS, colorOf, faceOf, isWild, nextSeat, playable, pointsOf, type UnoAction, type UnoState } from './model'
@@ -93,7 +93,8 @@ export function decide(s: UnoState, seat: Seat, difficulty: Difficulty, rng: () 
     if (s.phase === 'drawn' && rng() < 0.25) return giveUp
     return build(pick(rng, cards), pick(rng, COLORS), pick(rng, others))
   }
-  const fewest = [...others].sort((a, b) => s.counts[a]! - s.counts[b]!)[0]!
+  // 先打乱：剩牌一样多时随机挑，不总落到座位号最小的人
+  const fewest = shuffle(rng, others).sort((a, b) => s.counts[a]! - s.counts[b]!)[0]!
   if (difficulty === 'normal') {
     // 7-0 房规：换完手牌会变多的 7、0 排到最后，别把快出完的牌送人
     const gain: Partial<Record<string, Seat>> = s.options.swap && hand.length > 1 ? { 7: fewest, 0: nextSeat(s, seat, -1) } : {}

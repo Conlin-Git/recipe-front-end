@@ -258,11 +258,11 @@ function accept(s: CatanState, seat: Seat, level: Difficulty, rng: Rng): boolean
   const before = goalScore(s, seat, hand)
   return goalScore(s, seat, after) > before * (1.04 + Math.max(0, rival - points(s, seat)) * 0.03)
 }
-/** 发起者从接受者里选一位：优先分数最低的 */
+/** 发起者从接受者里选一位：优先分数最低的，完全一样时随机 */
 function settle(s: CatanState, seat: Seat, level: Difficulty, rng: Rng): CatanAction {
   const yes = s.trade!.replies.flatMap((r, i) => (r === true && i !== seat ? [i] : []))
   if (!yes.length) return { type: 'cancel' }
-  return { type: 'deal', with: level === 'easy' ? pick(rng, yes) : best(yes, (o) => -points(s, o) - s.count[o]! * 0.1)! }
+  return { type: 'deal', with: level === 'easy' ? pick(rng, yes) : best(yes, (o) => -points(s, o) - s.count[o]! * 0.1 + rng() * 0.05)! }
 }
 
 // ================= 强盗、弃牌、修路 =================

@@ -35,8 +35,10 @@ function habit(s: LoveState, seat: Seat, rng: Rng): Play {
   const { hand } = s.players[seat]!
   if (mustCountess(hand)) return make(COUNTESS)
   const know = s.known[seat]!, a = hand[0]!, b = hand[1]!
-  const foes: Seat[] = []
-  for (let i = 0; i < s.players.length; i++) { const p = s.players[i]!; if (i !== seat && !p.out && !p.safe) foes.push(i) }
+  const open: Seat[] = []
+  for (let i = 0; i < s.players.length; i++) { const p = s.players[i]!; if (i !== seat && !p.out && !p.safe) open.push(i) }
+  // 先打乱：几个人条件一样时随机挑，不总落到座位号最小的人
+  const foes = shuffle(rng, open)
   // 知道对方是什么：能直接淘汰就动手
   for (const t of foes) {
     const c = know[t]
@@ -76,13 +78,14 @@ function guessAt(s: LoveState, seat: Seat, rng: Rng): number {
 /** 逐轮淘汰：每轮再推演这么多局，只留下胜率靠前的一部分 */
 const STAGES = [70, 130, 240]
 
-function options(s: LoveState, seat: Seat, odds: number[][]): Play[] {
+function options(s: LoveState, seat: Seat, odds: number[][], rng: Rng): Play[] {
   const { hand } = s.players[seat]!, out: Play[] = []
   for (const card of new Set(hand)) {
     if (card !== COUNTESS && mustCountess(hand)) continue
     // 打出公主就是认输，手里总有另一张可打
     if (card === PRINCESS) continue
-    const targets = targetsOf(s, seat, card)
+    // 推演打平时取排在前面的，所以对手的先后也要随机
+    const targets = shuffle(rng, targetsOf(s, seat, card))
     if (!targets.length) { out.push(make(card)); continue }
     for (const t of targets) {
       if (card !== GUARD) { out.push(make(card, t)); continue }
@@ -95,7 +98,7 @@ function options(s: LoveState, seat: Seat, odds: number[][]): Play[] {
 
 function master(s: LoveState, seat: Seat, rng: Rng): Play {
   const { odds, sees } = infer(s, seat)
-  let field = options(s, seat, odds).map((action) => ({ action, value: 0 }))
+  let field = options(s, seat, odds, rng).map((action) => ({ action, value: 0 }))
   if (field.length === 1) return field[0]!.action
   const like = odds.map((row) => row.slice()), pool = unseen(s, seat)
   let runs = 0
