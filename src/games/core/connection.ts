@@ -4,6 +4,7 @@
  */
 import { reactive, shallowReactive } from 'vue'
 import type { RoomKind } from '../catalog'
+import type { AwayMark } from './away'
 import type { GameResult, PlayerInfo, Seat } from './types'
 
 export interface RoomInfo {
@@ -18,7 +19,7 @@ export interface RoomInfo {
   /** 没有变化的话，房间会在这个时刻自动关闭（服务端时间，毫秒） */
   closesAt?: number
   seats: PlayerInfo[]
-  spectators: Array<{ id: string; name: string; avatar: string | null }>
+  spectators: Array<{ id: string; name: string; avatar: string | null; away?: AwayMark | null }>
   /** enabled：这台服务器现在能用语音；open：观战的人可以发言；muted：被房主禁麦的人 */
   voice?: { enabled: boolean; open: boolean; muted: string[] }
   /** 被管理员禁言的人：不能打字，照样能玩。旧后端不给 */
@@ -43,6 +44,8 @@ export class RoomConnection {
   readonly status = reactive({ phase: 'connecting' as ConnectionPhase, error: '', fatal: false, gone: false })
   readonly room = shallowReactive<{ info: RoomInfo | null; you: string }>({ info: null, you: '' })
   readonly chat = reactive<ChatEntry[]>([])
+  /** 服务端认得的新消息；旧后端没有这一项 */
+  readonly features = new Set<string>()
   /** 本机时钟与服务端的差值，用于倒计时对齐 */
   clockOffset = 0
 
@@ -171,6 +174,8 @@ export class RoomConnection {
         this.status.error = ''
         this.room.you = message.you
         this.room.info = message.room
+        this.features.clear()
+        if (Array.isArray(message.features)) for (const name of message.features) this.features.add(String(name))
         this.chat.splice(0, this.chat.length, ...message.chat)
         break
       case 'room': this.room.info = message.room; break

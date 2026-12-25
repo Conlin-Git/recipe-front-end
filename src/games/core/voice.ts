@@ -291,6 +291,16 @@ export class VoiceRoom {
   setMuted(muted: boolean) { if (muted || this.state.allowed) { this.state.muted = muted; this.apply() } }
   /** 打开时先把麦克风准备好，按下去才不会吞掉第一个字 */
   setPtt(ptt: boolean) { this.state.ptt = ptt; this.state.holding = false; this.state.muted = true; this.apply(ptt) }
+  /** 别处要用麦克风（录语音便条）：先闭上，返回的函数恢复原样。录音会改掉 iPhone 的音频会话，也在这里改回来 */
+  lend(): () => void {
+    const talking = this.state.phase === 'on' && !this.state.ptt && !this.state.muted
+    if (talking) this.setMuted(true)
+    return () => {
+      if (this.state.phase !== 'on') return
+      setVoiceAudioMode(this.track ? 'talk' : 'listen')
+      if (talking) this.setMuted(false)
+    }
+  }
   hold(on: boolean) { if (this.state.holding !== on && (!on || (this.state.ptt && this.state.allowed))) { this.state.holding = on; this.apply() } }
   setDenoise(on: boolean) { this.state.denoise = on; this.filter(true) }
 

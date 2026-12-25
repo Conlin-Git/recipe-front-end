@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { BookOpen, ChevronLeft, RotateCcw, Trophy } from 'lucide-vue-next'
+import { BookOpen, ChevronLeft, Ellipsis, RotateCcw, Trophy } from 'lucide-vue-next'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { getLeaderboard, type BoardRow } from '../../api/rooms'
 import UserAvatar from '../../components/common/UserAvatar.vue'
 import OnboardingTour from '../../components/games/OnboardingTour.vue'
+import TableMore from '../../components/games/TableMore.vue'
 import RulesDialog from '../../components/games/RulesDialog.vue'
 import UiButton from '../../components/ui/UiButton.vue'
 import { announceUnlocked } from '../../composables/useAchievements'
@@ -22,6 +23,7 @@ import { JumpWorld } from './world'
 defineProps<{ conn: RoomConnection | null; meta: GameMeta; rules: CustomModule['rules']; guide?: GameGuide }>()
 const emit = defineEmits<{ exit: [] }>()
 const help = ref(false)
+const more = ref(false)
 const tour = ref<InstanceType<typeof OnboardingTour> | null>(null)
 const auth = useAuthStore()
 const ui = useUiStore()
@@ -62,6 +64,8 @@ async function finish(final: number, jumps: number) {
   } else failed.value = result.kept ? `${result.message}。成绩${result.later}` : result.message
   void loadBoard()
 }
+/** 正跳着：外壳据此先问一句 */
+defineExpose({ busy: computed(() => score.value > 0 && !over.value) })
 function restart() { over.value = false; run = newScoreId(); world?.reset() }
 function down(e: Event) { if (over.value) return; e.preventDefault(); hint.value = false; world?.press() }
 function up() { world?.release() }
@@ -95,6 +99,7 @@ onBeforeUnmount(() => {
       <canvas ref="canvas" data-tour="step-1" aria-label="跳一跳" />
       <button class="icon-button back" type="button" aria-label="返回" @pointerdown.stop @click="emit('exit')"><ChevronLeft :size="22" /></button>
       <button class="icon-button help" type="button" aria-label="规则" @pointerdown.stop @click="help = true"><BookOpen :size="19" /></button>
+      <button class="icon-button extra" type="button" aria-label="更多：小工具、去别处" title="更多" @pointerdown.stop @click="more = true"><Ellipsis :size="20" /></button>
       <div class="hud"><strong :key="score" class="num" data-tour="step-2">{{ score }}</strong><span v-if="combo > 1">连击 ×{{ combo }}</span></div>
       <p v-if="hint" class="hint">按住蓄力，松开起跳。落在正中心有连击加分。</p>
       <Transition name="over">
@@ -112,6 +117,7 @@ onBeforeUnmount(() => {
       <ol v-if="board.length"><li v-for="(r, i) in board" :key="r.user_id" :class="{ me: r.user_id === auth.user?.id }"><span class="num">{{ i + 1 }}</span><UserAvatar role="user" :avatar-url="r.avatar" :size="28" /><b>{{ r.name }}</b><em class="num">{{ r.score }}</em></li></ol>
       <p v-else>还没有人上榜，第一名等你</p>
     </aside>
+    <TableMore :open="more" @close="more = false" />
     <RulesDialog :open="help" :name="meta.name" :rules="rules" :guide="guide" :tour="!!guide" @close="help = false" @tour="tour?.start()" />
     <OnboardingTour v-if="guide" ref="tour" :id="meta.id" :steps="guide.tour" />
   </div>
@@ -123,7 +129,7 @@ onBeforeUnmount(() => {
 [data-theme='dark'] .jump { --sky-top: #1b1d20; --sky-mid: #241e1a; --sky-low: #38241f; }
 .stage { position: relative; min-height: 0; overflow: hidden; border-radius: 24px; background: linear-gradient(180deg, var(--sky-top), var(--sky-mid) 48%, var(--sky-low)); touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: pointer; }
 canvas { width: 100%; height: 100%; max-width: none; }
-.back, .help { position: absolute; z-index: 1; top: 10px; left: 10px; background: color-mix(in srgb, var(--surface) 70%, transparent); } .help { right: 10px; left: auto; }
+.back, .help, .extra { position: absolute; z-index: 1; top: 10px; left: 10px; background: color-mix(in srgb, var(--surface) 70%, transparent); } .help { right: 58px; left: auto; } .extra { right: 10px; left: auto; }
 .hud { position: absolute; top: 16px; left: 0; right: 0; display: grid; justify-items: center; pointer-events: none; }
 .hud strong { font-size: 54px; line-height: 1; font-weight: 750; color: var(--text-h); letter-spacing: -.03em; animation: bump .34s var(--ease-spring); }
 .hud span { margin-top: 4px; font-weight: 700; color: var(--amber); }

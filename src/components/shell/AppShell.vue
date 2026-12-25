@@ -4,14 +4,15 @@ import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
 import { getMe } from '../../api/user'
 import { syncFound, trackAct } from '../../composables/useAchievements'
 import { listenShake, ringBell, ringing, useShake } from '../../composables/useDinnerBell'
+import { flipSound, flipTheme, nextSeason } from '../../composables/useShellTools'
 import { toast } from '../../composables/useToast'
-import { burstSparks, pointOf } from '../../design-system/comicPop'
 import { reducedMotion } from '../../design-system/motion'
 import { ambient, lively as mood } from '../../design-system/lively'
-import { cycleSeason, festival, night, season, SEASON_META, seasonPref, setSeason } from '../../design-system/season'
+import { festival, night, season, SEASON_META } from '../../design-system/season'
 import { covered } from '../../design-system/rest'
+import { awayTable } from '../../games/core/away'
 import { play, soundOn, vibrate } from '../../design-system/sound'
-import { theme, toggleTheme } from '../../design-system/theme'
+import { theme } from '../../design-system/theme'
 import { heldPicture, inWeChat } from '../../design-system/wechat'
 import { prefetch, prefetchLink, shareLoad, warmUp } from '../../router/prefetch'
 import { useAuthStore } from '../../stores/auth'
@@ -40,6 +41,8 @@ const VinylPlayer = defineAsyncComponent(() => import('../table/VinylPlayer.vue'
 const HoldToSave = defineAsyncComponent(() => import('../common/HoldToSave.vue'))
 const AgedTable = defineAsyncComponent(() => import('./AgedTable.vue'))
 const WindowLight = defineAsyncComponent(() => import('./WindowLight.vue'))
+/** 暂时离开的那桌、刷新后还没打完的那桌，都由它带回去 */
+const ReturnToken = defineAsyncComponent(() => import('../games/ReturnToken.vue'))
 const DrawerPull = defineAsyncComponent(() => import('../table/DrawerPull.vue'))
 // 桌面上的小动静：茶印、摆件、飞蛾、敲桌子。都等页面闲下来才下载，首屏不等它们
 const TeaRingLayer = defineAsyncComponent(() => import('../desk/TeaRingLayer.vue'))
@@ -72,9 +75,10 @@ watch(() => route.path, (path) => {
   if (path === '/') warmUp([...SPACES.filter((s) => s.to !== '/').map((s) => () => prefetch(s.to)), loadSettings, loadAbout], () => route.path === '/')
 }, { immediate: true })
 
-/** 上次有没交上的成绩就补交：打开网站、登录、重新连上网时各来一次。平时盒子是空的，不下载这段代码 */
+/** 上次有没交上的成绩就补交，有没打完的桌就问要不要回去：打开网站、登录、重新连上网时各来一次。平时盒子是空的，不下载这段代码 */
+const seek = ref(false)
 function makeUpScores() {
-  try { if (auth.token && localStorage.getItem('fz_scores')) void import('../../utils/scoreBox').then((m) => m.flushScores()).catch(() => {}) } catch { /* 读不了本机存储，也就没有存下的成绩 */ }
+  try { if (auth.token && localStorage.getItem('fz_scores')) void import('../../utils/scoreBox').then((m) => m.flushScores()).catch(() => {}); seek.value ||= !!(localStorage.getItem('fz_table') || localStorage.getItem('fz_solo')) } catch { /* 读不了本机存储，也就没有存下的 */ }
 }
 let makeUp: ReturnType<typeof setTimeout> | undefined
 onMounted(() => { makeUp = setTimeout(makeUpScores, 2500); addEventListener('online', makeUpScores) })
@@ -114,21 +118,6 @@ function closeAuth() {
 }
 
 // ---- 顶栏小工具 ----
-function flipSound() { soundOn.value = !soundOn.value; if (soundOn.value) play('toggle', true); toast.success(soundOn.value ? '触感微音效已开启' : '已静音', { silent: true }) }
-function flipTheme(e: Event) {
-  const at = pointOf(e), dark = toggleTheme(at) === 'dark'
-  play('wood')
-  burstSparks(at, dark ? '#e6ae47' : '#d94a2b')
-  toast.success(dark ? '已切至深夜暖灯书房' : '已切至暖宣纸日间模式', { silent: true })
-}
-function nextSeason(e: Event) {
-  if (seasonPref.value === 'off') { setSeason('auto'); play('pop'); toast.success('四季物候已打开，跟着月份走', { silent: true }); return }
-  const meta = SEASON_META[cycleSeason(pointOf(e))]
-  ui.say = meta.line
-  play('pop')
-  burstSparks(pointOf(e), meta.spark)
-  toast.success(meta.toast, { silent: true })
-}
 function bell(e: Event) { ringBell(e); void listenShake() }
 useShake()
 
@@ -180,7 +169,8 @@ onBeforeUnmount(() => { drop(); removeEventListener('keydown', onKeydown); remov
     <a class="skip" href="#main">跳到正文</a>
     <div class="grain" aria-hidden="true" />
     <SeasonCanvas :paused="ui.immersive || mood === 'quiet'" />
-    <header class="topbar">
+    <!-- 对局中不画顶栏，高度全给牌桌；上面的东西都收在牌桌的「更多」里 -->
+    <header v-if="!ui.immersive" class="topbar">
       <!-- 深色下的一窗夜空 -->
       <div class="sky" aria-hidden="true"><i style="left: 32%; top: 14%">✦</i><i style="left: 46%; top: 42%; animation-delay: 1.1s">✧</i><i style="left: 61%; top: 18%; animation-delay: .5s">✦</i><i style="left: 74%; top: 50%; animation-delay: 1.8s">✧</i><i style="left: 21%; top: 56%; animation-delay: 2.3s">✧</i></div>
       <RouterLink to="/" class="brand" aria-label="方桌首页"><BrandMark /><strong>方桌</strong><small>TABLE</small></RouterLink>
@@ -219,7 +209,7 @@ onBeforeUnmount(() => { drop(); removeEventListener('keydown', onKeydown); remov
     <nav v-if="!ui.immersive" class="tabbar" aria-label="主导航">
       <RouterLink v-for="(item, i) in SPACES" :key="item.to" :to="item.to" data-silent :aria-current="active === item.to ? 'page' : undefined" @pointerdown="hold(item.to)" @pointercancel="drop" @pointerleave="drop" @contextmenu.prevent @click.capture="swallow" @click="step(i)">
         <SlideThumb v-if="active === item.to" class="thumb" />
-        <HandIcon :name="item.icon" :size="22" /><span>{{ item.label }}</span>
+        <HandIcon :name="item.icon" :size="22" /><span>{{ item.label }}</span><i v-if="awayTable && item.to === '/games'" class="kept" />
       </RouterLink>
     </nav>
 
@@ -234,6 +224,7 @@ onBeforeUnmount(() => { drop(); removeEventListener('keydown', onKeydown); remov
     <DailyOmikuji v-if="ui.omikujiOpen" @close="ui.omikujiOpen = false" />
     <QuickDecider v-if="ui.deciderOpen" @close="ui.deciderOpen = false" />
     <VinylPlayer v-if="!ui.immersive || route.name === 'game'" />
+    <ReturnToken v-if="awayTable || seek" />
     <TableOrnament v-if="lively && ornament && !ui.immersive" />
     <NightMoth v-if="mothOut" />
     <DeskKnock v-if="lively" />
@@ -272,7 +263,7 @@ kbd { padding: 2px 5px; border-radius: 5px; background: var(--surface-2); color:
 .main.fill { overflow: hidden; }
 .main.fill > :deep(*) { height: 100%; }
 /* 对局页没有底栏，底部安全区由各棋盘的操作区自己让开 */
-.immersive .main { padding-bottom: 0; }
+.shell.immersive { --nav-h: 0px; } .immersive .main { padding-bottom: 0; }
 .tabbar { display: none; }
 .offline { position: fixed; z-index: 46; left: 50%; bottom: calc(var(--tabbar-h) + var(--safe-b) + 14px); display: flex; align-items: center; gap: 9px; width: max-content; max-width: calc(100vw - 24px); padding: 6px 17px 6px 10px; border: 1.5px solid var(--border-strong); border-radius: 99px; background: var(--surface); color: var(--text-h); font-size: 13px; font-weight: 700; box-shadow: var(--shadow-float); transform: translateX(-50%); pointer-events: none; }
 .net-enter-active, .net-leave-active { transition: opacity .25s, transform .36s var(--ease-spring); } .net-enter-from, .net-leave-to { opacity: 0; transform: translate(-50%, 24px); }
@@ -290,6 +281,8 @@ kbd { padding: 2px 5px; border-radius: 5px; background: var(--surface-2); color:
   .tabbar .hand-icon { transition: transform .3s var(--ease-spring); }
   .tabbar a[aria-current] { color: var(--accent); } .tabbar a[aria-current] .hand-icon { transform: translateY(-2px) scale(1.12); }
   .tabbar a:active { transform: scale(.91); }
+  /* 有一桌先放着没打完；读屏由回桌小牌来说 */
+  .kept { position: absolute; top: 5px; left: 63%; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
   .tabbar .thumb { border-radius: 12px; background: var(--accent-soft); box-shadow: none; }
 }
 /* 微信里的对局和等待室：条变窄，触控范围不变，多出来的往下探。
@@ -302,6 +295,4 @@ kbd { padding: 2px 5px; border-radius: 5px; background: var(--surface-2); color:
 @media (max-width: 400px) { .brand small { display: none; } }
 @media (max-width: 359px) { .season b { display: none; } .season { padding: 0 6px; } .tools { gap: 4px; } }
 @media (max-width: 767px) and (max-height: 460px) and (orientation: portrait) { .tabbar { display: none; } }
-/* 手机横屏玩大棋盘：顶栏也收窄 */
-@media (max-height: 480px) and (orientation: landscape) { .immersive { --nav-h: 40px; } }
 </style>

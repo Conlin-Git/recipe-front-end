@@ -1,9 +1,10 @@
 <script setup lang="ts">
 /** 同步放映室：直链 / 本地同片源 / WebRTC 共享标签页，三种来源共用一套播放控制与弹幕。 */
-import { BookOpen, ChevronLeft, Copy, FileVideo, Link2, Maximize, MessageCircle, MessageSquareOff, MonitorUp, Pause, Play, RefreshCw, SendHorizontal, Square, Users, Volume2, VolumeX } from 'lucide-vue-next'
+import { BookOpen, ChevronLeft, Copy, Ellipsis, FileVideo, Link2, Maximize, MessageCircle, MessageSquareOff, MonitorUp, Pause, Play, RefreshCw, SendHorizontal, Square, Users, Volume2, VolumeX } from 'lucide-vue-next'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import BaseDialog from '../../components/common/BaseDialog.vue'
 import ChatPanel from '../../components/games/ChatPanel.vue'
+import TableMore from '../../components/games/TableMore.vue'
 import DanmakuLayer from '../../components/games/DanmakuLayer.vue'
 import OnboardingTour from '../../components/games/OnboardingTour.vue'
 import RulesDialog from '../../components/games/RulesDialog.vue'
@@ -25,6 +26,7 @@ import { parseUrl, RATES, targetOf, WatchSync, type WatchState } from './sync'
 const props = defineProps<{ conn: RoomConnection | null; meta: GameMeta; rules: CustomModule['rules']; guide?: GameGuide; voice?: VoiceRoom | null }>()
 const emit = defineEmits<{ exit: [] }>()
 const help = ref(false)
+const more = ref(false)
 const tour = ref<InstanceType<typeof OnboardingTour> | null>(null)
 const ui = useUiStore()
 const sync = new WatchSync(props.conn)
@@ -192,8 +194,8 @@ function stopShare(announce: boolean) {
   if (video.value) video.value.srcObject = null
   if (announce && source.value?.kind === 'share') sync.update({ source: null, paused: true, position: 0 })
 }
-/** 先停共享再离开：外壳收到离开后会立刻断开房间，晚一步就通知不到其他人 */
-function leave() { if (sharing.value) stopShare(true); emit('exit') }
+/** 正放着、正共享：外壳据此先问一句。真要离开时先停共享，断开房间以后就通知不到其他人了 */
+defineExpose({ busy: computed(() => !!source.value), beforeExit: () => { if (sharing.value) stopShare(true) } })
 function syncViewer() {
   if (watchingShare.value && !viewer && props.conn && rtcSupported()) {
     viewer = new StreamViewer(props.conn, 'share', (stream) => {
@@ -256,14 +258,16 @@ onBeforeUnmount(() => {
 <template>
   <div class="watch">
     <header data-tour="step-2">
-      <button class="icon-button" type="button" aria-label="离开" @click="leave"><ChevronLeft :size="21" /></button>
+      <button class="icon-button" type="button" aria-label="离开" @click="emit('exit')"><ChevronLeft :size="21" /></button>
       <strong>{{ title || '同步放映室' }}</strong>
       <template v-if="conn"><button class="chip code" type="button" @click="copyLink"><Copy :size="14" />{{ conn.code }}</button>
         <button class="icon-button people" type="button" :aria-label="`${members.length} 人在看`" @click="settings = true"><Users :size="18" /><i class="num">{{ members.length }}</i></button>
         <VoiceControl v-if="voice" :voice="voice" />
         <button class="icon-button chat-btn" type="button" aria-label="聊天" @click="chat = true"><MessageCircle :size="19" /></button></template>
       <button class="icon-button" type="button" aria-label="规则" @click="help = true"><BookOpen :size="19" /></button>
+      <button class="icon-button" type="button" aria-label="更多：小工具、去别处" title="更多" @click="more = true"><Ellipsis :size="20" /></button>
     </header>
+    <TableMore :open="more" rules @close="more = false" @rules="help = true" />
 
     <div class="body">
       <div class="left">

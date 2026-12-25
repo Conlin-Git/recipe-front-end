@@ -441,7 +441,7 @@ button.keep { cursor: pointer; }
 @container (min-width: 540px) and (max-height: 479.98px) {
   .grid { --gap: 4px; --ch: calc((100cqh - 18px) / 3); --cw: min(calc(var(--ch) * .8), calc((54cqw - 60px) / 4)); display: grid; grid-template: 'market rivals' auto 'market nobles' auto 'market bank' 1fr 'market mine' auto / auto minmax(0, 1fr); gap: 4px 10px; padding: 2px 10px 6px; }
   .rivals { grid-area: rivals; } .nobles { grid-area: nobles; } .market { grid-area: market; } .bank { grid-area: bank; align-items: center; } .mine { grid-area: mine; }
-  .noble { height: 32px; } .needs .bonus { height: 19px; }
+  .noble { gap: 1px; height: 32px; padding: 3px; } .noble .face { width: 20px; margin-left: -2px; } .noble .needs { gap: 1px; } .needs .bonus { height: 19px; } .noble .needs .bonus { width: 13px; font-size: 11.5px; }
   .pile { height: 46px; padding-top: 3px; } .pile .disc { width: 34px; }
   .mine { padding: 3px 7px 5px; border-radius: 13px; }
   .tray { grid-template: 'purse stash total' auto / minmax(0, 1fr) auto auto; gap: 6px; margin-top: 2px; }

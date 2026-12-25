@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /** 开局设置：单人 / 同屏 / 联机三种方式。 */
-import { BookOpen, ChevronRight, Link2, Monitor, Play, Trophy, UsersRound } from 'lucide-vue-next'
+import { BookOpen, ChevronRight, Link2, Monitor, Play, Trophy, UsersRound, X } from 'lucide-vue-next'
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { onBeforeRouteLeave } from 'vue-router'
 import { earn } from '../../composables/useAchievements'
@@ -9,6 +9,7 @@ import { coverStyle, flyBack, seatCover } from '../../design-system/coverFlight'
 import { play } from '../../design-system/sound'
 import type { GameMeta } from '../../games/catalog'
 import { isCustom, type GameModule, type RoomModule } from '../../games/core/registry'
+import type { Save } from '../../games/core/saves'
 import type { Difficulty } from '../../games/core/types'
 import { hasHands } from '../../games/social/handZones'
 import { useAuthStore } from '../../stores/auth'
@@ -22,8 +23,8 @@ import GameArt from './GameArt.vue'
 import GameLeaderboard from './GameLeaderboard.vue'
 import GameOptions from './GameOptions.vue'
 
-const props = defineProps<{ meta: GameMeta; module: RoomModule; creating: boolean }>()
-const emit = defineEmits<{ solo: [setup: { seats: number; difficulty: Difficulty; hotseat: boolean; options: object }]; create: [setup: { size: number; password: string; options: object }]; rules: [] }>()
+const props = defineProps<{ meta: GameMeta; module: RoomModule; creating: boolean; /** 上次没打完的单机局 */ saved?: Save | null }>()
+const emit = defineEmits<{ resume: []; discard: []; solo: [setup: { seats: number; difficulty: Difficulty; hotseat: boolean; options: object }]; create: [setup: { size: number; password: string; options: object }]; rules: [] }>()
 
 const engine = computed(() => (isCustom(props.module) ? null : (props.module as GameModule)))
 /** 单机只有一个座位（海龟汤、转盘）：没有 AI 对手 */
@@ -101,6 +102,7 @@ function start() {
     </section>
     <template v-if="meta.board !== 'none'"><GameLeaderboard v-if="phone" v-model:open="board" :meta="meta" /><div v-else class="board"><GameLeaderboard :meta="meta" card /></div></template>
     <form class="card form" @submit.prevent="start">
+      <div v-if="saved" class="saved"><span><b>上次没打完</b><small>{{ saved.setup.hotseat ? '同屏' : '和 AI' }} · 停在第 {{ saved.replay.log.length }} 手</small></span><UiButton size="sm" variant="primary" @click="emit('resume')">接着打</UiButton><button class="icon-button" type="button" aria-label="不要这一局了" title="不要这一局了" @click="emit('discard')"><X :size="17" /></button></div>
       <SegmentedControl v-if="modes.length > 1" v-model="mode" block label="游戏方式" :options="modes" />
       <div v-if="engine && seatChoices.length > 1" class="row seats"><span>{{ mode === 'online' ? '座位数' : '总人数' }}</span><SegmentedControl v-model="seats" small label="人数" :options="seatChoices.map((n) => ({ value: n, label: `${n}` }))" /></div>
       <div v-if="engine && !alone && mode === 'solo'" class="row"><span>AI 水平</span><SegmentedControl v-model="difficulty" small label="AI 水平" :options="[{ value: 'easy', label: '轻松' }, { value: 'normal', label: '普通' }, { value: 'hard', label: '大师' }]" /></div>
@@ -130,6 +132,7 @@ h1 { font-size: clamp(24px, 3.6vw, 32px); font-weight: 800; letter-spacing: -.02
 .hero p { margin-bottom: 4px; font-size: 14.5px; } .more { display: flex; gap: 6px; }
 .house { width: 100%; min-height: 42px; padding: 0 9px 0 0; border: 0; background: none; text-align: left; } .house em { display: inline-flex; align-items: center; gap: 4px; color: var(--accent); font-size: 13.5px; font-style: normal; font-weight: 700; }
 .form { grid-column: 2; grid-row: 1 / span 2; display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; padding: 22px; }
+.saved { display: flex; align-items: center; gap: 8px; padding: 9px 6px 9px 14px; border: 1.5px solid var(--pine); border-radius: 13px; background: linear-gradient(var(--pine-soft), var(--pine-soft)), var(--surface); } .saved span { flex: 1; min-width: 0; } .saved b { display: block; color: var(--text-h); font-size: 14px; font-weight: 800; line-height: 1.4; } .saved small { display: block; font-size: 12px; line-height: 1.45; }
 .row { display: flex; align-items: center; justify-content: space-between; gap: 14px; font-size: 14px; font-weight: 650; color: var(--text-h); }
 .row > span:first-child { flex: none; } .row .segmented { min-width: 0; }
 .row small { margin-left: 6px; color: var(--text-faint); font-weight: 400; }

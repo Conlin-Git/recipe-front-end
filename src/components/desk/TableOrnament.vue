@@ -6,7 +6,7 @@
  * 香烧十分钟自己灭，风车没风就停，都停稳后不再要帧；切后台、开弹窗时一起停。进了对局不出现。
  */
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { trackAct } from '../../composables/useAchievements'
+import { useWoodfish } from '../../composables/useWoodfish'
 import { comicPop, TINTS } from '../../design-system/comicPop'
 import { reducedMotion } from '../../design-system/motion'
 import { covered } from '../../design-system/rest'
@@ -15,8 +15,9 @@ import { theme } from '../../design-system/theme'
 import { ambience } from '../toys/ambience'
 import HandIcon from '../ui/HandIcon.vue'
 import '../ui/handIconsMore'
-import { beats, moveOrnament, ornament, ORNAMENTS, ornamentSpot, putOut, weighted, type OrnamentKind } from './deskLife'
+import { beats, moveOrnament, ornament, ORNAMENTS, ornamentSpot, putFish, putOut, weighted, type OrnamentKind } from './deskLife'
 import { blow, drawSmoke, plume, type Hand } from './smoke'
+import WoodfishArt from './WoodfishArt.vue'
 
 const W = 150, TALL = 128, BURN_MS = 600_000
 const calm = reducedMotion()
@@ -121,10 +122,7 @@ function up() {
   grip = drag.value = null
   weighted.value = false
 }
-const MERITS = ['心静 +1', '手气 +1', '灵感 +1', '不慌 +1', '胃口 +1']
-const floats = ref<Array<{ id: number; text: string; hot: boolean }>>([])
-let hits = 0, combo = 0, struck = -Infinity
-const bump = ref(0)
+const { floats, bump, knock } = useWoodfish()
 function use() {
   if (moved) { moved = false; return }
   if (ornament.value === 'incense') {
@@ -135,19 +133,6 @@ function use() {
     comicPop(centre(), lit.value ? '点上了' : '掐灭了', TINTS.brass)
   } else if (ornament.value === 'pinwheel') { spin = Math.min(26, spin + 13); play('whoosh'); vibrate(5); run() }
   else if (ornament.value === 'woodfish') knock()
-}
-function knock() {
-  const now = performance.now()
-  // 跟得上节奏才算连击：太久没敲从头数
-  combo = now - struck < 900 ? combo + 1 : 1
-  struck = now
-  bump.value++
-  play('woodfish')
-  vibrate(8)
-  const id = ++hits
-  floats.value = [...floats.value.slice(-5), { id, text: combo >= 5 ? `${MERITS[id % MERITS.length]!.slice(0, 2)} ×${combo}` : MERITS[id % MERITS.length]!, hot: combo >= 5 }]
-  setTimeout(() => { floats.value = floats.value.filter((f) => f.id !== id) }, 950)
-  if (hits === 9) trackAct('fidget')
 }
 const centre = () => { const r = root.value?.getBoundingClientRect(); return r ? { x: r.left + r.width / 2, y: r.top + r.height - 40 } : { x: 60, y: innerHeight - 120 } }
 function swap(kind: OrnamentKind) { menu.value = false; putOut(kind); play('wood'); vibrate(6) }
@@ -176,13 +161,14 @@ onBeforeUnmount(() => { halt(); weighted.value = false; removeEventListener('poi
     <button type="button" class="thing" data-silent :class="{ held: weighted }" :aria-label="`${name}：${verb}。可以拖动`" :title="ORNAMENTS[ornament].hint" @pointerdown="down" @pointermove="move" @pointerup="up" @pointercancel="lost" @keydown="press($event, true)" @keyup="press($event, false)" @blur="weighted = false" @click="use" @contextmenu.prevent>
       <svg v-if="ornament === 'incense'" viewBox="0 0 84 62" aria-hidden="true" stroke="#211b16" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><ellipse cx="42" cy="55" rx="32" ry="5" fill="#0002" stroke="none" /><path d="M12 36q2 18 30 18t30-18Z" fill="#8fb3a4" /><ellipse cx="42" cy="36" rx="30" ry="9" fill="#e6eee6" /><path d="M22 36c0-8 40-8 40 0 0 6-30 6-30 0 0-4 19-4 19 0 0 2-9 2-9 0" fill="none" stroke="#6b5a3e" stroke-width="3.400" /><path d="M42 36v-6" stroke="#6b5a3e" stroke-width="3" /><circle v-if="lit" class="ember" cx="42" cy="29.500" r="2.600" fill="#ff7a45" stroke="none" /><path d="M20 45q8 5 18 6" stroke="#fffdf7" stroke-width="2.400" fill="none" opacity=".6" /></svg>
       <svg v-else-if="ornament === 'pinwheel'" viewBox="0 0 100 116" aria-hidden="true" stroke="#211b16" stroke-width="2" stroke-linejoin="round"><path d="M50 42v66" stroke="#8c6239" stroke-width="5" stroke-linecap="round" /><ellipse cx="50" cy="110" rx="20" ry="4.500" fill="#c98f4c" /><g ref="wheel" transform="rotate(0 50 42)"><path d="M50 42V6l21 15Z" fill="#d94a2b" /><path d="M50 42h36L71 63Z" fill="#e2b574" /><path d="M50 42v36L29 63Z" fill="#2d7353" /><path d="M50 42H14l15-21Z" fill="#2d6699" /><g fill="#fffdf7" opacity=".55" stroke="none"><path d="M50 42 71 21l-7 17ZM50 42l21 21-17-7ZM50 42 29 63l7-17ZM50 42 29 21l17 7Z" /></g></g><circle cx="50" cy="42" r="5" fill="#fffdf7" /></svg>
-      <svg v-else-if="ornament === 'woodfish'" :key="bump" :class="{ struck: bump }" viewBox="0 0 110 86" aria-hidden="true"><ellipse cx="55" cy="76" rx="34" ry="6" fill="#0002" /><path d="M18 52c0-30 22-40 44-38 24 2 34 20 32 38-2 14-18 20-40 20S18 64 18 52Z" fill="#c98f4c" stroke="#211b16" stroke-width="2.600" /><path d="m62 46 31 2" stroke="#211b16" stroke-width="5" stroke-linecap="round" /><circle cx="60" cy="46" r="5.500" fill="#211b16" /><path d="M30 60q14 8 34 6" stroke="#8c6239" stroke-width="2.200" fill="none" stroke-linecap="round" /><ellipse cx="42" cy="28" rx="13" ry="5" fill="#fff" opacity=".28" transform="rotate(-14 42 28)" /></svg>
+      <WoodfishArt v-else-if="ornament === 'woodfish'" :key="bump" :class="{ struck: bump }" />
       <svg v-else viewBox="0 0 104 60" aria-hidden="true" stroke="#211b16" stroke-width="2.200" stroke-linejoin="round"><path d="M8 26h88v20q0 6-6 6H14q-6 0-6-6Z" fill="#a5751f" /><path d="M14 14h76l6 12H8Z" fill="#f0cd74" /><path d="M8 26h88v12H8Z" fill="#d6a13a" /><path d="M42 14c0-9 20-9 20 0" fill="none" stroke-width="4.600" /><path d="M42 14c0-9 20-9 20 0" fill="none" stroke="#f0cd74" stroke-width="2" /><path d="M20 19h34" stroke="#fffdf7" stroke-width="2.600" stroke-linecap="round" opacity=".7" /><text x="52" y="37" text-anchor="middle" font-size="10" font-weight="800" fill="#5b3a05" stroke="none" font-family="Songti SC, serif">方桌</text></svg>
       <TransitionGroup name="merit"><span v-for="f in floats" :key="f.id" class="merit" :class="{ hot: f.hot }" aria-hidden="true">{{ f.text }}</span></TransitionGroup>
     </button>
     <button type="button" class="more" :aria-expanded="menu" aria-label="换一件摆件" @click="menu = !menu">⋯</button>
     <div v-if="menu" class="menu" :class="{ down: high }" role="group" aria-label="桌角摆件">
       <button v-for="k in kinds" :key="k" type="button" data-silent :aria-pressed="ornament === k" @click="swap(k)"><HandIcon :name="ORNAMENTS[k].icon" />{{ ORNAMENTS[k].name }}</button>
+      <button v-if="ornament === 'woodfish'" type="button" data-silent @click="menu = false; play('wood'); putFish('home')"><HandIcon name="home" />放回首页</button>
       <button type="button" class="put" @click="putOut(null)">收回抽屉</button>
     </div>
   </div>

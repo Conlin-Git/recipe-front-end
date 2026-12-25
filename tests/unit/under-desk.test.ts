@@ -260,17 +260,19 @@ describe('印谱', () => {
 })
 
 describe('摆件架', () => {
-  it('摆到桌角、再点收回；一次只摆一件；天气换了就记住', async () => {
+  it('摆到桌角、再点收回；木鱼摆在首页，和桌角那件互不相干；天气换了就记住', async () => {
     const life = await import('../../src/components/desk/deskLife')
-    life.putOut(null); life.setWeather('auto')
+    life.putFish('drawer'); life.putOut(null); life.setWeather('auto')
     await mount((await import('../../src/components/table/OrnamentShelf.vue')).default)
     const items = () => $$('.shelf li button'), on = () => items().map((b) => b.getAttribute('aria-pressed'))
     expect(on()).toEqual(['false', 'false', 'false', 'false'])
     items()[1]!.click(); await flush()
     expect([life.ornament.value, on()]).toEqual(['pinwheel', ['false', 'true', 'false', 'false']])
     items()[2]!.click(); await flush()
-    expect([life.ornament.value, on().filter((v) => v === 'true').length]).toEqual(['woodfish', 1])
+    expect([life.ornament.value, life.fishOnLedge.value, on()]).toEqual(['pinwheel', true, ['false', 'true', 'true', 'false']])
     items()[2]!.click(); await flush()
+    expect([life.fishOnLedge.value, on()]).toEqual([false, ['false', 'true', 'false', 'false']])
+    items()[1]!.click(); await flush()
     expect(life.ornament.value).toBeNull()
     $$<HTMLButtonElement>('.shelf section button').find((b) => b.textContent!.includes('雨痕'))!.click(); await flush()
     expect([life.weatherPref.value, localStorage.getItem('fz_weather')]).toEqual(['rain', '"rain"'])

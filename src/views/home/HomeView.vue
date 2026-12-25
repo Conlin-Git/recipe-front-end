@@ -6,6 +6,7 @@ import { listConversations } from '../../api/chat'
 import { getToday, getWordle, type TodayInfo } from '../../api/life'
 import FilingLinks from '../../components/common/FilingLinks.vue'
 import DeskMascot from '../../components/home/DeskMascot.vue'
+import { fishOnLedge } from '../../components/desk/deskLife'
 import FridgeStrip from '../../components/home/FridgeStrip.vue'
 import TileScene from '../../components/home/TileScene.vue'
 import SeasonInputCap from '../../components/season/SeasonInputCap.vue'
@@ -15,12 +16,15 @@ import { useKonami } from '../../composables/useKonami'
 import { celebrate } from '../../design-system/motion'
 import { play } from '../../design-system/sound'
 import { gameById, GAMES } from '../../games/catalog'
+import { awayTable } from '../../games/core/away'
 import { prefetch } from '../../router/prefetch'
 import { useAuthStore } from '../../stores/auth'
 import { useUiStore } from '../../stores/ui'
 import { useVolunteerStore } from '../../stores/volunteer'
 import { lastGame } from '../../utils/lastGame'
 
+// 小木鱼不占位置，晚一拍出现也不会顶开别的，不算进首屏
+const LedgeFish = defineAsyncComponent(() => import('../../components/home/LedgeFish.vue'))
 // 彩蛋终端只有输对秘籍才会下载
 const RetroTerminal = defineAsyncComponent(() => import('../../components/home/RetroTerminal.vue'))
 
@@ -38,13 +42,15 @@ const drafted = computed(() => (volunteer.items.length ? tiers.value.map((n, i) 
 const played = computed(() => gameById(lastGame() ?? ''))
 const dish = ref(''), topic = ref('')
 const TILES = computed(() => [
-  { to: '/games', scene: 'games' as const, tone: 'accent', badge: played.value ? `上次：${played.value.name}` : `${GAMES.length} 盘卡 + 玩具`, title: '开桌玩一局', text: 'TCG 扇形抽卡 · 联机语音 · 高分榜' },
+  // 有一桌先放着没打完：点这里就回去
+  awayTable.value ? { to: awayTable.value.path, scene: 'games' as const, tone: 'accent', badge: '你有一桌在打', title: '回桌接着打', text: `${awayTable.value.name} · ${awayTable.value.online ? '座位还留着' : '停着等你'}` }
+  : { to: '/games', scene: 'games' as const, tone: 'accent', badge: played.value ? `上次：${played.value.name}` : `${GAMES.length} 盘卡 + 玩具`, title: '开桌玩一局', text: 'TCG 扇形抽卡 · 联机语音 · 高分榜' },
   { to: '/kitchen', scene: 'kitchen' as const, tone: 'pine', badge: !today.value ? '5 万道菜谱' : today.value.wordle_done ? '今日菜谜已揭晓' : '今日菜谜待猜', title: '去厨房转转', text: dish.value ? `今天的谜底：${dish.value}` : '物理摇杆选菜 · 冰箱清道夫 · 打卡' },
   { to: '/study?tab=gaokao', scene: 'gaokao' as const, tone: 'sky', badge: drafted.value, title: '高考志愿台', text: '跨年位次换算 · 冲稳保体检 · 对比' },
   { to: '/study?tab=chat', scene: 'chat' as const, tone: 'sakura', badge: '桌灵在线中', title: '桌边小助手', text: topic.value ? `上次聊到：${topic.value}` : '菜谱灵感 · 代码排障 · 志愿诊断' },
 ])
 const TONES: Record<string, string> = { accent: '--tile-color: var(--accent); --tile-soft: var(--accent-soft)', pine: '--tile-color: var(--pine); --tile-soft: var(--pine-soft)', sky: '--tile-color: var(--sky); --tile-soft: var(--sky-soft)', sakura: '--tile-color: var(--rose); --tile-soft: var(--sakura-soft)' }
-const open = (path: string) => { if (auth.isLoggedIn) void router.push(path); else ui.requireLogin(path) }
+const open = (path: string) => { if (auth.isLoggedIn || path === awayTable.value?.path) void router.push(path); else ui.requireLogin(path) }
 
 /** 输入中的文字只留在本页，点了提问才交给对话，否则没写完的半句话会被自动发出去 */
 const question = ref('')
@@ -79,6 +85,7 @@ watch(() => auth.token, (token) => {
     <h1 class="sr-only">方桌 · 客厅</h1>
     <DeskMascot class="stagger-item" style="--si: 0" :rooms="today?.rooms ?? 0" :name="name" />
     <SeasonInputCap class="ask">
+      <LedgeFish v-if="fishOnLedge" />
       <form class="ask-bar season-paper" @submit.prevent="submit">
         <input v-model="question" v-on="ink" aria-label="问方糖" placeholder="问菜谱、查志愿、聊代码，直接告诉方糖…" maxlength="4000" enterkeyhint="send" />
         <button type="submit" class="play-cta" @pointerdown="prefetch('/study?tab=chat')">提问</button>
@@ -86,8 +93,8 @@ watch(() => auth.token, (token) => {
     </SeasonInputCap>
     <FridgeStrip />
     <div class="space-grid">
-      <button v-for="(t, i) in TILES" :key="t.title" type="button" class="card pressable halftone tile stagger-item" :style="`--si: ${i + 1}; ${TONES[t.tone]}`" @pointerdown="prefetch(t.to)" @click="open(t.to)">
-        <TileScene :scene="t.scene" :game="played?.id" :solved="today?.wordle_done" :tiers="tiers" />
+      <button v-for="(t, i) in TILES" :key="t.scene" type="button" class="card pressable halftone tile stagger-item" :style="`--si: ${i + 1}; ${TONES[t.tone]}`" @pointerdown="prefetch(t.to)" @click="open(t.to)">
+        <TileScene :scene="t.scene" :game="awayTable?.kind ?? played?.id" :solved="today?.wordle_done" :tiers="tiers" />
         <span class="badge-num">{{ t.badge }}</span>
         <span class="copy"><b>{{ t.title }}</b><small>{{ t.text }}</small></span>
       </button>

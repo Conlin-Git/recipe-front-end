@@ -1,9 +1,9 @@
 <script setup lang="ts">
 /**
- * 对局外壳：玩家条、聊天、规则、托管、结算与复盘。具体棋盘由各游戏的 View 渲染在中间。
- * 桌面右侧常驻玩家与聊天；手机上玩家条压成一行，聊天收进抽屉，把高度让给棋盘。
+ * 对局外壳：桌沿、聊天、规则、托管、结算与复盘。具体棋盘由各游戏的 View 渲染在中间，对局中站点顶栏不画。
+ * 电脑右侧常驻玩家与聊天，按钮在它最上面一行；手机竖屏只有一条桌沿，横屏挪到左边，把高度让给棋盘。
  */
-import { BookImage, BookOpen, Camera, ChevronLeft, Crown, Eye, Lightbulb, MessageCircle, Music, Pause, Play, RotateCcw, SkipBack, SkipForward, Smartphone, Trophy, Undo2, X } from 'lucide-vue-next'
+import { BookImage, Camera, ChevronLeft, Crown, Eye, Music, PanelRightClose, Pause, Play, RotateCcw, SkipBack, SkipForward, Smartphone, Trophy, X } from 'lucide-vue-next'
 import { computed, defineAsyncComponent, inject, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch, type Component } from 'vue'
 import { onBeforeRouteLeave, onBeforeRouteUpdate, useRouter, type RouteLocationNormalized } from 'vue-router'
 import { getRoomLog } from '../../api/rooms'
@@ -16,7 +16,9 @@ import { season } from '../../design-system/season'
 import { clothOf } from '../../design-system/seasonCloth'
 import { play, vibrate } from '../../design-system/sound'
 import type { GameMeta } from '../../games/catalog'
+import type { AwayWhy } from '../../games/core/away'
 import type { RoomConnection } from '../../games/core/connection'
+import { desk, nudge } from '../../games/core/keeper'
 import type { Explained, GameModule } from '../../games/core/registry'
 import { LocalSession, ReplaySession, type OnlineSession, type ReplayData } from '../../games/core/session'
 import type { PlayerInfo } from '../../games/core/types'
@@ -30,25 +32,33 @@ import { ACTS } from '../../games/social/tableActs'
 import { useAuthStore } from '../../stores/auth'
 import { useUiStore } from '../../stores/ui'
 import type { Stamped } from '../../utils/cinnabar'
+import { depart } from '../../utils/depart'
 import { satDown } from '../../utils/deskTally'
 import { award } from '../../utils/trophies'
 import BaseDialog from '../common/BaseDialog.vue'
 import MascotFigure from '../mascot/MascotFigure.vue'
 import { wearOf } from '../mascot/wear'
+import { SPACES } from '../shell/spaces'
 import UiButton from '../ui/UiButton.vue'
 import HandIcon from '../ui/HandIcon.vue'
 import '../ui/handIconsMore'
 import { peelAll } from '../../games/shared/PeelCard'
 import ChatPanel from './ChatPanel.vue'
+import ChatPeek from './ChatPeek.vue'
+import EdgeActs from './EdgeActs.vue'
 import GameLeaderboard from './GameLeaderboard.vue'
 import HintOverlay from './HintOverlay.vue'
+import LeaveSheet from './LeaveSheet.vue'
 import OnboardingTour from './OnboardingTour.vue'
 import PalBubble from './PalBubble.vue'
 import PlayerFace from './PlayerFace.vue'
 import PlayerStrip from './PlayerStrip.vue'
+import RecapCard from './RecapCard.vue'
 import RulesDialog from './RulesDialog.vue'
+import TableEdge from './TableEdge.vue'
+import { slim, useTableForm } from './tableForm'
+import TableMore from './TableMore.vue'
 import TipLayer from './TipLayer.vue'
-import VoiceControl from './VoiceControl.vue'
 
 const PolaroidRecap = defineAsyncComponent(() => import('./PolaroidRecap.vue'))
 const TapeRecap = defineAsyncComponent(() => import('./TapeRecap.vue'))
@@ -58,7 +68,7 @@ const HandsLayer = defineAsyncComponent(() => import('../../games/social/HandsLa
 const CinnabarStamp = defineAsyncComponent(() => import('../desk/CinnabarStamp.vue'))
 
 const props = defineProps<{ meta: GameMeta; module: GameModule; view: Component; session: LocalSession | OnlineSession; conn: RoomConnection | null; voice?: VoiceRoom | null }>()
-const emit = defineEmits<{ again: []; exit: []; dissolve: [sure?: boolean] }>()
+const emit = defineEmits<{ again: []; exit: []; dissolve: [sure?: boolean]; /** 离开面板里选好了，等页面真的换走时照办；没走成就收回 */ intend: [intent: { kind: 'away'; why: AwayWhy } | { kind: 'quit' } | null] }>()
 const ui = useUiStore()
 const router = useRouter()
 const rules = ref(false)
@@ -68,11 +78,17 @@ const hasBoard = computed(() => auth.isLoggedIn && props.meta.board !== 'none')
 const board = ref(false)
 const standing = useStanding(() => ({ meta: props.meta, session: props.session, realtime: !!props.module.realtime }))
 const chat = ref(false)
+/** 三种摆法，见 tableForm.ts。电脑上收起侧栏时，桌沿竖着站到右边 */
+const form = useTableForm()
+const sidebar = computed(() => form.value === 'side' && !slim.side)
+const more = ref(false), people = ref(false)
+const tools = ref<InstanceType<typeof EdgeActs> | null>(null)
 const showResult = ref(false)
 const manage = ref<PlayerInfo | null>(null)
 /** 点别人的头像：弹出互动转盘；房主在转盘里点「管理」再打开原来的管理弹窗 */
 const social = inject(SOCIAL, null)
-function pick(p: PlayerInfo, el: HTMLElement) { social?.value?.openRing(p.id, el) }
+function pick(p: PlayerInfo, el: HTMLElement) { people.value = false; social?.value?.openRing(p.id, el) }
+function call(p: PlayerInfo) { if (nudge(p.id)) { play('bell'); vibrate(12); toast.success(`喊了${p.name}一声`, { silent: true }) } else toast.error('刚喊过，等他一会儿') }
 watch(() => social?.value?.state.managing, (id) => {
   if (!id) return
   manage.value = props.session.players.find((p) => p.id === id) ?? null
@@ -84,11 +100,18 @@ const replay = shallowRef<ReplaySession | null>(null)
 const table = ref(0)
 watch(() => props.session, () => { table.value++ }, { flush: 'sync' })
 const current = computed(() => replay.value ?? props.session)
-/** 大棋盘在手机竖屏下提示横过来看；关掉后不再出现，横屏时由样式自动隐藏 */
+/** 大棋盘在手机竖屏下提示横过来看：浮在棋盘上，几秒自己收，只出现这一次。横屏时由样式隐藏 */
 const TIP_KEY = 'afu_tip_landscape'
 const rotateTip = ref(!!props.meta.wide && !seenTip())
 function seenTip() { try { return localStorage.getItem(TIP_KEY) === '1' } catch { return false } }
-function closeTip() { rotateTip.value = false; try { localStorage.setItem(TIP_KEY, '1') } catch { /* 不可写时下次再提示 */ } }
+function closeTip() { rotateTip.value = false }
+let tipTimer: ReturnType<typeof setTimeout> | undefined
+onMounted(() => {
+  if (!rotateTip.value || !matchMedia('(max-width: 767px) and (orientation: portrait)').matches) return
+  try { localStorage.setItem(TIP_KEY, '1') } catch { /* 不可写时下次再提示 */ }
+  tipTimer = setTimeout(closeTip, 7000)
+})
+onBeforeUnmount(() => clearTimeout(tipTimer))
 
 const scores = computed(() => {
   const { score } = props.module.engine
@@ -179,8 +202,12 @@ watch(() => props.session.isMyTurn, (mine) => {
   document.title = mine ? `轮到你了 · ${props.meta.name}` : `${props.meta.name} · 方桌`
 })
 // 自己说的（包括从悬浮坞喊的话术）不算未读
-watch(() => props.conn?.chat.at(-1)?.id, (id) => { if (id && !chat.value && props.conn?.chat.at(-1)?.from !== props.conn?.room.you) unread.value++ })
-watch(chat, (open) => { if (open) unread.value = 0 })
+watch(() => props.conn?.chat.at(-1)?.id, (id) => { if (id && !chat.value && !sidebar.value && props.conn?.chat.at(-1)?.from !== props.conn?.room.you) unread.value++ })
+watch([chat, sidebar], () => { if (chat.value || sidebar.value) unread.value = 0 })
+/** 回桌小牌先下载好：等到离开那一刻再下，正赶上网站更新就出不来了，人离了桌、麦还开着却没有地方看 */
+onMounted(() => { tokenTimer = setTimeout(() => void import('./ReturnToken.vue').catch(() => {}), 3000) })
+let tokenTimer: ReturnType<typeof setTimeout> | undefined
+onBeforeUnmount(() => clearTimeout(tokenTimer))
 
 /** 这一局的完整日志，复盘和「听听这一局」共用 */
 async function gameLog(): Promise<ReplayData> {
@@ -267,45 +294,91 @@ const alone = computed(() => !!props.conn && !props.conn.room.info?.spectators.l
 /** 看得见对面的手：联机、这款游戏有公共区域、房规没关掉。没轮到单独一个人行动时（一起选、一起弃牌）谁的手都不发 */
 const handsLive = computed(() => !!props.conn && hasHands(props.meta.id) && handsOn(props.conn.room.info?.options) && !props.session.result && !replay.value)
 const handsOut = computed(() => props.session.mySeat !== null && props.session.active.length === 1 && !alone.value && (props.session.isMyTurn || !ownTurnOnly(props.meta.id)))
+/** 这一手从什么时候开始想的 */
+const turnAt = ref(Date.now())
 /** 方糖看向正在行动的人，别人优先 */
 const watched = shallowRef<HTMLElement | null>(null)
+watch(() => current.value.active.join(), () => { turnAt.value = Date.now() })
 watch(() => current.value.active.join(), () => nextTick(() => {
   const { active, players, mySeat } = current.value, seat = active.find((s) => s !== mySeat) ?? active[0]
   watched.value = seat === undefined ? null : anchorOf(players.find((p) => p.seat === seat)?.id ?? null)
 }), { immediate: true })
 /** 单机桌游自己动过手、还没打完：分数还没出来，走了就什么都没有。方块自己会按已经拿到的分记 */
-const wasted = computed(() => !props.conn && !props.module.realtime && !props.session.result && !replay.value && props.session instanceof LocalSession && props.session.replay.log.some((step) => props.session.players.some((p) => p.seat === step.seat && p.kind === 'human')))
+// 走过的每一步不是响应式的：跟着局面重新算，不然一开局算出的「没动过」会一直留着
+const wasted = computed(() => !!props.session.state && !props.conn && !props.module.realtime && !props.session.result && !replay.value && props.session instanceof LocalSession && props.session.replay.log.some((step) => props.session.players.some((p) => p.seat === step.seat && p.kind === 'human')))
 /** 对 AI 的分数局才会上榜；同屏多人和只比胜场的本来就不记 */
 const counts = computed(() => props.meta.board === undefined && props.session.players.filter((p) => p.kind === 'human').length === 1)
-// 返回手势、底部导航、快捷跳转都会离开这一页，先问一句；确认后去他原来想去的地方
+/** 走了会丢东西：联机的座位和语音，单机打到一半的这一局。被移出房间、房间散了就不拦 */
+const attached = computed(() => (props.conn ? !props.conn.status.fatal : wasted.value))
+/** 能不能先放着。方块没有代打，离开就是认输 */
+const canStay = computed(() => attached.value && !props.module.realtime && !props.module.attended)
+const talking = computed(() => props.voice?.state.phase === 'on')
+// 返回手势、快速跳转、「更多」里去别处都会离开这一页，先问一句；选好了再去他原来想去的地方
 // 历史里的位置：按返回时浏览器已经先退过去了，和坐下时的差几步就是退了几步
 let bound = '', steps = 0, sureToLeave = false
 const position = () => Number(history.state?.position ?? NaN)
 const here = position()
+/** 想去的地方叫什么；去的是另一桌时两桌不能都留着 */
+const heading = ref(''), entangled = ref(false), hinted = ref<AwayWhy>('')
 const guard = (to: RouteLocationNormalized) => {
-  if (sureToLeave || !wasted.value) return
+  // 刚收完桌、正要回大厅时，这里还拿着旧的连接：不拦
+  if (sureToLeave || !attached.value || (props.conn && desk.conn !== props.conn)) return
   bound = to.fullPath
   steps = position() - here || 0
+  entangled.value = to.name === 'game' || to.params.kind !== undefined
+  heading.value = to.path === '/me' ? '我的' : to.path === '/' ? '' : SPACES.find((s) => s.to === to.path)?.label ?? ''
+  hinted.value = to.path === '/kitchen' || to.path.startsWith('/recipe/') ? 'recipe' : ''
+  // 等这一次被拦下的跳转收完尾再走；按返回的，浏览器还要先退回原处
+  if (desk.noAsk && canStay.value && !entangled.value) { setTimeout(() => goAway({ kind: 'away', why: hinted.value }), steps ? 60 : 0); return false }
   leaving.value = true
   return false
 }
 onBeforeRouteLeave(guard)
-onBeforeRouteUpdate((to, from) => (to.params.kind === from.params.kind ? undefined : guard(to)))
+onBeforeRouteUpdate((to, from) => {
+  if (to.params.kind !== from.params.kind) return guard(to)
+  const room = String(to.query.room ?? '').toUpperCase(), own = props.conn?.code ?? ''
+  if (room === own || (props.conn && desk.conn !== props.conn)) return
+  // 从快速跳转点了同一款游戏，没写房间码：人已经在这一桌，不动
+  return room ? guard(to) : false
+})
 watch(leaving, (open) => { if (!open) bound = '' }, { flush: 'post' })
-let stuck: ReturnType<typeof setTimeout> | undefined
-async function leaveNow() {
-  if (!bound) return emit('exit')
+/** 带着选好的打算走。从桌沿点的离开没有目的地，暂时离开就回客厅。没走成就留在原地，下次照样要问 */
+function goAway(intent: { kind: 'away'; why: AwayWhy } | { kind: 'quit' }) {
+  const to = bound || '/', back = bound ? steps : 0
   sureToLeave = true
-  if (steps) router.go(steps); else await router.push(bound)
-  // 走成了这里已经收掉；还在说明没走成（比如要先登录），留在原地，下次照样要问
-  stuck = setTimeout(() => { sureToLeave = false; leaving.value = false }, 800)
+  emit('intend', intent)
+  leaving.value = false
+  depart(router, to, back, () => { sureToLeave = false; emit('intend', null) })
 }
+function stepAway(why: AwayWhy, quiet: boolean) { if (quiet) desk.noAsk = true; goAway({ kind: 'away', why }) }
+function leaveNow() { if (bound) goAway({ kind: 'quit' }); else emit('exit') }
 // 刷新、关页面只能用浏览器自带的提示；iPhone 上不会出现
-const beforeUnload = (e: BeforeUnloadEvent) => { if (wasted.value && !sureToLeave) e.preventDefault() }
+const beforeUnload = (e: BeforeUnloadEvent) => { if ((props.conn ? attached.value && !props.session.result && !watching.value : wasted.value) && !sureToLeave) e.preventDefault() }
 onMounted(() => addEventListener('beforeunload', beforeUnload))
-onBeforeUnmount(() => { clearTimeout(stuck); removeEventListener('beforeunload', beforeUnload) })
-const tryExit = () => { if (props.session.result || replay.value || watching.value) emit('exit'); else leaving.value = true }
+onBeforeUnmount(() => removeEventListener('beforeunload', beforeUnload))
+/** 不玩了会怎样 */
+const cost = computed(() => {
+  if (!props.conn) return props.module.realtime?.leaveSolo ?? `收桌，进度不留${counts.value ? '，没打完的这一局不计成绩' : ''}。`
+  if (props.module.realtime) return props.module.realtime.leave
+  if (watching.value || props.session.result) return talking.value ? '语音挂断，用同一个链接可以随时回来。' : '用同一个链接可以随时回来。'
+  return alone.value ? '房间里没有别人了，离开后 1 分钟内没人回来就会关闭，这一局不计成绩。' : `你的座位会由 AI 接着打${talking.value ? '，语音挂断' : ''}。用同一个链接可以随时回来。`
+})
+const tryExit = () => {
+  if (props.session.result || replay.value || watching.value) return emit('exit')
+  heading.value = hinted.value = ''
+  entangled.value = false
+  if (desk.noAsk && canStay.value) goAway({ kind: 'away', why: '' }); else leaving.value = true
+}
 
+/** 桌沿和侧栏里的按钮、玩家列表，两处摆法用的是同一份数据 */
+const acting = computed(() => ({
+  undo: !!local.value && !!props.module.undo && !props.session.result, canUndo: !!local.value?.canUndo, hint: canHint.value, hinting: !!hint.value, pondering: pondering.value, myTurn: props.session.isMyTurn,
+  voice: props.voice, chat: !!props.conn && !sidebar.value, unread: unread.value,
+}))
+const roster = computed(() => ({
+  players: current.value.players, active: current.value.active, me: props.session.mySeat, scores: scores.value, thinking: props.session.thinking, speaking: speaking.value, result: replay.value ? null : unveiled.value, said: replay.value ? null : said.value,
+  canPick: !!props.conn && !replay.value, clock: props.conn?.clockOffset ?? 0, canNudge: !!props.conn && !replay.value && !props.session.result, turnAt: turnAt.value,
+}))
 /** 四季桌布：桌边绣一圈当季花边。手机上棋盘几乎贴边，绣了也只露出半截，就不画 */
 const cloth = shallowRef<Record<string, string>>()
 const roomy = matchMedia('(min-width: 768px) and (min-height: 560px)'), spread = () => { cloth.value = roomy.matches ? clothOf(season.value) : undefined }
@@ -318,30 +391,20 @@ onBeforeUnmount(() => { ui.immersive = false; clearInterval(timer); clearTimeout
 </script>
 
 <template>
-  <div class="table" :style="{ '--hue': meta.hue }">
-    <header class="bar">
-      <button class="icon-button" type="button" aria-label="离开对局" @click="tryExit"><ChevronLeft :size="21" /></button>
-      <PlayerStrip class="top-players" :players="current.players" :active="current.active" :me="session.mySeat" :scores="scores" :thinking="session.thinking" :speaking="speaking" :result="replay ? null : unveiled" :said="replay ? null : said" :can-pick="!!conn && !replay" @select="pick" />
-      <!-- 桌灵趴在玩家条上沿，看着正在行动的人；只有电脑宽度放得下。只动眼睛，不做呼吸眨眼，对局里不多占一帧 -->
-      <span class="perch"><MascotFigure :size="40" :wear="wearOf(meta.id)" :look="watched" still /></span>
-      <div class="acts">
-        <button v-if="local && module.undo && !session.result" class="icon-button" type="button" aria-label="悔棋，回到上一步操作之前" title="悔棋" :disabled="!local.canUndo" @click="undo"><Undo2 :size="19" /></button>
-        <button v-if="canHint" class="icon-button bulb" type="button" aria-label="让 AI 提示一步" title="提示一步" :class="{ busy: pondering }" :aria-pressed="!!hint" :disabled="!session.isMyTurn" @click="askHint"><Lightbulb :size="19" /></button>
-        <button class="icon-button" type="button" aria-label="规则" @click="rules = true"><BookOpen :size="19" /></button>
-        <button v-if="hasBoard" class="icon-button" type="button" aria-label="全站排行榜" title="全站排行榜" @click="board = true"><Trophy :size="19" /></button>
-        <VoiceControl v-if="voice" :voice="voice" />
-        <button v-if="conn" class="icon-button chat-toggle" type="button" aria-label="聊天" @click="chat = true"><MessageCircle :size="19" /><i v-if="unread" class="num">{{ unread > 9 ? '9+' : unread }}</i></button>
-      </div>
-    </header>
-    <p v-if="rotateTip" class="rotate"><Smartphone :size="15" /><span>横屏游玩视野更佳</span><button type="button" aria-label="不再提示" @click="closeTip"><X :size="15" /></button></p>
+  <div class="table" :class="`at-${form}`" :style="{ '--hue': meta.hue }">
+    <TableEdge v-if="!sidebar" :form="form" :slim="form !== 'side' && slim.edge" :players="current.players" :active="current.active" :me="session.mySeat" :scores="scores" :speaking="speaking" :result="replay ? null : unveiled" :said="replay ? null : said" :mine="session.isMyTurn && !replay" :clock="conn?.clockOffset" @out="tryExit" @people="people = true">
+      <EdgeActs ref="tools" v-bind="acting" @undo="undo" @hint="askHint" @chat="chat = true" @more="more = true" />
+    </TableEdge>
 
     <div class="body">
       <div ref="stage" class="stage" :class="{ replaying: !!replay }" :style="cloth">
+        <p v-if="rotateTip" class="rotate"><Smartphone :size="15" /><span>横屏游玩视野更佳</span><button type="button" aria-label="知道了" @click="closeTip"><X :size="15" /></button></p>
         <p v-if="conn && conn.status.phase === 'reconnecting'" class="banner mending"><MascotFigure :size="30" mood="mend" plain />线断了，方糖正在重新系上…</p>
         <p v-else-if="watching && !session.result" class="banner calm">你在观战</p>
         <button v-else-if="myPlayer?.autopilot" class="banner calm" type="button" @click="act({ t: 'seat', op: 'autopilot', seat: myPlayer.seat, on: false })">AI 正在替你打，点这里收回</button>
         <!-- 结束后保留棋盘，方便回看最后局面 -->
         <component :is="view" v-if="current.state" :key="replay ? `replay-${replay.seat}` : `live-${conn?.room.info?.round ?? 0}-${session.epoch}-${table}`" :session="current" :conn="conn" />
+        <RecapCard v-if="desk.recap" :recap="desk.recap" @close="desk.recap = null" />
         <HandsLayer v-if="handsLive && stage" :conn="conn!" :kind="meta.id" :root="stage" :sending="handsOut" :muted="social?.muted" />
         <div v-if="replay" class="replay card">
           <div class="talk"><p aria-live="polite">{{ narration }}</p>
@@ -358,8 +421,15 @@ onBeforeUnmount(() => { ui.immersive = false; clearInterval(timer); clearTimeout
         </div>
         <UiButton v-else-if="session.result && !showResult" class="reopen" variant="primary" @click="showResult = true"><Trophy :size="16" />查看结果</UiButton>
       </div>
-      <aside class="side">
-        <PlayerStrip vertical :players="current.players" :active="current.active" :me="session.mySeat" :scores="scores" :thinking="session.thinking" :speaking="speaking" :result="replay ? null : unveiled" :said="replay ? null : said" :can-pick="!!conn && !replay" @select="pick" />
+      <aside v-if="sidebar" class="side">
+        <div class="tools">
+          <button class="out" type="button" aria-label="离开对局" @click="tryExit"><ChevronLeft :size="19" />离开</button>
+          <EdgeActs ref="tools" v-bind="acting" full @undo="undo" @hint="askHint" @rules="rules = true" @chat="chat = true" @more="more = true" />
+          <button class="icon-button" type="button" aria-label="收起侧栏" title="收起侧栏" @click="slim.side = true"><PanelRightClose :size="19" /></button>
+        </div>
+        <!-- 桌灵趴在玩家列表上沿，看着正在行动的人。只动眼睛，不做呼吸眨眼，对局里不多占一帧 -->
+        <span class="perch"><MascotFigure :size="40" :wear="wearOf(meta.id)" :look="watched" still /></span>
+        <PlayerStrip v-bind="roster" @select="pick" @nudge="call" />
         <ChatPanel v-if="conn" :conn="conn" class="side-chat" />
         <template v-else><p class="solo-tip">{{ meta.tagline }}</p></template>
       </aside>
@@ -370,7 +440,10 @@ onBeforeUnmount(() => { ui.immersive = false; clearInterval(timer); clearTimeout
     <OnboardingTour v-if="module.guide && !replay" ref="tour" :id="meta.id" :steps="module.guide.tour" :auto="!watching && !session.result && !(conn && module.realtime)" />
     <HintOverlay v-if="hint" :hint="hint" :root="stage" @close="hint = null" />
     <TipLayer />
-    <PalBubble v-if="said && !replay" :line="said" :player="session.players[said.seat]" />
+    <PalBubble v-if="said && !replay && !sidebar" :line="said" :player="session.players[said.seat]" :form="form" />
+    <ChatPeek v-if="conn && !sidebar" :conn="conn" :form="form" :quiet="chat" @open="chat = true" />
+    <TableMore :open="more" :form="form" rules :board="hasBoard" :voice="talking" :keeps="canStay ? (conn ? 'seat' : 'pause') : ''" @close="more = false" @rules="rules = true" @board="board = true" @voice="tools?.voiceSettings()" />
+    <BaseDialog :open="people" :title="`${current.players.length} 位玩家`" @close="people = false"><PlayerStrip v-bind="roster" @select="pick" @nudge="call" /></BaseDialog>
     <BaseDialog v-if="conn" :open="chat" title="聊天" @close="chat = false"><div class="sheet"><ChatPanel :conn="conn" /></div></BaseDialog>
     <BaseDialog :open="showResult" :title="headline" :wide="breakdown.length > 0" @close="showResult = false">
       <div class="bill" :class="{ shaken: standing?.fresh }">
@@ -406,30 +479,18 @@ onBeforeUnmount(() => { ui.immersive = false; clearInterval(timer); clearTimeout
         <p v-if="manage.kind === 'ai'">这是 AI 牌友{{ palOf(manage.name) ? `，脾气是「${palOf(manage.name)!.trait}」` : '' }}。对局结束后可以在等待室更换。</p>
       </div>
     </BaseDialog>
-    <BaseDialog :open="leaving" title="离开这局？" @close="leaving = false">
-      <p>{{ conn ? (alone ? '房间里没有别人了，离开后 1 分钟内没人回来就会关闭，这一局不计成绩。' : module.realtime?.leave ?? '你的座位会由 AI 接着打，用同一个链接可以随时回来。') : module.realtime?.leaveSolo ?? `单机对局不会保存进度${counts ? '，没打完的这一局不计成绩' : ''}。` }}</p>
-      <div class="result-acts"><UiButton @click="leaving = false">继续玩</UiButton><UiButton v-if="conn?.isHost" variant="ghost" @click="leaving = false; emit('dissolve', alone)">解散房间</UiButton><UiButton variant="danger" @click="leaveNow">{{ conn?.isHost ? '仅自己离开' : '离开' }}</UiButton></div>
-    </BaseDialog>
+    <LeaveSheet :open="leaving" :online="!!conn" :alone="alone" :talking="talking" :seated="!watching" :host="!!conn?.isHost" :stay="canStay && !entangled" :entangled="entangled && canStay" :cost="cost" :to="heading" :why="hinted" @close="leaving = false" @away="stepAway" @quit="leaveNow" @dissolve="leaving = false; emit('dissolve', alone)" />
   </div>
 </template>
 
 <style scoped>
-.table { display: flex; flex-direction: column; height: 100%; min-height: 0; background: var(--table-felt); }
-.bar { flex: none; display: flex; align-items: center; gap: 6px; padding: 6px 10px; }
-.top-players { flex: 1; min-width: 0; }
-.acts { flex: none; display: flex; margin-left: auto; }
-.acts .icon-button:disabled { opacity: .35; }
-.bulb[aria-pressed='true'] { background: var(--accent-bg); color: var(--accent); } .busy { animation: think 1s ease-in-out infinite alternate; }
-@keyframes think { to { color: var(--warning); transform: scale(1.12); } }
-.chat-toggle { position: relative; }
-.chat-toggle i { position: absolute; top: 3px; right: 2px; min-width: 17px; padding: 0 4px; border-radius: 9px; background: var(--danger); color: #fff; font-size: 10.5px; font-style: normal; font-weight: 700; line-height: 17px; text-align: center; }
-.rotate, .perch { display: none; }
-.body { flex: 1; min-height: 0; display: flex; }
+.table { display: flex; flex-direction: column; height: 100%; min-height: 0; background: var(--table-felt); } .table.at-rail, .table.at-side { flex-direction: row; }
+.rotate { display: none; }
+.body { flex: 1; min-width: 0; min-height: 0; display: flex; }
 .stage { position: relative; flex: 1; min-width: 0; min-height: 0; }
 /* 桌布画在这一层的底色上：棋盘、桌景和字都压着它，也不占地方 */
 @media (min-width: 768px) and (min-height: 560px) { .stage { border-image: var(--cloth-light, none) 25% / 29px / 0 round; } [data-theme='dark'] .stage { border-image-source: var(--cloth-dark, none); } }
 .replaying { padding-bottom: calc(112px + env(safe-area-inset-bottom)); }
-.side { display: none; }
 .banner { position: absolute; z-index: 20; top: 6px; left: 50%; padding: 7px 16px; border: 0; border-radius: 99px; background: var(--danger); color: #fff; font-size: 13px; white-space: nowrap; transform: translateX(-50%); box-shadow: var(--shadow-2); }
 .mending { display: flex; align-items: center; gap: 9px; padding: 5px 17px 5px 10px; }
 .calm { background: var(--text-h); color: var(--surface); }
@@ -475,19 +536,17 @@ onBeforeUnmount(() => { ui.immersive = false; clearInterval(timer); clearTimeout
 }
 @media (max-width: 640px) { footer > .result-acts > :not(.keepsakes) { padding-inline: 12px; } .encore { flex: 1 1 108px; } }
 @media (max-width: 767px) and (orientation: portrait) {
-  .rotate { flex: none; display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0 10px 4px; border-radius: 10px; background: var(--accent-bg); color: var(--accent); font-size: 12.5px; }
+  .rotate { position: absolute; z-index: 18; top: 8px; left: 50%; display: flex; align-items: center; gap: 8px; padding-left: 14px; border: 1.5px solid var(--border-strong); border-radius: 99px; background: var(--surface); color: var(--accent); font-size: 12.5px; font-weight: 650; white-space: nowrap; box-shadow: var(--shadow-float); transform: translateX(-50%); }
   .rotate svg { flex: none; } .rotate > svg { transform: rotate(90deg); }
   .rotate button { display: grid; place-items: center; width: 40px; height: 32px; padding: 0; border: 0; background: none; color: inherit; }
 }
-@media (min-width: 1080px) {
-  .top-players, .chat-toggle { display: none; }
-  .bar { position: relative; padding: 8px 16px 0; }
-  .perch { position: absolute; left: calc(100% - 290px); bottom: -8px; display: block; line-height: 0; pointer-events: none; }
-  .side { flex: none; width: 300px; display: flex; flex-direction: column; gap: 14px; min-height: 0; padding: 6px 16px 16px 0; }
-  .side-chat { flex: 1; min-height: 0; padding: 14px; border: 1.5px solid var(--border); border-radius: 16px; background: var(--surface); box-shadow: 0 2.5px 0 var(--edge-3d); }
-  .solo-tip { padding: 0 6px; font-size: 13px; color: var(--text-faint); }
-}
-@media (max-height: 480px) and (orientation: landscape) { .bar { padding-block: 2px; } }
+.side { flex: none; width: 300px; display: flex; flex-direction: column; min-height: 0; padding: 14px 16px 16px 0; }
+.tools { display: flex; align-items: center; gap: 1px; padding: 3px; border: 1.5px solid var(--border); border-radius: 14px; background: var(--surface); box-shadow: 0 2.5px 0 var(--edge-3d); }
+.out { display: inline-flex; align-items: center; gap: 3px; height: 40px; margin-right: auto; padding: 0 9px 0 5px; border: 0; border-radius: 11px; background: none; color: var(--text-h); font-size: 13.5px; font-weight: 700; white-space: nowrap; } @media (hover: hover) { .out:hover { background: var(--surface-3); } }
+.perch { align-self: flex-start; margin: 5px 0 -8px 12px; line-height: 0; pointer-events: none; }
+.side-chat { flex: 1; margin-top: 14px; min-height: 0; padding: 14px; border: 1.5px solid var(--border); border-radius: 16px; background: var(--surface); box-shadow: 0 2.5px 0 var(--edge-3d); }
+.solo-tip { margin-top: 14px; padding: 0 6px; font-size: 13px; color: var(--text-faint); }
+@media (max-height: 640px) { .perch { display: none; } .tools { margin-bottom: 12px; } }
 /* 触屏上输入控件小于 16px，iPhone 一点就会放大整页 */
 @media (pointer: coarse) { .eye select { font-size: 16px; } }
 </style>

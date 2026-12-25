@@ -6,6 +6,7 @@ import { guide } from './guide'
 export default {
   engine,
   view: () => import('./View.vue'),
+  attended: true,
   options: [
     { key: 'mode', label: '内容', type: 'select', choices: MODES },
     { key: 'seconds', label: '时长', type: 'select', choices: [30, 60].map((value) => ({ value, label: `${value} 秒` })) },

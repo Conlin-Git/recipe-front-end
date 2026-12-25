@@ -27,7 +27,7 @@ tests/unit/<id>.test.ts
 ## 界面
 
 - 会话：`session.state / players / mySeat / active / isMyTurn / busy / dispatch(action) / onEvents(fn)`。观战时 `mySeat` 为 `null`，复盘时 `mode === 'replay'`，两种情况都要能正常显示、不能操作。
-- 外壳（`GameTable.vue`）已经提供：玩家条与分数（实现 `engine.score`）、聊天、规则、托管、结算、复盘、离开、新手引导、提示一步、悔棋、悬停说明。界面里不要重复做。
+- 外壳（`GameTable.vue`）已经提供：桌沿（头像与分数，实现 `engine.score`；离开、悔棋、提示、语音、聊天、更多）、聊天、规则、托管、结算、复盘、离开、新手引导、提示一步、悔棋、悬停说明。界面里不要重复做。
 - 引导：`guide.ts` 写目标、回合三步、图例和引导文案，界面里给对应区域加 `data-tour="step-1"` 等锚点；手机上收进标签页的区域，在标签按钮上再加一个同名锚点。
 - 看得见对面的手：全公开的区域加 `data-open-zone="区域名"`，再到 `social/handZones.ts` 登记，两边都有才会发。手牌、个人板块和有同时暗选的游戏一律不加；棋盘会翻转或边框会变时，配 `data-open-turn` / `data-open-frame`。
 - 悬停说明：加 `data-tip="标题|正文"` 即可，鼠标悬停、键盘聚焦、手指长按都会显示；点了没反应的地方再加 `data-tip-tap`，轻点就说明原因。

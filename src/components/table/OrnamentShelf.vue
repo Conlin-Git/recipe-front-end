@@ -1,19 +1,21 @@
 <script setup lang="ts">
 /** 抽屉里的小摆件和窗外的天气：挑一件摆到桌角，或者换个窗景。 */
 import { play, vibrate } from '../../design-system/sound'
-import { ornament, ORNAMENTS, putOut, setWeather, SKIES, weatherPref, type OrnamentKind, type WeatherPref } from '../desk/deskLife'
+import { fishOnLedge, ornament, ORNAMENTS, putFish, putOut, setWeather, SKIES, weatherPref, type OrnamentKind, type WeatherPref } from '../desk/deskLife'
 import HandIcon from '../ui/HandIcon.vue'
 import '../ui/handIconsMore'
 import SegmentedControl from '../ui/SegmentedControl.vue'
 
 const kinds = Object.entries(ORNAMENTS) as Array<[OrnamentKind, (typeof ORNAMENTS)[OrnamentKind]]>
 const skies = (Object.entries(SKIES) as Array<[WeatherPref, (typeof SKIES)[WeatherPref]]>).map(([value, s]) => ({ value, label: s.name.slice(-2) }))
-function pick(kind: OrnamentKind) { putOut(ornament.value === kind ? null : kind); play('wood'); vibrate(8) }
+/** 木鱼摆在首页，其余的摆在桌角 */
+const out = (kind: OrnamentKind) => ornament.value === kind || (kind === 'woodfish' && fishOnLedge.value)
+function pick(kind: OrnamentKind) { if (kind === 'woodfish') putFish(out(kind) ? 'drawer' : 'home'); else putOut(out(kind) ? null : kind); play('wood'); vibrate(8) }
 </script>
 
 <template>
   <div class="shelf">
-    <ul><li v-for="[id, o] in kinds" :key="id"><button type="button" data-silent :aria-pressed="ornament === id" @click="pick(id)"><HandIcon :name="o.icon" :size="30" /><span><b>{{ o.name }}</b><small>{{ o.hint }}</small></span><em>{{ ornament === id ? '收回来' : '摆到桌角' }}</em></button></li></ul>
+    <ul><li v-for="[id, o] in kinds" :key="id"><button type="button" data-silent :aria-pressed="out(id)" @click="pick(id)"><HandIcon :name="o.icon" :size="30" /><span><b>{{ o.name }}</b><small>{{ o.hint }}</small></span><em>{{ out(id) ? '收回来' : id === 'woodfish' ? '摆到首页' : '摆到桌角' }}</em></button></li></ul>
     <section aria-label="窗外的天气"><p><b><HandIcon :name="SKIES[weatherPref].icon" :size="18" /> 窗外的天气</b><small>窗影落在四大空间的桌面上，放着雨声时会自己下雨</small></p><SegmentedControl :model-value="weatherPref" block small label="窗外的天气" :options="skies" @update:model-value="setWeather" /></section>
   </div>
 </template>

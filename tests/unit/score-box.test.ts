@@ -247,7 +247,8 @@ describe('单机桌游离开前先问', () => {
     app.use(createPinia()).use(router).mount(document.body.appendChild(document.createElement('div')))
     await settle()
     const press = async (t: string) => { [...document.querySelectorAll('button')].filter((b) => b.textContent!.trim() === t).at(-1)!.click(); await settle() }
-    return { router, emitted, press, at: () => router.currentRoute.value.path, asked: () => document.querySelector('[role=dialog]')?.textContent ?? '' }
+    const quit = async () => { document.querySelector<HTMLButtonElement>('.choice.bye')!.click(); await settle() }
+    return { router, emitted, quit, press, at: () => router.currentRoute.value.path, asked: () => document.querySelector('[role=dialog]')?.textContent ?? '' }
   }
   it('返回手势先拦下来问，说清不计成绩；确认后去原来想去的地方', async () => {
     const t = await table()
@@ -256,14 +257,14 @@ describe('单机桌游离开前先问', () => {
     await t.press('继续玩')
     expect(t.at()).toBe('/games/azul')
     await t.router.push('/'); await settle()
-    await t.press('离开')
+    await t.quit()
     expect([t.at(), t.emitted.mock.calls.length]).toEqual(['/', 0])
   })
   it('从页面上的返回按钮离开，回开局设置，不会跳到上次想去的地方', async () => {
     const t = await table()
     await t.router.push('/'); await settle(); await t.press('继续玩')
     document.querySelector<HTMLButtonElement>('[aria-label="离开对局"]')!.click(); await settle()
-    await t.press('离开')
+    await t.quit()
     expect([t.at(), t.emitted.mock.calls.length]).toEqual(['/games/azul', 1])
   })
   it('换到另一款游戏也问', async () => {
@@ -279,13 +280,14 @@ describe('单机桌游离开前先问', () => {
   it.each([['同屏多人', { humans: 2 }], ['只比胜场的游戏', { id: 'gomoku' }]])('%s：照样问，但不提成绩（本来就不记）', async (_, over) => {
     const t = await table(over)
     await t.router.push('/'); await settle()
-    expect(t.asked()).toContain('单机对局不会保存进度。')
+    expect(t.asked()).toContain('收桌，进度不留。')
   })
   it('确认了离开但没走成（比如要先登录）：留在原地，下次还会问', async () => {
     const t = await table()
     await t.router.push('/'); await settle()
-    vi.spyOn(t.router, 'push').mockResolvedValueOnce(undefined as never)
-    await t.press('离开'); await settle(900)
+    const off = t.router.beforeEach(() => false) // 登录守卫拦下来时就是这样
+    await t.quit(); await settle(900)
+    off()
     expect(t.at()).toBe('/games/azul')
     await t.router.push('/'); await settle() // 不复位的话，这一下会不问就走
     expect([t.at(), !!t.asked()]).toEqual(['/games/azul', true])
@@ -294,7 +296,7 @@ describe('单机桌游离开前先问', () => {
     const t = await table()
     await t.router.push('/'); await settle()
     vi.spyOn(t.router, 'push').mockResolvedValueOnce(undefined as never)
-    await t.press('离开')
+    await t.quit()
     const e = new Event('beforeunload', { cancelable: true }); dispatchEvent(e)
     expect(e.defaultPrevented).toBe(false)
   })

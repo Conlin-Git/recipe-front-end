@@ -67,10 +67,26 @@
 | 排行榜奖章、破纪录印章 | `.medal-wax.m-1/2/3`、`.cinnabar-stamp` |
 | 游戏封面 | `GameArt`，图在 `components/games/covers/*.svg` |
 | 界面里当图标用的小图 | `HandIcon`，墨线水彩手绘；不要再用系统 Emoji |
+| 对局里的那一条栏 | `TableEdge`，见下方「对局的三种摆法」 |
 | 对局里的头像 | `PlayerFace`，AI 牌友有自己的脸和表情，名单在 `games/pals.ts` |
 | 对局桌面的背景画 | `games/shared/TableScene.vue`，静态、低对比、不接收点击 |
 | 赢下那一刻、等别人走棋时的小动静 | `games/shared/moments.ts` 的 `useWin` / `useAlive` |
 | 牌背 | `games/shared/CardBack.vue`，所有需要牌背的游戏共用 |
+
+### 对局的三种摆法
+
+对局中不画站点顶栏和底栏，高度全给棋盘。判断在 `components/games/tableForm.ts`：
+
+| | 什么时候 | 长什么样 |
+|---|---|---|
+| `bar` | 手机竖屏、平板 | 上方一条 44px 的桌沿：离开、头像和分数、右边三个按钮 |
+| `rail` | 手机横屏 | 左侧 52px 的竖条，上方不占高度 |
+| `side` | 宽 1080px 以上 | 并进右侧 300px 的玩家与聊天栏，可以收成 60px 的窄条 |
+
+- 右边永远只有三个按钮：单机是悔棋、提示、更多，联机是语音、聊天、更多。再要加东西放进「更多」（`TableMore`），不要往桌沿上挤。
+- 收薄成一条细边只有用户自己点才会发生，不自动收。
+- 离开对局一律先走 `LeaveSheet`。暂时离开时房间、语音、对局由 `games/core/keeper.ts` 保管，屏幕边上由 `ReturnToken` 带回去；新加的悬浮件要和它、唱机、桌角摆件错开。
+- 自带界面的游戏（掌机、放映室、跳一跳）自己画顶栏，要放一个打开 `TableMore` 的按钮，并用 `defineExpose({ busy })` 告诉外壳现在走会不会丢东西。
 
 ## 六、四季物候
 

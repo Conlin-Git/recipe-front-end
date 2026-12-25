@@ -3,6 +3,7 @@ import { createRouter, createWebHistory, START_LOCATION, type RouteRecordRaw } f
 import { coverLanding } from '../design-system/coverFlight'
 import { reducedMotion } from '../design-system/motion'
 import { useAuthStore } from '../stores/auth'
+import { askReload } from '../games/core/away'
 import { stashDraft, useUiStore } from '../stores/ui'
 import { prefetchFailed, shareRoutes, usePrefetch } from './prefetch'
 
@@ -116,8 +117,10 @@ router.onError((error, to) => {
   const stale = /dynamically imported module|Importing a module script failed|error loading dynamically|Failed to fetch/i.test(String(error))
   if (stale) reopen(to.fullPath)
 })
-/** 返回是否真的会重新打开 */
-function reopen(path: string): boolean {
+/** 返回是否真的会重新打开；有一桌还留着时先问，也算处理过了 */
+function reopen(path: string, asked = false): boolean {
+  // 整页重开会断开牌桌和语音：不自作主张
+  if (askReload.value && !asked) { askReload.value(() => reopen(path, true)); return true }
   try {
     if (sessionStorage.getItem(RELOAD_KEY) === path) return false
     sessionStorage.setItem(RELOAD_KEY, path)

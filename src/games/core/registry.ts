@@ -60,6 +60,8 @@ export interface GameModule {
   summarize?: (state: any) => Summary
   /** 各自实时进行的对战，没有 AI 代打：联机至少两人才能开始、不自动弹新手引导，离开时用这里的提示 */
   realtime?: { leave: string; leaveSolo: string }
+  /** 靠手速、打到一半的东西在界面里：人一走就接不上了，不给「暂时离开」，切到后台也不请 AI 代打 */
+  attended?: boolean
 }
 
 /** 不走回合制引擎的房间（小霸王、放映室）：界面直接使用房间连接收发消息，单机时 conn 为 null。 */

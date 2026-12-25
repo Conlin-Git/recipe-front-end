@@ -12,11 +12,13 @@ import BaseDialog from '../common/BaseDialog.vue'
 import UiButton from '../ui/UiButton.vue'
 import UiSwitch from '../ui/UiSwitch.vue'
 
-const props = defineProps<{ voice: VoiceRoom; labelled?: boolean }>()
+/** bare：只留麦克风一个按钮，设置从别处打开（对局的「更多」、回桌小牌） */
+const props = defineProps<{ voice: VoiceRoom; labelled?: boolean; bare?: boolean }>()
 const s = computed(() => props.voice.state)
 const on = computed(() => s.value.phase === 'on')
 const people = computed(() => [...props.voice.peers.values()])
 const open = ref(false)
+defineExpose({ settings: () => { open.value = true } })
 const live = computed(() => on.value && s.value.allowed && (s.value.ptt ? s.value.holding : !s.value.muted))
 /** 现在为什么不能说话；能说时为空 */
 const barred = computed(() => {
@@ -101,7 +103,7 @@ const percent = (p: VoicePeer) => Math.round(p.volume * 100)
     <button class="icon-button mic" type="button" :aria-label="label" :title="label" :aria-pressed="on && !barred ? live : undefined" :disabled="s.phase === 'joining'" @mousedown.prevent @click="main" @pointerdown="hold($event, true)" @pointerup="hold($event, false)" @pointercancel="hold($event, false)" @contextmenu.prevent>
       <component :is="!on || barred ? Headphones : live ? Mic : MicOff" :size="19" /><span v-if="labelled">{{ caption }}</span><i v-if="!on && people.length" class="num">{{ people.length }}</i>
     </button>
-    <button v-if="on" class="more" type="button" aria-label="语音设置" title="语音设置" @mousedown.prevent @click="open = true"><ChevronDown :size="15" /></button>
+    <button v-if="on && !bare" class="more" type="button" aria-label="语音设置" title="语音设置" @mousedown.prevent @click="open = true"><ChevronDown :size="15" /></button>
     <BaseDialog :open="open && on" title="语音" @close="open = false">
       <p v-if="barred" class="notice"><Headphones :size="17" />{{ barred }}</p>
       <p v-else-if="s.retrying" class="notice">语音断开了，正在自动重连…</p>

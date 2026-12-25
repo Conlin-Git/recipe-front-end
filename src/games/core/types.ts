@@ -8,6 +8,8 @@
  * 4. 有隐藏信息的游戏必须实现 view，并保证返回值里没有别人的秘密；events 里若带秘密，用 viewEvents 处理。
  * 5. ai 收到的是该座位的 view，不能作弊；必须返回合法动作。
  */
+import type { AwayMark } from './away'
+
 export type Seat = number
 export type Difficulty = 'easy' | 'normal' | 'hard'
 
@@ -20,6 +22,8 @@ export interface PlayerInfo {
   difficulty: Difficulty
   connected: boolean
   autopilot: boolean
+  /** 联机时他暂时离开了，或者切到了后台；在桌上是 null，旧后端不给 */
+  away?: AwayMark | null
 }
 
 export interface ActionContext {

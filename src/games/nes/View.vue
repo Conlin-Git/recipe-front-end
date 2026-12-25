@@ -3,10 +3,11 @@
  * 全能掌机：FC、GBA、SFC 按卡带自动换核心、外壳与按键。单机 / 同屏双人 / WebRTC 远程 2P（GBA 只有单人）。
  * 房主本地跑模拟器并把画面推给朋友，朋友的按键经数据通道注入 2 号手柄，因此朋友不需要卡带，画面也永远一致。
  */
-import { ChevronLeft, Copy, FastForward, Gamepad2, Maximize, MessageCircle, Pause, Play, Power, RotateCcw, Save, Tv, Upload, X } from 'lucide-vue-next'
+import { ChevronLeft, Copy, Ellipsis, FastForward, Gamepad2, Maximize, MessageCircle, Pause, Play, Power, RotateCcw, Save, Tv, Upload, X } from 'lucide-vue-next'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import BaseDialog from '../../components/common/BaseDialog.vue'
 import ChatPanel from '../../components/games/ChatPanel.vue'
+import TableMore from '../../components/games/TableMore.vue'
 import VoiceControl from '../../components/games/VoiceControl.vue'
 import UiButton from '../../components/ui/UiButton.vue'
 import { toast } from '../../composables/useToast'
@@ -48,6 +49,7 @@ const carts = ref<Cartridge[]>([])
 const slots = ref<Array<(SaveSlot & { url?: string }) | null>>([null, null, null])
 const saving = ref(false)
 const chat = ref(false)
+const more = ref(false)
 const viewer = ref<ViewerState>('waiting')
 const viewers = ref(0)
 const muted = ref(true)
@@ -214,6 +216,8 @@ onBeforeUnmount(() => {
   streamViewer?.dispose()
   stop()
 })
+/** 正在玩、正在看朋友玩：离开就断了，外壳据此先问一句 */
+defineExpose({ busy: computed(() => !!emulator.value || viewer.value === 'live') })
 const fullscreen = () => { if (document.fullscreenElement) void document.exitFullscreen(); else void screen.value?.requestFullscreen?.().catch(() => toast.error('这个浏览器不支持全屏')) }
 async function copyLink() { if (await copyText(inviteText(inviteOf(props.conn!.room.info!, props.meta)))) toast.success('邀请链接已复制'); else toast.error('复制失败，请手动复制地址栏') }
 const VIEWER_TEXT: Record<ViewerState, string> = { waiting: '等房主插上卡带…', connecting: '正在和房主建立直连…', live: '', failed: '直连没有成功，双方网络可能都在严格防火墙后面。换成手机热点通常可以解决。' }
@@ -231,7 +235,9 @@ const VIEWER_TEXT: Record<ViewerState, string> = { waiting: '等房主插上卡�
       <button v-if="conn" class="icon-button" type="button" aria-label="聊天" @click="chat = true"><MessageCircle :size="19" /></button>
       <button class="icon-button" type="button" :aria-pressed="crt" aria-label="显像管效果" @click="crt = !crt"><Tv :size="19" /></button>
       <button class="icon-button" type="button" aria-label="全屏" @click="fullscreen"><Maximize :size="19" /></button>
+      <button class="icon-button" type="button" aria-label="更多：小工具、去别处" title="更多" @click="more = true"><Ellipsis :size="20" /></button>
     </header>
+    <TableMore :open="more" @close="more = false" />
 
     <div class="deck">
       <div class="tv">

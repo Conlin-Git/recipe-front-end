@@ -5,6 +5,7 @@
 import { onBeforeUnmount, ref } from 'vue'
 import { setVoiceAudioMode } from '../design-system/audioSession'
 import { audioContext } from '../design-system/sound'
+import { lendMic } from '../games/core/micLoan'
 
 export const MAX_RECORD_MS = 5000
 const RATE = 16_000
@@ -35,8 +36,10 @@ export function useRecorder() {
   /** 权限弹窗还没点完就松手了：拿到麦克风后马上放开，不录 */
   let cancelled = false
   let gone = false
+  /** 人还留在一桌牌局的语音里：录的时候那边先闭麦，录完恢复 */
+  let giveBack: (() => void) | undefined
 
-  const free = () => { clearInterval(timer); stream?.getTracks().forEach((t) => t.stop()); stream = null; media = null; setVoiceAudioMode('off') }
+  const free = () => { clearInterval(timer); stream?.getTracks().forEach((t) => t.stop()); stream = null; media = null; setVoiceAudioMode('off'); giveBack?.(); giveBack = undefined }
   function drop() { if (clip.value) URL.revokeObjectURL(clip.value.url); clip.value = null }
 
   async function start() {
@@ -46,8 +49,10 @@ export function useRecorder() {
     cancelled = false
     state.value = 'asking'
     audioContext() // 趁还在点按手势里唤醒，等下解码要用
+    giveBack = lendMic.value?.()
     try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }) } catch (e) {
       state.value = 'idle'
+      giveBack?.(); giveBack = undefined
       throw new Error((e as DOMException)?.name === 'NotAllowedError' ? '没有麦克风权限，在浏览器设置里打开后再试' : '没有找到麦克风')
     }
     if (cancelled || gone) { free(); state.value = 'idle'; return }

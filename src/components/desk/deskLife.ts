@@ -1,5 +1,5 @@
 /** 桌面小生态共用的开关：窗外天气、桌角摆件、飞蛾、镇纸。只放数据，不带界面，外壳可以直接引用。 */
-import { ref, shallowRef } from 'vue'
+import { computed, ref, shallowRef } from 'vue'
 import { isRecord, readBox, within, writeBox } from '../../utils/localBox'
 import type { Sky } from '../shell/windowLight'
 import type { IconName } from '../ui/handIcons'
@@ -33,8 +33,29 @@ const placed = readBox(ORNAMENT, (v) => ({
 }))
 export const ornament = ref<OrnamentKind | null>(placed.kind)
 export const ornamentSpot = ref<Spot>(placed.spot)
-const keep = () => writeBox(ORNAMENT, { kind: ornament.value, ...ornamentSpot.value })
-export function putOut(kind: OrnamentKind | null) { ornament.value = kind; if (kind !== 'weight') weighted.value = false; keep() }
+/** 木鱼摆在哪儿也一起记：不然头一回拿出别的摆件，再打开时首页的木鱼就没了 */
+const keep = () => { writeBox(ORNAMENT, { kind: ornament.value, ...ornamentSpot.value }); writeBox(FISH, fishHome.value) }
+/**
+ * 小木鱼默认坐在首页提问条上。自己动过摆件的人已经有自己的摆法，不替他摆出来；收回过抽屉的也不再自己跑出来。
+ * 带着走时是桌角摆件里的那只，首页这只就让开。
+ */
+const FISH = 'fz_fish'
+const untouched = () => { try { return localStorage.getItem(ORNAMENT) === null } catch { return true } }
+const fishHome = ref(readBox(FISH, (v) => (typeof v === 'boolean' ? v : untouched())))
+export const fishOnLedge = computed(() => fishHome.value && ornament.value !== 'woodfish')
+export function putFish(where: 'home' | 'carry' | 'drawer') {
+  fishHome.value = where !== 'drawer'
+  if (where === 'carry') { putOut('woodfish'); return }
+  if (ornament.value === 'woodfish') ornament.value = null
+  keep()
+}
+export function putOut(kind: OrnamentKind | null) {
+  // 带在身边的木鱼收回去就是进抽屉；换成别的摆件，它回首页坐着
+  if (kind === null && ornament.value === 'woodfish') fishHome.value = false
+  ornament.value = kind
+  if (kind !== 'weight') weighted.value = false
+  keep()
+}
 export function moveOrnament(spot: Spot) { ornamentSpot.value = spot; keep() }
 /** 镇纸按着：飘着的落叶、浮尘、便条都先停一停 */
 export const weighted = ref(false)

@@ -37,6 +37,8 @@ abstract class BaseSession implements GameSession<any, any> {
   /** 悔棋一次加一：界面据此整体重建，不残留半截的选择和动画 */
   get epoch() { return this.data.epoch }
   get active(): Seat[] { return this.data.state && !this.data.result ? this.module.engine.active(this.data.state) : [] }
+  /** 人不在的时候 AI 替得上；这一桌也就留得住 */
+  get replaceable() { return !this.module.realtime && !this.module.attended }
   get isMyTurn() { return this.data.mySeat !== null && this.active.includes(this.data.mySeat) }
 
   onEvents(listener: Listener) {
@@ -82,16 +84,37 @@ export class LocalSession extends BaseSession {
   private readonly past: Array<{ state: any; log: number }> = []
   /** 悔掉的动作用过的随机数：重走时按原顺序再用，悔棋不能用来重掷骰子、重摸牌 */
   private fate: number[] = []
+  /** 整桌停住的时刻；在走就是 0 */
+  private pausedAt = 0
+  /** 停住期间不该算进限时环节，按停住时还剩多少接着数 */
+  private lag = 0
+  /** 每走一步、悔一步都叫一声，用来存进度 */
+  onStep: () => void = () => {}
 
-  constructor(kind: string, module: GameModule, players: PlayerInfo[], options: object) {
+  /** saved：接着打上次存下的那一局 */
+  constructor(kind: string, module: GameModule, players: PlayerInfo[], options: object, saved?: { replay: ReplayData; states: any[]; at: number; fate: number[] }) {
     super(kind, module)
-    const seed = freshSeed()
     this.data.players = players
-    this.replay = { players, seed, options, startedAt: Date.now(), log: [] }
-    this.full = module.engine.init(seatInfo(players), seed, rulesOnly(options), this.replay.startedAt)
+    if (saved) {
+      this.replay = saved.replay
+      this.full = saved.states.at(-1)
+      saved.replay.log.forEach((entry, i) => { if (players[entry.seat]?.kind === 'human') this.past.push({ state: saved.states[i], log: i }) })
+      this.data.undoable = this.past.length
+      this.fate = [...saved.fate]
+      this.lag = Date.now() - saved.at
+    } else {
+      const seed = freshSeed()
+      this.replay = { players, seed, options, startedAt: Date.now(), log: [] }
+      this.full = module.engine.init(seatInfo(players), seed, rulesOnly(options), this.replay.startedAt)
+    }
     this.refresh([])
     this.schedule()
   }
+  /** 悔棋后还没用掉的随机数：要和进度一起存，不然悔一步、刷新一下就能重掷骰子 */
+  get unspent() { return this.fate }
+  /** 暂时离开：AI 不偷跑，倒计时也停 */
+  pause() { if (this.pausedAt) return; this.pausedAt = Date.now(); this.schedule() }
+  resume() { if (!this.pausedAt) return; this.lag += Date.now() - this.pausedAt; this.pausedAt = 0; this.schedule() }
   private humans() { return this.data.players.filter((p) => p.kind === 'human') }
   private refresh(events: GameEvent[]) {
     const active = this.module.engine.active(this.full)
@@ -105,20 +128,23 @@ export class LocalSession extends BaseSession {
     const reason = this.module.engine.validate(this.full, seat, action, ctx)
     if (reason) return reason
     this.fate.shift()
-    const { state, events } = this.module.engine.reduce(this.full, seat, action, ctx)
+    const { state, events } = this.module.engine.reduce(this.full, seat, action, ctx), before = this.module.engine.deadline?.(this.full)?.at
     this.full = state
+    // 还是同一个限时环节（别人先应了一声），欠着的时间要留到它结束
+    if (this.module.engine.deadline?.(state)?.at !== before) this.lag = 0
     this.replay.log.push({ seat, action, ...ctx })
     this.refresh(events)
     this.schedule()
+    this.onStep()
     return null
   }
   private schedule() {
     clearTimeout(this.timer)
     clearTimeout(this.deadlineTimer)
     // 最后一步常常是 AI 走的：结束时也要收掉「思考中」
-    if (this.data.result || this.disposed) { this.data.thinking = null; return }
+    if (this.data.result || this.disposed || this.pausedAt) { this.data.thinking = null; return }
     const due = this.module.engine.deadline?.(this.full)
-    if (due) this.deadlineTimer = setTimeout(() => this.apply(due.seat, due.action), Math.max(0, due.at - Date.now()))
+    if (due) this.deadlineTimer = setTimeout(() => this.apply(due.seat, due.action), Math.max(0, due.at + this.lag - Date.now()))
     const active = this.module.engine.active(this.full)
     const ai = this.data.players.find((p) => p.kind === 'ai' && active.includes(p.seat))
     if (!ai) { this.data.thinking = null; return }
@@ -126,13 +152,14 @@ export class LocalSession extends BaseSession {
     const snapshot = this.full
     this.timer = setTimeout(async () => {
       const action = await this.think(snapshot, ai)
-      if (this.disposed || this.full !== snapshot) return
+      if (this.disposed || this.pausedAt || this.full !== snapshot) return
       const reason = this.apply(ai.seat, action)
       if (reason) console.error(`[ai] ${this.kind} 座位 ${ai.seat} 给出非法动作：${reason}`, action)
     }, this.module.aiDelay?.(snapshot) ?? AI_DELAY)
   }
   dispatch(action: unknown) {
-    if (this.data.mySeat === null || this.data.result) return
+    // 收桌以后才到的（海龟汤的答复）不能再走，也不能把丢掉的进度又存回来
+    if (this.disposed || this.data.mySeat === null || this.data.result) return
     const before = { state: this.full, log: this.replay.log.length }
     const reason = this.apply(this.data.mySeat, action)
     if (reason) { this.onError(reason); return }
@@ -147,10 +174,12 @@ export class LocalSession extends BaseSession {
     this.fate = [...this.replay.log.slice(log).map((entry) => entry.rand), ...this.fate]
     this.replay.log.length = log
     this.full = state
+    this.lag = 0
     this.data.undoable = this.past.length
     this.data.epoch++
     this.refresh([])
     this.schedule()
+    this.onStep()
   }
   /** 单人局让 AI 按大师水平替我想一步，只返回建议，不落子。局面已变或想不出来时返回 null。 */
   async suggest(): Promise<unknown> {
@@ -364,7 +393,7 @@ export class OnlineSession extends BaseSession {
       }, Math.max(0, due.at - this.conn.now()) + 150)
     }
   }
-  /** 真人掉线超过 45 秒且轮到他行动：自动交给 AI 托管，回来后自动收回。 */
+  /** 真人掉线超过 45 秒且轮到他行动：自动交给 AI 托管，回来后自动收回。切出去之后才断的（去回微信了）多等一会儿，和暂时离开一样。 */
   private watchOffline() {
     if (!this.conn.isHost || !this.full) return
     const active = this.module.engine.active(this.full)
@@ -372,7 +401,7 @@ export class OnlineSession extends BaseSession {
       if (p.kind !== 'human' || p.connected || p.autopilot) { this.offlineSince.delete(p.seat); continue }
       const since = this.offlineSince.get(p.seat) ?? Date.now()
       this.offlineSince.set(p.seat, since)
-      if (active.includes(p.seat) && Date.now() - since > 45_000) this.conn.send({ t: 'seat', op: 'autopilot', seat: p.seat, on: true })
+      if (active.includes(p.seat) && Date.now() - since > (p.away ? 60_000 : 45_000)) this.conn.send({ t: 'seat', op: 'autopilot', seat: p.seat, on: true })
     }
   }
   private clearTimers() {

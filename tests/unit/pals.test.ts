@@ -91,13 +91,15 @@ describe('插话', () => {
 describe('不抢在终局演出前面说谁赢了', () => {
   it.each([['演出长的等揭晓', 6800, false], ['平常的当场就变脸', 900, true]])('%s', async (_, outro, at0) => {
     vi.useFakeTimers()
+    // 电脑宽度：右侧常驻玩家列表
+    vi.stubGlobal('matchMedia', (q: string) => ({ matches: q.includes('1080px'), addEventListener() {}, removeEventListener() {} }))
     const { gameById } = await import('../../src/games/catalog'), { default: GameTable } = await import('../../src/components/games/GameTable.vue')
     const players = ['我', '小麦', '阿橘'].map((name, seat) => ({ seat, id: `l${seat}`, name, kind: seat ? 'ai' : 'human', avatar: null, connected: true, autopilot: false }))
     const session = shallowReactive({ mode: 'local', state: { a: 1 }, epoch: 0, thinking: null, active: [] as number[], isMyTurn: false, busy: false, mySeat: 0, result: null as unknown, onEvents: () => () => {}, players })
     app = createApp({ render: () => h(GameTable as never, { meta: gameById('avalon'), module: { engine: {}, outro }, view: defineComponent(() => () => h('div')), session, conn: null }) })
     app.use(createPinia()).mount(document.body.appendChild(document.createElement('div')))
     await settle()
-    const face = () => document.querySelectorAll('.strip.vertical li')[1]!.querySelector('.pal')!.innerHTML, before = face()
+    const face = () => document.querySelectorAll('.strip li')[1]!.querySelector('.pal')!.innerHTML, before = face()
     session.result = { winners: [1], reason: '' }; await settle()
     expect([face() !== before, !!document.querySelector('.quip')]).toEqual([at0, at0])
     await vi.advanceTimersByTimeAsync(outro - 100); await settle()
