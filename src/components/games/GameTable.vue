@@ -12,7 +12,7 @@ import { useStanding } from '../../composables/useStanding'
 import { toast } from '../../composables/useToast'
 import { celebrate } from '../../design-system/motion'
 import { confettiRain } from '../../design-system/comicPop'
-import { season } from '../../design-system/season'
+import { feast, season } from '../../design-system/season'
 import { clothOf } from '../../design-system/seasonCloth'
 import { play, vibrate } from '../../design-system/sound'
 import type { GameMeta } from '../../games/catalog'
@@ -42,6 +42,7 @@ import MascotFigure from '../mascot/MascotFigure.vue'
 import { wearOf } from '../mascot/wear'
 import { SPACES } from '../shell/spaces'
 import UiButton from '../ui/UiButton.vue'
+import UiSelect from '../ui/UiSelect.vue'
 import HandIcon from '../ui/HandIcon.vue'
 import '../ui/handIconsMore'
 import { peelAll } from '../../games/shared/PeelCard'
@@ -396,8 +397,8 @@ const roster = computed(() => ({
 }))
 /** 四季桌布：桌边绣一圈当季花边。手机上棋盘几乎贴边，绣了也只露出半截，就不画 */
 const cloth = shallowRef<Record<string, string>>()
-const roomy = matchMedia('(min-width: 768px) and (min-height: 560px)'), spread = () => { cloth.value = roomy.matches ? clothOf(season.value) : undefined }
-watch(season, spread, { immediate: true })
+const roomy = matchMedia('(min-width: 768px) and (min-height: 560px)'), spread = () => { cloth.value = roomy.matches ? clothOf(feast.value ? 'eve' : season.value) : undefined }
+watch([season, feast], spread, { immediate: true })
 // 开局时窗口小、后来拉大了，也铺上
 roomy.addEventListener('change', spread)
 onBeforeUnmount(() => roomy.removeEventListener('change', spread))
@@ -423,7 +424,7 @@ onBeforeUnmount(() => { ui.immersive = false; clearInterval(timer); clearTimeout
         <HandsLayer v-if="handsLive && stage" :conn="conn!" :kind="meta.id" :root="stage" :sending="handsOut" :muted="social?.muted" />
         <div v-if="replay" class="replay card">
           <div class="talk"><p aria-live="polite">{{ narration }}</p>
-            <label v-if="module.secrets" class="eye"><Eye :size="15" /><select :value="replay.seat ?? ''" aria-label="复盘视角" @change="replay.seat = ($event.target as HTMLSelectElement).value === '' ? null : Number(($event.target as HTMLSelectElement).value)"><option value="">全明牌</option><option v-for="p in replay.players" :key="p.seat" :value="p.seat">{{ p.name }}的视角</option></select></label></div>
+            <span v-if="module.secrets" class="eye"><Eye :size="15" /><UiSelect :model-value="replay.seat ?? -1" shape="mini" label="复盘视角" :options="[{ value: -1, label: '全明牌' }, ...replay.players.map((p) => ({ value: p.seat, label: `${p.name}的视角` }))]" @update:model-value="replay.seat = $event < 0 ? null : $event" /></span></div>
           <div class="keys">
             <button class="icon-button" type="button" aria-label="上一步" @click="replay.index--"><SkipBack :size="17" /></button>
             <button class="icon-button" type="button" :aria-label="playing ? '暂停' : '自动播放'" @click="toggleAuto"><Pause v-if="playing" :size="18" /><Play v-else :size="18" /></button>
@@ -517,7 +518,7 @@ onBeforeUnmount(() => { ui.immersive = false; clearInterval(timer); clearTimeout
 /* 窄屏放不下一整行：进度条单独占一行，步数再长也不会把「结束」挤出去 */
 @media (max-width: 480px) { .keys { flex-wrap: wrap; } .replay .keys input { order: -1; flex: 1 0 100%; } .replay .keys span { margin-left: auto; } .replaying { padding-bottom: calc(136px + env(safe-area-inset-bottom)); } }
 .talk { display: flex; align-items: center; gap: 10px; min-height: 30px; padding: 0 6px; } .talk p { flex: 1; min-width: 0; overflow: hidden; color: var(--text-h); font-size: 14px; line-height: 1.45; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
-.eye { flex: none; display: flex; align-items: center; gap: 5px; } .eye select { max-width: 128px; height: 30px; padding: 0 6px; border: 1px solid var(--border); border-radius: 9px; background: var(--surface-2); color: var(--text-h); font-size: 12.5px; }
+.eye { flex: none; display: flex; align-items: center; gap: 5px; } .eye .ui-select { max-width: 138px; }
 .speed { flex: none; min-width: 46px; height: 34px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2); color: var(--text-h); font-size: 13px; font-weight: 650; }
 .reopen { position: absolute !important; z-index: 20; left: 50%; bottom: max(14px, env(safe-area-inset-bottom)); translate: -50% 0; }
 .sheet { height: min(60dvh, 480px); }
@@ -562,6 +563,4 @@ onBeforeUnmount(() => { ui.immersive = false; clearInterval(timer); clearTimeout
 .side-chat { flex: 1; margin-top: 14px; min-height: 0; padding: 14px; border: 1.5px solid var(--border); border-radius: 16px; background: var(--surface); box-shadow: 0 2.5px 0 var(--edge-3d); }
 .solo-tip { margin-top: 14px; padding: 0 6px; font-size: 13px; color: var(--text-faint); }
 @media (max-height: 640px) { .perch { display: none; } .tools { margin-bottom: 12px; } }
-/* 触屏上输入控件小于 16px，iPhone 一点就会放大整页 */
-@media (pointer: coarse) { .eye select { font-size: 16px; } }
 </style>

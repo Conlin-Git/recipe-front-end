@@ -1,6 +1,6 @@
 /** 顶栏上那几样小工具做的事：音效、昼夜、四季。对局里没有顶栏，「更多」里用的是同一套。 */
 import { burstSparks, pointOf } from '../design-system/comicPop'
-import { cycleSeason, SEASON_META, seasonPref, setSeason } from '../design-system/season'
+import { cycleSeason, look, seasonPref, setSeason } from '../design-system/season'
 import { play, soundOn } from '../design-system/sound'
 import { toggleTheme } from '../design-system/theme'
 import { useUiStore } from '../stores/ui'
@@ -15,7 +15,9 @@ export function flipTheme(e: Event) {
 }
 export function nextSeason(e: Event) {
   if (seasonPref.value === 'off') { setSeason('auto'); play('pop'); toast.success('四季物候已打开，跟着月份走', { silent: true }); return }
-  const meta = SEASON_META[cycleSeason(pointOf(e))]
+  cycleSeason(pointOf(e))
+  const meta = look.value
+  if (!meta) return
   useUiStore().say = meta.line
   play('pop')
   burstSparks(pointOf(e), meta.spark)

@@ -6,7 +6,7 @@ import { useRouter } from 'vue-router'
 import { listenShake, ringBell } from '../../composables/useDinnerBell'
 import { flipSound, flipTheme, nextSeason } from '../../composables/useShellTools'
 import { toast } from '../../composables/useToast'
-import { festival, season, SEASON_META } from '../../design-system/season'
+import { feast, festival, look, season } from '../../design-system/season'
 import { soundOn } from '../../design-system/sound'
 import { theme } from '../../design-system/theme'
 import { useAuthStore } from '../../stores/auth'
@@ -58,7 +58,7 @@ const go = (path: string) => pick(() => void router.push(path))
       <section><h3>环境</h3><div class="grid">
         <button type="button" data-silent :aria-pressed="soundOn" @click="flipSound"><HandIcon :name="soundOn ? 'sound' : 'mute'" :size="24" />音效</button>
         <button type="button" data-silent :aria-label="theme === 'dark' ? '切换到浅色' : '切换到深色'" @click="flipTheme"><HandIcon :name="theme === 'dark' ? 'moon' : 'sun'" :size="24" />昼夜</button>
-        <button type="button" data-silent @click="nextSeason"><HandIcon :name="season ? SEASON_META[season].icon : 'leaf'" :size="24" />{{ season ? `${SEASON_META[season].name}季` : '四季' }}</button>
+        <button type="button" data-silent @click="nextSeason"><HandIcon :name="look?.icon ?? 'leaf'" :size="24" />{{ feast ? '过年' : look ? `${look.name}季` : '四季' }}</button>
         <button type="button" @click="pick(() => { ui.commandOpen = true })"><HandIcon name="search" :size="24" />快速跳转</button>
       </div></section>
       <section><h3>去别处转转<small v-if="keeps === 'seat'">座位和语音都留着</small><small v-else-if="keeps === 'pause'">这一局停着等你</small></h3><div class="grid">

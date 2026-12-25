@@ -10,6 +10,7 @@ import OnboardingTour from '../../components/games/OnboardingTour.vue'
 import RulesDialog from '../../components/games/RulesDialog.vue'
 import VoiceControl from '../../components/games/VoiceControl.vue'
 import UiButton from '../../components/ui/UiButton.vue'
+import UiSelect from '../../components/ui/UiSelect.vue'
 import UiSwitch from '../../components/ui/UiSwitch.vue'
 import { toast } from '../../composables/useToast'
 import { play as sound } from '../../design-system/sound'
@@ -313,7 +314,7 @@ onBeforeUnmount(() => {
             <span class="num">{{ clock(current) }}</span>
             <input type="range" class="seek" min="0" :max="Number.isFinite(duration) ? duration || 1 : 1" step="0.5" :value="current" :disabled="!canControl || !Number.isFinite(duration)" aria-label="进度" :style="{ '--p': `${duration ? (current / duration) * 100 : 0}%` }" @change="seek(Number(($event.target as HTMLInputElement).value))" />
             <span class="num">{{ Number.isFinite(duration) ? clock(duration) : '直播' }}</span>
-            <select :value="state.rate" :disabled="!canControl" aria-label="倍速" @change="setRate(Number(($event.target as HTMLSelectElement).value))"><option v-for="r in RATES" :key="r" :value="r">{{ r }}×</option></select>
+            <UiSelect :model-value="state.rate" shape="mini" label="倍速" :options="RATES.map((value) => ({ value, label: `${value}×` }))" :disabled="!canControl" @update:model-value="setRate" />
           </template>
           <span v-else class="grow">{{ title }}<template v-if="sharing">，{{ viewerCount }} 人连上了</template></span>
           <button class="icon-button" type="button" :aria-label="muted ? '打开声音' : '静音'" @click="muted = !muted"><VolumeX v-if="muted" :size="19" /><Volume2 v-else :size="19" /></button>
@@ -355,7 +356,7 @@ video { width: 100%; height: 100%; object-fit: contain; } .hide { visibility: hi
 .pick p { max-width: 40ch; overflow-wrap: anywhere; }
 .pick form { display: flex; align-items: center; gap: 8px; width: min(520px, 86vw); padding: 6px 6px 6px 16px; border: 1px solid var(--border-strong); border-radius: 99px; background: var(--surface-2); }
 .pick form input { flex: 1; min-width: 0; height: 40px; border: 0; outline: 0; background: none; color: var(--text-h); font-size: 16px; }
-.pick form .ui-button { border-radius: 99px; }
+.pick form .ui-button { border-radius: 99px; border-image: var(--nib-pill-on); }
 .ways { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
 .ways > * { display: grid; justify-items: start; gap: 3px; width: 232px; padding: 16px 18px; border: 1px solid var(--border); border-radius: 18px; background: var(--surface-2); color: var(--text); text-align: left; cursor: pointer; }
 .ways > *:hover { border-color: var(--accent-border); } .ways b { margin-top: 6px; color: var(--text-h); font-size: 16px; } .ways small { font-size: 13px; line-height: 1.5; } .ways button:disabled { opacity: .55; cursor: default; }
@@ -369,7 +370,6 @@ input[type='range'] { appearance: none; height: 24px; margin: 0; background: lin
 input[type='range']::-webkit-slider-thumb { appearance: none; width: 16px; height: 16px; border-radius: 50%; background: var(--accent); }
 input[type='range']::-moz-range-thumb { width: 16px; height: 16px; border: 0; border-radius: 50%; background: var(--accent); }
 .seek { flex: 1; min-width: 60px; } .vol { width: 84px; }
-select { height: 34px; padding: 0 6px; border: 0; border-radius: 9px; background: var(--surface-3); color: var(--text-h); font-size: 13px; }
 .say { flex: none; display: flex; gap: 8px; }
 .side { display: none; }
 .sheet { height: min(60dvh, 460px); }
@@ -384,6 +384,4 @@ select { height: 34px; padding: 0 6px; border: 0; border-radius: 9px; background
   .say, .chat-btn { display: none; }
   .side { flex: 1; display: block; min-height: 0; margin: 0 12px; } .body:has(.pick form) .side { display: none; }
 }
-/* 触屏上输入控件小于 16px，iPhone 一点就会放大整页 */
-@media (pointer: coarse) { select { font-size: 16px; } }
 </style>

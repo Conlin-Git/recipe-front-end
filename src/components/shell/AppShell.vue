@@ -7,7 +7,7 @@ import { listenShake, ringBell, ringing, useShake } from '../../composables/useD
 import { flipSound, flipTheme, nextSeason } from '../../composables/useShellTools'
 import { reducedMotion } from '../../design-system/motion'
 import { ambient, lively as mood } from '../../design-system/lively'
-import { festival, night, season, SEASON_META } from '../../design-system/season'
+import { atTable, feast, festival, look, night, warmSeason } from '../../design-system/season'
 import { covered } from '../../design-system/rest'
 import { awayTable } from '../../games/core/away'
 import { play, soundOn, vibrate } from '../../design-system/sound'
@@ -48,6 +48,8 @@ const DrawerPull = defineAsyncComponent(() => import('../table/DrawerPull.vue'))
 const SeasonCanvas = defineAsyncComponent(() => import('../season/SeasonCanvas.vue'))
 const TeaRingLayer = defineAsyncComponent(() => import('../desk/TeaRingLayer.vue'))
 const TableOrnament = defineAsyncComponent(() => import('../desk/TableOrnament.vue'))
+/** 过年那几天，宽屏两边的灯笼和春联 */
+const SpringCouplets = defineAsyncComponent(() => import('../season/SpringCouplets.vue'))
 const NightMoth = defineAsyncComponent(() => import('../desk/NightMoth.vue'))
 const DeskKnock = defineAsyncComponent(() => import('../desk/DeskKnock.vue'))
 
@@ -57,6 +59,8 @@ const ui = useUiStore()
 const auth = useAuthStore()
 const chat = useChatStore()
 const reports = useFeatureResults()
+// 对局里公共组件换成一支素墨线
+watch(() => ui.immersive, (on) => { atTable.value = on }, { immediate: true })
 const active = computed(() => spaceOf(route.path)?.to)
 const isMac = /Mac|iPhone|iPad/.test(navigator.userAgent)
 const name = computed(() => auth.user?.nickname || auth.user?.username || '')
@@ -169,7 +173,7 @@ let cancelIdle = () => {}
 /** 这一页是哪一版离线脚本给的：一进来就要记下，等闲下来再看，可能已经换成新的了 */
 const keeper = navigator.serviceWorker?.controller
 onMounted(() => {
-  const wake = () => { lively.value = true; import('./freshness').then((m) => m.watchVersion(router, keeper), () => {}) }
+  const wake = () => { lively.value = true; void warmSeason(); import('./freshness').then((m) => m.watchVersion(router, keeper), () => {}) }
   if (typeof requestIdleCallback === 'function') { const id = requestIdleCallback(wake, { timeout: 6000 }); cancelIdle = () => cancelIdleCallback(id) } else { const id = setTimeout(wake, 1500); cancelIdle = () => clearTimeout(id) }
 })
 onBeforeUnmount(() => cancelIdle())
@@ -191,7 +195,7 @@ onBeforeUnmount(() => { drop(); removeEventListener('keydown', onKeydown); remov
     <div class="grain" aria-hidden="true" />
     <SeasonCanvas v-if="lively" :paused="ui.immersive || mood === 'quiet'" />
     <!-- 对局中不画顶栏，高度全给牌桌；上面的东西都收在牌桌的「更多」里 -->
-    <header v-if="!ui.immersive" class="topbar">
+    <header v-if="!ui.immersive" class="topbar" :class="{ bare: route.name === 'chat' }">
       <!-- 深色下的一窗夜空 -->
       <div class="sky" aria-hidden="true"><i style="left: 32%; top: 14%">✦</i><i style="left: 46%; top: 42%; animation-delay: 1.1s">✧</i><i style="left: 61%; top: 18%; animation-delay: .5s">✦</i><i style="left: 74%; top: 50%; animation-delay: 1.8s">✧</i><i style="left: 21%; top: 56%; animation-delay: 2.3s">✧</i></div>
       <RouterLink to="/" class="brand" aria-label="方桌首页"><BrandMark /><strong>方桌</strong><small>TABLE</small></RouterLink>
@@ -203,7 +207,7 @@ onBeforeUnmount(() => { drop(); removeEventListener('keydown', onKeydown); remov
       </nav>
       <div class="tools">
         <button class="command" type="button" aria-label="快速跳转" title="快速跳转" @click="ui.commandOpen = true"><span class="wide">快速跳转</span><span class="slim"><HandIcon name="search" :size="19" /></span><kbd class="wide">{{ isMac ? '⌘K' : 'Ctrl K' }}</kbd></button>
-        <button class="tactile-icon season" type="button" data-silent :aria-label="season ? `现在是${SEASON_META[season].name}季主题，点按换季` : '打开四季物候'" title="切换四季主题（默认自动随月份）" @click="nextSeason"><HandIcon :name="season ? SEASON_META[season].icon : 'leaf'" :size="19" /><b v-if="season">{{ SEASON_META[season].name }}</b></button>
+        <button class="tactile-icon season" type="button" data-silent :aria-label="feast ? '现在是过年的装扮，点按换季' : look ? `现在是${look.name}季主题，点按换季` : '打开四季物候'" title="切换四季主题（默认自动随月份）" @click="nextSeason"><HandIcon :name="look?.icon ?? 'leaf'" :size="19" /><b v-if="look">{{ look.name }}</b></button>
         <button class="tactile-icon bell-btn" :class="{ ringing }" type="button" data-silent :aria-label="festival === 'eve' || festival === 'newyear' ? '放鞭炮' : '摇铃召集'" title="摇铃召集亲友开桌 / 开饭！" @animationend="ringing = false" @click="bell"><HandIcon :name="festival === 'eve' || festival === 'newyear' ? 'firecracker' : 'bell'" :size="19" /></button>
         <button class="tactile-icon" type="button" aria-label="玻璃沙漏计时" title="可翻转玻璃沙漏（煮面 / 回合计时）" @click="ui.hourglassOpen = true"><HandIcon name="hourglass" :size="19" /></button>
         <button class="tactile-icon" :class="{ muted: !soundOn }" type="button" data-silent :aria-label="soundOn ? '关闭音效' : '开启音效'" :aria-pressed="soundOn" @click="flipSound"><HandIcon :name="soundOn ? 'sound' : 'mute'" :size="19" /></button>
@@ -217,6 +221,7 @@ onBeforeUnmount(() => { drop(); removeEventListener('keydown', onKeydown); remov
     <TeaRingLayer v-if="lively" />
     <WindowLight v-if="!ui.immersive" :lively="lively && mood !== 'quiet'" />
     <LampPullCord v-if="!ui.immersive && !route.meta.fill" />
+    <SpringCouplets v-if="feast && lively && !ui.immersive" />
     <DrawerPull />
 
     <main id="main" class="main" :class="{ fill: route.meta.fill }">
@@ -261,6 +266,8 @@ onBeforeUnmount(() => { drop(); removeEventListener('keydown', onKeydown); remov
 .skip:focus { top: 8px; }
 .topbar { --gutter: max(20px, (100% - 1020px) / 2 + 24px); position: fixed; z-index: 40; inset: 0 0 auto; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; height: calc(var(--nav-h) + var(--safe-t)); padding: var(--safe-t) max(var(--gutter), env(safe-area-inset-right)) 0 max(var(--gutter), env(safe-area-inset-left)); background: var(--glass); border-bottom: 1px solid var(--border); view-transition-name: topbar; }
 .topbar > :not(.sky) { position: relative; }
+/* 过年：顶栏底下挂一排挂签。图由 feast.ts 给，平时是空的 */
+.topbar::after { content: ''; position: absolute; inset: calc(100% + 1px) 0 auto; height: 14px; background: var(--feast-pennant, none) 50% 0 / auto 100% repeat-x; pointer-events: none; }
 .sky { position: absolute; inset: 0; overflow: hidden; pointer-events: none; } .sky i { position: absolute; color: #f6d365; font-size: 9px; font-style: normal; opacity: 0; }
 [data-theme='dark'] .sky i { animation: twinkle 3.2s ease-in-out infinite; }
 @keyframes twinkle { 0%, 100% { opacity: .18; transform: scale(.85); } 50% { opacity: .78; transform: scale(1.15); } }
@@ -273,7 +280,7 @@ onBeforeUnmount(() => { drop(); removeEventListener('keydown', onKeydown); remov
 .tabs a:hover, .tabs a[aria-current] { color: var(--text-h); }
 .thumb { position: absolute; z-index: -1; inset: 0; border-radius: 99px; background: var(--surface); box-shadow: 0 1.5px 0 var(--edge-3d); }
 .tools { justify-self: end; display: flex; align-items: center; gap: 7px; }
-.command { display: inline-flex; align-items: center; gap: 7px; height: 34px; padding: 0 10px; border: 1px solid var(--border-strong); border-radius: 10px; background: var(--surface); color: var(--text); font-size: 12px; font-weight: 600; white-space: nowrap; box-shadow: 0 2px 0 var(--edge-3d); transition: transform .18s var(--ease-spring), box-shadow .15s; } .command:active { transform: translateY(2px); box-shadow: 0 0 0 var(--edge-3d); }
+.command { display: inline-flex; align-items: center; gap: 7px; height: 34px; padding: 0 10px; border: 1px solid var(--border-strong); border-radius: 10px; border-image: var(--nib-sm); background: var(--surface); color: var(--text); font-size: 12px; font-weight: 600; white-space: nowrap; box-shadow: 0 2px 0 var(--edge-3d); transition: transform .18s var(--ease-spring), box-shadow .15s; } .command:active { transform: translateY(2px); box-shadow: 0 0 0 var(--edge-3d); }
 .slim { display: none; }
 kbd { padding: 2px 5px; border-radius: 5px; background: var(--surface-2); color: var(--text-h); font: 600 10.5px/1.5 var(--mono); }
 .season { display: inline-flex; align-items: center; gap: 3px; width: auto; min-width: 34px; padding: 0 8px; } .season b { font-size: 12px; font-weight: 700; }
@@ -295,7 +302,7 @@ kbd { padding: 2px 5px; border-radius: 5px; background: var(--surface-2); color:
 @media (max-width: 1023px) { .topbar { --gutter: 20px; } .wide { display: none; } .slim { display: block; } .command { justify-content: center; width: 34px; padding: 0; } .tabs a { padding: 0 13px; } }
 @media (max-width: 767px) {
   .topbar { --gutter: 13px; grid-template-columns: auto 1fr; gap: 8px; }
-  .tabs, .command { display: none; } .tools { gap: 6px; }
+  .tabs, .command { display: none; } .tools { gap: 6px; } .topbar::after { height: 10px; } .bare::after { display: none; } /* 对话页顶上紧挨着一排按钮 */
   /* 看起来是 34px，触控范围往外扩一圈 */
   .tactile-icon, .me { position: relative; } .tactile-icon::after { content: ''; position: absolute; inset: -5px -3px; }
   .tabbar { position: fixed; z-index: 40; inset: auto 0 0; isolation: isolate; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; height: calc(var(--tabbar-h) + var(--safe-b)); padding: 6px max(10px, env(safe-area-inset-right)) calc(6px + var(--safe-b)) max(10px, env(safe-area-inset-left)); background: var(--glass); border-top: 1.5px solid var(--season-line); view-transition-name: tabbar; }

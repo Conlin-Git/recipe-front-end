@@ -6,6 +6,7 @@
  * 影子是照着卡片位置另画的，垫在正文下面，不动卡片自己的阴影，也就不会引起重绘。
  */
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { feast } from '../../design-system/season'
 import { kicked, REST, SWING_MS, swingAt, swingFrames, type Pose } from './pendulum'
 
 /** kick 每加一就是又拉了一下 */
@@ -58,7 +59,7 @@ onBeforeUnmount(() => { stop(); removeEventListener('scroll', scrolled, { captur
   <div class="lamp-swing" :class="{ leaving }" aria-hidden="true">
     <div ref="shades" class="shades"><i v-for="(s, i) in cards" :key="i" :style="s" /></div>
     <div class="glow"><div ref="pool" class="pool" /></div>
-    <div class="hook"><svg ref="lamp" class="lamp" viewBox="0 0 84 96"><path d="M42 0v44" stroke="#c4821a" stroke-width="3" /><path d="M36 44v-6h12v6" fill="#8c6239" stroke="#211b16" stroke-width="2.2" stroke-linejoin="round" /><path d="M28 44h28l18 32H10Z" fill="#d94a2b" stroke="#211b16" stroke-width="2.4" stroke-linejoin="round" /><path d="m31 49-11 21" stroke="#fffdf7" stroke-width="3" stroke-linecap="round" opacity=".32" /><ellipse cx="42" cy="77" rx="17" ry="6" fill="#f6d365" stroke="#211b16" stroke-width="1.8" /></svg></div>
+    <div class="hook"><svg ref="lamp" class="lamp" viewBox="0 0 84 96"><path d="M42 0v44" stroke="#c4821a" stroke-width="3" /><path d="M36 44v-6h12v6" fill="#8c6239" stroke="#211b16" stroke-width="2.2" stroke-linejoin="round" /><template v-if="feast"><g stroke="#211b16" stroke-width="2.200" stroke-linejoin="round"><ellipse cx="42" cy="62" rx="27" ry="19" fill="#d94a2b" /><path d="M32 42h20v5H32ZM32 78h20v5H32Z" fill="#f0b942" /></g><path d="M42 44v36M32 45.500q-10 16 0 33M52 45.500q10 16 0 33" fill="none" stroke="#f6d365" stroke-width="1.800" /><path d="M36 84v10M42 84v13M48 84v10" stroke="#d94a2b" stroke-width="2.600" stroke-linecap="round" /></template><template v-else><path d="M28 44h28l18 32H10Z" fill="#d94a2b" stroke="#211b16" stroke-width="2.4" stroke-linejoin="round" /><path d="m31 49-11 21" stroke="#fffdf7" stroke-width="3" stroke-linecap="round" opacity=".32" /><ellipse cx="42" cy="77" rx="17" ry="6" fill="#f6d365" stroke="#211b16" stroke-width="1.8" /></template></svg></div>
   </div>
 </template>
 

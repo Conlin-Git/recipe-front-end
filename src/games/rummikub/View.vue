@@ -616,7 +616,7 @@ button { font: inherit; }
 
 /* ---------- 按钮 ---------- */
 .acts { grid-area: acts; display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: 7px; } .acts :deep(.ui-button) { padding-inline: 8px; }
-.acts .finish.off { background: var(--surface-3); color: var(--text); box-shadow: none; }
+.acts .finish.off { border-image-source: none; background: var(--surface-3); color: var(--text); box-shadow: none; }
 
 .carry { position: absolute; z-index: 30; left: 0; top: 0; width: 0; height: 0; pointer-events: none; } .carry span[data-carry] { position: absolute; rotate: -3deg; filter: drop-shadow(0 12px 12px #26180c80); }
 

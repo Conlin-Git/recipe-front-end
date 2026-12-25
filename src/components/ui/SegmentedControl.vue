@@ -46,7 +46,7 @@ button:hover:enabled { color: var(--text-h); }
 button:active:enabled { transform: translateY(1.5px) scale(.97); }
 button[aria-checked='true'], button[aria-checked='true']:hover { color: var(--text-h); }
 button:disabled { opacity: .4; }
-.thumb { position: absolute; z-index: -1; inset: 0; border-radius: 9px; background: var(--surface); box-shadow: 0 2px 0 var(--edge-3d); }
+.thumb { position: absolute; z-index: -1; inset: 0; border: 1.5px solid transparent; border-radius: 9px; border-image: var(--nib-thumb); background: var(--surface); box-shadow: 0 2px 0 var(--edge-3d); }
 .text { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
 small { font-size: 11.5px; opacity: .75; }
 @media (pointer: coarse) { button, .small button { min-height: 38px; } }

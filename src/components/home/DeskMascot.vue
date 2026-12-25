@@ -17,7 +17,7 @@ import { toast } from '../../composables/useToast'
 import { burstSparks, comicPop, confettiRain, pointOf, TINTS, type Point } from '../../design-system/comicPop'
 import { ambient, lively } from '../../design-system/lively'
 import { reducedMotion } from '../../design-system/motion'
-import { festival, night, season, SEASON_META, type Season } from '../../design-system/season'
+import { feast, festival, night, season, SEASON_META, type Season } from '../../design-system/season'
 import { play, vibrate } from '../../design-system/sound'
 import { prefetch } from '../../router/prefetch'
 import { useAuthStore } from '../../stores/auth'
@@ -35,7 +35,7 @@ interface Line { text: string; go?: () => void }
 const go = (path: string) => () => { if (auth.isLoggedIn) void router.push(path); else ui.requireLogin(path) }
 const hour = new Date().getHours()
 const hello = hour < 5 ? '夜深了' : hour < 11 ? '早上好' : hour < 14 ? '中午好' : hour < 18 ? '下午好' : '晚上好'
-const FESTIVAL: Record<string, string> = { midautumn: '中秋快乐！方糖留了半块月饼给你🥮', solstice: '冬至啦，汤圆和饺子，方糖选择都要🥟', eve: '除夕好！点点顶栏的鞭炮，热闹一下🧨', newyear: '新年好！今天手气一定旺🧧' }
+const FESTIVAL: Record<string, string> = { midautumn: '中秋快乐！方糖留了半块月饼给你🥮', solstice: '冬至啦，汤圆和饺子，方糖选择都要🥟', eve: '过年啦！点点顶栏的鞭炮，热闹一下🧨', newyear: '新年好！今天手气一定旺🧧' }
 const greeting = computed<Line>(() => ({ text: festival.value ? FESTIVAL[festival.value]! : `${hello}呀${props.name ? props.name : ''}！今天围着方桌玩点什么？` }))
 const line = ref<Line>(greeting.value)
 let spoken = false
@@ -66,6 +66,8 @@ onBeforeUnmount(() => { gone = true })
 
 // ---- 摸头 ----
 const LINES = ['喵呜～摸头充电完成！今天也要开心呀✨', '来一局《拉斯维加斯》皇家筹码版吗？', '冰箱里的西瓜再不吃就要被偷偷吃光啦🍉', '拿不定主意？去开桌点盲抽，我帮你挑一款！', '好痒好痒 >◡< 再摸就要解锁隐藏徽章咯！']
+/** 过年那几天换着说这几句 */
+const SPRING_LINES = ['恭喜发财！红包在方糖手里，摸一下沾沾财气🧧', '三羊开泰，今年的第一局现在就开？', '饺子刚出锅，蘸醋还是蘸酱油呀🥟', '倒着的「福」点开就正啦，去房规里试试', '新的一年，把把好牌，顿顿光盘🎉']
 const figure = ref<HTMLElement | null>(null)
 const happy = ref(false)
 const bounced = ref(0)
@@ -80,7 +82,7 @@ function pet(e: Event) {
   cheerUp()
   vibrate(max ? [10, 30, 10, 30, 20] : 8)
   play(max ? 'win' : 'meow')
-  say(max ? '好感度 MAX！！方糖给你撒花庆祝🌸✨' : LINES[(pets - 1) % LINES.length]!)
+  say(max ? '好感度 MAX！！方糖给你撒花庆祝🌸✨' : (feast.value ? SPRING_LINES : LINES)[(pets - 1) % LINES.length]!)
   comicPop(at, max ? '好感MAX🌸' : pets % 3 === 0 ? '♥ 开心！' : 'ポン✨', TINTS.sakura)
   burstSparks(at, TINTS.sakura)
   if (max) { confettiRain(); void earn('sugar') }

@@ -110,7 +110,7 @@ watch(() => auth.token, (token) => {
 .ask { flex: none; }
 .ask-bar { position: relative; z-index: 2; display: flex; align-items: center; gap: 8px; padding: 5px 5px 7px 13px; overflow: hidden; border: 1.5px solid var(--season-border); border-radius: 14px; background: var(--surface); box-shadow: 0 2px 0 var(--edge-3d); transition: border-color .2s; } .ask-bar:focus-within { border-color: var(--accent); }
 .ask-bar input { flex: 1; min-width: 0; height: 36px; padding: 0; border: 0; outline: 0; background: none; color: var(--text-h); font-size: 16px; } .ask-bar input::placeholder { color: var(--text-faint); font-size: 13px; }
-.ask-bar .play-cta { flex: none; height: 34px; padding: 0 14px; border-radius: 10px; font-size: 13px; }
+.ask-bar .play-cta { flex: none; height: 34px; padding: 0 12.5px; border-radius: 10px; border-image-width: 10px; font-size: 13px; }
 .space-grid { flex: 1; min-height: 0; display: grid; grid-template: repeat(2, minmax(0, 1fr)) / repeat(2, minmax(0, 1fr)); gap: 11px; padding-bottom: 3px; }
 .tile { display: flex; flex-direction: column; justify-content: space-between; gap: 4px; min-width: 0; padding: 11px 13px; overflow: hidden; text-align: left; }
 .copy { display: block; min-width: 0; } .copy b { display: block; margin-bottom: 2px; color: var(--text-h); font-size: 15.5px; font-weight: 800; line-height: 1.25; } .copy small { display: -webkit-box; overflow: hidden; color: var(--text); font-size: 11.5px; line-height: 1.38; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
@@ -119,7 +119,7 @@ watch(() => auth.token, (token) => {
 /* 角标压在画面上，底色要不透明 */
 .tile .badge-num, .copy { position: relative; z-index: 2; } .tile .badge-num { background: color-mix(in srgb, var(--tile-color) 13%, var(--surface)); }
 .foot { flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 12px; margin-top: -3px; color: var(--text-faint); font-size: 10px; line-height: 1.5; } .foot :deep(.filing-links) { flex-wrap: nowrap; gap: 0 10px; color: inherit; line-height: 1.5; } .foot :deep(img) { width: 11px; height: 11px; } .foot button { padding: 4px 6px; margin: -4px -6px; border: 0; background: none; color: inherit; font: inherit; }
-@media (min-width: 768px) { .ask-bar { padding: 7px 7px 9px 17px; border-radius: 16px; } .ask-bar input { height: 40px; } .ask-bar input::placeholder { font-size: 14px; } .ask-bar .play-cta { height: 38px; padding: 0 20px; font-size: 14px; } }
+@media (min-width: 768px) { .ask-bar { padding: 7px 7px 9px 17px; border-radius: 16px; } .ask-bar input { height: 40px; } .ask-bar input::placeholder { font-size: 14px; } .ask-bar .play-cta { height: 38px; padding: 0 18.5px; font-size: 14px; } }
 @media (min-width: 1024px) { .space-grid { grid-template: minmax(0, 1fr) / repeat(4, minmax(0, 1fr)); gap: 14px; max-height: 300px; } .tile { padding: 16px; } .copy b { font-size: 17px; } .copy small { font-size: 12.5px; } .foot { margin-top: auto; font-size: 11px; } }
 /* 矮屏手机：磁贴的说明收成一行，保住一屏 */
 @media (max-width: 767px) and (max-height: 700px) { .tile { padding: 9px 12px; } .copy small { -webkit-line-clamp: 1; } .copy b { font-size: 14.5px; } .foot > span { display: none; } }

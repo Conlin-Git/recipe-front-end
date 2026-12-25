@@ -2,7 +2,7 @@
 import { ChevronRight, Info, LogOut, Volume2 } from 'lucide-vue-next'
 import { computed } from 'vue'
 import { drained, LIVELY, livelyPref, setLively } from '../../design-system/lively'
-import { SEASON_META, seasonPref, SEASONS, setSeason, type SeasonPref } from '../../design-system/season'
+import { SEASON_META, seasonPref, SEASONS, setSeason, springDays, type SeasonPref } from '../../design-system/season'
 import { soundOn } from '../../design-system/sound'
 import { theme, toggleTheme } from '../../design-system/theme'
 import { playPhrase, voicePref } from '../../design-system/voicePack'
@@ -12,12 +12,14 @@ import BaseDialog from '../common/BaseDialog.vue'
 import FilingLinks from '../common/FilingLinks.vue'
 import SegmentedControl from '../ui/SegmentedControl.vue'
 import UiButton from '../ui/UiButton.vue'
+import UiSelect from '../ui/UiSelect.vue'
 import UiSwitch from '../ui/UiSwitch.vue'
 
 defineProps<{ open: boolean }>()
 const emit = defineEmits<{ close: []; about: [] }>()
 const auth = useAuthStore()
-const SEASON_CHOICES: Array<{ value: SeasonPref; label: string }> = [{ value: 'auto', label: '跟月份' }, ...SEASONS.map((s) => ({ value: s as SeasonPref, label: SEASON_META[s].name })), { value: 'off', label: '关闭' }]
+/** 过年那几天，自动跟随就是穿过年的装扮 */
+const SEASON_CHOICES = computed<Array<{ value: SeasonPref; label: string }>>(() => [{ value: 'auto', label: springDays.value ? '过年' : '跟月份' }, ...SEASONS.map((s) => ({ value: s as SeasonPref, label: SEASON_META[s].name })), { value: 'off', label: '关闭' }])
 const dark = computed({ get: () => theme.value === 'dark', set: () => toggleTheme() })
 function logout() { auth.logout(); emit('close') }
 </script>
@@ -28,7 +30,7 @@ function logout() { auth.logout(); emit('close') }
       <UiSwitch v-model="soundOn" label="音效与震动" description="按钮、棋子、骰子等操作的合成音" />
       <UiSwitch v-model="dark" label="深夜暖灯" description="黑胡桃木与暖橘灯火" />
       <section class="voice" aria-label="四季物候">
-        <p><b>四季物候</b><small>雪花、樱花、风铃和落叶，桌灵也会跟着换装</small></p>
+        <p><b>四季物候</b><small>雪花、樱花、风铃和落叶，桌灵和按钮的笔触也跟着换</small></p>
         <SegmentedControl :model-value="seasonPref" block small label="季节" :options="SEASON_CHOICES" @update:model-value="setSeason" />
       </section>
       <section class="voice" aria-label="热闹程度">
@@ -38,7 +40,7 @@ function logout() { auth.logout(); emit('close') }
       <section class="voice" aria-label="快捷语音">
         <p><b>快捷语音</b><small>游戏房间里喊的话术，由 AI 合成</small></p>
         <SegmentedControl v-model="voicePref.mode" block small label="收听方式" :options="[{ value: 'original', label: '听对方的方言' }, { value: 'mine', label: '都换成我的' }, { value: 'off', label: '不听' }]" />
-        <div class="pack"><label>我的方言<select v-model="voicePref.pack" class="input"><option v-for="p in PACKS" :key="p.id" :value="p.id">{{ p.name }}</option></select></label><UiButton size="sm" :disabled="!soundOn || voicePref.mode === 'off'" @click="playPhrase({ pack: voicePref.pack, id: 'hello', from: `preview-${voicePref.pack}` })"><Volume2 :size="15" />试听</UiButton></div>
+        <div class="pack"><span>我的方言<UiSelect v-model="voicePref.pack" label="我的方言" :options="PACKS.map((p) => ({ value: p.id, label: p.name }))" /></span><UiButton size="sm" :disabled="!soundOn || voicePref.mode === 'off'" @click="playPhrase({ pack: voicePref.pack, id: 'hello', from: `preview-${voicePref.pack}` })"><Volume2 :size="15" />试听</UiButton></div>
       </section>
       <button class="row" type="button" @click="emit('close'); emit('about')"><Info :size="18" /><span>关于与模型来源</span><ChevronRight :size="17" /></button>
       <button v-if="auth.isLoggedIn" class="row danger" type="button" @click="logout"><LogOut :size="18" /><span>退出登录</span></button>
@@ -53,7 +55,7 @@ function logout() { auth.logout(); emit('close') }
 <style scoped>
 .settings { display: grid; gap: 6px; }
 .voice { display: grid; gap: 11px; padding: 13px 0 15px; border-top: 1.5px dashed var(--border-strong); } .voice + .row { border-top: 1.5px dashed var(--border-strong); } .voice p { display: grid; gap: 3px; } .voice b { color: var(--text-h); font-size: 15px; font-weight: 500; } .voice small { font-size: 12.5px; }
-.voice :deep(.segmented button) { padding-inline: 8px; } .pack { display: flex; align-items: center; justify-content: space-between; gap: 12px; } .pack label { display: flex; align-items: center; gap: 12px; color: var(--text-h); font-size: 14px; } .pack .input { width: auto; min-width: 116px; min-height: 40px; }
+.voice :deep(.segmented button) { padding-inline: 8px; } .pack { display: flex; align-items: center; justify-content: space-between; gap: 12px; } .pack > span { display: flex; align-items: center; gap: 12px; color: var(--text-h); font-size: 14px; } .pack .ui-select { min-width: 126px; }
 .row { display: flex; align-items: center; gap: 12px; min-height: 48px; border: 0; background: none; text-align: left; color: var(--text-h); font-size: 15px; }
 .row span { flex: 1; }
 .row svg { color: var(--text); }

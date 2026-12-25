@@ -6,7 +6,7 @@
  * crumb 是嘴角沾着的碎屑颜色，见 crumb.ts。look 是眼睛看哪儿：'pointer' 跟着光标，或者直接给一个元素；不传就和从前一样平视。
  */
 import { computed, ref } from 'vue'
-import { festival, night, season } from '../../design-system/season'
+import { feast, festival, night, season } from '../../design-system/season'
 import { useGaze, type Look } from './gaze'
 import type { Mood, Wear } from './wear'
 
@@ -49,6 +49,11 @@ const eyes = computed(() => (gaze.value ? { class: 'look', style: { transform: `
     <g v-if="cap === 'spring'" transform="translate(42 15)" :stroke="INK" stroke-width="1.2" fill="#ffb8ce"><circle cy="-4" r="3.500" /><circle cx="4" r="3.500" /><circle cy="4" r="3.500" /><circle cx="-4" r="3.500" /><circle r="2.200" fill="#ffe484" stroke="none" /></g>
     <g v-else-if="cap === 'summer'" :stroke="INK" stroke-width="1.8"><ellipse cx="32" cy="17" rx="19" ry="4.500" fill="#f3d285" /><path d="M21 16q11-10 22 0Z" fill="#f3d285" /><path d="M22 15q10-2 20 0" stroke="#2d82b9" stroke-width="2.5" fill="none" /></g>
     <g v-else-if="cap === 'autumn'" :stroke="INK"><path d="M16 19q16-12 31-1-15 3-31 1Z" fill="#b85a26" stroke-width="1.8" /><path d="m32 11 2-4" stroke-width="2" stroke-linecap="round" /></g>
+    <!-- 过年：红绸带扎着一对羊角。2027 是羊年，下一年换档期时换成那一年的生肖 -->
+    <g v-else-if="feast && cap === 'winter'" :stroke="INK" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round">
+      <g v-for="side in [1, -1]" :key="side" :transform="side < 0 ? 'matrix(-1 0 0 1 64 0)' : undefined"><path d="M19 17Q14 5 5 8-3 12 1 21 5 28 11 24 14 20 10 17 7 16 7 19" fill="none" stroke-width="7.400" /><path d="M19 17Q14 5 5 8-3 12 1 21 5 28 11 24 14 20 10 17 7 16 7 19" fill="none" stroke="#f3d9ae" stroke-width="4.200" /><path d="M13.500 8.500l-1.800 3M6.500 6.500l.300 3.600M.500 12l3.300 1.300M1 19.500l3.300-1.400" fill="none" stroke="#b98a5a" stroke-width="1.300" /></g>
+      <path d="M16 19q16-9 32 0l-1 4q-15-8-30 0Z" fill="#d43c22" /><path d="M19 19.200q13-6 26 0" fill="none" stroke="#f6d365" stroke-width="1.200" />
+    </g>
     <!-- 深夜：蓝白条纹小睡帽 -->
     <g v-else-if="cap === 'night'" :stroke="INK" stroke-width="1.8" stroke-linejoin="round"><path d="M17 21Q26 3 50 8q-5 2-4 11-14-5-29 2Z" fill="#6ea5d8" /><path d="M24 15q10-4 22-2M20 19q12-5 26-3" stroke="#fffdf7" stroke-width="2.2" fill="none" /><circle cx="51" cy="9" r="3.400" fill="#fffdf7" /></g>
 

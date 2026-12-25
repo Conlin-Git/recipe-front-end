@@ -32,7 +32,7 @@ function toggleGroup(names: readonly string[]) {
 /* 手机上五个一排，七个大区在抽屉里正好一屏 */
 @media (max-width: 767px) {
   .region { grid-template-columns: 38px minmax(0, 1fr); padding: 5px 0; } .region > div { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px 6px; }
-  .group { min-height: 40px; } .region .chip { justify-content: center; min-height: 40px; padding: 0; border-radius: 12px; }
+  .group { min-height: 40px; } .region .chip { justify-content: center; min-height: 40px; padding: 0; border-radius: 12px; border-image-width: 12px; }
 }
 @media (max-width: 767px) and (max-height: 690px) { .region { padding: 3px 0; } }
 @media (max-width: 345px) { .region > div { gap: 8px 4px; } .region .chip { font-size: 12px; } }

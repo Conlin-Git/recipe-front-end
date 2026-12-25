@@ -1,13 +1,13 @@
 /**
  * 四季物候：默认跟着设备的月份走，也可以手动定在某一季或关掉。
  * 写到 <html data-season>，卡片描边、底栏细边、桌灵换装、输入框小景都由样式跟着变；关闭时不写，全站回到无季节的样子。
+ * 按钮、输入框、下拉这些公共组件的边也跟着换一支笔，见 skins.ts；过年那几天整站另有一套装扮，见 feast.ts。
  */
 import { computed, ref, watch, type Ref } from 'vue'
 import type { BaseIcon } from '../components/ui/handIcons'
 import type { Point } from './comicPop'
-import { festivalOf, isNight } from './festival'
+import { festivalOf, isNight, springOf } from './festival'
 import { reducedMotion } from './motion'
-import { paintSeason } from './seasonTexture'
 
 export type Season = 'spring' | 'summer' | 'autumn' | 'winter'
 export type SeasonPref = 'auto' | Season | 'off'
@@ -19,6 +19,9 @@ export const SEASON_META: Record<Season, { icon: BaseIcon; name: string; toast: 
   winter: { icon: 'snowman', name: '冬', toast: '已切至冬季：轻量落雪与红围巾雪人', line: '下雪啦！方糖围好红围巾了，点点输入框上的小雪人❄️', spark: '#8ec5fc' },
 }
 
+/** 过年那几天顶栏、提示里用的 */
+const SPRING_META = { icon: 'fu' as BaseIcon, name: '年', toast: '已换上过年的装扮：洒金笔、红灯笼和倒贴的福', line: '过年啦！点点顶栏的鞭炮，再去开一桌，手气旺旺的🧧', spark: '#d43c22' }
+
 const KEY = 'fz_season'
 export const seasonOfMonth = (month: number): Season => (month < 2 || month === 11 ? 'winter' : month < 5 ? 'spring' : month < 8 ? 'summer' : 'autumn')
 function saved(): SeasonPref {
@@ -29,7 +32,18 @@ function saved(): SeasonPref {
 const today = ref(new Date())
 export const seasonPref = ref<SeasonPref>(saved())
 export const season = computed<Season | null>(() => (seasonPref.value === 'off' ? null : seasonPref.value === 'auto' ? seasonOfMonth(today.value.getMonth()) : seasonPref.value))
-export const festival = computed(() => (seasonPref.value === 'off' ? null : festivalOf(today.value)))
+/** 今天在不在过年装扮的档期里，和选了什么季节无关 */
+export const springDays = computed(() => springOf(today.value))
+/** 正穿着过年那套：档期之内、而且没有手动定在某一季 */
+export const feast = computed(() => seasonPref.value === 'auto' && !!springDays.value)
+export const festival = computed(() => (seasonPref.value === 'off' ? null : festivalOf(today.value) ?? (feast.value ? springDays.value : null)))
+/** 眼下这一季（或过年）的名字、图标和提示；四季关掉时没有 */
+export const look = computed(() => (feast.value ? SPRING_META : season.value ? SEASON_META[season.value] : null))
+/** 正在对局里：公共组件换成一支素墨线，不跟棋盘抢眼。由外壳告诉这里 */
+export const atTable = ref(false)
+export type SkinName = Season | 'eve' | 'plain'
+/** 现在用哪支笔 */
+export const skin = computed<SkinName>(() => (!season.value ? 'plain' : feast.value ? 'eve' : atTable.value ? 'plain' : season.value))
 export const night = computed(() => isNight(today.value))
 
 /** 点按换季时的触点：季节色从这里晕开；从设置里改、到月份自动换都没有 */
@@ -46,20 +60,46 @@ export function cycleSeason(from?: Point): Season {
   return next
 }
 
+/** 不抢首屏的那部分：卡片纹理、笔触、过年的摆设。没下载好之前各组件显示自己原来的描边 */
+let extras: { pen: typeof import('./skins'); tex: typeof import('./seasonTexture'); undo?: () => void } | null = null
+let redress: (() => void) | undefined
+/** 外壳挂好、页面闲下来以后叫一次。没下载成就一直用原来的样子 */
+export async function warmSeason() {
+  if (extras) return
+  try {
+    const [pen, tex] = await Promise.all([import('./skins'), import('./seasonTexture')])
+    extras = { pen, tex }
+    redress?.()
+  } catch { /* 下次打开再说 */ }
+}
+
 /** 纹理要分明暗各画一套，所以把主题传进来；不直接引用 theme.ts，桌灵等小组件单独使用时就不会带上它的副作用 */
 export function installSeason(theme: Ref<'light' | 'dark'>) {
   const root = document.documentElement
   // 每次都读当下的季节和主题：晚一拍才轮到的旧任务，也只会写成最新的样子
   const dress = () => {
-    const now = season.value
+    const now = season.value, dark = theme.value === 'dark'
     if (now) root.dataset.season = now; else delete root.dataset.season
-    paintSeason(now, theme.value === 'dark')
+    extras?.tex.paintSeason(now, dark)
+    extras?.pen.wear(skin.value, dark)
+    void decorate()
   }
-  watch([season, theme], () => {
+  /** 过年的摆设单独一份，不在档期里就不下载 */
+  async function decorate() {
+    if (!extras) return
+    if (!feast.value) { extras.undo?.(); return }
+    const m = await import('./feast').catch(() => null)
+    if (!m) return
+    extras.undo = m.takeDown
+    // 等下载的工夫可能又换走了
+    if (feast.value) m.hang(theme.value === 'dark')
+  }
+  watch([season, theme, skin], () => {
     const from = touched
     touched = null
-    if (from && season.value && !document.hidden && !reducedMotion()) void soak(from, SEASON_META[season.value].spark, dress); else dress()
+    if (from && look.value && !document.hidden && !reducedMotion()) void soak(from, look.value.spark, dress); else dress()
   }, { immediate: true })
+  redress = dress
   watch(festival, (now) => { if (now) root.dataset.festival = now; else delete root.dataset.festival }, { immediate: true })
   setInterval(() => { today.value = new Date() }, 60_000)
   document.addEventListener('visibilitychange', () => { if (!document.hidden) today.value = new Date() })

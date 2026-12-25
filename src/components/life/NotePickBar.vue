@@ -25,7 +25,7 @@ const emit = defineEmits<{ all: []; invert: []; peel: []; leave: [] }>()
 .pickbar { position: fixed; z-index: 45; bottom: calc(var(--tabbar-h) + var(--safe-b) + 20px); left: 16px; right: 16px; display: flex; align-items: center; gap: 20px; width: fit-content; margin-inline: auto; padding: 12px 14px 12px 24px; border: 1px solid var(--border-strong); border-radius: 22px; background: var(--surface); box-shadow: var(--shadow-3); }
 strong { min-width: 6em; color: var(--text-h); font-size: 14px; font-weight: 600; white-space: nowrap; }
 .choose, .finish { display: flex; gap: 8px; } .choose .ui-button { padding-inline: 14px; }
-.finish .peel:enabled { border-color: transparent; background: var(--danger); color: var(--surface); }
+.finish .peel:enabled { border-color: transparent; border-image: var(--nib-on); background: var(--danger); color: var(--surface); }
 @media (hover: hover) { .finish .peel:hover:enabled { background: color-mix(in srgb, var(--danger) 88%, var(--text-h)); } }
 @media (max-width: 640px) {
   .pickbar { bottom: calc(var(--tabbar-h) + var(--safe-b) + 12px); left: 12px; right: 12px; display: grid; grid-template-columns: 1fr auto; gap: 10px; width: auto; padding: 10px 12px 12px 20px; }

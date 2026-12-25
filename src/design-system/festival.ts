@@ -18,7 +18,22 @@ export function solsticeDay(year: number) {
   return Math.floor(y * 0.2422 + 21.94) - Math.floor(y / 4) - (year === 2021 ? 1 : 0)
 }
 
+/**
+ * 过年的那套装扮穿哪几天，含头含尾，按本机日期；first 是正月初一。日子由站长定，到了下一年在这里加一行。
+ * 初一要写明，不能靠浏览器算：2027 年的朔在 2 月 6 日 23:56，浏览器的近似历法会错算到 7 日，除夕就晚了一天。
+ */
+export const SPRING_DAYS = [{ from: '2027-02-04', to: '2027-02-15', first: '2027-02-06' }]
+const keyOf = (date: Date, shift = 0) => { const d = new Date(date.getFullYear(), date.getMonth(), date.getDate() + shift, 12); return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, '0')).join('-') }
+/** 装扮期间算哪个节：初一之前算除夕，之后算新年；不在期间返回 null */
+export function springOf(date = new Date()): 'eve' | 'newyear' | null {
+  const day = keyOf(date), span = SPRING_DAYS.find((s) => day >= s.from && day <= s.to)
+  return span ? (day < span.first ? 'eve' : 'newyear') : null
+}
+
 export function festivalOf(date = new Date()): Festival | null {
+  // 写明了初一的那年照写明的来：前一天是除夕，之后七天是新年
+  const day = keyOf(date), span = SPRING_DAYS.find((s) => day >= s.from && day <= s.to)
+  if (span) return keyOf(date, 1) === span.first ? 'eve' : day >= span.first && keyOf(date, -6) <= span.first ? 'newyear' : null
   if (date.getMonth() === 11 && date.getDate() === solsticeDay(date.getFullYear())) return 'solstice'
   const today = lunarOf(date)
   if (!today || today.leap) return null

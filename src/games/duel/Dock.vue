@@ -122,7 +122,7 @@ p { margin: 0; }
 .choices { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 7px; max-height: 176px; overflow-y: auto; scrollbar-width: thin; }
 .choice { display: flex; align-items: center; gap: 9px; min-width: 0; min-height: 52px; padding: 6px 9px; border: 1.5px solid var(--border-strong); border-radius: 12px; background: var(--surface-2); box-shadow: 0 2px 0 var(--edge-3d); text-align: left; transition: border-color .2s, background-color .2s; }
 .choice.picked { border-color: var(--accent); background: var(--accent-bg); } .words { min-width: 0; } .words b { display: block; color: var(--text-h); font-size: 13.5px; line-height: 1.35; } .words small { display: block; color: var(--text); font-size: 11.5px; line-height: 1.35; }
-.seal { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; border: 1.5px solid var(--ink); background: radial-gradient(circle, #4a9a94 60%, #7cbab2 62%); color: var(--ivory); box-shadow: 0 2px 0 #2c625e; } .chip { flex: none; width: 36px; }
+.seal { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; border: 1.5px solid var(--ink); background: radial-gradient(circle, #4a9a94 60%, #7cbab2 62%); color: var(--ivory); box-shadow: 0 2px 0 #2c625e; } .chip { border-image-source: none; flex: none; width: 36px; }
 /* 手机：压紧行距，提示和牌面说明共用一块地方（没选牌时是提示，选了牌是说明）；点击目标仍不小于 40px */
 @container du (max-width: 859px) {
   .dock { gap: 5px; padding: 5px 7px 7px; border-radius: 15px; } .tip { min-height: 34px; font-size: 13px; line-height: 1.35; } .about { min-height: 34px; font-size: 12px; line-height: 1.4; } .about b { margin-right: 6px; font-size: 13px; } .about em { display: inline; }

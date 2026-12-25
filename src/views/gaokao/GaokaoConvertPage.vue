@@ -8,6 +8,7 @@ import EmptyState from '../../components/ui/EmptyState.vue'
 import RollingNumber from '../../components/ui/RollingNumber.vue'
 import SegmentedControl from '../../components/ui/SegmentedControl.vue'
 import UiButton from '../../components/ui/UiButton.vue'
+import UiSelect from '../../components/ui/UiSelect.vue'
 import { fmt, rankAt, scoreAt } from '../../utils/gaokao'
 
 const options = ref<Options | null>(null)
@@ -88,9 +89,9 @@ function onRank(event: Event) {
     <div v-else class="layout">
       <section class="card main">
         <div class="picks">
-          <select v-model="province" class="input" aria-label="省份"><option v-for="p in provinces" :key="p">{{ p }}</option></select>
-          <select v-model="track" class="input" aria-label="科类"><option v-for="t in tracks" :key="t">{{ t }}</option></select>
-          <select v-model.number="year" class="input" aria-label="年份"><option v-for="y in years" :key="y.year" :value="y.year">{{ y.year }} 年</option></select>
+          <UiSelect v-model="province" label="省份" :options="provinces.map((value) => ({ value, label: value }))" />
+          <UiSelect v-model="track" label="科类" :options="tracks.map((value) => ({ value, label: value }))" />
+          <UiSelect v-model="year" label="年份" :options="years.map((y) => ({ value: y.year, label: `${y.year} 年` }))" />
         </div>
         <div class="pair">
           <label><span class="field-label">分数</span><input v-model.number="score" class="input big num" type="number" inputmode="numeric" :min="range.min" :max="range.max" /></label>
@@ -157,7 +158,7 @@ h2 { margin-bottom: 8px; font-size: 15px; font-weight: 800; }
   /* 切换条的按钮本来是 38px，手机上补到 40px */
   .fit-page :deep(.segmented button) { min-height: 40px; }
   .layout { gap: 11px; } .layout > .switcher { display: flex; } .more { display: grid; grid-template-columns: minmax(0, 1fr); gap: 11px; } .more h2, .more > .off { display: none; }
-  .picks { gap: 8px; } .picks .input { padding-inline: 11px 6px; }
+  .picks { gap: 8px; } .picks :deep(.field) { gap: 4px; padding-inline: 10px 7px; font-size: 15px; } .picks :deep(.caret) { width: 17px; height: 17px; }
 }
 /* 手机一屏：换算和尺子定在上面，下面的列表自己滚。名字写进输入框里，控制线的牌子压在曲线脚上，省下的高度给列表 */
 @media (max-width: 767px) and (min-height: 600px) {

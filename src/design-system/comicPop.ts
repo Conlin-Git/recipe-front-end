@@ -10,6 +10,10 @@ export interface Point { x: number; y: number }
 export const TINTS = { accent: '#d94a2b', sakura: '#e66487', pine: '#2d7353', brass: '#c4821a', sky: '#2d6699' } as const
 const PARTY = ['#d94a2b', '#e66487', '#f6d365', '#2d7353', '#2d6699']
 
+/** 过年那几天撒花只用红和金 */
+const SPRING = ['#d43c22', '#f6d365', '#c4821a', '#ef6a46']
+const party = () => (document.documentElement.dataset.feast === undefined ? PARTY : SPRING)
+
 /** 事件发生的位置。键盘触发的点击没有坐标，退回元素中心 */
 export function pointOf(from: Event | Element | null | undefined): Point {
   if (from instanceof Event) {
@@ -53,7 +57,7 @@ export function burstSparks(at: Point, color: string = TINTS.sakura, count = 7) 
 }
 
 /** 满屏撒花雨 */
-export function confettiRain(colors: readonly string[] = PARTY, count = 26) {
+export function confettiRain(colors: readonly string[] = party(), count = 26) {
   if (reducedMotion()) return
   for (let i = 0; i < count; i++) {
     drop('paper-confetti', { x: innerWidth * (0.15 + Math.random() * 0.7), y: innerHeight * 0.12 }, 1450, {

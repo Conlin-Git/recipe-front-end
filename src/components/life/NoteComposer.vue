@@ -260,6 +260,6 @@ async function post(e: Event) {
 .doodles button { height: 38px; padding: 0; border: 1.5px solid transparent; border-radius: 10px; background: var(--surface-2); color: var(--text-h); font-size: 12px; font-weight: 700; display: grid; place-items: center; }
 .doodles [aria-checked='true'] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
 .d-svg { width: 26px; height: 26px; display: block; }
-.mic { position: relative; min-height: 40px; padding: 0 14px; overflow: hidden; font-size: 13px; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; } .mic.on { border-color: var(--accent); color: var(--accent); }
+.mic { position: relative; min-height: 40px; padding: 0 14px; overflow: hidden; font-size: 13px; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; } .mic.on { border-image-source: none; border-color: var(--accent); color: var(--accent); }
 .mic i { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: var(--accent); transform-origin: left; }
 </style>

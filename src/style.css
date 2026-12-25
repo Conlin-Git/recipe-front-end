@@ -112,10 +112,15 @@
 }
 
 /* 四季物候：season.ts 写 data-season，纹理由 seasonTexture.ts 生成后写进 --season-tex-* */
+/* 没有季节时用普通描边。默认值要写在各季前面：写在后面会把季节色盖掉 */
+:root { --season-border: var(--border); --season-line: var(--border); }
 [data-season='spring'] { --season-accent: #e66487; --season-border: rgba(230, 100, 135, 0.26); --season-line: rgba(230, 100, 135, 0.32); }
 [data-season='summer'] { --season-accent: #2d82b9; --season-border: rgba(45, 130, 185, 0.26); --season-line: rgba(45, 130, 185, 0.32); }
 [data-season='autumn'] { --season-accent: #c96a1c; --season-border: rgba(196, 122, 34, 0.28); --season-line: rgba(201, 106, 28, 0.35); }
 [data-season='winter'] { --season-accent: #5b9bd5; --season-border: rgba(145, 192, 232, 0.36); --season-line: rgba(190, 224, 252, 0.55); }
+/* 过年那几天卡片镶一道红边、底栏一道金边，由 feast.ts 写 data-feast */
+[data-feast] { --season-accent: #c8321f; --season-border: rgba(200, 50, 31, 0.28); --season-line: rgba(196, 130, 26, 0.5); }
+[data-theme='dark'][data-feast] { --season-border: rgba(240, 116, 90, 0.34); --season-line: rgba(230, 185, 79, 0.46); }
 [data-theme='light'][data-season='winter'] { --season-tex-op: 0.72; --season-tex-op-strong: 0.92; }
 [data-theme='dark'][data-season='winter'] { --season-tex-op: 0.9; --season-tex-op-strong: 1; }
 
@@ -155,13 +160,24 @@
   --surface-shadow: var(--shadow-card);
   --shadow: var(--shadow-2);
   --rank-reference: var(--border-strong);
-  --season-border: var(--border);
-  --season-line: var(--border);
   --season-tex-op: 0.85;
   --season-tex-op-strong: 1;
 
   --radius-card: 16px;
   --radius-ctl: 12px;
+  /* 公共组件的边：换季就换一支笔。图由 design-system/skins.ts 画好写进 --pen-*，还没画好时是空的，各组件显示自己原来的描边。
+     写在 border 后面用：border-image: var(--nib-ctl)。名字按大小分，-on 是画在深底上的 */
+  --pen-line: var(--border-strong);
+  --nib-ctl: var(--pen-ctl, none) 39 / 13px var(--pen-tile, stretch);
+  --nib-sm: var(--pen-ctl-soft, none) 39 / 10px var(--pen-tile, stretch);
+  --nib-thumb: var(--pen-ctl, none) 39 / 9px var(--pen-tile, stretch);
+  --nib-on: var(--pen-ctl-on, none) 39 / 13px var(--pen-tile, stretch);
+  --nib-pill: var(--pen-pill, none) 54 / 18px var(--pen-tile, stretch);
+  --nib-pill-on: var(--pen-pill-on, none) 54 / 18px var(--pen-tile, stretch);
+  --nib-chip-on: var(--pen-chip-on, none) 54 / 18px var(--pen-tile, stretch);
+  --nib-track: var(--pen-pill, none) 54 / 14px var(--pen-tile, stretch);
+  --nib-track-on: var(--pen-pill-on, none) 54 / 14px var(--pen-tile, stretch);
+  --nib-sheet: var(--pen-sheet, none) 66 / 22px var(--pen-tile, stretch);
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   /* 按压与弹入：回弹约 5%；滑块用更收敛的一档 */
   --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
@@ -289,7 +305,10 @@
     content: ''; position: absolute; z-index: -1; inset: 0; border-radius: inherit; pointer-events: none; opacity: var(--season-tex-op);
     background-image: var(--season-tex-tr, none), var(--season-tex-bl, none); background-repeat: no-repeat; background-position: top right, bottom left; background-size: 168px 112px, 148px 98px;
   }
+  [data-feast] .shell:not(.immersive) .card::before, [data-feast] .season-paper::before { background-image: var(--feast-tex-tr, none), var(--feast-tex-bl, none); }
   .season-paper::before { background-size: 190px 84px, 160px 76px; opacity: var(--season-tex-op-strong); }
+  /* 窗花和梅枝要贴着角长，按原大小放 */
+  [data-feast] .season-paper::before { background-size: 168px 112px, 148px 98px; }
   [data-season='winter'] .shell:not(.immersive) .card { box-shadow: inset 0 1.5px 0 rgba(225, 242, 255, 0.65), var(--shadow-card); }
   [data-theme='dark'][data-season='winter'] .shell:not(.immersive) .card { box-shadow: inset 0 1px 0 rgba(195, 228, 255, 0.22), var(--shadow-card); }
 
@@ -309,22 +328,22 @@
   .pulse { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--pine); animation: breathe 1.8s ease-in-out infinite; }
   .field-label { display: block; margin-bottom: 8px; font-size: 13px; color: var(--text); }
   .input {
-    width: 100%; min-height: 46px; padding: 10px 15px; border: 1.5px solid var(--border-strong); border-radius: var(--radius-ctl);
+    width: 100%; min-height: 46px; padding: 10px 15px; border: 1.5px solid var(--border-strong); border-radius: var(--radius-ctl); border-image: var(--nib-ctl);
     background: var(--surface); color: var(--text-h); font-size: 16px; outline: none; box-shadow: inset 0 2px 4px rgba(38, 28, 16, 0.05);
     transition: border-color 0.15s, box-shadow 0.15s;
   }
-  .input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  .input:focus { border-color: var(--accent); box-shadow: 0 0 0 1.5px var(--accent), 0 0 0 4.5px var(--accent-soft); }
   .input::placeholder { color: var(--text-faint); }
   .input:disabled { opacity: 0.55; }
   textarea.input { min-height: 88px; resize: vertical; line-height: 1.6; }
   .chip {
     display: inline-flex; align-items: center; gap: 7px; min-height: 36px; padding: 0 14px; border: 1.5px solid var(--border);
-    border-radius: 999px; background: var(--surface); color: var(--text); font-size: 13px; font-weight: 650; white-space: nowrap; box-shadow: 0 2px 0 var(--edge-3d);
+    border-radius: 999px; border-image: var(--nib-pill); background: var(--surface); color: var(--text); font-size: 13px; font-weight: 650; white-space: nowrap; box-shadow: 0 2px 0 var(--edge-3d);
     transition: transform .2s var(--ease-spring), box-shadow .14s, background-color 0.2s, border-color 0.2s, color 0.2s;
   }
   @media (hover: hover) { .chip:hover { border-color: var(--border-strong); color: var(--text-h); transform: translateY(-1px); } }
   .chip:active, .chip[aria-pressed='true'], .chip.on { transform: translateY(1.5px); box-shadow: 0 0 0 var(--edge-3d); }
-  .chip[aria-pressed='true'], .chip.on { background: var(--text-h); border-color: var(--text-h); color: var(--surface); }
+  .chip[aria-pressed='true'], .chip.on { background: var(--text-h); border-color: var(--text-h); border-image: var(--nib-chip-on); color: var(--surface); }
   .icon-button {
     display: inline-grid; place-items: center; flex: none; width: 38px; height: 38px; border: 0; border-radius: 11px; background: transparent;
     color: var(--text); transition: transform .3s var(--ease-spring), background-color 0.15s, color 0.15s;
@@ -333,31 +352,31 @@
   .icon-button:active { transform: translateY(2px) scale(0.92); }
   /* 顶栏里的实体小方键 */
   .tactile-icon {
-    display: grid; place-items: center; flex: none; width: 34px; height: 34px; padding: 0; border: 1px solid var(--border-strong); border-radius: 10px; background: var(--surface); color: var(--text-h);
+    display: grid; place-items: center; flex: none; width: 34px; height: 34px; padding: 0; border: 1px solid var(--border-strong); border-radius: 10px; border-image: var(--nib-sm); background: var(--surface); color: var(--text-h);
     font-size: 14px; line-height: 1; box-shadow: 0 2px 0 var(--edge-3d); transition: transform .18s var(--ease-spring), box-shadow .15s, opacity .2s; user-select: none;
   }
   .tactile-icon:active { transform: translateY(2px); box-shadow: 0 0 0 var(--edge-3d); }
   .tactile-icon.muted { opacity: 0.5; }
   /* 主操作与次操作：demo 里的 play-cta / side-cta / mini-btn */
   .play-cta {
-    display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 0; height: 44px; padding: 0 16px; border: 0; border-radius: 13px; background: var(--cta, var(--accent-solid)); color: var(--on-accent);
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 0; height: 44px; padding: 0 14.5px; border: 1.5px solid transparent; border-radius: 13px; border-image: var(--nib-on); background: var(--cta, var(--accent-solid)); color: var(--on-accent);
     font-size: 14.5px; font-weight: 800; line-height: 1; box-shadow: 0 3px 0 var(--cta-dark, var(--accent-dark)); transition: transform .18s var(--ease-spring), box-shadow .14s;
   }
   .play-cta:active:enabled { transform: translateY(3px); box-shadow: 0 0 0 var(--cta-dark, var(--accent-dark)); }
   .play-cta:disabled { opacity: 0.55; }
   .play-cta > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .side-cta {
-    display: inline-flex; align-items: center; justify-content: center; gap: 5px; height: 44px; padding: 0 13px; border: 1.5px solid var(--border-strong); border-radius: 13px; background: var(--surface); color: var(--text-h);
+    display: inline-flex; align-items: center; justify-content: center; gap: 5px; height: 44px; padding: 0 13px; border: 1.5px solid var(--border-strong); border-radius: 13px; border-image: var(--nib-ctl); background: var(--surface); color: var(--text-h);
     font-size: 13px; font-weight: 700; line-height: 1; white-space: nowrap; box-shadow: 0 2.5px 0 var(--edge-3d); transition: transform .18s var(--ease-spring), box-shadow .14s;
   }
   .side-cta:active:enabled { transform: translateY(2.5px); box-shadow: 0 0 0 var(--edge-3d); }
   .mini-btn {
-    display: inline-flex; align-items: center; justify-content: center; gap: 4px; flex: none; min-height: 32px; padding: 0 11px; border: 1.5px solid var(--border-strong); border-radius: 9px; background: var(--surface-2); color: var(--text-h);
+    display: inline-flex; align-items: center; justify-content: center; gap: 4px; flex: none; min-height: 32px; padding: 0 11px; border: 1.5px solid var(--border-strong); border-radius: 9px; border-image: var(--nib-sm); background: var(--surface-2); color: var(--text-h);
     font-size: 12px; font-weight: 700; line-height: 1; white-space: nowrap; box-shadow: 0 2px 0 var(--edge-3d); transition: transform .18s var(--ease-spring), box-shadow .14s;
   }
   .mini-btn:active:enabled { transform: translateY(2px); box-shadow: 0 0 0 var(--edge-3d); }
   .mini-btn:disabled { opacity: 0.5; }
-  .mini-btn.accent { background: var(--accent-solid); border-color: var(--accent); color: var(--on-accent); box-shadow: 0 2px 0 var(--accent-dark); }
+  .mini-btn.accent { background: var(--accent-solid); border-color: var(--accent); border-image: var(--nib-on); border-image-width: 10px; color: var(--on-accent); box-shadow: 0 2px 0 var(--accent-dark); }
   /* 右下角日漫网点 */
   .halftone::after {
     content: ''; position: absolute; right: 0; bottom: 0; width: 64px; height: 64px; pointer-events: none; opacity: 0.14; border-bottom-right-radius: inherit;

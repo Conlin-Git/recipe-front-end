@@ -123,12 +123,42 @@ const MOTIF: Record<Season, { edge: string[]; corner: string[] }> = {
     ],
   },
 }
+/** 过年那几天：四边绣灯笼和小结，四角一枚铜钱 */
+export const SPRING_MOTIF = {
+  edge: [
+    '....a.................',
+    '...aaa................',
+    '..AAAAA.........a.....',
+    '.AAaAaAA.......aAa....',
+    '.AAaAaAA......aAAAa...',
+    '.AAaAaAA.......aAa....',
+    '..AAAAA.........a.....',
+    '...aaa..........A.....',
+    '...A.A.........A.A....',
+    '...A.A................',
+    'a.a.a.a.a.a.a.a.a.a.a.',
+  ],
+  corner: [
+    '...........',
+    '....AAA....',
+    '..AAA.AAA..',
+    '..A..a..A..',
+    '.AA.aaa.AA.',
+    '.A.aa.aa.A.',
+    '.AA.aaa.AA.',
+    '..A..a..A..',
+    '..AAA.AAA..',
+    '....AAA....',
+    '...........',
+  ],
+}
 /** 主色、配色；深浅各一套，都压到「注意看才发现」 */
-const THREAD: Record<Season, { light: [string, string]; dark: [string, string] }> = {
+const THREAD: Record<Season | 'eve', { light: [string, string]; dark: [string, string] }> = {
   spring: { light: ['rgba(214,84,120,.19)', 'rgba(196,130,26,.19)'], dark: ['rgba(245,150,178,.13)', 'rgba(230,174,71,.12)'] },
   summer: { light: ['rgba(45,110,160,.18)', 'rgba(74,154,148,.2)'], dark: ['rgba(125,185,226,.13)', 'rgba(110,190,180,.12)'] },
   autumn: { light: ['rgba(201,86,40,.18)', 'rgba(190,130,30,.2)'], dark: ['rgba(239,138,86,.13)', 'rgba(230,180,84,.12)'] },
   winter: { light: ['rgba(78,128,176,.2)', 'rgba(190,90,60,.15)'], dark: ['rgba(190,220,246,.12)', 'rgba(239,150,110,.11)'] },
+  eve: { light: ['rgba(206,52,28,.2)', 'rgba(190,130,30,.26)'], dark: ['rgba(240,116,90,.16)', 'rgba(230,185,79,.16)'] },
 }
 
 /** 花边的宽度，九宫格一格的边长 */
@@ -136,8 +166,8 @@ export const BAND = Math.round(ROWS * STITCH)
 /** 每季的花样，单测用来核对尺寸 */
 export const motifs = () => SEASONS.map((season) => ({ season, ...MOTIF[season] }))
 
-function draw(season: Season, dark: boolean): string {
-  const { edge, corner } = MOTIF[season], [main, accent] = THREAD[season][dark ? 'dark' : 'light'], step = BAND / ROWS, long = edge[0]!.length * step, side = BAND * 2 + long
+function draw(season: Season | 'eve', dark: boolean): string {
+  const { edge, corner } = season === 'eve' ? SPRING_MOTIF : MOTIF[season], [main, accent] = THREAD[season][dark ? 'dark' : 'light'], step = BAND / ROWS, long = edge[0]!.length * step, side = BAND * 2 + long
   const canvas = document.createElement('canvas'), c = canvas.getContext('2d')
   if (!c) return 'none'
   canvas.width = canvas.height = Math.round(side * DPR)
@@ -172,7 +202,7 @@ function draw(season: Season, dark: boolean): string {
 
 const cache = new Map<string, string>()
 /** 当季花边的两套图，写成 CSS 变量给桌面用；季节关掉时不给，桌布就是素的 */
-export function clothOf(season: Season | null): Record<string, string> | undefined {
+export function clothOf(season: Season | 'eve' | null): Record<string, string> | undefined {
   if (!season) return undefined
   const one = (dark: boolean) => { const key = `${season}-${dark}`; if (!cache.has(key)) cache.set(key, draw(season, dark)); return cache.get(key)! }
   return { '--cloth-light': one(false), '--cloth-dark': one(true) }

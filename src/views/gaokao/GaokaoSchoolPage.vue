@@ -9,6 +9,7 @@ import TrendChart from '../../components/gaokao/TrendChart.vue'
 import EmptyState from '../../components/ui/EmptyState.vue'
 import SegmentedControl from '../../components/ui/SegmentedControl.vue'
 import UiButton from '../../components/ui/UiButton.vue'
+import UiSelect from '../../components/ui/UiSelect.vue'
 import { toast } from '../../composables/useToast'
 import { useFeatureResults } from '../../stores/featureResults'
 import { useUiStore } from '../../stores/ui'
@@ -81,7 +82,7 @@ function ask() {
         </div>
       </section>
       <div class="picks">
-        <select class="input" :value="province" aria-label="考生省份" @change="change({ province: ($event.target as HTMLSelectElement).value })"><option v-for="p in options?.provinces" :key="p">{{ p }}</option></select>
+        <UiSelect :model-value="province" label="考生省份" :options="(options?.provinces ?? [province]).map((value) => ({ value, label: value }))" @update:model-value="change({ province: $event })" />
         <SegmentedControl v-if="detail.tracks.length > 1" :model-value="detail.track" label="科类" :options="detail.tracks.map((t) => ({ value: t, label: t }))" @update:model-value="change({ track: $event })" />
       </div>
       <EmptyState v-if="!detail.groups.length" :icon="School" title="本省暂未收录这所学校" description="换个省份看看，或到阳光高考查询官方信息。" />
@@ -108,9 +109,9 @@ function ask() {
 .info { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 24px; padding: 18px 20px; }
 .facts p { margin-top: 11px; color: var(--text-h); font-size: 15px; }
 .acts { display: flex; flex-wrap: wrap; gap: 11px; }
-.acts .chip { text-decoration: none; border-radius: 10px; font-weight: 550; }
+.acts .chip { text-decoration: none; border-radius: 10px; border-image-width: 10px; font-weight: 550; }
 .picks { display: flex; flex-wrap: wrap; gap: 10px; margin: 14px 0; }
-.picks .input { width: auto; min-width: 120px; }
+.picks .ui-select { min-width: 120px; }
 .block { margin-bottom: 14px; padding: 18px 20px; }
 .block > p { margin: 5px 0 16px; font-size: 14px; }
 h2 { font-size: 15.5px; font-weight: 800; }

@@ -87,7 +87,7 @@ header { margin-bottom: 18px; }
 .cell.on { background: var(--c); box-shadow: 0 2.5px 0 color-mix(in srgb, var(--c) 60%, #211b16), 0 0 12px -3px var(--c); }
 .cell.on.now { transform: scale(1.16); box-shadow: 0 0 22px 2px var(--c); filter: brightness(1.2); }
 .row0 { --c: #e66487; } .row1 { --c: #d94a2b; } .row2 { --c: #ef8f4a; } .row3 { --c: #f6d365; } .row4 { --c: #7ec99b; } .row5 { --c: #4a9a94; } .row6 { --c: #6ea5d8; } .row7 { --c: #fffdf7; }
-.low { justify-content: center; } .low :deep(.segmented) { border-color: transparent; background: #211b16; } .low :deep(button) { color: #cbbfae; } .low :deep(button[aria-checked='true']) { color: #fff; } .low :deep(.thumb) { background: #5a4e43; box-shadow: 0 2px 0 #17110d; }
+.low { justify-content: center; } .low :deep(.segmented) { border-color: transparent; background: #211b16; } .low :deep(button) { color: #cbbfae; } .low :deep(button[aria-checked='true']) { color: #fff; } .low :deep(.thumb) { border-image-source: none; background: #5a4e43; box-shadow: 0 2px 0 #17110d; }
 .demos { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 22px; font-size: 14px; }
 @media (max-width: 720px) {
   /* 手机竖屏把 16 步折成上下两段看不清节奏，改为转置：时间从上往下走 */

@@ -9,6 +9,7 @@ import SchoolTags from '../../components/gaokao/SchoolTags.vue'
 import TrendChart from '../../components/gaokao/TrendChart.vue'
 import EmptyState from '../../components/ui/EmptyState.vue'
 import UiButton from '../../components/ui/UiButton.vue'
+import UiSelect from '../../components/ui/UiSelect.vue'
 import { toast } from '../../composables/useToast'
 import { useFeatureResults } from '../../stores/featureResults'
 import { fmt, tagsOf } from '../../utils/gaokao'
@@ -80,8 +81,8 @@ function isBest(row: (typeof rows)[number], s: SchoolDetail) {
   <div class="page">
     <GaokaoNav title="院校对比" lead="选 2–3 所学校，把投档线、位次和计划数放在一起看。" />
     <div class="picks">
-      <select class="input" :value="province" aria-label="考生省份" @change="update({ province: ($event.target as HTMLSelectElement).value })"><option v-for="p in options?.provinces ?? [province]" :key="p">{{ p }}</option></select>
-      <select class="input" :value="track" aria-label="科类" @change="update({ track: ($event.target as HTMLSelectElement).value })"><option v-for="t in tracks" :key="t">{{ t }}</option></select>
+      <UiSelect :model-value="province" label="考生省份" :options="(options?.provinces ?? [province]).map((value) => ({ value, label: value }))" @update:model-value="update({ province: $event })" />
+      <UiSelect :model-value="track" label="科类" :options="tracks.map((value) => ({ value, label: value }))" @update:model-value="update({ track: $event })" />
       <button v-if="codes.length && codes.length < 3" type="button" class="chip add-mobile" @click="picking = true"><Plus :size="15" />加一所</button>
     </div>
     <EmptyState v-if="!codes.length" :icon="ArrowLeftRight" title="先选第一所学校" description="也可以从院校详情页直接加入对比。"><UiButton variant="primary" @click="picking = true"><Plus :size="16" />选择学校</UiButton></EmptyState>
@@ -105,7 +106,7 @@ function isBest(row: (typeof rows)[number], s: SchoolDetail) {
 
 <style scoped>
 .picks { display: flex; gap: 13px; margin-bottom: 14px; }
-.picks .input { width: auto; min-width: 104px; }
+.picks .ui-select { min-width: 104px; }
 .add-mobile { display: none; align-self: center; margin-left: auto; }
 .table { overflow-x: auto; }
 .stale { opacity: .6; }

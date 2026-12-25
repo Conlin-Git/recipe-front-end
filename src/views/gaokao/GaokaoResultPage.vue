@@ -11,6 +11,7 @@ import VolunteerPanel from '../../components/gaokao/VolunteerPanel.vue'
 import EmptyState from '../../components/ui/EmptyState.vue'
 import SegmentedControl from '../../components/ui/SegmentedControl.vue'
 import UiButton from '../../components/ui/UiButton.vue'
+import UiSelect from '../../components/ui/UiSelect.vue'
 import { toast } from '../../composables/useToast'
 import { useVolunteerActions } from '../../composables/useVolunteerActions'
 import { play } from '../../design-system/sound'
@@ -31,6 +32,8 @@ const tier = ref<MainTier>('稳')
 const shown = ref(PAGE)
 const opened = ref(new Set<string>())
 const drawer = ref(false)
+const LEVELS = [{ value: 'all', label: '全部层次' }, { value: '985', label: '985' }, { value: '211', label: '211' }, { value: 'double', label: '双一流' }]
+const SORTS = [{ value: 'fit', label: '推荐顺序' }, { value: 'gap', label: '最贴近我的位次' }, { value: 'rank', label: '门槛从高到低' }, { value: 'plan', label: '招生计划多的' }]
 const filters = reactive({ level: 'all', category: '', city: '', publicOnly: false, sort: 'fit' })
 const hints: Record<MainTier, string> = { 冲: '门槛略高于你的位次，值得放几个在最前面', 稳: '与你的位次接近，是志愿表的主体', 保: '门槛明显低于你的位次，用来兜底' }
 
@@ -111,11 +114,11 @@ function askSchool(s: SchoolRow) {
           <SegmentedControl v-model="tier" block label="冲稳保档位" :options="MAIN_TIERS.map((t) => ({ value: t, label: t, count: counts?.[t] ?? 0 }))" />
           <p class="hint">{{ hints[tier] }}<template v-if="(counts?.[tier] ?? 0) > inTier.length">，先列出最值得看的 {{ inTier.length }} 所</template></p>
           <div class="filters">
-            <select v-model="filters.level" class="chip" aria-label="院校层次"><option value="all">全部层次</option><option value="985">985</option><option value="211">211</option><option value="double">双一流</option></select>
-            <select v-model="filters.category" class="chip" aria-label="院校类型"><option value="">全部类型</option><option v-for="c in categories" :key="c">{{ c }}</option></select>
-            <select v-model="filters.city" class="chip" aria-label="所在地"><option value="">全部地区</option><option v-for="c in regions" :key="c">{{ c }}</option></select>
+            <UiSelect v-model="filters.level" shape="chip" label="院校层次" :options="LEVELS" />
+            <UiSelect v-model="filters.category" shape="chip" label="院校类型" :options="[{ value: '', label: '全部类型' }, ...categories.map((value) => ({ value, label: value }))]" />
+            <UiSelect v-model="filters.city" shape="chip" label="所在地" :options="[{ value: '', label: '全部地区' }, ...regions.map((value) => ({ value, label: value }))]" />
             <button type="button" class="chip" :aria-pressed="filters.publicOnly" @click="filters.publicOnly = !filters.publicOnly">只看公办</button>
-            <select v-model="filters.sort" class="chip" aria-label="排序"><option value="fit">推荐顺序</option><option value="gap">最贴近我的位次</option><option value="rank">门槛从高到低</option><option value="plan">招生计划多的</option></select>
+            <UiSelect v-model="filters.sort" shape="chip" label="排序" :options="SORTS" />
           </div>
           <EmptyState v-if="!filtered.length" title="这一档没有符合条件的学校" description="放宽筛选，或者换个档位看看。" />
           <TransitionGroup v-else name="list" tag="ul" class="schools">
@@ -177,8 +180,7 @@ function askSchool(s: SchoolRow) {
 .warn { padding: 14px 19px; border-radius: 14px; background: color-mix(in srgb, var(--warning) 12%, transparent); color: var(--text-h); font-size: 14px; }
 .hint { font-size: 14px; }
 .filters { display: flex; gap: 8px; padding-bottom: 3px; overflow-x: auto; scrollbar-width: none; }
-.filters .chip { flex: none; font-size: 14px; }
-select.chip { appearance: none; padding-right: 30px; background: var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='%23888' stroke-width='2'%3E%3Cpath d='m3 4.5 3 3 3-3'/%3E%3C/svg%3E") no-repeat right 12px center; }
+.filters > * { flex: none; } .filters .chip { font-size: 14px; }
 .schools { display: grid; grid-template-columns: minmax(0, 1fr); gap: 11px; margin: 0; padding: 0 0 3px; list-style: none; }
 .school { overflow: hidden; transition: border-color .25s; }
 .school:hover { border-color: var(--border-strong); }
@@ -230,6 +232,4 @@ small { font-size: 12.5px; color: var(--text); } .name small { display: block; m
   .line { padding: 18px 16px 0 18px; } .join { min-height: 40px; min-width: 44px; justify-content: center; } .join span { display: none; } .stats { flex-wrap: wrap; gap: 11px 17px; padding: 13px 18px 19px; } .meter { flex: 1 0 100%; }
   .detail { padding-inline: 18px; }
 }
-/* 触屏上输入控件小于 16px，iPhone 一点就会放大整页 */
-@media (pointer: coarse) { .filters select.chip { font-size: 16px; } }
 </style>

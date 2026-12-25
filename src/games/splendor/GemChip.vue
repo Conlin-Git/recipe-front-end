@@ -36,6 +36,7 @@ const layers = computed(() => Array.from({ length: Math.max(1, Math.min(7, props
 </template>
 
 <style scoped>
-.chip { position: relative; display: block; width: 100%; aspect-ratio: 100 / 118; }
+/* 和全局的小签 .chip 重名，不要它的笔触 */
+.chip { border-image-source: none; position: relative; display: block; width: 100%; aspect-ratio: 100 / 118; }
 .chip > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 </style>

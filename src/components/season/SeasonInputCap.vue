@@ -1,13 +1,13 @@
 <script setup lang="ts">
 /**
- * 输入框顶边的四季小景：雪地温泉与雪人、樱花枝与春笋、沙滩太阳伞与风铃、刺猬与南瓜小屋。点一点都有回应，聚焦输入时积雪会抖落。
+ * 输入框顶边的四季小景：雪地温泉与雪人、樱花枝与春笋、沙滩太阳伞与风铃、刺猬与南瓜小屋；过年那几天是饺子和舞狮。点一点都有回应，聚焦输入时积雪会抖落。
  * 用法：包住输入框，<SeasonInputCap><form class="season-paper">…</form></SeasonInputCap>。季节关闭时只剩输入框本身。
  */
-import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { trackAct } from '../../composables/useAchievements'
 import { burstSparks, echoAt } from '../../design-system/comicPop'
 import { useRest } from '../../design-system/rest'
-import { season } from '../../design-system/season'
+import { feast, season } from '../../design-system/season'
 import { drawLand } from '../../design-system/seasonTexture'
 import { play, type SoundName } from '../../design-system/sound'
 
@@ -19,6 +19,9 @@ let observer: ResizeObserver | null = null
 onMounted(() => { paint(); if ('ResizeObserver' in window) { observer = new ResizeObserver(paint); observer.observe(root.value!) } })
 watch(season, () => void nextTick(paint))
 onBeforeUnmount(() => { observer?.disconnect(); clearTimeout(calming) })
+
+/** 一年只用几天，不跟着首页一起下载 */
+const SpringScene = defineAsyncComponent(() => import('./SpringScene.vue'))
 
 /** 樱花枝上的几朵：横、纵、大小、转角 */
 const BLOOMS = [[17, 26, 0.92, 8], [32, 22, 0.62, 40], [83, 19, 1, -12], [96, 17, 0.66, 30]] as const
@@ -53,7 +56,10 @@ function shake() {
     <template v-if="season">
       <canvas ref="land" class="land" aria-hidden="true" />
       <div class="scene" :class="{ shaking: nudged === 'cap' }">
-        <template v-if="season === 'winter'">
+        <SpringScene
+          v-if="feast" :nudged="nudged" @dumpling="tap($event, 'dumplings', 'pop', '🥟 烫烫烫~', '#c4821a', '#ffe0a3')" @lion="tap($event, 'lion', 'blast', '咚锵咚锵🧧', '#d94a2b', '#f6d365')"
+        />
+        <template v-else-if="season === 'winter'">
           <button type="button" class="prop spa" :class="{ dip: nudged === 'spa' }" data-silent aria-label="戳戳泡温泉的水豚" title="雪地温泉，水豚正泡着" @click="tap($event, 'spa', 'pop', '♨️ 咕噜噜~', '#2f7f93', '#bfe6f7')"><svg viewBox="0 0 84 36">
             <path d="M7 34q-3-9 7-10h54q11 1 8 10Z" fill="#8fd0d8" stroke="#211b16" stroke-width="1.5" stroke-linejoin="round" />
             <g class="capy" stroke="#211b16" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"><path d="M23 32q-3-17 11-17h13q10 0 10 8 0 6-8 6l1 3Z" fill="#b98a5a" /><path d="M29 16q-1-4 3-4 3 0 3 3" fill="#a07445" /><path d="M40 20.500q2 1.700 4 0M55 20.500v2M50 26q3 0 5-1.500" fill="none" stroke-width="1.300" /><ellipse cx="44" cy="25" rx="2.400" ry="1.300" fill="#e66487" stroke="none" opacity=".55" /><circle cx="42" cy="10.500" r="4.300" fill="#ffd166" stroke-width="1.300" /><path d="M42 6.500q3-3 5-1-2 2-5 1Z" fill="#52b386" stroke-width="1" /></g>

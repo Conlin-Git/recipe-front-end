@@ -17,6 +17,8 @@ const BASE = {
   maple: '<path d="M16 22v7.5" stroke-width="2.4"/><path d="m16 3 2.8 5 2.7-1.5-.7 6.5 3.7-3.5 1 2.5 3.5-.5-1.5 4 1.5 1.5-6 4.5.7 2.5L16 23l-7.7 1 .7-2.5-6-4.5 1.5-1.5-1.5-4 3.5.5 1-2.5 3.7 3.5-.7-6.5L13.2 8Z" fill="#e2602c"/><path d="M16 22v-9M16 20l5.5-4M16 20l-5.5-4" stroke="#a63218" stroke-width="1.4"/>',
   snowman: '<path d="m21 21 6.5-4.5M9 21l-5.5-3.5"/><circle cx="15" cy="22" r="7.5" fill="#fffdf7"/><circle cx="15" cy="12" r="5.6" fill="#fffdf7"/><path d="M10 16.5q5 3 10 0" stroke="#d94a2b" stroke-width="3.2"/><path d="M11 6.5 11.7 2h6.6l.7 4.5Z" fill="#2d7353"/><path d="M9 7h12"/><path d="M12.8 11.5h.1M17.2 11.5h.1" stroke-width="2.2"/>',
   leaf: '<path d="M7 25Q3 7 27 5q1 21-14 21-4 0-6-1Z" fill="#7ec99b"/><path d="M4 28Q10 18 20 12" stroke-width="1.7"/>',
+  // 过年那几天的，方斗贴一个福字；下拉的箭头也用它，倒着贴
+  fu: '<path d="M16 1.200 30.800 16 16 30.800 1.200 16Z" fill="#d43c22"/><path d="M11.400 9.500l1 1.400M9.500 12.800h5.300L10 18.100M12.400 15.200v7.200M13.200 16l1.600 1.400M16.200 10h6.200M17 12.200h4.800v2.600H17ZM16.500 16.900h6.200v5.600h-6.200ZM19.600 16.900v5.600M16.500 19.700h6.200" stroke="#ffe08a" stroke-width="1.7"/>',
   // 顶栏
   bell: '<path d="M6 23q3-3 3-10 0-7 7-7t7 7q0 7 3 10Z" fill="#f6d365"/><path d="M16 6V3.5M13 26q3 3.5 6 0"/><path d="M12 12q.5-3 3-3.5" stroke="#fffdf7"/>',
   firecracker: '<path d="M18 8q1-5 6-4" stroke="#8c6239"/><g transform="rotate(16 14 18)"><rect x="8" y="9" width="12" height="19" rx="2.5" fill="#d94a2b"/><path d="M8 13.5h12M8 23.5h12" stroke="#f6d365" stroke-width="2.2"/><path d="M8 11v15M20 11v15"/></g><path d="m26 1 1 2.5 2.5 1-2.5 1L26 8l-1-2.5-2.5-1 2.5-1Z" fill="#f6d365" stroke-width="1.2"/>',
@@ -36,3 +38,5 @@ export type IconName = BaseIcon | MoreIcon
 /** 名字 → 图形。更多图标下载到了会加进来，已经画在页面上的跟着补上 */
 export const ICONS = shallowReactive<Partial<Record<IconName, string>>>({ ...BASE })
 export const addIcons = (more: Record<MoreIcon, string>) => { Object.assign(ICONS, more) }
+/** 深色底上墨线会糊掉：同一张图用暖米色、每条线加粗一圈，垫在正面下面 */
+export const underlay = (art: string) => art.replace(/ stroke="[^"]+"/g, '').replace(/fill="[^"]+"/g, 'fill="#e9dfcb"').replace(/(stroke-width=")([\d.]+)/g, (_, head, w) => head + (Number(w) + 2.4))

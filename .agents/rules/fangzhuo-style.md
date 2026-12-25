@@ -13,6 +13,7 @@ description: 方桌（recipe-front-end）的界面与插画风格约束，任何
 - **空状态**用 `EmptyState`，由桌灵方糖出面；加载回答用「沙沙写字」，不用三个圆点。
 - **四大空间一屏放完**：客厅、开桌、厨房、书房不出现整页滚动；宽屏重排结构而不是拉伸。
 - **手机上每页尽量一屏放完**：次级页面用 `.fit-page`，长列表只在自己的区域里滚。
+- **下拉用 `UiSelect`**，不写原生 `<select>`；公共组件的边用 `border-image: var(--nib-*)`，跟着四季换笔。
 - **图标用 `HandIcon`**，不用系统 Emoji；对局头像用 `PlayerFace`。
 - **自己会动的先问 `ambient()`**（`design-system/lively.ts`），安静档不放。
 - **插画**：`#211b16` 墨线 1.8–2.4px、六色水彩、暖白斜高光、角落网点；封面、棋盘、卡面不用系统 Emoji。牌背统一 `CardBack.vue`。

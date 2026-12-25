@@ -393,7 +393,7 @@ describe('高考志愿', () => {
   async function guide() {
     const f = cloud(), Page = (await import('../../src/views/gaokao/GaokaoGuidePage.vue')).default, shown = ref(true)
     mount({ render: () => h(KeepAlive, null, () => (shown.value ? h(Page) : h('i'))) })
-    return { f, shown, auth: (await import('../../src/stores/auth')).useAuthStore(), form: () => [...all<HTMLSelectElement>('.base select').map((s) => s.value), $<HTMLInputElement>('.grade input')!.value] }
+    return { f, shown, auth: (await import('../../src/stores/auth')).useAuthStore(), form: () => [...all('.base [role="combobox"] b').map((s) => s.textContent!), $<HTMLInputElement>('.grade input')!.value] }
   }
   it('志愿页用云端志愿表里的资料先填上；换了人清掉', async () => {
     const g = await guide(); await settle()

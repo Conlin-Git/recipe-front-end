@@ -61,6 +61,7 @@
 | 纸卡 / 可按下的纸卡 | `.card` / `.card.pressable` |
 | 主按钮、次按钮、小按钮 | `UiButton`，或 `.play-cta` / `.side-cta` / `.mini-btn` |
 | 分段切换、开关、弹窗、提示 | `SegmentedControl` / `UiSwitch` / `BaseDialog` / `toast` |
+| 下拉 | `UiSelect`，不要再写原生 `<select>`；只有两个选项的直接用 `SegmentedControl` 平铺 |
 | 桌灵 | `MascotFigure`（`mood` 表情、`wear` 游戏配件） |
 | 拟声词、星芒、撒花 | `design-system/comicPop.ts` 的 `echoAt` / `burstSparks` / `confettiRain` |
 | 音效 | `design-system/sound.ts` 的 `play`；自带音效的按钮加 `data-silent` |
@@ -96,6 +97,23 @@
 - 自己会动的东西都听「热闹程度」的（`design-system/lively.ts`）：放之前问一句 `ambient()`，安静档和减弱动效时都不放。点了才有的反馈、对局里表示状态的动画不归它管。
 - 首页同屏循环的动画不超过四处；新特效一律页面闲下来再下载，首屏脚本加样式不超过 95KB（gzip）。
 - 节日彩蛋在 `design-system/festival.ts`：中秋、冬至、除夕到初七。深夜 23:00–04:00 桌灵戴睡帽。
+
+### 笔触：换季就换一支笔
+
+公共组件的边都由当季的笔来画：春水彩、夏玻璃笔、秋蜡笔、冬毛线平针，过年洒金，四季关掉和对局里是素墨线（过年那几天对局里也用洒金）。
+
+- 笔在 `design-system/pen.ts`，每季用哪支、什么颜色、什么箭头和胶带在 `design-system/skins.ts`。组件里不写季节判断，加一套新的只改这两处和 `season.ts` 里的 `skin`。
+- 组件只引用 `style.css` 里的 `--nib-*`，写在 `border` 后面：`border-image: var(--nib-ctl)`。`--nib-ctl` 给输入框和按钮，`-sm` 给小键，`-pill` 给胶囊，`-sheet` 给弹窗，带 `-on` 的画在深底上。原来的 `border` 要留着，笔触没下载到时显示它。
+- 改了公共组件的圆角，要一起改 `border-image-width`，不然线和底色对不上。
+- 笔触会盖住 `border-color`。靠边框颜色表示状态的，加一句 `border-image-source: none`；危险按钮另有一支红笔 `--pen-ctl-bad`。
+- 不要边时写 `border-image-source: none`。写成 `border-image: none` 的话，正式构建会把它压成空值，等于没写。
+- 重笔只给能点的大件，弹窗和小图标键用淡一档的，卡片不用。主按钮的朱砂、成功的松绿、出错的红、冲稳保三色和棋盘卡牌都不跟着变。
+
+### 过年
+
+- 档期在 `festival.ts` 的 `SPRING_DAYS`，每年由站长定，到了下一年加一行；同时换掉写着羊年的三处：`MascotFigure` 的羊角、`SpringCouplets` 的春联、`DeskMascot` 里的拜年话。
+- 只有「跟月份」时才穿，手动定在某一季的人不受影响。
+- 摆设都在 `design-system/feast.ts` 和 `components/season/Spring*.vue`，不在档期里一份也不下载；都不占版面、不挡点击。
 
 ## 七、插画与游戏内素材
 

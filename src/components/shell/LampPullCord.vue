@@ -54,6 +54,8 @@ function click(e: MouseEvent) { if (!dragged) pull(e); dragged = false }
 .bead { width: 11px; height: 14px; border: 1.5px solid var(--ink); border-radius: 5px 5px 7px 7px; background: linear-gradient(135deg, #f6d365, var(--brass)); box-shadow: 0 2px 4px rgba(0, 0, 0, .2); }
 .pulled .line, .cord:active .line { height: 46px; }
 @keyframes cord-idle { 0%, 100% { transform: rotate(-2.5deg); } 50% { transform: rotate(2.5deg); } }
+/* 过年：绳头换成一盏小灯笼。图由 feast.ts 给 */
+[data-feast] .cord { width: 34px; height: 74px; } [data-feast] .bead { width: 34px; height: 43px; border: 0; border-radius: 0; background: var(--feast-lantern) center / contain no-repeat; box-shadow: none; } [data-feast] .line { height: 26px; margin-bottom: -2px; } [data-feast] .pulled .line, [data-feast] .cord:active .line { height: 42px; }
 /* 手机上垂在页边的空隙里，不盖住卡片右侧的按钮 */
-@media (max-width: 1099px) { .cord { right: 0; width: 18px; } .bead { width: 10px; height: 13px; } .line { height: 24px; } .cord:active .line, .pulled .line { height: 38px; } }
+@media (max-width: 1099px) { .cord { right: 0; width: 18px; } .bead { width: 10px; height: 13px; } .line { height: 24px; } .cord:active .line, .pulled .line { height: 38px; } [data-feast] .cord { width: 18px; height: 48px; } [data-feast] .bead { width: 18px; height: 23px; } [data-feast] .line { height: 20px; } [data-feast] .pulled .line, [data-feast] .cord:active .line { height: 34px; } }
 </style>

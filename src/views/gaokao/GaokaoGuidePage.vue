@@ -10,6 +10,7 @@ import RankRuler from '../../components/gaokao/RankRuler.vue'
 import RegionPicker from '../../components/gaokao/RegionPicker.vue'
 import SegmentedControl from '../../components/ui/SegmentedControl.vue'
 import UiButton from '../../components/ui/UiButton.vue'
+import UiSelect from '../../components/ui/UiSelect.vue'
 import UiSwitch from '../../components/ui/UiSwitch.vue'
 import { toast } from '../../composables/useToast'
 import { useAuthStore } from '../../stores/auth'
@@ -32,6 +33,8 @@ const blank = () => ({
 })
 const form = reactive(blank())
 
+/** 字面就是值的选项 */
+const asIs = (list: string[]) => list.map((value) => ({ value, label: value }))
 const tracks = computed(() => options.value?.province_tracks[form.province] ?? [])
 const years = computed(() => Object.keys(options.value?.province_reference_batches[form.province] ?? {}).map(Number).sort((a, b) => b - a))
 const batches = computed(() => options.value?.province_reference_batches[form.province]?.[String(form.year)] ?? [])
@@ -157,10 +160,10 @@ async function submit() {
     <form id="gaokao-guide" class="layout" @submit.prevent="submit" @invalid.capture="reveal" @input.capture="touch">
       <section class="card main" aria-label="报考信息">
         <div class="two base">
-          <label><span class="field-label">高考所在省份</span>
-            <select v-model="form.province" class="input"><option v-for="p in options?.provinces ?? [form.province]" :key="p">{{ p }}</option></select></label>
-          <label><span class="field-label">科类</span>
-            <select v-model="form.track" class="input" :disabled="!options"><option v-for="t in tracks" :key="t">{{ t }}</option></select></label>
+          <div><span class="field-label" aria-hidden="true">高考所在省份</span>
+            <UiSelect v-model="form.province" label="高考所在省份" :options="asIs(options?.provinces ?? [form.province])" /></div>
+          <div><span class="field-label" aria-hidden="true">科类</span>
+            <UiSelect v-model="form.track" label="科类" :options="asIs(tracks)" :disabled="!options" /></div>
         </div>
         <div class="grade">
           <div class="metric"><span class="field-label" id="metric-label">我的成绩</span>

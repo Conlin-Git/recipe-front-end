@@ -13,6 +13,7 @@ import EmptyState from '../../components/ui/EmptyState.vue'
 import HandIcon from '../../components/ui/HandIcon.vue'
 import '../../components/ui/handIconsMore'
 import UiButton from '../../components/ui/UiButton.vue'
+import UiSelect from '../../components/ui/UiSelect.vue'
 import { reducedMotion } from '../../design-system/motion'
 import { play, vibrate } from '../../design-system/sound'
 import { boardValue } from '../../games/boards'
@@ -100,7 +101,7 @@ const lean = (i: number) => ({ '--r': `${[-2.4, 1.8, -1.2, 2.2, -1.8, 1.3][i % 6
 
 <template>
   <div class="page zine fit-page">
-    <header><h1 class="page-title"><HandIcon name="book" :size="21" /> 亲友手账刊</h1><select v-if="issues.length" class="input" :value="zine?.issue" aria-label="选一期" @change="router.push(`/life/zine/${($event.target as HTMLSelectElement).value}`)"><option v-for="i in issues" :key="i" :value="i">{{ nameOf(i) }}</option></select></header>
+    <header><h1 class="page-title"><HandIcon name="book" :size="21" /> 亲友手账刊</h1><UiSelect v-if="issues.length" :model-value="zine?.issue ?? ''" label="选一期" :options="issues.map((i) => ({ value: i, label: nameOf(i) }))" @update:model-value="router.push(`/life/zine/${$event}`)" /></header>
     <EmptyState v-if="failed" title="这一期没有取到" :description="failed"><UiButton @click="load">重试</UiButton></EmptyState>
     <div v-else-if="loading" class="skeleton book" />
     <EmptyState v-else-if="!zine" mood="sleepy" title="创刊号还没出" description="这个月大家做的菜、贴的便条、打的牌，下个月 1 号会自动排成第一期。"><UiButton variant="primary" @click="router.push('/life/checkins')">去打一张卡</UiButton></EmptyState>
@@ -134,8 +135,7 @@ const lean = (i: number) => ({ '--r': `${[-2.4, 1.8, -1.2, 2.2, -1.8, 1.3][i % 6
 </template>
 
 <style scoped>
-.zine { max-width: 620px; } header { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 14px; } header .input { width: auto; min-height: 40px; padding: 6px 12px; font-size: 14px; }
-@media (pointer: coarse) { header .input { font-size: 16px; } }
+.zine { max-width: 620px; } header { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 14px; } header :deep(.field) { min-height: 40px; font-size: 14px; }
 .book { height: min(66dvh, 640px); min-height: 420px; perspective: 1600px; touch-action: pan-y; border-radius: 6px 18px 18px 6px; }
 .leaf { position: relative; display: flex; flex-direction: column; align-items: center; gap: 13px; height: 100%; padding: 24px 24px 26px 34px; overflow: hidden auto; border: 1.5px solid var(--border-strong); border-radius: 6px 18px 18px 6px; background: linear-gradient(90deg, rgba(38, 28, 16, .16), transparent 26px), radial-gradient(var(--halftone) 1px, transparent 1px) 0 0 / 14px 14px, var(--surface); box-shadow: 0 3px 0 var(--edge-3d), 5px 6px 0 -1px var(--surface-3), 9px 11px 0 -2px var(--surface-2), var(--shadow-float); transform-origin: left center; user-select: none; -webkit-user-select: none; }
 .next .leaf { animation: flip-next .52s ease-in-out; } .prev .leaf { animation: flip-prev .52s ease-in-out; }

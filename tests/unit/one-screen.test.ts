@@ -28,7 +28,9 @@ const settle = async () => { await new Promise((r) => setTimeout(r, 50)); await 
 const all = <T extends Element = HTMLElement>(s: string) => [...document.querySelectorAll<T>(s)]
 const one = <T extends Element = HTMLElement>(s: string, text = '') => { const el = all<T>(s).find((e) => e.textContent!.includes(text)); if (!el) throw new Error(`没有找到 ${s} ${text}`); return el }
 const click = async (s: string, text = '') => { one(s, text).click(); await settle() }
-async function fill(el: HTMLInputElement | HTMLSelectElement, value: string) { el.value = value; el.dispatchEvent(new Event(el.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true })); await settle() }
+async function fill(el: HTMLInputElement, value: string) { el.value = value; el.dispatchEvent(new Event('input', { bubbles: true })); await settle() }
+/** 下拉：点开纸条，挑一项 */
+async function choose(within: string, label: string, name = '') { one(`${within} [role="combobox"]${name && `[aria-label="${name}"]`}`).click(); await settle(); one('.slip li', label).click(); await settle(); one('.slip-layer').click(); await settle() }
 let app: ReturnType<typeof createApp> | null = null, router: Router
 async function open(page: Component, path: string) {
   const blank = { render: () => h('i', { class: 'elsewhere' }) }
@@ -113,7 +115,7 @@ it('高考筛选：抽屉里的条件有数字提示，请求内容和原来一�
   expect(one('.dialog h2').textContent).toContain('已选 5 个')
   await click('.dialog button', '选好了')
   await click('.gate', '更多条件')
-  await fill(one<HTMLSelectElement>('.dialog select'), '本科批A段')
+  await choose('.dialog', '本科批A段')
   await fill(one<HTMLInputElement>('.dialog input'), ' 师范 ')
   await click('.dialog [role=switch]')
   expect([badge('想去哪里读'), badge('更多条件')]).toEqual(['5', '3'])
@@ -128,7 +130,7 @@ it('高考筛选：抽屉里的条件有数字提示，请求内容和原来一�
 })
 it('高考筛选：换省份、换年份后系统重新挑的批次不算自己选的', async () => {
   await open(GaokaoGuidePage, '/gaokao')
-  await fill(one<HTMLSelectElement>('.base select'), '河南')
+  await choose('.base', '河南')
   expect(one('.gate', '更多条件').textContent).toContain('本科普通批 · 2026 年')
   expect(badge('更多条件')).toBe('')
 })
@@ -175,9 +177,8 @@ it('院校库：抽屉里选条件，发出的请求和原来的下拉一样', a
   const first = { admission_province: '四川', school_provinces: [], year: undefined, track: '物理类', batch: undefined, keywords: '', page: 1, page_size: 20 }
   expect(gaokao.getCatalog.mock.lastCall![0]).toEqual(first)
   await click('.sift')
-  const pick = (name: string) => one<HTMLSelectElement>(`.dialog select[aria-label="${name}"]`)
-  await fill(pick('年份'), '2025')
-  await fill(pick('院校所在地'), '北京')
+  await choose('.dialog', '2025 年', '年份')
+  await choose('.dialog', '北京', '院校所在地')
   expect(gaokao.getCatalog.mock.lastCall![0]).toEqual({ ...first, year: 2025, school_provinces: ['北京'] })
   expect(one('.sift b').textContent).toBe('2')
   await click('.dialog button', '看这 45 所')

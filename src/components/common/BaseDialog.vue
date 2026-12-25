@@ -67,12 +67,12 @@ useCover(() => props.open, () => (props.persistent ? undefined : () => emit('clo
 
 <style scoped>
 .overlay { position: fixed; inset: 0; z-index: 100; display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; padding: 20px; background: var(--scrim); backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px); }
-.dialog { width: 100%; max-width: 440px; max-height: min(86dvh, 820px); display: flex; flex-direction: column; overflow: hidden; border: 1.5px solid var(--border-strong); border-radius: 22px; background: radial-gradient(var(--halftone) 1px, transparent 1px) 0 0 / 14px 14px, var(--surface); box-shadow: var(--shadow-float); outline: none; }
+.dialog { width: 100%; max-width: 440px; max-height: min(86dvh, 820px); display: flex; flex-direction: column; overflow: hidden; border: 1.5px solid var(--border-strong); border-radius: 22px; border-image: var(--nib-sheet); background: var(--feast-corner, none) no-repeat right -28px top -28px, radial-gradient(var(--halftone) 1px, transparent 1px) 0 0 / 14px 14px, var(--surface); box-shadow: var(--shadow-float); outline: none; }
 .wide { max-width: 720px; }
 header { flex: none; display: flex; align-items: center; gap: 10px; padding: 14px 14px 11px 20px; border-bottom: 1px solid var(--border); }
 h2 { flex: 1; min-width: 0; font-size: 16px; font-weight: 800; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mark { margin-right: 7px; }
-header .icon-button { width: 34px; height: 34px; border: 1px solid var(--border-strong); border-radius: 10px; background: var(--surface-2); color: var(--text-h); box-shadow: 0 2px 0 var(--edge-3d); } header .icon-button:active { transform: translateY(2px); box-shadow: 0 0 0 var(--edge-3d); }
+header .icon-button { width: 34px; height: 34px; border: 1px solid var(--border-strong); border-radius: 10px; border-image: var(--nib-sm); background: var(--surface-2); color: var(--text-h); box-shadow: 0 2px 0 var(--edge-3d); } header .icon-button:active { transform: translateY(2px); box-shadow: 0 0 0 var(--edge-3d); }
 .body { flex: 1; min-height: 0; overflow: auto; padding: 18px 20px 22px; overscroll-behavior: contain; }
 footer { flex: none; padding: 14px 20px 18px; border-top: 1px solid var(--border); }
 .dialog-enter-active, .dialog-leave-active { transition: opacity .18s ease; }

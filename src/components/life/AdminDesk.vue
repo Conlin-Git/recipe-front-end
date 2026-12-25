@@ -131,7 +131,7 @@ const day = (iso: string) => new Date(iso).toLocaleDateString('zh-CN', { year: '
 ul { display: grid; gap: 10px; margin: 18px 0 0; padding: 0; list-style: none; }
 .row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; padding: 14px 16px; border: 1px solid var(--border); border-radius: 14px; }
 .shot, .chip { flex: none; width: 56px; height: 56px; object-fit: cover; border-radius: 10px; }
-.chip { display: grid; place-items: center; border-radius: 3px 3px 13px 3px; font-size: 24px; line-height: 1; } .chip img { width: 44px; image-rendering: pixelated; } .doodle { display: block; width: 38px; height: 38px; }
+.chip { display: grid; place-items: center; border-image-source: none; border-radius: 3px 3px 13px 3px; font-size: 24px; line-height: 1; } .chip img { width: 44px; image-rendering: pixelated; } .doodle { display: block; width: 38px; height: 38px; }
 .what { flex: 1 1 200px; min-width: 0; display: grid; gap: 4px; }
 .what b { color: var(--text-h); font-size: 14.5px; font-weight: 700; overflow-wrap: anywhere; } .what p { color: var(--text-h); font-size: 14px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; } .what small { font-size: 12.5px; }
 .what i { display: inline-block; margin-left: 8px; padding: 1px 8px; border-radius: 99px; background: var(--surface-3); color: var(--text); font-size: 11.5px; font-style: normal; font-weight: 600; } .what .bad { background: var(--danger); color: #fff; }

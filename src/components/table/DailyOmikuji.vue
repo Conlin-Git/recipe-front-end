@@ -95,5 +95,5 @@ function toDish() {
 .picks button { min-width: 0; padding: 9px 8px; border: 1.5px solid rgba(33, 27, 22, .16); border-radius: 11px; background: #f5efe4; box-shadow: 0 2.5px 0 #d6cab4; transition: transform .18s var(--ease-spring), box-shadow .14s; } .picks button:active { transform: translateY(2.5px); box-shadow: 0 0 0 #d6cab4; }
 .picks small { display: block; color: #786c5e; font-size: 11px; line-height: 1.4; } .picks b { display: block; margin-top: 2px; overflow: hidden; color: #211b16; font-size: 13.5px; line-height: 1.4; text-overflow: ellipsis; white-space: nowrap; }
 .whisper { width: 100%; } .whisper p { padding: 10px 12px; color: #a63218; font: 700 13px/1.5 var(--serif); }
-.again { background: #f3ecde; border-color: rgba(33, 27, 22, .24); color: #211b16; box-shadow: 0 2px 0 #d6cab4; }
+.again { border-image-source: none; background: #f3ecde; border-color: rgba(33, 27, 22, .24); color: #211b16; box-shadow: 0 2px 0 #d6cab4; }
 </style>
