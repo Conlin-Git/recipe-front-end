@@ -15,6 +15,9 @@ import { setSeason, SEASONS, type SeasonPref } from '../../src/design-system/sea
 import { SOUVENIRS } from '../../src/games/jump/souvenirs'
 import { JumpWorld } from '../../src/games/jump/world'
 
+// 这里测的是平时换季；过年那几天换不了季，另有用例。不然到了那几天跑测试会挂
+vi.mock('../../src/design-system/festival', async (load) => ({ ...(await load<object>()), springOf: () => null }))
+
 /* eslint-disable @typescript-eslint/no-explicit-any */
 let images = 0, rolls = 0, frames: Array<(t: number) => void> = []
 const context = () => new Proxy({} as Record<string, unknown>, { get: (t, k) => (k in t ? t[k as string] : k === 'drawImage' ? () => { images++ } : String(k).startsWith('create') ? () => ({ addColorStop() {} }) : () => {}), set: (t, k, v) => { t[k as string] = v; return true } })

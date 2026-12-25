@@ -7,6 +7,8 @@ import { createApp, defineComponent, h, nextTick, type App } from 'vue'
 vi.hoisted(() => { Object.assign(globalThis, { matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }) }) })
 const play = vi.hoisted(() => vi.fn())
 vi.mock('../../src/design-system/sound', () => ({ play, vibrate: () => {} }))
+// 这里测的是平时换季；过年那几天换不了季，另有用例。不然到了那几天跑测试会挂
+vi.mock('../../src/design-system/festival', async (load) => ({ ...(await load<object>()), springOf: () => null }))
 vi.mock('../../src/composables/useAchievements', () => ({ trackAct: () => {} }))
 
 let app: App | null = null

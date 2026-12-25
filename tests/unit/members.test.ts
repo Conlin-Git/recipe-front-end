@@ -16,6 +16,8 @@ vi.mock('../../src/api/gaokao', async (origin) => ({ ...(await origin<object>())
 vi.mock('../../src/design-system/sound', () => ({ play: () => {}, vibrate: () => {}, soundOn: { value: false } }))
 const { useAuthStore } = await import('../../src/stores/auth')
 const { default: HomeView } = await import('../../src/views/home/HomeView.vue')
+// 名单是点了才下载的：先备好，不靠等多久
+await import('../../src/components/home/MembersDialog.vue')
 
 const jwt = (id: number) => `h.${btoa(JSON.stringify({ sub: String(id), exp: 4e9 }))}.s`
 const settle = async () => { for (let i = 0; i < 10; i++) { await new Promise((r) => setTimeout(r, 4)); await nextTick() } }

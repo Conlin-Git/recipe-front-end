@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * 全屏四季粒子：一块画布、最多 24 颗，永远不挡点击。过年那几天，雪里夹着红纸屑、金屑和梅花瓣。
+ * 全屏四季粒子：一块画布、最多 24 颗，永远不挡点击。过年那几天照样下雪，三分之二是雪，里头夹几片红纸屑、金屑和梅花瓣。
  * 切到后台、进入对局、弹出软键盘、系统减弱动态效果时停掉渲染循环，不只是跳过绘制。
  * 飘得慢，每秒 30 帧就够；被弹窗盖住时原地停住，过后接着飘。手机上还会省着画：按 1 倍分辨率，页面滚动时也停住。
  */
@@ -59,13 +59,13 @@ function paint(p: Speck) {
   g.translate(p.x, p.y)
   g.rotate(p.rot)
   g.globalAlpha = p.alpha
-  const scrap = feast.value ? specks.indexOf(p) % 5 : -1
-  if (scrap === 1 || scrap === 3) {
+  const scrap = feast.value ? specks.indexOf(p) % 12 : -1
+  if (scrap === 1 || scrap === 5 || scrap === 9) {
     // 鞭炮炸开的红纸屑，翻着面往下落；隔几片有一片金的
-    g.fillStyle = scrap === 3 && p.r > 3.4 ? '#e6b94f' : '#d43c22'
+    g.fillStyle = scrap === 9 ? '#e6b94f' : '#d43c22'
     g.scale(1, 0.25 + 0.75 * Math.abs(Math.cos(p.phase * 1.7)))
     g.fillRect(-p.r * 0.9, -p.r * 0.55, p.r * 1.8, p.r * 1.1)
-  } else if (scrap === 2) { g.fillStyle = '#f0808c'; g.beginPath(); g.ellipse(0, 0, p.r, p.r * 0.78, 0, 0, Math.PI * 2); g.fill() }
+  } else if (scrap === 3) { g.fillStyle = '#f0808c'; g.beginPath(); g.ellipse(0, 0, p.r, p.r * 0.78, 0, 0, Math.PI * 2); g.fill() }
   else if (season.value === 'winter') { const d = p.r * 3.2; if (flake) g.drawImage(flake, -d / 2, -d / 2, d, d) }
   else if (season.value === 'spring') { g.fillStyle = '#ffb3c9'; g.beginPath(); g.ellipse(0, 0, p.r * 1.45, p.r * 0.8 * (0.35 + 0.65 * Math.abs(Math.cos(p.phase))), 0, 0, Math.PI * 2); g.fill() }
   else if (season.value === 'summer') {

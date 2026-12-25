@@ -7,7 +7,7 @@ import { listenShake, ringBell, ringing, useShake } from '../../composables/useD
 import { flipSound, flipTheme, nextSeason } from '../../composables/useShellTools'
 import { reducedMotion } from '../../design-system/motion'
 import { ambient, lively as mood } from '../../design-system/lively'
-import { atTable, feast, festival, look, night, warmSeason } from '../../design-system/season'
+import { atTable, canRehearse, feast, festival, look, night, warmSeason } from '../../design-system/season'
 import { covered } from '../../design-system/rest'
 import { awayTable } from '../../games/core/away'
 import { play, soundOn, vibrate } from '../../design-system/sound'
@@ -61,6 +61,8 @@ const chat = useChatStore()
 const reports = useFeatureResults()
 // 对局里公共组件换成一支素墨线
 watch(() => ui.immersive, (on) => { atTable.value = on }, { immediate: true })
+// 平时只有管理员能试穿过年的装扮
+watch(() => !!auth.user?.admin, (on) => { canRehearse.value = on }, { immediate: true })
 const active = computed(() => spaceOf(route.path)?.to)
 const isMac = /Mac|iPhone|iPad/.test(navigator.userAgent)
 const name = computed(() => auth.user?.nickname || auth.user?.username || '')
@@ -207,7 +209,7 @@ onBeforeUnmount(() => { drop(); removeEventListener('keydown', onKeydown); remov
       </nav>
       <div class="tools">
         <button class="command" type="button" aria-label="快速跳转" title="快速跳转" @click="ui.commandOpen = true"><span class="wide">快速跳转</span><span class="slim"><HandIcon name="search" :size="19" /></span><kbd class="wide">{{ isMac ? '⌘K' : 'Ctrl K' }}</kbd></button>
-        <button class="tactile-icon season" type="button" data-silent :aria-label="feast ? '现在是过年的装扮，点按换季' : look ? `现在是${look.name}季主题，点按换季` : '打开四季物候'" title="切换四季主题（默认自动随月份）" @click="nextSeason"><HandIcon :name="look?.icon ?? 'leaf'" :size="19" /><b v-if="look">{{ look.name }}</b></button>
+        <button class="tactile-icon season" type="button" data-silent :aria-label="feast ? '过年的装扮，过完年再换季' : look ? `现在是${look.name}季主题，点按换季` : '打开四季物候'" :title="feast ? '过年这几天全站都穿年装' : '切换四季主题（默认自动随月份）'" @click="nextSeason"><HandIcon :name="look?.icon ?? 'leaf'" :size="19" /><b v-if="look">{{ look.name }}</b></button>
         <button class="tactile-icon bell-btn" :class="{ ringing }" type="button" data-silent :aria-label="festival === 'eve' || festival === 'newyear' ? '放鞭炮' : '摇铃召集'" title="摇铃召集亲友开桌 / 开饭！" @animationend="ringing = false" @click="bell"><HandIcon :name="festival === 'eve' || festival === 'newyear' ? 'firecracker' : 'bell'" :size="19" /></button>
         <button class="tactile-icon" type="button" aria-label="玻璃沙漏计时" title="可翻转玻璃沙漏（煮面 / 回合计时）" @click="ui.hourglassOpen = true"><HandIcon name="hourglass" :size="19" /></button>
         <button class="tactile-icon" :class="{ muted: !soundOn }" type="button" data-silent :aria-label="soundOn ? '关闭音效' : '开启音效'" :aria-pressed="soundOn" @click="flipSound"><HandIcon :name="soundOn ? 'sound' : 'mute'" :size="19" /></button>

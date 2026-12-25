@@ -20,7 +20,7 @@ export const SEASON_META: Record<Season, { icon: BaseIcon; name: string; toast: 
 }
 
 /** 过年那几天顶栏、提示里用的 */
-const SPRING_META = { icon: 'fu' as BaseIcon, name: '年', toast: '已换上过年的装扮：洒金笔、红灯笼和倒贴的福', line: '过年啦！点点顶栏的鞭炮，再去开一桌，手气旺旺的🧧', spark: '#d43c22' }
+const SPRING_META = { icon: 'fu' as BaseIcon, name: '年', toast: '过年这几天全站都穿年装，过完年再换季', line: '过年啦！点点顶栏的鞭炮，再去开一桌，手气旺旺的🧧', spark: '#d43c22' }
 
 const KEY = 'fz_season'
 export const seasonOfMonth = (month: number): Season => (month < 2 || month === 11 ? 'winter' : month < 5 ? 'spring' : month < 8 ? 'summer' : 'autumn')
@@ -31,12 +31,19 @@ function saved(): SeasonPref {
 /** 开着页面过夜、跨月也要跟上，所以日期是会更新的 */
 const today = ref(new Date())
 export const seasonPref = ref<SeasonPref>(saved())
-export const season = computed<Season | null>(() => (seasonPref.value === 'off' ? null : seasonPref.value === 'auto' ? seasonOfMonth(today.value.getMonth()) : seasonPref.value))
-/** 今天在不在过年装扮的档期里，和选了什么季节无关 */
-export const springDays = computed(() => springOf(today.value))
-/** 正穿着过年那套：档期之内、而且没有手动定在某一季 */
-export const feast = computed(() => seasonPref.value === 'auto' && !!springDays.value)
-export const festival = computed(() => (seasonPref.value === 'off' ? null : festivalOf(today.value) ?? (feast.value ? springDays.value : null)))
+/** 今天在不在过年的档期里；在的话算除夕还是新年 */
+const springDays = computed(() => springOf(today.value))
+const TRY_KEY = 'fz_rehearse'
+const trying = ref((() => { try { return sessionStorage.getItem(TRY_KEY) === '1' } catch { return false } })())
+/** 能不能试穿：平时只有管理员可以，用来提前看效果。由外壳按登录的人告诉这里 */
+export const canRehearse = ref(false)
+/** 正在试穿：看到的和过年那几天一模一样，只有自己看得到，关掉标签页就脱下 */
+export const rehearsing = computed(() => canRehearse.value && trying.value && !springDays.value)
+export function rehearse(on: boolean) { trying.value = on; try { if (on) sessionStorage.setItem(TRY_KEY, '1'); else sessionStorage.removeItem(TRY_KEY) } catch { /* 不可写时刷新就没了 */ } }
+/** 过年那几天全站统一穿年装，不看各人选了什么；选的那个留着，过完年自动换回去 */
+export const feast = computed(() => !!springDays.value || rehearsing.value)
+export const season = computed<Season | null>(() => (feast.value ? 'winter' : seasonPref.value === 'off' ? null : seasonPref.value === 'auto' ? seasonOfMonth(today.value.getMonth()) : seasonPref.value))
+export const festival = computed(() => (feast.value ? festivalOf(today.value) ?? springDays.value ?? 'newyear' : seasonPref.value === 'off' ? null : festivalOf(today.value)))
 /** 眼下这一季（或过年）的名字、图标和提示；四季关掉时没有 */
 export const look = computed(() => (feast.value ? SPRING_META : season.value ? SEASON_META[season.value] : null))
 /** 正在对局里：公共组件换成一支素墨线，不跟棋盘抢眼。由外壳告诉这里 */
@@ -48,13 +55,16 @@ export const night = computed(() => isNight(today.value))
 
 /** 点按换季时的触点：季节色从这里晕开；从设置里改、到月份自动换都没有 */
 let touched: Point | null = null
+/** 过年那几天换不了，点了也不改掉原来选的 */
 export function setSeason(next: SeasonPref, from?: Point) {
+  if (feast.value) return
   touched = from ?? null
   seasonPref.value = next
   try { localStorage.setItem(KEY, next) } catch { /* 不可写时只在本次生效 */ }
 }
 /** 顶栏胶囊：春夏秋冬轮着看；转到当月本来的季节时回到自动跟随 */
 export function cycleSeason(from?: Point): Season {
+  if (feast.value) return 'winter'
   const next = SEASONS[(SEASONS.indexOf(season.value ?? 'winter') + 1) % SEASONS.length]!
   setSeason(next === seasonOfMonth(today.value.getMonth()) ? 'auto' : next, from)
   return next

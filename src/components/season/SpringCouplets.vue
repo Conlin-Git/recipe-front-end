@@ -29,10 +29,11 @@ const LINES = [{ side: 'right', text: '三羊开泰迎新岁' }, { side: 'left',
 }
 .lantern { width: 46px; height: 58px; background: var(--feast-lantern, none) center / contain no-repeat; }
 p {
-  display: grid; justify-items: center; gap: 5px; padding: 15px 0 17px; width: 46px; border: 1.5px solid #8f2411; border-radius: 3px; outline: 1px solid rgba(246, 211, 101, .75); outline-offset: -5px;
+  position: relative; display: grid; justify-items: center; gap: 5px; padding: 15px 0 17px; width: 46px; border: 1.5px solid #8f2411; border-radius: 3px; outline: 1px solid rgba(246, 211, 101, .75); outline-offset: -5px;
   background: radial-gradient(circle at 30% 20%, rgba(246, 211, 101, .5) 0 1px, transparent 1.4px) 0 0 / 17px 23px, radial-gradient(circle at 70% 60%, rgba(246, 211, 101, .4) 0 .8px, transparent 1.2px) 0 0 / 13px 19px, #cf3a20;
   box-shadow: 0 2px 0 #8f2411, 0 10px 18px -10px rgba(38, 28, 16, .5);
 }
+p::before { content: ''; position: absolute; inset: -8px -6px auto; height: 14px; background: var(--feast-snow, none) center / 100% 100% no-repeat; }
 span { color: #211b16; font: 900 25px/1.16 var(--serif); }
 [data-theme='dark'] p { filter: brightness(.82); }
 </style>

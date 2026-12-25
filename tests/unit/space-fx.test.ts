@@ -9,6 +9,8 @@ import { kicked, REST, SWING_MS, swingAt, swingFrames } from '../../src/componen
 
 const m = vi.hoisted(() => ({ calm: false, play: vi.fn() }))
 vi.mock('../../src/design-system/sound', async (load) => ({ ...(await load<object>()), play: m.play, vibrate: () => {} }))
+// 这里测的是平时换季；过年那几天换不了季，另有用例。不然到了那几天跑测试会挂
+vi.mock('../../src/design-system/festival', async (load) => ({ ...(await load<object>()), springOf: () => null }))
 vi.mock('../../src/api/life', async (load) => ({ ...(await load<object>()), getMascot: vi.fn(async () => { throw new Error('没有') }), listZines: vi.fn(async () => []) }))
 vi.mock('../../src/api/rooms', async (load) => ({ ...(await load<object>()), listRooms: vi.fn(async () => []), getBoardOverview: vi.fn(async () => ({})), getLeaderboard: vi.fn(async () => { throw new Error('没有') }) }))
 vi.stubGlobal('matchMedia', (q: string) => ({ matches: m.calm && q.includes('reduced-motion'), addEventListener: () => {}, removeEventListener: () => {} }))

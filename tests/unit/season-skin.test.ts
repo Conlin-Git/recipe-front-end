@@ -31,18 +31,49 @@ describe('过年的档期', () => {
     const { SPRING_DAYS } = await import('../../src/design-system/festival')
     expect(SPRING_DAYS.map((d) => d.first.slice(0, 4))).toEqual(['2027'])
   })
-  it('跟月份时才穿；手动定了季节或关掉四季的不受影响', async () => {
+  it.each(['auto', 'summer', 'off'] as const)('档期里全站强制穿年装，配冬天的雪，换不了季；原来选的「%s」留着，过完年自动换回去', async (pref) => {
+    localStorage.setItem('fz_season', pref)
     at('2027-02-05')
-    const s = await season()
-    expect([s.skin.value, s.feast.value, s.look.value!.name, s.festival.value]).toEqual(['eve', true, '年', 'eve'])
-    s.setSeason('spring'); expect([s.skin.value, s.feast.value, s.look.value!.name]).toEqual(['spring', false, '春'])
-    s.setSeason('off'); expect([s.skin.value, s.look.value, s.festival.value]).toEqual(['plain', null, null])
-    s.setSeason('auto'); expect(s.skin.value).toBe('eve')
+    const s = await season(), now = () => [s.skin.value, s.season.value, s.look.value!.name, s.festival.value]
+    expect(now()).toEqual(['eve', 'winter', '年', 'eve'])
+    s.setSeason('spring'); s.cycleSeason(); s.setSeason('off')
+    expect([now(), s.seasonPref.value, localStorage.getItem('fz_season')]).toEqual([['eve', 'winter', '年', 'eve'], pref, pref])
+    vi.resetModules(); at('2027-02-16')
+    const later = await season()
+    expect([later.feast.value, later.skin.value]).toEqual([false, { auto: 'winter', summer: 'summer', off: 'plain' }[pref]])
   })
-  it('档期里从冬天轮一圈，回来还是过年', async () => {
-    at('2027-02-10')
-    const s = await season(), names = Array.from({ length: 4 }, () => { s.cycleSeason(); return s.look.value!.name })
-    expect(names).toEqual(['春', '夏', '秋', '年'])
+  it('平时怎么换都换不到过年那一套', async () => {
+    for (const day of ['2026-12-25', '2027-02-03', '2027-02-16', '2028-02-05']) {
+      vi.resetModules(); localStorage.clear(); at(day)
+      const s = await season(), seen = new Set([s.skin.value])
+      for (const pref of ['auto', ...s.SEASONS, 'off'] as const) { s.setSeason(pref); seen.add(s.skin.value) }
+      s.setSeason('auto'); for (let i = 0; i < 8; i++) { s.cycleSeason(); seen.add(s.skin.value); expect(s.look.value!.name).not.toBe('年') }
+      expect([...seen].sort(), day).toEqual(['autumn', 'plain', 'spring', 'summer', 'winter'])
+    }
+  })
+  it('只有管理员平时能试穿：看到的和档期里一样，别人把开关打开也没用；只留在这个标签页', async () => {
+    at('2026-12-25')
+    const s = await season(), now = () => [s.feast.value, s.skin.value, s.season.value, s.look.value!.name, s.festival.value]
+    s.setSeason('summer')
+    s.rehearse(true)
+    expect(now()).toEqual([false, 'summer', 'summer', '夏', null])
+    s.canRehearse.value = true
+    expect(now()).toEqual([true, 'eve', 'winter', '年', 'newyear'])
+    s.cycleSeason(); s.setSeason('spring') // 和档期里一样，顶栏换不动
+    expect([now()[1], s.seasonPref.value, localStorage.getItem('fz_rehearse'), sessionStorage.getItem('fz_rehearse')]).toEqual(['eve', 'summer', null, '1'])
+    // 刷新后还在；换成普通账号登录就没了
+    vi.resetModules(); at('2026-12-25')
+    const again = await season()
+    expect(again.feast.value).toBe(false)
+    again.canRehearse.value = true; expect(again.skin.value).toBe('eve')
+    again.canRehearse.value = false; expect(again.skin.value).toBe('summer')
+    again.canRehearse.value = true; again.rehearse(false)
+    expect([again.skin.value, sessionStorage.getItem('fz_rehearse')]).toEqual(['summer', null])
+    // 到了档期就是真的过年，不算试穿
+    vi.resetModules(); at('2027-02-05'); sessionStorage.setItem('fz_rehearse', '1')
+    const real = await season(); real.canRehearse.value = true
+    expect([real.feast.value, real.rehearsing.value]).toEqual([true, false])
+    sessionStorage.clear()
   })
   it('初八以后农历节已经过完，装扮还在，铃铛也还是鞭炮；档期一过就都收了', async () => {
     at('2027-02-15'); expect((await season()).festival.value).toBe('newyear')
@@ -92,17 +123,19 @@ describe('用哪支笔', () => {
 
 describe('挂上和收起', () => {
   const settle = async () => { for (let i = 0; i < 12; i++) { await new Promise((r) => setTimeout(r, 5)); await nextTick() } }
-  it('过年：挂签、灯笼、窗花写进变量；换到别的季节就收干净，换回来又挂上', async () => {
-    at('2027-02-05')
-    const s = await season(), root = document.documentElement, hung = () => ['--feast-pennant', '--feast-lantern', '--feast-tex-tr', '--feast-corner'].map((k) => !!root.style.getPropertyValue(k))
+  it('过年：挂签、灯笼、积雪、窗花写进变量；点换季也不动，档期一过自己收干净', async () => {
+    at('2027-02-15')
+    const s = await season(), root = document.documentElement, hung = () => ['--feast-pennant', '--feast-lantern', '--feast-snow', '--feast-tex-tr', '--feast-corner'].map((k) => !!root.style.getPropertyValue(k))
     s.installSeason(ref('light')); await settle()
     expect([root.dataset.skin, root.dataset.feast]).toEqual([undefined, undefined]) // 外壳没叫之前什么都不下载
     await s.warmSeason(); await settle()
-    expect([root.dataset.skin, root.dataset.feast, hung()]).toEqual(['eve', '', [true, true, true, true]])
-    s.setSeason('summer'); await settle()
-    expect([root.dataset.skin, root.dataset.feast, hung()]).toEqual(['summer', undefined, [false, false, false, false]])
-    s.setSeason('auto'); await settle()
-    expect([root.dataset.skin, root.dataset.feast]).toEqual(['eve', ''])
+    const dressed = ['eve', 'winter', '', [true, true, true, true, true]], now = () => [root.dataset.skin, root.dataset.season, root.dataset.feast, hung()]
+    expect(now()).toEqual(dressed)
+    s.setSeason('summer'); s.cycleSeason(); await settle()
+    expect(now()).toEqual(dressed)
+    // 开着页面过了零点
+    vi.setSystemTime(new Date('2027-02-16T00:00:30')); document.dispatchEvent(new Event('visibilitychange')); await settle()
+    expect(now()).toEqual(['winter', 'winter', undefined, [false, false, false, false, false]])
   })
   it('不在档期里：不挂摆设', async () => {
     at('2026-12-25')

@@ -4,7 +4,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch, type Compon
 import { useRouter } from 'vue-router'
 import { toast } from '../../composables/useToast'
 import { useCover } from '../../design-system/rest'
-import { season, SEASON_META, SEASONS, setSeason } from '../../design-system/season'
+import { feast, season, SEASON_META, SEASONS, setSeason } from '../../design-system/season'
 import { soundOn } from '../../design-system/sound'
 import { toggleTheme } from '../../design-system/theme'
 import { GAMES } from '../../games/catalog'
@@ -57,8 +57,9 @@ const items = computed<Item[]>(() => [
   { label: mothCall.value === 'on' ? '送走小飞虫' : season.value === 'summer' ? '放一只萤火虫' : '放一只飞蛾', hint: '桌面小物', icon: Bug, keywords: '深夜 moth firefly', run: () => { mothCall.value = mothCall.value === 'on' ? 'off' : 'on' } },
   { label: '盖一张藏书票', hint: '桌面小物', icon: Stamp, keywords: '朱砂 印章 印谱', run: () => { ui.drawerView = 'plates'; ui.drawerOpen = true } },
   { label: '翻到桌底看看', hint: '桌面小物', icon: Archive, keywords: '桌底 刻字 统计 暗语', run: () => { ui.drawerView = 'under'; ui.drawerOpen = true } },
-  ...SEASONS.map((s) => ({ label: `换成${SEASON_META[s].name}季`, hint: '四季', icon: Leaf, keywords: 'season 季节 主题', run: () => { setSeason(s); toast.success(SEASON_META[s].toast) } })),
-  { label: '季节跟随月份', hint: '四季', icon: Leaf, keywords: 'season auto 自动', run: () => { setSeason('auto'); toast.success('四季物候跟着月份走') } },
+  // 过年那几天换不了季，就不列出来
+  ...(feast.value ? [] : [...SEASONS.map((s) => ({ label: `换成${SEASON_META[s].name}季`, hint: '四季', icon: Leaf, keywords: 'season 季节 主题', run: () => { setSeason(s); toast.success(SEASON_META[s].toast) } })),
+  { label: '季节跟随月份', hint: '四季', icon: Leaf, keywords: 'season auto 自动', run: () => { setSeason('auto'); toast.success('四季物候跟着月份走') } }]),
   { label: '切换昼夜', hint: '操作', icon: Moon, keywords: 'dark light theme 明暗 主题', run: () => toggleTheme({ x: innerWidth / 2, y: 0 }) },
   { label: soundOn.value ? '关闭音效' : '开启音效', hint: '操作', icon: Volume2, keywords: 'sound mute', run: () => { soundOn.value = !soundOn.value } },
   { label: '设置与关于', hint: '操作', icon: Settings, run: () => { ui.settingsOpen = true } },

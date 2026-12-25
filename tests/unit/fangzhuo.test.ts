@@ -10,6 +10,9 @@ import { decodeArt, encodeArt } from '../../src/components/life/pixelNote'
 import { PALETTES } from '../../src/components/toys/pixel'
 import { festivalOf, isNight, solsticeDay } from '../../src/design-system/festival'
 
+// 这里测的是平时换季；过年那几天换不了季，另有用例。不然到了那几天跑测试会挂
+vi.mock('../../src/design-system/festival', async (load) => ({ ...(await load<object>()), springOf: () => null }))
+
 vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} }))
 const day = (text: string) => new Date(`${text}T12:00:00`)
 beforeEach(() => { localStorage.clear(); vi.resetModules() })
