@@ -1,7 +1,7 @@
 import type { Unlocked } from './rooms'
 import { request } from './request'
 
-export interface TodayInfo { rooms: number; wordle_done: boolean; note: string; /** 近七天的打卡条数 */ checkins_week?: number }
+export interface TodayInfo { rooms: number; wordle_done: boolean; note: string; /** 近七天的打卡条数 */ checkins_week?: number; /** 站里一共有多少个账号；旧后端不给 */ members?: number; /** 是不是管理员：能不能点开看名单 */ admin?: boolean }
 export const getToday = () => request<TodayInfo>('/life/today')
 
 export interface RecipeCard { id: number; title: string; category: string; costtime: string; difficulty: string; thumb: string; favnum: number }

@@ -29,6 +29,10 @@ const LedgeFish = defineAsyncComponent(() => import('../../components/home/Ledge
 // 彩蛋终端只有输对秘籍才会下载
 const RetroTerminal = lazyDesk('终端', () => import('../../components/home/RetroTerminal.vue'), () => { terminal.value = false })
 
+/** 有哪些人：只有管理员点得开，平时不下载 */
+const MembersDialog = lazyDesk('名单', () => import('../../components/home/MembersDialog.vue'), () => { crowd.value = false })
+const crowd = ref(false)
+
 const router = useRouter()
 const auth = useAuthStore()
 const ui = useUiStore()
@@ -67,6 +71,7 @@ useKonami(() => { terminal.value = true; play('win'); void celebrate('rain'); vo
 // 留在首页登录、换账号或退出时都要跟着更新；迟到的旧账号响应直接丢弃
 watch(() => auth.token, (token) => {
   today.value = null
+  crowd.value = false
   dish.value = topic.value = ''
   if (!token) return
   const still = () => auth.token === token
@@ -100,7 +105,13 @@ watch(() => auth.token, (token) => {
         <span class="copy"><b>{{ t.title }}</b><small>{{ t.text }}</small></span>
       </button>
     </div>
-    <footer class="foot"><span>AI 回答仅供参考</span><FilingLinks /><button type="button" @click="ui.settingsOpen = true">设置</button></footer>
+    <footer class="foot"><span>AI 回答仅供参考</span>
+      <!-- 数量大家都看得到；名单只有管理员能点开，后端也会再查一遍 -->
+      <template v-if="today?.members"><button v-if="today.admin" type="button" class="crowd open" aria-haspopup="dialog" @click="crowd = true">已有 <b class="num">{{ today.members }}</b> 位亲友</button><span v-else class="crowd">已有 <b class="num">{{ today.members }}</b> 位亲友</span></template>
+      <!-- 数字回来之前先占住这一行，矮屏上磁贴才不会跳一下 -->
+      <span v-else-if="auth.isLoggedIn" class="crowd" aria-hidden="true">&nbsp;</span>
+      <FilingLinks /><button type="button" @click="ui.settingsOpen = true">设置</button></footer>
+    <MembersDialog v-if="crowd" :open="crowd" @close="crowd = false" />
     <RetroTerminal v-if="terminal" :open="terminal" @close="terminal = false" />
   </div>
 </template>
@@ -119,9 +130,10 @@ watch(() => auth.token, (token) => {
 /* 角标压在画面上，底色要不透明 */
 .tile .badge-num, .copy { position: relative; z-index: 2; } .tile .badge-num { background: color-mix(in srgb, var(--tile-color) 13%, var(--surface)); }
 .foot { flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 12px; margin-top: -3px; color: var(--text-faint); font-size: 10px; line-height: 1.5; } .foot :deep(.filing-links) { flex-wrap: nowrap; gap: 0 10px; color: inherit; line-height: 1.5; } .foot :deep(img) { width: 11px; height: 11px; } .foot button { padding: 4px 6px; margin: -4px -6px; border: 0; background: none; color: inherit; font: inherit; }
+.crowd b { color: var(--text); font-weight: 700; } .crowd.open { color: var(--text); text-decoration: underline dashed 1px var(--border-strong); text-underline-offset: 3px; }
 @media (min-width: 768px) { .ask-bar { padding: 7px 7px 9px 17px; border-radius: 16px; } .ask-bar input { height: 40px; } .ask-bar input::placeholder { font-size: 14px; } .ask-bar .play-cta { height: 38px; padding: 0 18.5px; font-size: 14px; } }
 @media (min-width: 1024px) { .space-grid { grid-template: minmax(0, 1fr) / repeat(4, minmax(0, 1fr)); gap: 14px; max-height: 300px; } .tile { padding: 16px; } .copy b { font-size: 17px; } .copy small { font-size: 12.5px; } .foot { margin-top: auto; font-size: 11px; } }
 /* 矮屏手机：磁贴的说明收成一行，保住一屏 */
-@media (max-width: 767px) and (max-height: 700px) { .tile { padding: 9px 12px; } .copy small { -webkit-line-clamp: 1; } .copy b { font-size: 14.5px; } .foot > span { display: none; } }
+@media (max-width: 767px) and (max-height: 700px) { .tile { padding: 9px 12px; } .copy small { -webkit-line-clamp: 1; } .copy b { font-size: 14.5px; } .foot > span:not(.crowd) { display: none; } /* 人数那一行占的高度，从各处的空隙里匀出来，磁贴不变矮 */ .home { gap: 8px; } .space-grid { gap: 8px; } .crowd { line-height: 1.3; } }
 @media (max-height: 520px) { .space-grid { flex: none; grid-auto-rows: 104px; grid-template-rows: none; } }
 </style>

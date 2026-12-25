@@ -12,6 +12,9 @@ const post = <T>(path: string, body: object) => request<T>(`/admin${path}`, { me
 export const getReports = () => request<Report[]>('/admin/reports')
 export const dismissReport = ({ kind, id }: Pick<Report, 'kind' | 'id'>) => post<void>('/reports/dismiss', { kind, id })
 export const findAccounts = (keyword = '') => request<Account[]>(`/admin/users?q=${encodeURIComponent(keyword)}`)
+/** 全部账号，新加入的在前；before 是上一页给的 next，next 为空就是到底了 */
+export interface MemberPage { total: number; items: Account[]; next: number | null }
+export const getMembers = (before?: number) => request<MemberPage>(`/admin/members${before ? `?before=${before}` : ''}`)
 /** days 为 0 是解除禁言 */
 export const muteAccount = (id: number, days: number) => post<Account>(`/users/${id}/mute`, { days })
 export const banAccount = (id: number, on: boolean) => post<Account>(`/users/${id}/ban`, { on })
