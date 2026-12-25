@@ -14,6 +14,7 @@ export const guide: GameGuide = {
     { color: '#c4b8a6', label: '灰色线路', text: '用任意一种颜色，但不能混着用' },
     { color: PAINT[5], label: '彩虹机车', text: '能顶任何颜色' },
     { color: SEAT_COLOR[0], label: '最长铁路', text: '终局时连续最长的人加 10 分，并列都加' },
+    { color: PAINT[2], label: '环球旅客', text: '开了这条房规才有：完成车票最多的人加 15 分' },
   ] },
   tour: [
     { title: '点线路就能占', text: '每一格放一节车厢。点一条线路，够牌就能选怎么付，不够会告诉你还差几张。' },

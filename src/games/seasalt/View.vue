@@ -5,13 +5,14 @@ import FloatingDelta from '../../components/ui/FloatingDelta.vue'
 import RollingNumber from '../../components/ui/RollingNumber.vue'
 import { flyTo } from '../../design-system/motion'
 import { play, vibrate } from '../../design-system/sound'
+import { tableNow } from '../core/clock'
 import type { RoomConnection } from '../core/connection'
 import type { GameEvent, GameSession, Seat } from '../core/types'
 import CardFan from '../shared/CardFan.vue'
 import { vAnchor } from '../social/anchor'
 import { kindOf, nameOf as cardName, noteOf, PAIR_EFFECT, PAIR_NAME, type PairKind, pairKind } from './data'
 import Recap from './Recap.vue'
-import { bagOf, CALL_AT, canCall, cardsOf, DRAIN_AT, openPiles, pairsOf, pointsIn, preyOf, scoreOf, type SeaAction, type SeaState, waitingFor } from './rules'
+import { bagOf, CALL_AT, canCall, cardsOf, DRAIN_AT, isSafe, openPiles, pairsOf, pointsIn, preyOf, scoreOf, type SeaAction, type SeaState, waitingFor } from './rules'
 import SeaCard from './SeaCard.vue'
 import SeaMini from './SeaMini.vue'
 import SeatPanel from './SeatPanel.vue'
@@ -159,12 +160,20 @@ async function perform(e: GameEvent, final: SeaState) {
       news.value = `${who}喊了${e.call === 'last' ? '最后机会' : '立刻停'}`
       if (e.call === 'last') {
         edit((s) => { s.call = 'last'; s.caller = e.seat; s.queue = final.queue; if (e.cards) { s.hands[e.seat] = e.cards } })
-        banner.value = { key: ++serial, tone: 'late', title: '最后机会！', text: `${who}亮出手牌，其他人各再走一个回合` }
+        banner.value = { key: ++serial, tone: 'late', title: '最后机会！', text: `${who}亮出手牌，其他人各再走一个回合，走完也亮牌` }
       } else banner.value = { key: ++serial, tone: 'halt', title: '立刻停！', text: `${who}喊停，所有人马上比牌面分` }
       play('alarm')
       vibrate([30, 40, 30])
       await wait(e.call === 'last' ? 1900 : 1300)
       banner.value = null
+      break
+    // 只有最后机会里走完的人才亮牌
+    case 'end':
+      if (!e.cards) break
+      news.value = `${who}走完最后一个回合，亮出手牌`
+      edit((s) => { s.hands[e.seat] = e.cards; s.queue = s.queue.filter((seat) => seat !== e.seat) })
+      play('card')
+      await wait(700)
       break
     case 'mermaids':
       banner.value = { key: ++serial, tone: 'myth', title: '四张美人鱼！', text: `${who}直接赢得整场` }
@@ -219,7 +228,7 @@ const prey = computed(() => preyOf(shown.value, me.value))
 const aiming = computed(() => phase.value === 'act' && aim.value !== null)
 const legal = computed(() => openPiles(shown.value))
 const callable = computed(() => phase.value === 'act' && canCall(shown.value, me.value))
-function blockOf(seat: Seat) { return prey.value.includes(seat) ? '' : seat === shown.value.caller ? '喊了最后机会，手牌不能再被偷' : '手里没有牌' }
+function blockOf(seat: Seat) { return prey.value.includes(seat) ? '' : seat === shown.value.caller ? '喊了最后机会，手牌不能再被偷' : isSafe(shown.value, seat) ? '走完了最后一个回合，手牌不能再被偷' : '手里没有牌' }
 
 function draw() {
   if (phase.value === 'draw') { if (shown.value.left) send({ type: 'draw' }); else refuse('牌堆已经空了，拿弃牌堆顶的牌'); return }
@@ -284,7 +293,7 @@ const idleText = computed(() => {
   const s = shown.value
   if (!seated.value || replaying.value || resting.value) return ''
   if (s.call === 'last' && s.caller === me.value) return '你已经亮出手牌，等其他人走完最后一个回合'
-  if (s.call === 'last' && !s.queue.includes(me.value)) return '你的最后一个回合走完了，等着比分'
+  if (s.call === 'last' && !s.queue.includes(me.value)) return '你走完了，手牌已经亮出，不会再被偷，等着比分'
   return matched.value.size ? '发亮的牌能凑成对子，拿牌之后就能在这里打出' : '拿牌之后，在这里打对子、喊停或结束回合'
 })
 const status = computed(() => {
@@ -296,7 +305,7 @@ const status = computed(() => {
 const showRecap = computed(() => resting.value && !!shown.value.recap && !animating.value && !folded.value)
 const canGo = computed(() => ready.value && shown.value.phase === 'rest')
 const waiting = computed(() => { const list = waitingFor(shown.value); return replaying.value ? '下一步开始新的一局' : `等${list.map(nameOf).join('、')}确认` })
-const clock = () => props.conn?.now() ?? Date.now()
+const clock = () => tableNow(props.session, props.conn)
 </script>
 
 <template>

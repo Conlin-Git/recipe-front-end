@@ -10,10 +10,12 @@ import TrendChart from '../../components/gaokao/TrendChart.vue'
 import EmptyState from '../../components/ui/EmptyState.vue'
 import UiButton from '../../components/ui/UiButton.vue'
 import { toast } from '../../composables/useToast'
+import { useFeatureResults } from '../../stores/featureResults'
 import { fmt, tagsOf } from '../../utils/gaokao'
 
 const route = useRoute()
 const router = useRouter()
+const reports = useFeatureResults()
 const options = ref<Options | null>(null)
 const schools = ref<SchoolDetail[]>([])
 const loading = ref(false)
@@ -25,6 +27,15 @@ const track = computed(() => String(route.query.track || '物理类'))
 const codes = computed(() => String(route.query.codes || '').split(',').filter((c) => /^\d{10}$/.test(c)).slice(0, 3))
 const tracks = computed(() => options.value?.province_tracks[province.value] ?? [track.value])
 const update = (patch: Record<string, string | undefined>) => router.replace({ query: { province: province.value, track: track.value, codes: codes.value.join(',') || undefined, ...patch } })
+
+/** 选过的记在内存里，院校详情页「加入对比」时接着往后加。以地址为准，这边去掉哪所，那边也跟着去掉 */
+function remember() {
+  if (route.name !== 'gaokao-compare') return
+  reports.picked = codes.value.map((code) => ({ code, name: (schools.value.find((s) => s.profile.code === code)?.profile ?? reports.picked.find((s) => s.code === code))?.name ?? '' }))
+}
+if (codes.value.length) remember()
+else if (reports.picked.length) void update({ codes: reports.picked.map((s) => s.code).join(',') }) // 从别处进来、地址里没写学校
+watch([codes, schools], remember)
 
 let version = 0
 watch(() => [codes.value.join(), province.value, track.value], async () => {

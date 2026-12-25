@@ -1,19 +1,22 @@
 <script setup lang="ts">
 /** 书房：左边桌灵助手，右边高考志愿台。宽屏两栏并排，手机用拨片在一屏里切换。 */
-import { computed, onMounted, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import ChatView from '../chat/ChatView.vue'
 import HandIcon from '../../components/ui/HandIcon.vue'
 import '../../components/ui/handIconsMore'
 import SegmentedControl from '../../components/ui/SegmentedControl.vue'
+import { useAuthStore } from '../../stores/auth'
 import { useVolunteerStore } from '../../stores/volunteer'
 import { checkup, fmt } from '../../utils/gaokao'
 
 const route = useRoute()
 const router = useRouter()
+const auth = useAuthStore()
 const volunteer = useVolunteerStore()
 const tab = computed<'chat' | 'gaokao'>({ get: () => (route.query.tab === 'gaokao' ? 'gaokao' : 'chat'), set: (v) => void router.replace({ query: { ...route.query, tab: v } }) })
-onMounted(() => { volunteer.load().catch(() => {}) })
+// 登录过期时没取到的，他登回来再取一次
+watch(() => auth.token, (token) => { if (token) volunteer.load().catch(() => {}) }, { immediate: true })
 
 const TIERS = [{ tier: '冲', name: '冲刺院校' }, { tier: '稳', name: '稳妥院校' }, { tier: '保', name: '保底院校' }] as const
 const count = (tier: string) => volunteer.items.filter((i) => i.tier === tier).length

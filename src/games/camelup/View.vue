@@ -99,6 +99,9 @@ function bounce(camels: number[]) {
   for (const c of camels) find(`[data-camel="${c}"] .bounce`)?.animate([{ transform: 'none' }, { transform: 'translateY(-26%) rotate(-4deg)', offset: 0.45 }, { transform: 'none' }], { duration: stride.value, easing: 'ease-in-out' })
 }
 
+/** 这只疯狂骆驼正好直接压着另一只 */
+const onBack = (camel: number) => { const stack = shown.value.track[spaceOf(shown.value.track, camel)]!; return isCrazy(stack[stack.indexOf(camel) - 1] ?? 0) }
+
 async function perform(e: GameEvent, all: GameEvent[]) {
   const mine = e.seat === props.session.mySeat
   switch (e.type) {
@@ -110,13 +113,14 @@ async function perform(e: GameEvent, all: GameEvent[]) {
       await wait(SHAKE)
       shaking.value = false
       popped.value = { camel: e.camel, value: e.value }
-      news.value = `${nameOf(e.seat)}摇出${nameOfCamel(e.camel)} ${e.value} 点，得 1 枚`
+      news.value = e.mover === undefined ? `${nameOf(e.seat)}摇出${nameOfCamel(e.camel)} ${e.value} 点，得 1 枚`
+        : `${nameOf(e.seat)}摇出${nameOfCamel(e.camel)} ${e.value} 点，但${nameOfCamel(e.mover)}${onBack(e.mover) ? '压在它上面' : '驮着参赛骆驼'}，换它走`
       play('pop')
       await wait(POP)
       const flights = [fly(find('[data-popped]'), find(`[data-slot="${Math.min(e.camel, BLACK)}"]`), DROP), e.seat === who.value ? fly(find('[data-bank]'), find('[data-wallet] .gold'), DROP + 80) : null]
       popped.value = null
       await Promise.all(flights)
-      edit((s) => { s.dice.push({ camel: e.camel, value: e.value }) })
+      edit((s) => { s.dice.push({ camel: e.camel, value: e.value, ...(e.mover === undefined ? {} : { mover: e.mover }) }) })
       earn(e.seat)
       break
     }
@@ -348,7 +352,7 @@ const hold = computed(() => wallet.value.bets.length + myFinals.value.length)
             </button>
             <div class="rolled">
               <small :data-tip="`本赛段的骰子|已出 ${shown.dice.length} 颗，出满 ${LEG_ROLLS} 颗结算`"><span class="word">已出 </span>{{ shown.dice.length }} / {{ LEG_ROLLS }}</small>
-              <span class="dice"><span v-for="x in slots" :key="x.d" class="die-slot" :data-slot="x.d" :data-tip="x.rolled ? `${nameOfCamel(x.rolled.camel)}|本赛段已走 ${x.rolled.value} 点` : `${x.d === BLACK ? '灰骰子' : nameOfCamel(x.d)}|还在金字塔里`"><PipDie :camel="x.rolled?.camel ?? x.d" :value="x.rolled?.value ?? null" /></span></span>
+              <span class="dice"><span v-for="x in slots" :key="x.d" class="die-slot" :data-slot="x.d" :data-tip="x.rolled ? `${nameOfCamel(x.rolled.mover ?? x.rolled.camel)}|本赛段已走 ${x.rolled.value} 点${x.rolled.mover === undefined ? '' : `。灰骰子掷出的是${nameOfCamel(x.rolled.camel)}，按例外换它走`}` : `${x.d === BLACK ? '灰骰子' : nameOfCamel(x.d)}|还在金字塔里`"><PipDie :camel="x.rolled?.camel ?? x.d" :value="x.rolled?.value ?? null" /></span></span>
             </div>
             <button v-if="shown.last && !animating" type="button" class="recap" @click="openLast"><History :size="14" /><span>上赛段<br>结算</span></button>
           </div>

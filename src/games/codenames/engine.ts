@@ -34,9 +34,14 @@ export interface CodenamesState {
   reason: string
   /** AI 座位是否先问大模型；默认只用本地词库和联想规则 */
   llm: boolean
+  /** 出线索、猜词各限时多少秒，0 为不限；以前开的房间没有这两项 */
+  seconds?: number
+  /** 这一步的截止时间，不限时为 0 */
+  endsAt?: number
 }
-export type CodenamesAction = { type: 'clue'; word: string; count: number } | { type: 'flip'; at: number } | { type: 'mark'; at: number } | { type: 'stop' }
-export interface CodenamesOptions { aiSpymaster: boolean; llm?: boolean }
+export type CodenamesAction = { type: 'clue'; word: string; count: number } | { type: 'flip'; at: number } | { type: 'mark'; at: number } | { type: 'stop' } | { type: 'time' }
+export interface CodenamesOptions { aiSpymaster: boolean; llm?: boolean; seconds?: number }
+const LIMITS = [0, 90, 180]
 
 export const teamOf = (seat: Seat): Team => (seat % 2) as Team
 /** 该队还没翻开的张数。总数固定，不依赖身份分布，队员也能算 */
@@ -59,22 +64,24 @@ export function clueProblem(s: CodenamesState, word: unknown, count: unknown): s
   return clash ? `线索不能和场上的「${clash}」相同或互相包含` : null
 }
 
-function giveClue(s: CodenamesState, word: string, count: number, events: GameEvent[]): CodenamesState {
+/** 这一步限到什么时候 */
+const until = (s: CodenamesState, now: number) => (s.seconds ? now + s.seconds * 1000 : 0)
+function giveClue(s: CodenamesState, word: string, count: number, now: number, events: GameEvent[]): CodenamesState {
   events.push({ type: 'clue', team: s.turn, word, count })
-  return { ...s, phase: 'guess', left: count === UNLIMITED || count === 0 ? UNLIMITED : count + 1, history: [...s.history, { team: s.turn, word, count, picks: [] }] }
+  return { ...s, phase: 'guess', endsAt: until(s, now), left: count === UNLIMITED || count === 0 ? UNLIMITED : count + 1, history: [...s.history, { team: s.turn, word, count, picks: [] }] }
 }
 /** 开始某队的回合；没有真人或 AI 能出线索时由系统直接给 */
-function beginTurn(s: CodenamesState, team: Team, rng: () => number, events: GameEvent[]): CodenamesState {
-  const next: CodenamesState = { ...s, turn: team, phase: 'clue', left: 0, marks: s.seats.map(() => []) }
+function beginTurn(s: CodenamesState, team: Team, rng: () => number, now: number, events: GameEvent[]): CodenamesState {
+  const next: CodenamesState = { ...s, turn: team, phase: 'clue', endsAt: until(s, now), left: 0, marks: s.seats.map(() => []) }
   events.push({ type: 'turn', team })
   if (!next.auto[team] || next.clerk !== null) return next
   const { word, count } = thinkClue(next, 'hard', rng)
-  return giveClue(next, word, count, events)
+  return giveClue(next, word, count, now, events)
 }
 
 export const engine: GameEngine<CodenamesState, CodenamesAction, CodenamesOptions> = {
-  defaultOptions: { aiSpymaster: false, llm: false },
-  init(players, seed, options) {
+  defaultOptions: { aiSpymaster: false, llm: false, seconds: 0 },
+  init(players, seed, options, now) {
     const rng = rngFrom(seed)
     const first: Team = rng() < 0.5 ? RED : BLUE
     const second = (1 - first) as Team
@@ -86,8 +93,9 @@ export const engine: GameEngine<CodenamesState, CodenamesAction, CodenamesOption
     const state: CodenamesState = {
       words: shuffle(rng, WORDS).slice(0, 25), key, open: Array<boolean>(25).fill(false), seats, auto, clerk, first, turn: first,
       phase: 'clue', left: 0, history: [], marks: seats.map(() => []), winner: null, reason: '', llm: !!options.llm,
+      seconds: LIMITS.includes(Number(options.seconds)) ? Number(options.seconds) : 0, endsAt: 0,
     }
-    return beginTurn(state, first, rng, [])
+    return beginTurn(state, first, rng, now, [])
   },
   active(s) {
     if (s.phase === 'over') return []
@@ -97,9 +105,10 @@ export const engine: GameEngine<CodenamesState, CodenamesAction, CodenamesOption
     const humans = agents.filter((seat) => !s.seats[seat]!.ai)
     return humans.length ? humans : agents.slice(0, 1)
   },
-  validate(s, seat, action) {
+  validate(s, seat, action, ctx) {
     if (s.phase === 'over') return '对局已经结束'
     if (!action || typeof action !== 'object' || !s.seats[seat]) return '无法识别的操作'
+    if (action.type === 'time') return !s.seconds ? '这一局不限时' : ctx.now >= s.endsAt! - 50 ? null : '时间还没到'
     if (action.type === 'clue') {
       if (s.phase !== 'clue') return '现在是猜词阶段'
       return seat === clueGiver(s) ? clueProblem(s, action.word, action.count) : '现在不该你出线索'
@@ -114,14 +123,20 @@ export const engine: GameEngine<CodenamesState, CodenamesAction, CodenamesOption
   reduce(s, seat, action, ctx) {
     const events: GameEvent[] = []
     const foe = (1 - s.turn) as Team
-    if (action.type === 'clue') return { state: giveClue(s, action.word, action.count, events), events }
+    if (action.type === 'time') {
+      const rng = rngFrom(ctx.rand)
+      events.push({ type: 'late', phase: s.phase, team: s.turn })
+      // 出线索超时：系统替他给一条最稳的。猜词超时：翻没翻过都换边
+      return { state: s.phase === 'clue' ? giveClue(s, thinkClue(s, 'hard', rng).word, 1, ctx.now, events) : beginTurn(s, foe, rng, ctx.now, events), events }
+    }
+    if (action.type === 'clue') return { state: giveClue(s, action.word, action.count, ctx.now, events), events }
     if (action.type === 'mark') {
       const mine = s.marks[seat]!
       const on = !mine.includes(action.at)
       const marks = s.marks.map((list, i) => (i === seat ? (on ? [...list, action.at] : list.filter((at) => at !== action.at)) : list))
       return { state: { ...s, marks }, events: [{ type: 'mark', seat, at: action.at, on }] }
     }
-    if (action.type === 'stop') return { state: beginTurn(s, foe, rngFrom(ctx.rand), events), events }
+    if (action.type === 'stop') return { state: beginTurn(s, foe, rngFrom(ctx.rand), ctx.now, events), events }
 
     const { at } = action
     const color = s.key[at]!
@@ -138,7 +153,7 @@ export const engine: GameEngine<CodenamesState, CodenamesAction, CodenamesOption
     if (color === ASSASSIN) win(foe, `${TEAM_NAME[s.turn]}翻到了刺客「${s.words[at]}」`)
     else if (!remaining(next, RED)) win(RED, '红队的特工全部现身')
     else if (!remaining(next, BLUE)) win(BLUE, '蓝队的特工全部现身')
-    else if (color !== s.turn || next.left === 0) next = beginTurn(next, foe, rngFrom(ctx.rand), events)
+    else if (color !== s.turn || next.left === 0) next = beginTurn(next, foe, rngFrom(ctx.rand), ctx.now, events)
     return { state: next, events }
   },
   result(s) {
@@ -158,6 +173,7 @@ export const engine: GameEngine<CodenamesState, CodenamesAction, CodenamesOption
   viewEvents: (events, seat, s) => events.filter((e) => e.type !== 'mark' || (seat !== null && s.seats[seat]?.team === s.seats[e.seat as Seat]!.team)),
   /** 该队还没翻开的张数 */
   score: (s, seat) => remaining(s, teamOf(seat)),
+  deadline: (s) => (s.seconds && s.phase !== 'over' ? { at: s.endsAt!, seat: 0, action: { type: 'time' } } : null),
   ai(s, seat, difficulty, rng) {
     if (s.phase === 'clue') return { type: 'clue', ...thinkClue(s, difficulty, rng) }
     return thinkGuess(s, seat, difficulty, rng)
@@ -166,13 +182,16 @@ export const engine: GameEngine<CodenamesState, CodenamesAction, CodenamesOption
 
 // ================= 离线 AI：靠主题标签联想 =================
 
+/** 线索是人随手打的，可能正好叫 constructor：只认表里自己写着的词 */
+const lookup = (table: Record<string, string[]>, key: string): string[] | undefined => (Object.hasOwn(table, key) ? table[key] : undefined)
+
 /** 线索与词的相关度。线索不在标签里时（真人或大模型给的词），按标签重合和字面重合估计。 */
 export function relate(clue: string, word: string): number {
-  const tags = LEXICON[word] ?? []
+  const tags = lookup(LEXICON, word) ?? []
   const rank = tags.indexOf(clue)
   if (rank >= 0) return 10 - rank
-  let score = Math.max(0, ...(ALIASES[clue] ?? []).map((tag, i) => (tags.includes(tag) ? 9 - i - tags.indexOf(tag) : 0)))
-  const own = LEXICON[clue]
+  let score = Math.max(0, ...(lookup(ALIASES, clue) ?? []).map((tag, i) => (tags.includes(tag) ? 9 - i - tags.indexOf(tag) : 0)))
+  const own = lookup(LEXICON, clue)
   if (own) score += own.filter((tag) => tags.includes(tag)).length * 3
   for (const [i, tag] of tags.entries()) {
     if (clue.includes(tag)) score += 7 - i
@@ -192,7 +211,7 @@ function thinkClue(s: CodenamesState, difficulty: Difficulty, rng: () => number)
     const ranked = closed.map((c) => ({ ...c, score: relate(theme, c.word) })).filter((c) => c.score >= 6)
       .sort((a, b) => b.score - a.score || Number(a.color === team) - Number(b.color === team))
     // 只有真正带这个主题的词才计数，字面碰巧重合的不算，否则真人队员会摸不着头脑
-    const tagged = (c: { word: string; color: Color }) => c.color === team && LEXICON[c.word]!.includes(theme)
+    const tagged = (c: { word: string; color: Color }) => c.color === team && !!lookup(LEXICON, c.word)?.includes(theme)
     const mine = ranked.filter(tagged).length
     if (!mine) continue
     const stop = ranked.findIndex((c) => c.color !== team)

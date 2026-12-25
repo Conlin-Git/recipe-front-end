@@ -13,6 +13,8 @@ export interface HoldemOptions {
   rising: boolean
   /** 每次行动的秒数，0 不限 */
   clock: number
+  /** 72 赏金：拿着一张 7 一张 2 独得全部底池，其他人各赔一个大盲。没开就没有这一项 */
+  bounty?: boolean
 }
 export const STACKS = [500, 1000, 2000], HANDS = [10, 20, 0], CLOCKS = [0, 20, 40]
 export const SMALL = 5, LEVEL_HANDS = 5
@@ -77,6 +79,8 @@ export interface Recap {
   names: Array<string | null>
   refund: { seat: Seat; amount: number } | null
   busted: Seat[]
+  /** 72 赏金：谁拿、每个座位付了多少；这一手没有就没有这一项 */
+  bounty?: { seat: Seat; paid: number[] }
 }
 /** 公开的打法统计，AI 用来判断对手松紧 */
 export interface Habit { hands: number; enter: number; aggressive: number; passive: number; faced: number; folded: number }
@@ -115,8 +119,8 @@ export interface HoldemState {
   restUntil: number
   recap: Recap | null
   habits: Habit[]
-  /** 整场统计：参与手数、赢下手数、单手赢到的最大一池 */
-  stats: { played: number[]; won: number[]; top: number[] }
+  /** 整场统计：参与手数、赢下手数、单手赢到的最大一池；bounty 是赏金的净得失，开了才有 */
+  stats: { played: number[]; won: number[]; top: number[]; bounty?: number[] }
 }
 
 const sum = (list: number[]) => list.reduce((a, b) => a + b, 0)
@@ -205,12 +209,29 @@ export function newMatch(humans: boolean[], options: HoldemOptions, button: Seat
     options, phase: 'bet', hand: 0, button, sb: -1, bb: -1, small: SMALL, big: SMALL * 2, street: 0, deck: [], left: 0, burnt: [], board: [],
     players: each(() => ({ stack: options.stack, bet: 0, put: 0, from: options.stack, cards: [], dealt: false, folded: false, acted: false, shown: false, out: false })),
     turn: -1, high: 0, step: SMALL * 2, bettor: null, log: [], dueAt: null, humans, ready: each(() => false), restUntil: 0, recap: null,
-    habits: each(() => ({ hands: 0, enter: 0, aggressive: 0, passive: 0, faced: 0, folded: 0 })), stats: { played: each(() => 0), won: each(() => 0), top: each(() => 0) },
+    habits: each(() => ({ hands: 0, enter: 0, aggressive: 0, passive: 0, faced: 0, folded: 0 })), stats: { played: each(() => 0), won: each(() => 0), top: each(() => 0), ...(options.bounty ? { bounty: each(() => 0) } : {}) },
   }
 }
-/** 开新的一手。第一手用当前按钮位，之后按钮顺移到下一位还有筹码的人 */
-export function deal(s: HoldemState, rng: () => number, now: number, events: GameEvent[]) {
+/**
+ * 定按钮和盲注。第一手从按钮往后排；之后大盲往下轮一位，小盲和按钮从大盲往回数：
+ * 中间有人出局也没人能躲过大盲，更不会连着下两次，按钮偶尔会原地多停一手。
+ */
+function seatBlinds(s: HoldemState) {
+  const n = s.players.length, before = (seat: Seat) => s.players.map((_, i) => (seat - 1 - i + n) % n).find((i) => !s.players[i]!.out)!
+  if (s.hand && Number.isInteger(s.bb) && s.bb >= 0) {
+    s.bb = next(s, s.bb, (p) => !p.out)
+    s.sb = before(s.bb)
+    s.button = alive(s).length === 2 ? s.sb : before(s.sb)
+    return
+  }
+  // 第一手，或者旧局面里没留下上一手的大盲
   if (s.hand) s.button = next(s, s.button, (p) => !p.out)
+  s.sb = alive(s).length === 2 ? s.button : next(s, s.button, (p) => !p.out)
+  s.bb = next(s, s.sb, (p) => !p.out)
+}
+/** 开新的一手 */
+export function deal(s: HoldemState, rng: () => number, now: number, events: GameEvent[]) {
+  seatBlinds(s)
   s.hand++
   Object.assign(s, blindsOf(s.options, s.hand, sum(s.players.map((p) => p.stack))))
   Object.assign(s, { phase: 'bet', street: 0, burnt: [], board: [], high: s.big, step: s.big, bettor: null, log: [], ready: s.players.map(() => false), restUntil: 0, recap: null })
@@ -218,9 +239,6 @@ export function deal(s: HoldemState, rng: () => number, now: number, events: Gam
     Object.assign(p, { bet: 0, put: 0, from: p.stack, cards: [], dealt: !p.out, folded: false, acted: false, shown: false })
     if (!p.out) { s.stats.played[i]!++; s.habits[i]!.hands++ }
   })
-  // 两人局按钮位就是小盲
-  s.sb = alive(s).length === 2 ? s.button : next(s, s.button, (p) => p.dealt)
-  s.bb = next(s, s.sb, (p) => p.dealt)
   s.deck = shuffle(rng, fullDeck())
   const order = around(s, s.button).filter((i) => s.players[i]!.dealt)
   for (let round = 0; round < 2; round++) for (const i of order) s.players[i]!.cards.push(s.deck.pop()!)
@@ -333,10 +351,30 @@ function reveal(s: HoldemState, events: GameEvent[], how: 'runout' | 'showdown')
 
 /** 界面演完这一串事件大约要多久（毫秒）：几个人全下时要逐个亮牌、连翻公共牌、逐池分筹码，得多等一会儿 */
 function showTime(events: GameEvent[]): number {
-  const runout = events.some((e) => e.how === 'runout'), cost: Record<string, number> = { collect: 500, refund: 450, street: runout ? 1550 : 850, show: 620, muck: 380, bust: 640 }
+  const runout = events.some((e) => e.how === 'runout'), cost: Record<string, number> = { collect: 500, refund: 450, street: runout ? 1550 : 850, show: 620, muck: 380, bust: 640, bounty: 1900 }
   return sum(events.map((e) => (e.type === 'act' ? (e.allin ? 1250 : 650) : e.type === 'win' ? (e.how === 'showdown' ? 2300 : 1400) : cost[e.type] ?? 0)))
 }
-/** 结算一手：分池、记统计、判断出局与整场是否结束 */
+// ---------------- 72 赏金 ----------------
+
+/** 正好一张 7 一张 2，花色不管 */
+export const isSevenDeuce = (cards: readonly string[]) => cards.length === 2 && cards.some((c) => c[1] === '7') && cards.some((c) => c[1] === '2')
+/** 除了 seat，这一手发到牌的人各要付多少：一个大盲，不够就付全部 */
+const dueOf = (s: HoldemState, seat: Seat) => s.players.map((p, i) => (i === seat || !p.dealt ? 0 : Math.min(s.big, p.stack)))
+/** 我这手牌独得底池的话能多收多少赏金；没开房规、不是 72 都是 0 */
+export const bountyOf = (s: HoldemState, seat: Seat) => (s.options.bounty && isSevenDeuce(s.players[seat]!.cards) ? sum(dueOf(s, seat)) : 0)
+/** 池分完以后付赏金。别人都弃牌赢的也要亮出这手牌，不然没人知道凭什么收钱 */
+function payBounty(s: HoldemState, pots: Pot[], events: GameEvent[]): Recap['bounty'] | null {
+  const seat = pots[0]!.winners[0]!, p = s.players[seat]!
+  if (pots.some((x) => x.winners.length > 1 || x.winners[0] !== seat) || !bountyOf(s, seat)) return null
+  const paid = dueOf(s, seat), total = sum(paid)
+  if (!p.shown) { p.shown = true; events.push({ type: 'show', seat, cards: p.cards, name: null, how: 'bounty' }) }
+  s.players.forEach((q, i) => { q.stack += i === seat ? total : -paid[i]! })
+  if (s.stats.bounty) s.stats.bounty = s.stats.bounty.map((v, i) => v + (i === seat ? total : -paid[i]!))
+  events.push({ type: 'bounty', seat, paid, total, big: s.big })
+  return { seat, paid }
+}
+
+/** 结算一手：分池、付赏金、记统计、判断出局与整场是否结束 */
 function finish(s: HoldemState, how: Recap['how'], now: number, events: GameEvent[]) {
   if (how === 'showdown') reveal(s, events, 'showdown')
   const order = around(s, s.button), scores = s.players.map((p, i) => (how === 'showdown' && live(p) ? scoreOf(s, i) : 0)), won = s.players.map(() => 0)
@@ -347,7 +385,7 @@ function finish(s: HoldemState, how: Recap['how'], now: number, events: GameEven
   })
   // 从最后的边池开始分，主池压轴
   for (let i = pots.length - 1; i >= 0; i--) events.push({ type: 'win', pot: i, pots: pots.length, how, ...pots[i]! })
-  const back = events.find((e) => e.type === 'refund' && e.seat !== undefined), busted: Seat[] = []
+  const back = events.find((e) => e.type === 'refund' && e.seat !== undefined), busted: Seat[] = [], bounty = payBounty(s, pots, events)
   s.players.forEach((p, i) => {
     p.put = p.bet = 0
     if (won[i]) { s.stats.won[i]!++; s.stats.top[i] = Math.max(s.stats.top[i]!, won[i]!) }
@@ -355,7 +393,7 @@ function finish(s: HoldemState, how: Recap['how'], now: number, events: GameEven
   })
   s.recap = {
     hand: s.hand, how, pots, won, net: s.players.map((p) => (p.dealt ? p.stack - p.from : 0)),
-    names: s.players.map((p, i) => (p.shown && how === 'showdown' ? nameOf(scores[i]!) : null)), refund: back ? { seat: back.seat, amount: back.amount } : null, busted,
+    names: s.players.map((p, i) => (p.shown && how === 'showdown' ? nameOf(scores[i]!) : null)), refund: back ? { seat: back.seat, amount: back.amount } : null, busted, ...(bounty ? { bounty } : {}),
   }
   s.turn = -1
   const last = alive(s).length === 1 || s.hand >= (s.options.hands || MAX_HANDS)

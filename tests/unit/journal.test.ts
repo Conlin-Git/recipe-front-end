@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 /** 亲友手账本：便条拖过书脊、键盘挪动、翻页的纸片、按页取数据、目录与丝带、小红花、撕角、整本管理、手机左右滑。 */
+import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp, h, nextTick, type App } from 'vue'
 import * as api from '../../src/api/life'
@@ -9,6 +10,8 @@ import { still } from '../../src/components/life/noteSwing'
 import { toastState } from '../../src/composables/useToast'
 import WallPage from '../../src/views/life/WallPage.vue'
 
+// 写便条的面板要知道是谁在写
+setActivePinia(createPinia())
 vi.mock('../../src/api/life', () => ({
   listNotes: vi.fn(), getNotePages: vi.fn(), createNote: vi.fn(), createVoiceNote: vi.fn(), deleteNote: vi.fn(), likeNote: vi.fn(), moveNote: vi.fn(),
   batchDeleteNotes: vi.fn(), batchRestoreNotes: vi.fn(), getNoteTrash: vi.fn(), reportNote: vi.fn(), reportCheckin: vi.fn(),

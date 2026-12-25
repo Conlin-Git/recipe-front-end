@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ChevronDown, MapPin, SlidersHorizontal } from 'lucide-vue-next'
-import { computed, nextTick, onBeforeUnmount, onDeactivated, onMounted, reactive, ref, watch } from 'vue'
+import { computed, nextTick, onActivated, onBeforeUnmount, onDeactivated, onMounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { getBands, getGuide, getOptions, type BandTable, type Options } from '../../api/gaokao'
 import BaseDialog from '../../components/common/BaseDialog.vue'
@@ -69,15 +69,33 @@ async function init() {
   try {
     options.value = await getOptions()
     settle()
-    void volunteer.load().catch(() => {})
+    void prefill()
   } catch (e) {
     failed.value = e instanceof Error ? e.message : '查询选项加载失败'
   }
 }
 onMounted(init)
-// 页面会保留在内存里：退出登录后清掉填过的位次，不留给下一个登录的人
+// ---- 云端志愿表里记着上次查询用的省份、科类、位次：先替他填上。自己动过任何一样就不再插手 ----
+let touched = false
+const touch = () => { touched = true }
+async function prefill() {
+  const who = auth.who
+  try { await volunteer.load() } catch { return /* 取不到就自己填 */ }
+  const p = volunteer.current?.profile, province = p?.candidate_province
+  if (touched || who !== auth.who || !p || !province || !options.value?.provinces.includes(province)) return
+  touched = true
+  form.province = province
+  if (p.track && tracks.value.includes(p.track)) form.track = p.track
+  settle()
+  form.rank = p.rank || undefined
+  form.score = p.score || undefined
+  if (!p.rank && p.score && canUseScore.value) metric.value = 'score'
+}
+// 页面留在内存里：换了人登录、或者头一次没取到的，再进来时补上
+onActivated(() => { if (options.value) void prefill() })
+// 页面会保留在内存里：退出、换人后清掉填过的位次，不留给下一个登录的人
 const auth = useAuthStore()
-watch(() => auth.token, (token) => { if (!token) { Object.assign(form, blank()); Object.assign(usual, { year: form.year, batch: form.batch }); metric.value = 'rank'; if (options.value) settle() } })
+watch(() => auth.who, () => { touched = false; Object.assign(form, blank()); Object.assign(usual, { year: form.year, batch: form.batch }); metric.value = 'rank'; if (options.value) settle() })
 
 // ---- 手机上的抽屉：地区和其余条件不占正页，入口上写明选了几项、现在是什么 ----
 const drawer = ref<'region' | 'extras' | ''>('')
@@ -136,7 +154,7 @@ async function submit() {
   <div class="page fit-page">
     <GaokaoNav fit title="高考志愿工作台" lead="用往年同省、同科类的官方投档位次，看看哪些学校在你的射程里。" />
     <div v-if="failed" class="card failed" role="alert"><p>{{ failed }}</p><UiButton size="sm" @click="init">重新加载</UiButton></div>
-    <form id="gaokao-guide" class="layout" @submit.prevent="submit" @invalid.capture="reveal">
+    <form id="gaokao-guide" class="layout" @submit.prevent="submit" @invalid.capture="reveal" @input.capture="touch">
       <section class="card main" aria-label="报考信息">
         <div class="two base">
           <label><span class="field-label">高考所在省份</span>
@@ -146,7 +164,7 @@ async function submit() {
         </div>
         <div class="grade">
           <div class="metric"><span class="field-label" id="metric-label">我的成绩</span>
-            <SegmentedControl v-model="metric" small label="按位次或分数" :options="[{ value: 'rank', label: '省内位次' }, { value: 'score', label: '高考分数', disabled: !canUseScore }]" /></div>
+            <SegmentedControl :model-value="metric" small label="按位次或分数" :options="[{ value: 'rank', label: '省内位次' }, { value: 'score', label: '高考分数', disabled: !canUseScore }]" @update:model-value="metric = $event; touch()" /></div>
           <input v-if="metric === 'rank'" ref="grade" v-model.number="form.rank" class="input big num" type="number" inputmode="numeric" min="1" max="2000000" placeholder="例如 38000" aria-labelledby="metric-label" />
           <input v-else ref="grade" v-model.number="form.score" class="input big num" type="number" inputmode="numeric" min="1" max="900" placeholder="例如 590" aria-labelledby="metric-label" />
           <p class="tip">

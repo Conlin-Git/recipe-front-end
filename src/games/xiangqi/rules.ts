@@ -14,11 +14,15 @@ export type Board = number[]
 export type Cells = ArrayLike<number>
 
 const BACK = [ROOK, HORSE, BISHOP, GUARD, KING, GUARD, BISHOP, HORSE, ROOK]
-export function opening(): Board {
+/** 让子：红方开局就少这几个子。左右按红方自己看，左边是第 0 列 */
+export type Odds = 'none' | 'horse' | 'horses' | 'rook'
+export const ODDS: Record<Odds, { name: string; gone: number[] }> = { none: { name: '不让', gone: [] }, horse: { name: '让左马', gone: [82] }, horses: { name: '让双马', gone: [82, 88] }, rook: { name: '让左车', gone: [81] } }
+export function opening(odds: Odds = 'none'): Board {
   const b: Board = Array(CELLS).fill(0)
   BACK.forEach((kind, x) => { b[x] = -kind; b[81 + x] = kind })
   for (const x of [1, 7]) { b[18 + x] = -CANNON; b[63 + x] = CANNON }
   for (const x of [0, 2, 4, 6, 8]) { b[27 + x] = -PAWN; b[54 + x] = PAWN }
+  for (const at of ODDS[odds].gone) b[at] = 0
   return b
 }
 

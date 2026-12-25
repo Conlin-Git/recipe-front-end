@@ -3,7 +3,7 @@ import { rngFrom, shuffle } from '../core/rng'
 import type { GameEngine, GameEvent, GameResult, Seat } from '../core/types'
 import { openPicks, pickProblem, revealed, seal, submit } from '../shared/simultaneous'
 import { decide } from './ai'
-import { gemsLeft, GEMS, insiders, pending, relicPoints, relicsHidden, relicsTaken, ROUNDS, seatsOf, seen, totalOf, TRAP_COPIES, TRAPS, type Card, type IncanAction, type IncanOptions, type IncanState, type Relic, type RoundLog, type Tile, type Trap } from './rules'
+import { gemsLeft, GEMS, insiders, pending, relicsHidden, relicsTaken, relicValue, ROUNDS, seatsOf, seen, totalOf, TRAP_COPIES, TRAPS, type Card, type IncanAction, type IncanOptions, type IncanState, type Relic, type RoundLog, type Tile, type Trap } from './rules'
 
 export type { IncanAction, IncanOptions, IncanState } from './rules'
 
@@ -63,7 +63,7 @@ function goHome(s: IncanState, leavers: Seat[], events: GameEvent[]): IncanState
     from.push({ at, count })
   }
   const found: Array<Relic & { at: number }> = []
-  if (leavers.length === 1) path.forEach((t, at) => { if (t.kind === 'relic' && t.left) { t.left = 0; found.push({ id: t.id, points: relicPoints(relicsTaken(s) + found.length + 1), at }) } })
+  if (leavers.length === 1) path.forEach((t, at) => { if (t.kind === 'relic' && t.left) { t.left = 0; found.push({ id: t.id, points: relicValue(s, t.id, relicsTaken(s) + found.length + 1), at }) } })
   const bank = s.hand.map((v, seat) => (leavers.includes(seat) ? v + each : 0))
   events.push({ type: 'home', seats: leavers, each, bank, from, relics: found })
   return {
@@ -113,11 +113,11 @@ function finish(s: IncanState): GameResult | null {
 }
 
 export const engine: GameEngine<IncanState, IncanAction, IncanOptions> = {
-  defaultOptions: { limit: 0 },
+  defaultOptions: { limit: 0, fixed: false },
   init(players, seed, options, now) {
     const n = players.length, limit = Number(options.limit)
     const blank: IncanState = {
-      options: { limit: limit === 15 || limit === 30 ? limit : 0 }, phase: 'choose', round: 1, deck: [], deckLeft: 0, path: [],
+      options: { limit: limit === 15 || limit === 30 ? limit : 0, fixed: !!options.fixed }, phase: 'choose', round: 1, deck: [], deckLeft: 0, path: [],
       inside: Array<boolean>(n).fill(true), hand: zeros(n), camp: zeros(n), relics: Array.from({ length: n }, () => []), removed: [], carried: [], picks: openPicks(n), dueAt: null, log: [],
     }
     return openRound(blank, 1, rngFrom(seed), now, [])

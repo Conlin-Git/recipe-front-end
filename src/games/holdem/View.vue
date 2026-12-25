@@ -5,6 +5,7 @@ import RollingNumber from '../../components/ui/RollingNumber.vue'
 import UiButton from '../../components/ui/UiButton.vue'
 import { flyTo, reducedMotion } from '../../design-system/motion'
 import { play, vibrate } from '../../design-system/sound'
+import { tableNow } from '../core/clock'
 import type { RoomConnection } from '../core/connection'
 import type { GameEvent, GameSession, Seat } from '../core/types'
 import BidBar from '../shared/BidBar.vue'
@@ -17,7 +18,7 @@ import Face from './Face.vue'
 import { placeOf } from './layout'
 import { bestOf, rowOf, shortName } from './poker'
 import Ranks from './Ranks.vue'
-import { alive, around, blindsOf, handOf, type HoldemAction, type HoldemState, legal, LEVEL_HANDS, live, type Move, type Player, potsOf, prizeOf, STREETS, totalPot, waitingFor } from './rules'
+import { alive, around, blindsOf, bountyOf, handOf, type HoldemAction, type HoldemState, legal, LEVEL_HANDS, live, type Move, type Player, potsOf, prizeOf, STREETS, totalPot, waitingFor } from './rules'
 import SeatPlate from './SeatPlate.vue'
 
 const props = defineProps<{ session: GameSession<HoldemState, HoldemAction>; conn: RoomConnection | null }>()
@@ -58,7 +59,7 @@ function wait(ms: number) {
 const onHide = () => { if (!document.hidden) return; splash.value = null; [...sleeping].forEach((finish) => finish()) }
 let ticker: ReturnType<typeof setInterval> | undefined
 const now = ref(0)
-const clock = () => props.conn?.now() ?? Date.now()
+const clock = () => tableNow(props.session, props.conn)
 onMounted(() => {
   document.addEventListener('visibilitychange', onHide)
   now.value = clock()
@@ -202,7 +203,7 @@ async function perform(e: GameEvent, final: HoldemState) {
     }
     case 'show':
       edit((s) => { const p = s.players[e.seat]!; p.cards = e.cards; p.shown = true })
-      news.value = e.how === 'free' ? `${nameOf(e.seat)}亮出底牌` : e.name ? `${nameOf(e.seat)}亮牌：${e.name}` : `${nameOf(e.seat)}亮牌`
+      news.value = e.how === 'free' ? `${nameOf(e.seat)}亮出底牌` : e.how === 'bounty' ? `${nameOf(e.seat)}亮出 7 和 2` : e.name ? `${nameOf(e.seat)}亮牌：${e.name}` : `${nameOf(e.seat)}亮牌`
       await nextTick()
       if (e.seat !== props.session.mySeat && !reducedMotion() && !document.hidden) for (const el of cardsOf(e.seat)?.children ?? []) el.animate([{ transform: 'rotateY(90deg) scale(1.150)' }, { transform: 'none' }], { duration: 260, easing: 'cubic-bezier(.34,1.56,.64,1)' })
       play('card')
@@ -215,6 +216,7 @@ async function perform(e: GameEvent, final: HoldemState) {
       await wait(360)
       break
     case 'win': await payout(e); break
+    case 'bounty': await reward(e); break
     case 'bust':
       edit((s) => { s.players[e.seat]!.out = true })
       news.value = `${nameOf(e.seat)}筹码输光，出局`
@@ -267,6 +269,23 @@ async function payout(e: GameEvent) {
   await wait(e.how === 'showdown' ? 900 : 520)
 }
 
+/** 72 赏金：每个人面前飞出一枚筹码给赢家 */
+async function reward(e: GameEvent) {
+  const { seat, total, big } = e as unknown as { seat: Seat; total: number; big: number }, paid = e.paid as number[], mine = seated.value && seat === props.session.mySeat
+  news.value = `72 赏金：每人赔${nameOf(seat)} ${big}，共 ${total}`
+  flash('72 赏金', `${nameOf(seat)}多收 ${total}`, true)
+  play('sparkle', 3)
+  if (mine) vibrate([12, 30, 12])
+  await wait(420)
+  edit((s) => { paid.forEach((n, i) => { s.players[i]!.stack -= n }) })
+  paid.forEach((n, i) => { if (n) float(i, -n) })
+  await Promise.all(paid.map((n, i) => (n ? fly(find(`[data-plate="${i}"]`), find(`[data-plate="${seat}"]`), 520, 50) : null)))
+  play(mine ? 'success' : 'coin')
+  edit((s) => { s.players[seat]!.stack += total })
+  float(seat, total)
+  await wait(620)
+}
+
 // ---------------- 桌面 ----------------
 const rivals = computed(() => Array.from({ length: shown.value.players.length - 1 }, (_, i) => (me.value + 1 + i) % shown.value.players.length))
 const places = computed(() => rivals.value.map((_, i) => placeOf(i, rivals.value.length)))
@@ -300,7 +319,7 @@ const poolTip = computed(() => `主池与边池|${pools.value.map((p) => `${p.la
 const tense = computed(() => !resting.value && shown.value.players.some((p) => live(p) && !p.stack))
 const levelTip = computed(() => {
   const s = shown.value, left = LEVEL_HANDS - ((s.hand - 1) % LEVEL_HANDS), up = blindsOf(s.options, s.hand + left, s.players.reduce((a, p) => a + p.stack + p.put, 0))
-  return s.options.rising && up.small > s.small ? `盲注 ${s.small} / ${s.big}|再过 ${left} 手涨到 ${up.small} / ${up.big}` : `盲注 ${s.small} / ${s.big}|整场不再上涨`
+  return `盲注 ${s.small} / ${s.big}|${s.options.rising && up.small > s.small ? `再过 ${left} 手涨到 ${up.small} / ${up.big}` : '整场不再上涨'}${s.options.bounty ? `；拿 7 和 2 独赢，其他人每人赔 ${s.big}` : ''}`
 })
 
 const TEXT: Record<Move['kind'], string> = { fold: '弃牌', check: '过牌', call: '跟注', bet: '下注', raise: '加注' }
@@ -395,7 +414,8 @@ const lines = computed(() => {
   const gain = r.net[me.value]!, own = seated.value && s.players[me.value]!.dealt ? [gain > 0 ? `你这一手赢了 ${gain}` : gain < 0 ? `你这一手输了 ${-gain}` : '你这一手不输不赢'] : []
   // 牌型说法一样却分出了胜负：差在单张上，说清楚
   const top = r.pots[0]!, best = r.names[top.winners[0]!], close = best ? top.seats.filter((i) => !top.winners.includes(i) && r.names[i] === best) : []
-  return [...own, ...(close.length ? [`${close.map(nameOf).join('、')}也是${best}，剩下的单张小一点`] : []), ...sides, ...(r.busted.length ? [`${r.busted.map(nameOf).join('、')}出局`] : [])]
+  const { bounty } = r, prize = bounty ? [`72 赏金：每人赔${nameOf(bounty.seat)}一个大盲，共 ${bounty.paid.reduce((a, b) => a + b, 0)}`] : []
+  return [...own, ...prize, ...(close.length ? [`${close.map(nameOf).join('、')}也是${best}，剩下的单张小一点`] : []), ...sides, ...(r.busted.length ? [`${r.busted.map(nameOf).join('、')}出局`] : [])]
 })
 const others = computed(() => waitingFor(shown.value).filter((i) => i !== props.session.mySeat))
 const restLeft = computed(() => Math.max(0, Math.ceil((shown.value.restUntil - now.value) / 1000)))
@@ -410,7 +430,7 @@ const bestText = computed(() => {
   if (p.out) return { title: '', text: '已出局，观战中' }
   if (p.folded) return { title: '', text: p.dealt ? '这一手已弃牌' : '' }
   if (sealed.value) return { title: '河牌盖着', text: '点一下翻开' }
-  return mineBest.value ? { title: shown.value.board.length >= 3 ? '当前最佳牌型' : '你的起手牌', text: mineBest.value.name } : { title: '', text: '' }
+  return mineBest.value ? { title: seated.value && !resting.value && bountyOf(shown.value, me.value) ? '独赢有赏金' : shown.value.board.length >= 3 ? '当前最佳牌型' : '你的起手牌', text: mineBest.value.name } : { title: '', text: '' }
 })
 </script>
 

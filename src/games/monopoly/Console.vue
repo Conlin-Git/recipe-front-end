@@ -8,7 +8,7 @@ import { lotAt } from './data'
 import Deed from './Deed.vue'
 import Dice from './Dice.vue'
 import DrawnCard from './DrawnCard.vue'
-import { alive, BAIL, canOffer, claimant, claimsOf, debtor, liquid, MAX_OFFERS, minBid, redeemCost, takeoverFee, type MonopolyAction, type MonopolyState } from './rules'
+import { alive, BAIL, canOffer, claimant, claimsOf, debtor, liquid, MAX_OFFERS, minBid, ownedBy, redeemCost, takeoverFee, type MonopolyAction, type MonopolyState } from './rules'
 import { bundleText, feeText, fill, money, SEAT_COLORS } from './ui'
 
 const props = defineProps<{
@@ -42,7 +42,7 @@ const hint = computed(() => {
   if (debt.value) {
     const d = debt.value, lack = d.amount - s.players[d.from]!.cash
     if (!props.can) return `${who(d.from)}欠 ${money(d.amount)}，正在筹钱`
-    return broke.value ? `欠 ${money(d.amount)}（${d.why}），变卖全部资产也不够` : `欠 ${money(d.amount)}（${d.why}），还差 ${money(lack)}：在资产里抵押或拆房，够了自动付清`
+    return broke.value ? `欠 ${money(d.amount)}（${d.why}），变卖全部资产也不够${dealable.value && ownedBy(s, d.from).length ? '。可以试试把地卖给别人' : ''}` : `欠 ${money(d.amount)}（${d.why}），还差 ${money(lack)}：在资产里抵押或拆房，够了自动付清`
   }
   if (!props.can) return `${who(s.turn)}的回合`
   if (s.phase === 'buy') { const { price, name } = lotAt(s.forSale!); return p.value!.cash < price ? `${name}要 ${money(price)}，现金不够：可以先抵押` : `要买下${name}吗？` }
@@ -89,7 +89,7 @@ const hint = computed(() => {
       </template>
       <UiButton v-else-if="debtor(s) === me && broke" variant="danger" :disabled="busy" @click="emit('act', { type: 'bankrupt' })">宣布破产</UiButton>
       <UiButton v-else-if="s.phase === 'end'" variant="primary" :disabled="busy" @click="emit('act', { type: 'end' })"><LogOut :size="17" />结束回合</UiButton>
-      <UiButton v-if="s.phase === 'roll' || s.phase === 'end' || (s.phase === 'debt' && !broke && s.turn === me)" :disabled="busy || !dealable || alive(s).length < 2" :title="dealable ? undefined : `每回合最多发起 ${MAX_OFFERS} 次`" @click="emit('trade')"><ArrowRightLeft :size="16" />交易</UiButton>
+      <UiButton v-if="s.phase === 'roll' || s.phase === 'end' || (s.phase === 'debt' && s.turn === me)" :disabled="busy || !dealable || alive(s).length < 2" :title="dealable ? undefined : `每回合最多发起 ${MAX_OFFERS} 次`" @click="emit('trade')"><ArrowRightLeft :size="16" />交易</UiButton>
     </div>
     <ul v-if="recent.length" class="log"><li v-for="(l, i) in recent" :key="s.log.length - i"><i v-if="l.seat !== null" :style="{ background: SEAT_COLORS[l.seat] }" /><b v-if="l.seat !== null">{{ names[l.seat] }}</b>{{ fill(l.text, names) }}</li></ul>
   </section>

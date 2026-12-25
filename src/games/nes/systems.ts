@@ -49,6 +49,8 @@ export const SYSTEMS: Record<System, SystemSpec> = {
     config: { snes9x_overscan: 'enabled' },
   },
 }
+/** 机种名来自别人的浏览器：只认上面自己写着的三种 */
+export const isSystem = (v: unknown): v is System => typeof v === 'string' && Object.hasOwn(SYSTEMS, v)
 export const SYSTEM_LIST = Object.values(SYSTEMS)
 export const ACCEPT = SYSTEM_LIST.flatMap((s) => s.ext.map((e) => `.${e}`)).join(',')
 

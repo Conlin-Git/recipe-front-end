@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /** 对局里的「更多」：不常用的都收在这儿。对局中没有顶栏，原来顶栏上的东西也从这里走，一样不少。 */
-import { ChevronsDown, ChevronsUp, PanelRightClose, PanelRightOpen } from 'lucide-vue-next'
+import { ChevronsDown, ChevronsUp, PanelRightClose, PanelRightOpen, UserPlus } from 'lucide-vue-next'
 import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { listenShake, ringBell } from '../../composables/useDinnerBell'
@@ -19,8 +19,8 @@ import '../ui/handIconsMore'
 import { slim, type TableForm } from './tableForm'
 
 /** form 不给就是自带界面的那几款（掌机、放映室、跳一跳），没有桌沿可收 */
-const props = defineProps<{ open: boolean; form?: TableForm; rules?: boolean; board?: boolean; voice?: boolean; /** 去别处以后这桌留不留得住 */ keeps?: 'seat' | 'pause' | '' }>()
-const emit = defineEmits<{ close: []; rules: []; board: []; voice: [] }>()
+const props = defineProps<{ open: boolean; form?: TableForm; rules?: boolean; board?: boolean; voice?: boolean; /** 联机才有：把这桌的邀请发给朋友 */ invite?: boolean; /** 去别处以后这桌留不留得住 */ keeps?: 'seat' | 'pause' | '' }>()
+const emit = defineEmits<{ close: []; rules: []; board: []; voice: []; invite: [] }>()
 const auth = useAuthStore(), ui = useUiStore(), router = useRouter()
 const folded = computed(() => (props.form === 'side' ? slim.side : slim.edge))
 const hasTable = computed(() => !!(props.rules || props.board || props.voice || props.form))
@@ -45,6 +45,7 @@ const go = (path: string) => pick(() => void router.push(path))
       <section v-if="hasTable"><h3>这一局</h3><div class="grid">
         <button v-if="rules" type="button" @click="pick(() => emit('rules'))"><HandIcon name="book" :size="24" />规则</button>
         <button v-if="board" type="button" @click="pick(() => emit('board'))"><HandIcon name="trophy" :size="24" />排行榜</button>
+        <button v-if="invite" type="button" @click="pick(() => emit('invite'))"><UserPlus :size="23" />邀请朋友</button>
         <button v-if="voice" type="button" @click="pick(() => emit('voice'))"><HandIcon name="mic" :size="24" />语音设置</button>
         <button v-if="form" type="button" :aria-pressed="folded" @click="fold"><component :is="form === 'side' ? (folded ? PanelRightOpen : PanelRightClose) : folded ? ChevronsDown : ChevronsUp" :size="23" />{{ form === 'side' ? (folded ? '展开侧栏' : '收起侧栏') : folded ? '恢复桌沿' : '收薄桌沿' }}</button>
       </div></section>

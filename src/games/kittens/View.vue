@@ -5,6 +5,7 @@ import RollingNumber from '../../components/ui/RollingNumber.vue'
 import UiButton from '../../components/ui/UiButton.vue'
 import { celebrate, flyTo } from '../../design-system/motion'
 import { play, vibrate } from '../../design-system/sound'
+import { tableNow } from '../core/clock'
 import type { RoomConnection } from '../core/connection'
 import type { GameEvent, GameSession, Seat } from '../core/types'
 import CardFan from '../shared/CardFan.vue'
@@ -32,7 +33,7 @@ const me = computed<Seat>(() => props.session.mySeat ?? 0)
 const seated = computed(() => props.session.mySeat !== null && !replaying.value)
 const over = computed(() => s.value.phase === 'over' || !!props.session.result)
 const nameOf = (seat: Seat) => (seated.value && seat === me.value ? '你' : props.session.players[seat]?.name ?? `玩家 ${seat + 1}`)
-const now = () => props.conn?.now() ?? Date.now()
+const now = () => tableNow(props.session, props.conn)
 
 // ---------------- 尺寸 ----------------
 const size = ref({ w: 1000, h: 700 })
@@ -292,7 +293,7 @@ const danger = computed(() => ({ '--p': odds.value.toFixed(3), '--beat': `${(1.7
 
       <section class="center"><div class="middle" :class="{ bare: !memo.length }">
         <div class="stock">
-          <button type="button" class="deck" :class="{ ready: acting && !aiming, mixing }" :disabled="!acting || !!aiming" data-deck data-tour="step-2" :aria-label="`牌堆剩 ${s.left} 张，下一张是炸弹的概率 ${Math.round(odds * 100)}%${acting ? '，点一下摸牌' : ''}`" @click="draw">
+          <button type="button" class="deck" :class="{ ready: acting && !aiming, mixing }" :disabled="!acting || !!aiming" data-deck data-tour="step-2" :data-tip="s.missing ? `牌堆剩 ${s.left} 张|快速局，开局移走了 ${s.missing} 张，谁都不知道是哪些；炸弹猫都还在` : undefined" :aria-label="`牌堆剩 ${s.left} 张，下一张是炸弹的概率 ${Math.round(odds * 100)}%${acting ? '，点一下摸牌' : ''}`" @click="draw">
             <i class="heart" aria-hidden="true" />
             <span v-for="i in Math.min(4, Math.max(1, Math.ceil(s.left / 8)))" :key="i" class="layer" :style="{ '--i': i - 1 }"><KittyCard :kind="null" /></span>
             <b class="left num">{{ s.left }} 张</b>
@@ -353,7 +354,7 @@ const danger = computed(() => ({ '--p': odds.value.toFixed(3), '--beat': `${(1.7
       <div class="peek" role="dialog" aria-label="牌堆最上面的牌"><h3>牌堆最上面 {{ peek.length }} 张</h3><div><span v-for="(k, i) in peek" :key="i" :style="{ '--i': i }"><KittyCard :kind="k" /><em>第 {{ i + 1 }} 张</em></span></div><p>只有你看得到，点一下收起。位置会一直标在牌堆旁边。</p></div>
     </div>
     <div v-else-if="wanting" class="veil" @click.self="wanting = null"><WantSheet :pile="wanting.five ? pileKinds(s) : undefined" :foes="foes.map((seat) => ({ seat, name: nameOf(seat), count: s.counts[seat]! }))" @ask="demand" @close="wanting = null" /></div>
-    <div v-else-if="logOpen" class="veil" @click.self="logOpen = false"><PlayLog :log="s.log" :who="nameOf" :total="s.pile.length" @close="logOpen = false" /></div>
+    <div v-else-if="logOpen" class="veil" @click.self="logOpen = false"><PlayLog :log="s.log" :who="nameOf" :total="s.pile.length" :missing="s.missing" :away="replaying ? s.away : undefined" @close="logOpen = false" /></div>
   </div>
 </template>
 

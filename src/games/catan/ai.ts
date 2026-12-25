@@ -8,7 +8,7 @@
 import { pick } from '../core/rng'
 import type { Difficulty, Seat } from '../core/types'
 import { ANY_PORT, COST, GRID, HAND_LIMIT, KNIGHT, LIMIT, MONOPOLY, PLENTY, ROADS, pips, type Build } from './data'
-import { buildReason, buildSpots, built, covers, longestRoad, playReason, points, rate, roadReason, roomy, sum, townReason, type CatanAction, type CatanState } from './engine'
+import { buildReason, buildSpots, built, covers, longestRoad, playReason, points, rate, roadReason, robberSpots, roomy, sum, townReason, type CatanAction, type CatanState } from './engine'
 
 type Rng = () => number
 const RES = [0, 1, 2, 3, 4]
@@ -268,7 +268,7 @@ function settle(s: CatanState, seat: Seat, level: Difficulty, rng: Rng): CatanAc
 // ================= 强盗、弃牌、修路 =================
 
 function robberSpot(s: CatanState, seat: Seat, level: Difficulty, rng: Rng): number {
-  const spots = s.lands.map((_, h) => h).filter((h) => h !== s.robber)
+  const spots = robberSpots(s)
   if (level === 'easy') return pick(rng, spots)
   const top = Math.max(...s.hands.map((_, i) => (i === seat ? 0 : points(s, i))))
   return best(spots, (h) => {

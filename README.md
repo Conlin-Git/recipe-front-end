@@ -84,13 +84,15 @@ scripts/voice_studio/       方言语音包的离线制作工具，不参与构�
 
 站点必须走 HTTPS，否则登录加密、语音、剪贴板和手柄都不可用。两种方式任选，前后端一起发：
 
-- **在服务器上构建**：可用内存 2GB 以上时，拉代码后 `npm ci && npm run build`，再把 `dist/` 同步到站点目录。
-- **在本机构建后同步**：
+- **在服务器上构建**：可用内存 2GB 以上时，拉代码后 `npm ci && npm run build`，再把 `dist/` 同步到站点目录，同样按下面分两步。
+- **在本机构建后同步**，分两步：先传新的脚本和样式、旧的不删，再换首页。不然发版时还开着的页面点「登录」「快速跳转」会取不到旧文件，原因和清理旧文件的办法见部署文档。
 
   ```bash
-  npm run build && rsync -az --delete dist/ server:/var/www/recipe/
+  npm run build
+  rsync -az dist/assets/ server:/var/www/recipe/assets/
+  rsync -az --delete --exclude=/assets/ dist/ server:/var/www/recipe/
   ```
 
-构建时带上 `VITE_SITE_URL=https://你的域名`，链接发到 QQ、飞书、iMessage 时才有预览图；不带也能构建，只是少这几条标签。产物里的 `.br` 是预压缩文件，Nginx 装了 brotli 模块就直接发，没装会忽略。
+构建时带上 `VITE_SITE_URL=https://你的域名`，链接发到 QQ、飞书、iMessage 时才有预览图；不带也能构建，只是少这几条标签。产物里的 `.gz` 和 `.br` 是预压缩文件：Nginx 开了 `gzip_static` 就直接发 `.gz`，另外装了 brotli 模块会优先发 `.br`，没开会忽略。
 
 换了 `public/game-assets/` 里的图片也要重新构建。服务器配置见后端仓库的 [docs/DEPLOYMENT.md](https://github.com/Conlin-Git/recipe-back-end/blob/main/docs/DEPLOYMENT.md)。

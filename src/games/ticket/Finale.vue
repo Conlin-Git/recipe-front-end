@@ -1,5 +1,5 @@
 <script setup lang="ts">
-/** 终局明细：逐张翻开车票，最后算最长铁路。每个人四项相加就是总分。 */
+/** 终局明细：逐张翻开车票，再算最长铁路，开了环球旅客房规最后还有这一项。每个人各项相加就是总分。 */
 import { ChevronDown, ChevronUp, FastForward } from 'lucide-vue-next'
 import { computed, ref } from 'vue'
 import RollingNumber from '../../components/ui/RollingNumber.vue'
@@ -16,6 +16,8 @@ const props = defineProps<{
   open: number
   /** 最长铁路亮出来没有 */
   trail: boolean
+  /** 环球旅客亮出来没有 */
+  globe: boolean
   running: boolean
   looking: string | null
   /** 复盘时先收起来，别挡住图 */
@@ -28,8 +30,8 @@ const rows = computed(() => {
   return props.tally.map((t, seat) => {
     const list = props.players[seat]!.tickets!.map((id) => ({ id, made: t.made.includes(id), shown: index++ < props.open }))
     const seen = list.filter((x) => x.shown), add = (made: boolean) => seen.filter((x) => x.made === made).reduce((n, x) => n + TICKETS[x.id]!.points, 0)
-    const gained = add(true), lost = -add(false) || 0, bonus = props.trail ? t.bonus : 0
-    return { seat, list, rail: t.rail, gained, lost, bonus, longest: t.longest, total: t.rail + gained + lost + bonus }
+    const gained = add(true), lost = -add(false) || 0, bonus = props.trail ? t.bonus : 0, trip = props.globe ? t.globe ?? 0 : 0
+    return { seat, list, rail: t.rail, gained, lost, bonus, longest: t.longest, trip, made: t.made.length, travel: t.globe !== undefined, total: t.rail + gained + lost + bonus + trip }
   })
 })
 const best = computed(() => Math.max(...rows.value.map((r) => r.total)))
@@ -46,7 +48,8 @@ const signed = (n: number) => (n > 0 ? `+${n}` : String(n))
       <article v-for="r in rows" :key="r.seat" :class="{ top: !running && r.total === best }">
         <p class="line"><svg viewBox="-9 -9 18 18" aria-hidden="true"><rect x="-9" y="-9" width="18" height="18" rx="5" :fill="SEAT_COLOR[r.seat]" /><path :d="SEAT_MARK[r.seat]" fill="#fffdf7" /></svg><b>{{ names[r.seat] }}</b><em class="num"><RollingNumber :value="r.total" /><small>分</small></em></p>
         <p class="sums num"><span>线路<b>{{ r.rail }}</b></span><span>完成<b class="plus">{{ signed(r.gained) }}</b></span><span>未完成<b class="minus">{{ r.lost }}</b></span>
-          <button type="button" :class="{ on: looking === `trail-${r.seat}` }" :disabled="running" @click="emit('trail', r.seat)">最长 {{ trail ? r.longest : '…' }} 节<b :class="{ plus: r.bonus }">{{ trail ? signed(r.bonus) : '…' }}</b></button></p>
+          <button type="button" :class="{ on: looking === `trail-${r.seat}` }" :disabled="running" @click="emit('trail', r.seat)">最长 {{ trail ? r.longest : '…' }} 节<b :class="{ plus: r.bonus }">{{ trail ? signed(r.bonus) : '…' }}</b></button>
+          <span v-if="r.travel">环球旅客 {{ globe ? `${r.made} 张` : '' }}<b :class="{ plus: r.trip }">{{ globe ? signed(r.trip) : '…' }}</b></span></p>
         <div class="fares"><button v-for="x in r.list" :key="x.id" type="button" class="flip" :class="{ shown: x.shown }" :disabled="running || !x.shown" @click="emit('ticket', r.seat, x.id)"><TicketCard v-if="x.shown" :ticket="x.id" :state="x.made ? 'made' : 'lost'" :picked="looking === `ticket-${x.id}`" /><span v-else class="veil">车票</span></button></div>
       </article>
     </div>

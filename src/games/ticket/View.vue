@@ -12,7 +12,7 @@ import { vAnchor } from '../social/anchor'
 import { railCost } from './ai'
 import CarCard from './CarCard.vue'
 import ClaimSheet from './ClaimSheet.vue'
-import { COLORS, cardLabel, LOCO, MAP_H, MAP_W, POINTS, TICKETS, ticketLabel, trackLabel, TRACKS } from './data'
+import { COLORS, GLOBE_BONUS, cardLabel, LOCO, MAP_H, MAP_W, POINTS, TICKETS, ticketLabel, trackLabel, TRACKS } from './data'
 import Finale from './Finale.vue'
 import { path } from './graph'
 import { SEAT_COLOR } from './palette'
@@ -35,7 +35,7 @@ const news = ref('')
 const fresh = ref<number | null>(null)
 const flow = ref<{ tracks: number[]; color: string } | null>(null)
 const alert = ref(false)
-const finale = ref<{ open: number; trail: boolean; running: boolean } | null>(null)
+const finale = ref<{ open: number; trail: boolean; globe: boolean; running: boolean } | null>(null)
 const queue: Array<{ events: GameEvent[]; state: RailState }> = []
 const sleepers = new Set<() => void>()
 let alive = true
@@ -60,7 +60,7 @@ function edit(change: (s: RailState) => void) { const s = JSON.parse(JSON.string
 props.session.onEvents((events, state) => { queue.push({ events, state }); if (!animating.value) void run() })
 watch(() => props.session.state, (state) => { if (!animating.value) { shown.value = state; rest() } })
 /** 没有演出时，终局明细直接是全部翻开的样子 */
-function rest() { finale.value = shown.value.tally ? { open: Infinity, trail: true, running: false } : null }
+function rest() { finale.value = shown.value.tally ? { open: Infinity, trail: true, globe: true, running: false } : null }
 rest()
 
 async function run() {
@@ -176,13 +176,13 @@ async function closing(next: RailState) {
   focus.value = null
   shown.value = next
   const tally = next.tally!, all = next.players.flatMap((p, seat) => p.tickets!.map((ticket) => ({ seat, ticket })))
-  finale.value = { open: 0, trail: false, running: true }
+  finale.value = { open: 0, trail: false, globe: false, running: true }
   news.value = '对局结束，逐张翻开车票'
   play('slide')
   await wait(FINALE_IN)
   for (const [i, { seat, ticket }] of all.entries()) {
     const made = tally[seat]!.made.includes(ticket)
-    finale.value = { open: i + 1, trail: false, running: true }
+    finale.value = { open: i + 1, trail: false, globe: false, running: true }
     news.value = `${nameOf(seat)}的 ${ticketLabel(ticket)}：${made ? `完成，+${TICKETS[ticket]!.points}` : `没完成，-${TICKETS[ticket]!.points}`}`
     flow.value = made ? { tracks: routeOf(next, seat, ticket), color: SEAT_COLOR[seat]! } : null
     focus.value = { seat, ticket }
@@ -197,10 +197,18 @@ async function closing(next: RailState) {
     flow.value = { tracks: top.flatMap((seat) => tally[seat]!.trail), color: '#e6ae47' }
     play('combo', 6)
   }
-  finale.value = { open: all.length, trail: true, running: true }
-  await wait(FINALE_TRAIL)
+  finale.value = { open: all.length, trail: true, globe: false, running: true }
+  // 多一项环球旅客时两段各演一会儿，加起来还是原来那么久，结算弹窗不用等更久
+  await wait(next.globe ? FINALE_TRAIL * 0.6 : FINALE_TRAIL)
   flow.value = null
-  await wait(FINALE_SUM)
+  if (next.globe) {
+    const far = tally.flatMap((t, seat) => (t.globe ? [seat] : []))
+    news.value = far.length ? `环球旅客：${far.map(nameOf).join('、')}，完成 ${tally[far[0]!]!.made.length} 张，+${GLOBE_BONUS}` : '环球旅客：谁都没完成车票，不加分'
+    finale.value = { open: all.length, trail: true, globe: true, running: true }
+    play(far.length ? 'combo' : 'pop', 7)
+    await wait(FINALE_TRAIL * 0.6)
+  }
+  await wait(next.globe ? FINALE_SUM - FINALE_TRAIL * 0.2 : FINALE_SUM)
 }
 function skip() { hurry = true; wake() }
 
@@ -334,7 +342,7 @@ const tip = computed(() => {
 <template>
   <div ref="root" class="tk"><div class="layout" :class="[sheet && `with-${sheet}`, { sheeted: sheet, replaying }]">
     <section class="seats" :class="{ crowd: shown.players.length > 3, odd: shown.players.length === 5 }" :style="{ '--n': shown.players.length }" aria-label="玩家">
-      <SeatPanel v-for="(p, seat) in shown.players" :key="seat" v-anchor.main="session.players[seat]?.id" :player="p" :seat="seat" :name="names[seat]!" :turn="phase === 'setup' ? p.offerCount > 0 : phase !== 'over' && shown.turn === seat" :me="seat === session.mySeat" :tight="shown.players.length > 3" :still="replaying" />
+      <SeatPanel v-for="(p, seat) in shown.players" :key="seat" v-anchor.main="session.players[seat]?.id" :player="p" :seat="seat" :name="names[seat]!" :turn="phase === 'setup' ? p.offerCount > 0 : phase !== 'over' && shown.turn === seat" :me="seat === session.mySeat" :tight="shown.players.length > 3" :still="replaying" :globe="shown.globe" />
     </section>
 
     <section class="board" data-tour="step-1" aria-label="地图">
@@ -351,7 +359,7 @@ const tip = computed(() => {
         <CarCard v-if="card !== null" :key="`${slot}-${card}-${shown.turns}`" class="dealt" :kind="card" :dim="playable && !!takeReason(shown, slot)" /><span v-else class="gap">空</span>
       </button>
       <button type="button" class="spot heap" :class="{ hot: playable && canDeck(shown) }" data-deck :aria-disabled="!playable || !canDeck(shown)" :aria-label="`从牌堆摸一张，剩 ${shown.deckLeft} 张`" :data-tip="`牌堆|剩 ${shown.deckLeft} 张，弃牌 ${shown.discard.reduce((a, b) => a + b, 0)} 张。摸完会把弃牌洗回去`" @click="draw"><CarCard :kind="null" /><b class="left num">{{ shown.deckLeft }}</b></button>
-      <button type="button" class="spot heap" :class="{ hot: playable && phase === 'turn' && shown.pileLeft > 0, on: asking }" data-pile :aria-disabled="!playable || phase !== 'turn' || !shown.pileLeft" :aria-label="`抽车票，剩 ${shown.pileLeft} 张`" :data-tip="`车票|抽 ${OFFER} 张，至少留 1 张。剩 ${shown.pileLeft} 张`" @click="ask"><span class="stub"><CardBack class="reverse" seal="票" /><small><Ticket :size="11" />车票</small></span><b class="left num">{{ shown.pileLeft }}</b></button>
+      <button type="button" class="spot heap" :class="{ hot: playable && phase === 'turn' && shown.pileLeft > 0, on: asking }" data-pile :aria-disabled="!playable || phase !== 'turn' || !shown.pileLeft" :aria-label="`抽车票，剩 ${shown.pileLeft} 张`" :data-tip="`车票|抽 ${OFFER} 张，至少留 1 张。剩 ${shown.pileLeft} 张${shown.globe ? '。终局完成张数最多的加 15 分' : ''}`" @click="ask"><span class="stub"><CardBack class="reverse" seal="票" /><small><Ticket :size="11" />车票</small></span><b class="left num">{{ shown.pileLeft }}</b></button>
     </section>
 
     <section class="hand" aria-label="手牌">
@@ -373,7 +381,7 @@ const tip = computed(() => {
     </footer>
 
     <div v-if="sheet" class="sheet">
-      <Finale v-if="sheet === 'finale'" :tally="shown.tally!" :players="shown.players" :names="names" :open="finale!.open" :trail="finale!.trail" :running="finale!.running" :looking="looking" :tucked="replaying" @skip="skip" @ticket="reviewTicket" @trail="reviewTrail" />
+      <Finale v-if="sheet === 'finale'" :tally="shown.tally!" :players="shown.players" :names="names" :open="finale!.open" :trail="finale!.trail" :globe="finale!.globe" :running="finale!.running" :looking="looking" :tucked="replaying" @skip="skip" @ticket="reviewTicket" @trail="reviewTrail" />
       <TicketPicker v-else-if="sheet === 'offer'" :offer="offer!" :least="minKeep(shown, who)" :notes="notes" :ready="ready" :opening="phase === 'setup'" @look="look" @keep="act({ type: 'keep', tickets: $event })" />
       <ClaimSheet v-else :track="picked!" :hand="me.hand" :reason="claimWhy" :ready="ready" @claim="claim" @swap="picked = $event" @close="picked = null" />
     </div>

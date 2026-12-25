@@ -7,7 +7,6 @@ import { comicPop, pointOf, TINTS } from '../../design-system/comicPop'
 import { reducedMotion } from '../../design-system/motion'
 import { play, vibrate } from '../../design-system/sound'
 import { theme, toggleTheme } from '../../design-system/theme'
-import { tally } from '../../utils/deskTally'
 
 // 手一碰到绳子就去下载，松手时多半已经到了；没到也不耽误换主题
 const loadSwing = () => import('./LampSwing.vue')
@@ -35,7 +34,7 @@ function pull(e: Event) {
   toggleTheme(at)
   sway()
   trackAct('cord')
-  tally('lamps')
+  void import('../../utils/deskTally').then((m) => m.tally('lamps'), () => {}) // 只是记个数，不算进首屏
 }
 // 往下拽也算拉绳；点按由 click 处理
 let dragged = false

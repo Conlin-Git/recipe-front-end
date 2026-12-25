@@ -1,6 +1,6 @@
 import type { Explained } from '../core/registry'
 import type { Seat } from '../core/types'
-import { gemsLeft, insiders, percent, relicPrize, risk, ROUNDS, seatsOf, totalOf, type IncanAction, type IncanState } from './rules'
+import { gemsLeft, insiders, pending, percent, relicPrize, risk, ROUNDS, seatsOf, totalOf, type IncanAction, type IncanState } from './rules'
 
 /** 理由只引用公开信息：塌方概率、手上和路上的宝石、同行人数、名次 */
 function why(s: IncanState, seat: Seat, go: boolean): string {
@@ -18,7 +18,8 @@ function why(s: IncanState, seat: Seat, go: boolean): string {
   if (insiders(s).length === 1) return `洞里只剩自己，翻到的宝石全归自己；${odds}`
   return hand ? `${odds}，手上只有 ${hand} 颗，继续走更划算` : `${odds}，手上还没有宝石，没什么可丢的`
 }
-export function explain(s: IncanState, seat: Seat, action: IncanAction): Explained {
+export function explain(s: IncanState, seat: Seat, action: IncanAction, viewer?: Seat): Explained {
+  if (viewer !== undefined) return { text: '暗暗选好了', why: pending(s).length > 1 ? '选的是深入还是回营，全部选好才一起揭晓' : '人都选齐了，马上一起揭晓' }
   const go = action.type === 'go'
   return { text: go ? '继续深入' : '回营地', why: why(s, seat, go), targets: [`.incan [data-act="${action.type}"]`] }
 }

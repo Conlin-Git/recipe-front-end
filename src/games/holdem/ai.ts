@@ -3,11 +3,12 @@
  * - 轻松：把对手当随机牌，估得也不准，爱跟、很少加注。
  * - 普通：会看对手的动作，按胜率和赔率打，偶尔诈唬。
  * - 大师：比较过牌、跟注和几种下注尺寸的期望，把「对手会不会弃」算进去；差不多的选择随机混着用，让人猜不透。
+ * 开了 72 赏金时，拿着 7 和 2 把能多收的赏金一起算进底池（bonus），所以会比平时更敢诈唬；没开或不是这手牌时 bonus 是 0，走法不变。
  */
 import type { Difficulty, Seat } from '../core/types'
 import { codeOf, evaluate } from './poker'
 import { COMBOS, comboOf, FIRST, NEUTRAL, RANK, rangeOf, readOf, SECOND, strengths, usual, type Read } from './ranges'
-import { type HoldemAction, type HoldemState, legal, type Legal, live, prizeOf, totalPot } from './rules'
+import { bountyOf, type HoldemAction, type HoldemState, legal, type Legal, live, prizeOf, totalPot } from './rules'
 
 const clamp = (x: number, low: number, high: number) => Math.min(high, Math.max(low, x))
 
@@ -122,10 +123,10 @@ function raise(s: HoldemState, seat: Seat, l: Legal, to: number): HoldemAction {
 // ---------------- 轻松：松、被动、估不准 ----------------
 
 function casual(s: HoldemState, seat: Seat, l: Legal, rng: () => number): HoldemAction {
-  const x = simulate(s, seat, 220, rng, 'random', []), m = x.rivals.length, pot = totalPot(s), me = s.players[seat]!
-  const eq = clamp(equityOf(x) + (rng() - 0.5) * 0.2, 0, 1), fair = 1 / (m + 1), odds = l.owe / (pot + l.owe)
+  const x = simulate(s, seat, 220, rng, 'random', []), m = x.rivals.length, pot = totalPot(s), me = s.players[seat]!, bonus = bountyOf(s, seat)
+  const eq = clamp(equityOf(x) + (rng() - 0.5) * 0.2, 0, 1), fair = 1 / (m + 1), odds = l.owe / (pot + l.owe + bonus)
   const strong = eq > fair + (1 - fair) * 0.52
-  if (strong && rng() < 0.4) return raise(s, seat, l, l.target + (pot + l.owe) * (0.3 + rng() * 0.35))
+  if ((strong && rng() < 0.4) || (bonus && rng() < 0.3)) return raise(s, seat, l, l.target + (pot + l.owe) * (0.3 + rng() * 0.35))
   if (!l.owe) return { type: 'check' }
   // 大额下注才会犹豫
   const heavy = l.owe / (me.stack + me.bet) > 0.4 ? 0.06 : -0.05
@@ -135,7 +136,7 @@ function casual(s: HoldemState, seat: Seat, l: Legal, rng: () => number): Holdem
 // ---------------- 普通：看胜率和赔率 ----------------
 
 function regular(s: HoldemState, seat: Seat, l: Legal, rng: () => number): HoldemAction {
-  const pot = totalPot(s), me = s.players[seat]!, deep = me.from / s.big, rank = RANK[comboOf(codeOf(me.cards[0]!), codeOf(me.cards[1]!))]!
+  const pot = totalPot(s), me = s.players[seat]!, deep = me.from / s.big, bonus = bountyOf(s, seat), rank = bonus ? 0.2 : RANK[comboOf(codeOf(me.cards[0]!), codeOf(me.cards[1]!))]!
   const raises = s.log.filter((m) => m.street === 0 && m.kind === 'raise').length, wait = behind(s, seat)
   if (!s.street && !raises && deep > 8) {
     const open = usual(1 + wait) * 0.62, limpers = s.log.filter((m) => m.kind === 'call').length
@@ -144,7 +145,7 @@ function regular(s: HoldemState, seat: Seat, l: Legal, rng: () => number): Holde
     return rank < open * 1.7 && (limpers || l.owe < s.big) ? { type: 'call' } : { type: 'fold' }
   }
   const x = simulate(s, seat, 420, rng, 'blurred', s.players.map(() => NEUTRAL)), m = x.rivals.length
-  const eq = clamp(equityOf(x) + (rng() - 0.5) * 0.1, 0, 1), fair = 1 / (m + 1), odds = l.owe / (pot + l.owe)
+  const eq = clamp(equityOf(x) + (rng() - 0.5) * 0.1, 0, 1), fair = 1 / (m + 1), odds = l.owe / (pot + l.owe + bonus)
   // 翻牌前短码：好牌直接推
   if (!s.street && deep <= 8) {
     if (rank < usual(1 + wait) * (raises ? 0.4 : 0.7)) return raise(s, seat, l, l.max)
@@ -153,7 +154,7 @@ function regular(s: HoldemState, seat: Seat, l: Legal, rng: () => number): Holde
   if (!l.owe) {
     if (eq > fair + (1 - fair) * 0.24) return rng() < 0.82 ? raise(s, seat, l, l.target + pot * (0.45 + rng() * 0.3)) : { type: 'check' }
     // 偶尔偷一下
-    return rng() < (m === 1 ? 0.14 : 0.05) ? raise(s, seat, l, l.target + pot * 0.5) : { type: 'check' }
+    return rng() < (m === 1 ? 0.14 : 0.05) + (bonus ? 0.25 : 0) ? raise(s, seat, l, l.target + pot * 0.5) : { type: 'check' }
   }
   if (eq > fair + (1 - fair) * 0.5 && eq > 0.55 && rng() < 0.7) return raise(s, seat, l, l.target + (pot + l.owe) * (0.6 + rng() * 0.3))
   const margin = s.street === 3 ? 0.01 : lastToAct(s, seat) ? 0.02 : 0.05
@@ -166,7 +167,7 @@ function regular(s: HoldemState, seat: Seat, l: Legal, rng: () => number): Holde
 const callShove = (blinds: number) => clamp(1.9 / (blinds + 1.2) ** 0.85, 0.08, 0.95)
 
 function master(s: HoldemState, seat: Seat, l: Legal, rng: () => number): HoldemAction {
-  const pot = totalPot(s), me = s.players[seat]!, rank = RANK[comboOf(codeOf(me.cards[0]!), codeOf(me.cards[1]!))]!, reads = s.players.map((_, i) => readOf(s, i))
+  const pot = totalPot(s), me = s.players[seat]!, bonus = bountyOf(s, seat), rank = RANK[comboOf(codeOf(me.cards[0]!), codeOf(me.cards[1]!))]!, reads = s.players.map((_, i) => readOf(s, i))
   const players = s.players.filter((p) => p.dealt).length, wait = behind(s, seat)
   const raises = s.log.filter((m) => m.street === 0 && m.kind === 'raise').length, limpers = s.log.filter((m) => m.street === 0 && m.kind === 'call').length
   /** 有效筹码（大盲数）：我和最深的对手里较小的那个 */
@@ -175,7 +176,7 @@ function master(s: HoldemState, seat: Seat, l: Legal, rng: () => number): Holdem
     // 按位置开池：后面人越少打得越宽
     const open = players === 2 ? (l.owe ? 0.82 : 0.42) : wait === 0 ? 0.13 : wait <= 1 ? 0.46 : wait === 2 ? 0.42 : wait === 3 ? 0.3 : wait === 4 ? 0.23 : wait === 5 ? 0.19 : 0.155
     const range = limpers && players > 2 ? open * 0.62 : open
-    if (rank < range * (0.92 + rng() * 0.16)) return raise(s, seat, l, s.big * ((players === 2 ? 2.4 : 2.6) + limpers))
+    if (rank < range * (0.92 + rng() * 0.16) || (bonus && rng() < 0.75)) return raise(s, seat, l, s.big * ((players === 2 ? 2.4 : 2.6) + limpers))
     if (!l.owe) return { type: 'check' }
     return (limpers && rank < range * 1.7) || (l.owe < s.big && rank < 0.62) ? { type: 'call' } : { type: 'fold' }
   }
@@ -184,11 +185,11 @@ function master(s: HoldemState, seat: Seat, l: Legal, rng: () => number): Holdem
   if (!s.street && raises && deep > 11) {
     // 面对加注：最好的牌再加，能实现赔率的跟，刚好不够跟的同花牌偶尔拿来诈唬，其余弃掉
     const suited = me.cards[0]![0] === me.cards[1]![0], small = players === 2, value = raises === 1 ? (small ? 0.12 : 0.05) : raises === 2 ? (small ? 0.045 : 0.022) : 0.01
-    const need = l.owe / (pot + l.owe), real = clamp((last ? 0.92 : 0.8) + (suited ? 0.05 : 0) - (m - 1) * 0.02, 0.6, 1), good = eq * real - need
+    const need = l.owe / (pot + l.owe + bonus), real = clamp((last ? 0.92 : 0.8) + (suited ? 0.05 : 0) - (m - 1) * 0.02, 0.6, 1), good = eq * real - need
     const to = l.target * (last ? 3 : 3.7) - (raises > 1 ? l.target * 1.2 : 0)
     if (rank < value * (0.85 + rng() * 0.3)) return raise(s, seat, l, to > l.max * 0.4 ? l.max : to)
     if (good > 0.01 || (raises > 1 && rank < value * 2)) return { type: 'call' }
-    if (raises === 1 && l.canRaise && suited && good > -0.09 && rng() < 0.2) return raise(s, seat, l, to)
+    if (raises === 1 && l.canRaise && ((suited && good > -0.09 && rng() < 0.2) || (bonus && rng() < 0.35))) return raise(s, seat, l, to)
     return l.owe ? { type: 'fold' } : { type: 'check' }
   }
   /** 眼下的牌力名次，决定被反加注时能不能扛住 */
@@ -198,7 +199,7 @@ function master(s: HoldemState, seat: Seat, l: Legal, rng: () => number): Holdem
   // 跟注或过牌：还有后续下注时，中等牌很难兑现全部胜率，位置差更难
   const settled = river || me.stack <= l.owe || x.rivals.every((i) => !s.players[i]!.stack)
   const keep = settled ? 1 : clamp((last ? 0.97 : 0.86) - (m - 1) * 0.03 + Math.max(0, eq - 0.6) * 0.5, 0.7, 1.05)
-  const options: Array<{ action: HoldemAction; ev: number }> = [{ action: stay(l), ev: eq * keep * prizeOf(s, seat) - l.owe }]
+  const options: Array<{ action: HoldemAction; ev: number }> = [{ action: stay(l), ev: eq * keep * (prizeOf(s, seat) + bonus) - l.owe }]
   if (l.owe) options.push({ action: { type: 'fold' }, ev: 0 })
   if (l.canRaise) {
     const order = Array.from({ length: COMBOS }, (_, k) => k).filter((k) => x.table[k]! >= 0).sort((a, b) => x.table[b]! - x.table[a]!)
@@ -207,7 +208,7 @@ function master(s: HoldemState, seat: Seat, l: Legal, rng: () => number): Holdem
     for (const to of wanted) sizes.add(clamp(Math.round(to / s.small) * s.small, Math.min(l.min, top), top) >= top * 0.62 ? top : clamp(Math.round(to / s.small) * s.small, l.min, top))
     // 筹码不深，或者已经投进去不少时，才考虑直接全下
     if (top - me.bet <= base * 1.9 || (!s.street && deep <= 14)) sizes.add(top)
-    for (const to of sizes) if (to > s.high) options.push({ action: to >= top ? raise(s, seat, l, l.max) : { type: 'raise', to }, ev: raiseValue(s, seat, x, order, to, { pot, strength, river, last, reads, eq }) })
+    for (const to of sizes) if (to > s.high) options.push({ action: to >= top ? raise(s, seat, l, l.max) : { type: 'raise', to }, ev: raiseValue(s, seat, x, order, to, { pot, bonus, strength, river, last, reads, eq }) })
   }
   // 期望接近的选择随机混着用：诈唬和价值下注才分不出来
   const best = Math.max(...options.map((o) => o.ev)), heat = Math.max(s.big * 0.25, pot * 0.018)
@@ -226,7 +227,7 @@ function master(s: HoldemState, seat: Seat, l: Legal, rng: () => number): Holdem
 }
 
 /** 加注到 to 的期望：每一局模拟里，牌够好的对手才跟；没人跟就直接收池 */
-function raiseValue(s: HoldemState, seat: Seat, x: Sample, order: number[], to: number, k: { pot: number; strength: number; river: boolean; last: boolean; reads: Read[]; eq: number }): number {
+function raiseValue(s: HoldemState, seat: Seat, x: Sample, order: number[], to: number, k: { pot: number; bonus: number; strength: number; river: boolean; last: boolean; reads: Read[]; eq: number }): number {
   const me = s.players[seat]!, m = x.rivals.length, cost = to - me.bet, shove = to >= me.bet + me.stack
   /** 对手为了不被白白偷走要守住的比例；实际上大家都比这个数更爱跟一点 */
   const guard = k.pot / (k.pot + cost)
@@ -257,11 +258,11 @@ function raiseValue(s: HoldemState, seat: Seat, x: Sample, order: number[], to: 
       if (v > x.mine[t]!) ties = 0
       else if (ties && v === x.mine[t]!) ties++
     }
-    if (!met) { value += k.pot; continue }
+    if (!met) { value += k.pot + k.bonus; continue }
     const paid = Math.max(0, Math.min(to, matched) - me.bet)
     // 碰上再加注，牌不够硬就只能放弃
     if (trapped && !shove && k.strength < 0.93) { value -= paid; continue }
-    value += (ties ? (gain + paid) / ties : 0) - paid
+    value += (ties ? (gain + paid) / ties + (ties === 1 ? k.bonus : 0) : 0) - paid
   }
   value /= Math.max(1, x.n)
   // 没牌硬偷的风险比模型里大：对手的跟注范围估不准

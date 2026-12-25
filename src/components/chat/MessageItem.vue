@@ -5,6 +5,7 @@ import { toast } from '../../composables/useToast'
 import { play } from '../../design-system/sound'
 import type { Message } from '../../types/chat'
 import { createAnswerPresentation, presentAnswer } from '../../utils/answerPresentation'
+import { plainAnswer } from '../../utils/plainAnswer'
 import { sanitizeHtml } from '../../utils/sanitize'
 import { copyText } from '../../utils/share'
 import UserAvatar from '../common/UserAvatar.vue'
@@ -25,6 +26,8 @@ const bubble = ref<HTMLElement>()
 const copied = ref(false)
 const presentation = createAnswerPresentation()
 const html = computed(() => (props.message.html ? sanitizeHtml(props.message.html) : ''))
+/** 还没有排好版的回答：先去掉图片链接和星号井号，写完换成上面那份。自己发的话原样 */
+const words = computed(() => (props.message.role === 'assistant' ? plainAnswer(props.message.content) : props.message.content))
 
 /** 正文高亮与代码块复制按钮；同一帧内的多次流式更新只处理一次。 */
 let frame = 0
@@ -77,9 +80,9 @@ function onBubbleClick(event: MouseEvent) {
       <div ref="bubble" class="message-bubble" :class="message.role" @click="onBubbleClick">
         <!-- 服务端已消毒，这里用 DOMPurify 再清洗一次 -->
         <div v-if="html" class="message-html" v-html="html" />
-        <span v-else-if="message.content" class="message-text">{{ message.content }}</span>
+        <span v-else-if="words" class="message-text">{{ words }}</span>
         <span v-else class="typing" role="status"><MascotFigure :size="42" :mood="ahead ? 'calm' : 'write'" />{{ ahead ? `前面还有 ${ahead} 位，轮到了方糖马上写` : '方糖沙沙写字中…' }}</span>
-        <span v-if="streaming && (html || message.content)" class="cursor" />
+        <span v-if="streaming && (html || words)" class="cursor" />
         <div v-if="message.role === 'assistant' && message.content && !streaming" class="actions">
           <button type="button" data-silent :class="{ done: copied }" @click="copyAnswer"><Check v-if="copied" :size="14" /><Copy v-else :size="14" />{{ copied ? '已复制' : '复制' }}</button>
           <button v-if="canRetry" type="button" @click="emit('retry')"><RotateCcw :size="14" />重新回答</button>

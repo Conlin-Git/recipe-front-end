@@ -6,6 +6,15 @@ import { campOf, type Camp, type CastOptions, GOAL, needOf, type Role } from './
 export interface AvalonOptions extends CastOptions {
   /** 组队限时（秒），0 为不限 */
   seconds: number
+  /** 湖中仙女，7 人以上才生效 */
+  lady?: boolean
+}
+/** 湖中仙女 */
+export interface Lady {
+  /** 拿过它的人，按先后排，最后一位就是现在拿着的。他们都不能再被查 */
+  held: Seat[]
+  /** 谁在第几次任务后查了谁，这是公开的；查出来是好是坏只有查的人自己知道，别人看到的是 null */
+  looks: Array<{ after: number; by: Seat; seat: Seat; camp: Camp | null }>
 }
 /** 一次组队提案。全部是公开信息，投票在表决翻开后才写进来 */
 export interface Proposal {
@@ -27,7 +36,8 @@ export interface AvalonState {
   names: string[]
   /** 这份状态是谁的视角：座位号；-1 为观战；null 为完整状态（只有房主和全明牌复盘持有） */
   viewer: Seat | null
-  phase: 'team' | 'vote' | 'quest' | 'stab' | 'over'
+  /** lady：任务结算后，湖中仙女在查人 */
+  phase: 'team' | 'vote' | 'quest' | 'lady' | 'stab' | 'over'
   /** 这一局有哪些身份，按固定顺序列出，不对应座位。公开 */
   cast: Role[]
   cut: Role[]
@@ -50,11 +60,14 @@ export interface AvalonState {
   stab: { seat: Seat; target: Seat; hit: boolean } | null
   winner: Camp | null
   cause: Cause | null
+  /** 没开这条房规、人数不够时为 null；以前开的房间没有这一项 */
+  lady?: Lady | null
 }
 export type AvalonAction =
   | { type: 'team'; seats: Seat[] }
   | { type: 'vote'; ok: boolean }
   | { type: 'card'; ok: boolean }
+  | { type: 'look'; seat: Seat }
   | { type: 'stab'; seat: Seat }
   | { type: 'time' }
 
@@ -89,4 +102,10 @@ export function tallyOf(s: AvalonState) {
   return { good, evil: quests.length - good }
 }
 export const decided = (s: AvalonState) => { const t = tallyOf(s); return t.good >= GOAL ? 'good' : t.evil >= GOAL ? 'evil' : null }
+/** 现在谁拿着湖中仙女 */
+export const ladyOf = (s: AvalonState): Seat | null => s.lady?.held.at(-1) ?? null
+/** 湖中仙女还能查谁：没拿过它的人 */
+export const lookable = (s: AvalonState): Seat[] => (s.lady ? s.roles.flatMap((_, i) => (s.lady!.held.includes(i) ? [] : [i])) : [])
+/** seat 亲自用湖中仙女查到的，按座位排，没查过为 null。拿别人的视角来问，得到的全是 null */
+export const checkedBy = (s: AvalonState, seat: Seat): Array<Camp | null> => s.roles.map((_, i) => s.lady?.looks.find((l) => l.by === seat && l.seat === i)?.camp ?? null)
 export const assassinOf = (s: AvalonState): Seat => s.roles.indexOf('assassin')

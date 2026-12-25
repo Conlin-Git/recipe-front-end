@@ -1,9 +1,9 @@
 /** 多米诺王国的规则：状态、落点校验与计分。纯函数，引擎、AI 和界面共用。王国坐标以城堡为原点 (0, 0)。 */
 import type { Seat } from '../core/types'
 import { moveTo, neighbors, orient, placements, regions, type Cell, type Shape } from '../shared/polyomino'
-import { CASTLE, dominoOf, type Terrain } from './data'
+import { CASTLE, dominoOf, TERRAINS, type Terrain } from './data'
 
-export interface KdOptions { middle: boolean; harmony: boolean; grand: boolean }
+export interface KdOptions { middle: boolean; harmony: boolean; grand: boolean; quests: boolean }
 /** 地块的放法：row / col 是占地左上角，turn 是顺时针转了几个 90°（0 时第一格在左、第二格在右） */
 export interface Spot { row: number; col: number; turn: number }
 export interface Laid extends Spot { id: number }
@@ -15,6 +15,8 @@ export interface KdState {
   size: number
   middle: boolean
   harmony: boolean
+  /** 王国考题房规抽到的两条，没开就是空的。更新前开的局没有这个字段 */
+  quests?: Quest[]
   /** 牌堆，脱敏后是空数组；剩余张数看 deckLeft */
   deck: number[]
   deckLeft: number
@@ -102,6 +104,38 @@ export const withTile = (k: Kingdom, id: number, { row, col, turn }: Spot): King
 
 export const MIDDLE_BONUS = 10
 export const HARMONY_BONUS = 5
+export const QUEST_IDS = ['near', 'corners', 'corner', 'middle', 'full', 'bleak'] as const
+export type QuestId = (typeof QUEST_IDS)[number]
+/** 一条考题；terrain 只有近郊和四角才有 */
+export interface Quest { id: QuestId; terrain: Terrain | null }
+/** 每合格一处加几分 */
+export const QUEST_POINTS: Record<QuestId, number> = { near: 5, corners: 5, corner: 20, middle: MIDDLE_BONUS, full: HARMONY_BONUS, bleak: 10 }
+/** 荒芜之王：一片领地至少要有几格 */
+export const BLEAK_SIZE = 5
+/** 城堡四周那一圈 */
+export const AROUND: readonly Cell[] = [[-1, -1], [-1, 0], [-1, 1], [0, -1], [0, 1], [1, -1], [1, 0], [1, 1]]
+export const questName = ({ id, terrain }: Quest) => {
+  switch (id) {
+    case 'near': return `近郊${TERRAINS[terrain!]}`
+    case 'corners': return `四角${TERRAINS[terrain!]}`
+    case 'corner': return '偏安一角'
+    case 'middle': return '居中'
+    case 'full': return '圆满'
+    case 'bleak': return '荒芜之王'
+  }
+}
+/** 题目的完整说法 */
+export const questText = ({ id, terrain }: Quest, size: number) => {
+  const whole = `王国铺到 ${size}×${size} 时`
+  switch (id) {
+    case 'near': return `城堡周围一圈 8 格里，每有一格${TERRAINS[terrain!]}加 5 分`
+    case 'corners': return `${whole}，四个角每有一角是${TERRAINS[terrain!]}加 5 分`
+    case 'corner': return `${whole}，城堡正好在一个角上，加 20 分`
+    case 'middle': return `${whole}，城堡正好在正中间，加 10 分`
+    case 'full': return '格子全部填满、没有弃过地块，加 5 分'
+    case 'bleak': return `麦田、森林、湖泊、草地里，每有一片连着 ${BLEAK_SIZE} 格以上、一个皇冠都没有的领地，加 10 分`
+  }
+}
 /** 一片连通的领地 */
 export interface Realm { kind: Terrain; cells: Cell[]; crowns: number; points: number }
 export interface Tally {
@@ -110,6 +144,8 @@ export interface Tally {
   terrain: number[]
   middle: number
   harmony: number
+  /** 每条考题得几分、是哪几格挣来的 */
+  quests: Array<{ points: number; cells: Cell[] }>
   total: number
   /** 平分时依次比较：最大一片的格数、皇冠总数 */
   largest: number
@@ -125,13 +161,28 @@ export function realmsOf(g: Grid): Realm[] {
 /** 城堡到四边一样远，且宽高都铺到了上限；中间有空格也算 */
 export const isMiddle = (g: Grid) => { const reach = (g.size - 1) / 2; return -g.top === reach && g.bottom === reach && -g.left === reach && g.right === reach }
 export const isFull = (k: Kingdom, size: number) => k.tiles.length * 2 + 1 === size * size
-export function tally(k: Kingdom, rules: Pick<KdState, 'size' | 'middle' | 'harmony'>): Tally {
+/** 宽和高都铺到了上限：四个角从此定下来，不会再变 */
+export const isWide = (g: Grid) => g.bottom - g.top === g.size - 1 && g.right - g.left === g.size - 1
+function answer({ id, terrain }: Quest, g: Grid, k: Kingdom, realms: readonly Realm[]): { points: number; cells: Cell[] } {
+  const same = (cells: readonly Cell[]) => cells.filter(([r, c]) => g.kind[at(g, r, c)] === terrain), castle: Cell[] = [[0, 0]]
+  const each = (cells: Cell[], times = cells.length) => ({ points: times * QUEST_POINTS[id], cells })
+  switch (id) {
+    case 'near': return each(same(AROUND))
+    case 'corners': return each(isWide(g) ? same([[g.top, g.left], [g.top, g.right], [g.bottom, g.left], [g.bottom, g.right]]) : [])
+    case 'corner': return each(isWide(g) && (!g.top || !g.bottom) && (!g.left || !g.right) ? castle : [])
+    case 'middle': return each(isMiddle(g) ? castle : [])
+    case 'full': return isFull(k, g.size) ? each([...castle, ...k.tiles.flatMap((t) => cellsOf(t))], 1) : each([])
+    case 'bleak': { const wild = realms.filter((r) => r.kind < 4 && !r.crowns && r.cells.length >= BLEAK_SIZE); return each(wild.flatMap((r) => r.cells), wild.length) }
+  }
+}
+export function tally(k: Kingdom, rules: Pick<KdState, 'size' | 'middle' | 'harmony' | 'quests'>): Tally {
   const g = gridOf(k, rules.size), realms = realmsOf(g), terrain = Array<number>(6).fill(0)
   for (const realm of realms) terrain[realm.kind]! += realm.points
   const middle = rules.middle && isMiddle(g) ? MIDDLE_BONUS : 0, harmony = rules.harmony && isFull(k, rules.size) ? HARMONY_BONUS : 0
+  const quests = (rules.quests ?? []).map((q) => answer(q, g, k, realms))
   return {
-    realms, terrain, middle, harmony,
-    total: terrain.reduce((a, b) => a + b, middle + harmony),
+    realms, terrain, middle, harmony, quests,
+    total: terrain.reduce((a, b) => a + b, middle + harmony) + quests.reduce((sum, q) => sum + q.points, 0),
     largest: Math.max(0, ...realms.map((r) => r.cells.length)),
     crowns: realms.reduce((sum, r) => sum + r.crowns, 0),
   }

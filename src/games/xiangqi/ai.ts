@@ -326,20 +326,21 @@ export function think(source: Board, side: Side, past: readonly Past[], level: P
   return answer
 }
 
-/** 按难度走一步：先看开局库，再搜索 */
-export function bestMove(board: Board, side: Side, past: readonly Past[], level: Level, rng: () => number): { from: number; to: number } {
-  const known = bookMoves(past.map((p) => pack(p.from, p.to)))
+/** 按难度走一步：先看开局库，再搜索。让子局不能用开局库：谱里的子可能一开始就不在 */
+export function bestMove(board: Board, side: Side, past: readonly Past[], level: Level, rng: () => number, book = true): { from: number; to: number } {
+  const known = book ? bookMoves(past.map((p) => pack(p.from, p.to))) : []
   const jitter = rng() < level.slipRate ? level.slip : level.jitter
   const move = known.length ? known[Math.floor(rng() * known.length)]! : think(board, side, past, { ...level, jitter }, rng).move
   return { from: fromOf(move), to: toOf(move) }
 }
 
-/** 要不要接受和棋。turn 是提和的一方，他正轮到走；返回另一方的决定 */
-export function considerDraw(board: Board, turn: Side, past: readonly Past[], quiet: number, rng: () => number): boolean {
+/** 要不要接受和棋。turn 是提和的一方，他正轮到走；返回另一方的决定。owed 是他开局让出去的子值多少分 */
+export function considerDraw(board: Board, turn: Side, past: readonly Past[], quiet: number, rng: () => number, owed = 0): boolean {
   const edge = -think(board, turn, past, { nodes: 20_000, depth: 6, jitter: 0 }, rng).score
-  // 落后一个兵以上就见好就收
-  if (edge <= -110) return true
   // 局势平稳又久攻不下，或者双方都剩不下多少能进攻的子，也同意
   const force = board.reduce((sum, piece, at) => sum + (Math.abs(piece) >= HORSE ? (Math.abs(piece) === PAWN && atHome(at, piece > 0 ? 1 : -1) ? 0 : VALUE[Math.abs(piece)]!) : 0), 0)
-  return Math.abs(edge) < 90 && (quiet >= 40 || force <= 1300)
+  const calm = quiet >= 40 || force <= 1300
+  // 落后一个兵以上就见好就收。开局让出去的子不算落后，不然一上来提和他就答应
+  if (edge <= -110) return edge + owed <= -110 || calm
+  return Math.abs(edge) < 90 && calm
 }

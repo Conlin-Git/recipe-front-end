@@ -4,7 +4,7 @@ import type { Difficulty, GameEvent, Seat } from '../../src/games/core/types'
 import { buildDeck, engine } from '../../src/games/incan/engine'
 import { explain } from '../../src/games/incan/explain'
 import incan from '../../src/games/incan/index'
-import { endText, gemsLeft, GEMS, insiders, percent, relicPoints, relicPrize, relicsHidden, risk, ROUNDS, totalOf, trapLeft, TRAPS, unseen, type Card, type Choice, type IncanAction, type IncanState, type Tile, type Trap } from '../../src/games/incan/rules'
+import { endText, gemsLeft, GEMS, insiders, percent, relicPoints, relicPrize, relicsHidden, RELIC_VALUE, relicValue, risk, ROUNDS, totalOf, trapLeft, TRAPS, unseen, type Card, type Choice, type IncanAction, type IncanState, type Tile, type Trap } from '../../src/games/incan/rules'
 import { openPicks } from '../../src/games/shared/simultaneous'
 import { playToEnd, seats, start } from './helpers'
 
@@ -171,6 +171,64 @@ describe('印加宝藏：遗物', () => {
     expect(unseen(old)).toHaveLength(old.deckLeft)
     for (const level of ['easy', 'normal', 'hard'] as Difficulty[]) expect(engine.validate(old, 0, engine.ai(engine.view!(old, 0), 0, level, rngFrom(1)), { rand: 1, now: 0 })).toBeNull()
     expect(choose(old, all(3, 'back')).state).toMatchObject({ round: 4, carried: [2] })
+  })
+})
+
+describe('印加宝藏：新版遗物房规', () => {
+  const fixed = (s: IncanState): IncanState => ({ ...s, options: { ...s.options, fixed: true } })
+  it('分值跟着遗物走，和第几件被带走无关；仍要独自回营', () => {
+    const owned = [0, 1, 3].map((id) => ({ id, points: RELIC_VALUE[id]! }))
+    const s = fixed(table(3, [relic(2), relic(4)], [trap('snake')], { round: 5, carried: [2], relics: [owned, [], []], hand: [0, 0, 0] }))
+    expect(relicPrize(s)).toBe(8 + 12)
+    const { state, events } = choose(s, { 0: 'go', 1: 'back', 2: 'go' })
+    expect(state.relics[1]).toEqual([{ id: 2, points: 8 }, { id: 4, points: 12 }])
+    expect(events.find((e) => e.type === 'home')!.relics.map((r: { points: number }) => r.points)).toEqual([8, 12])
+    expect(totalOf(state, 1)).toBe(20)
+    expect(choose(s, { 0: 'back', 1: 'back', 2: 'go' }).state.relics).toEqual([owned, [], []])
+    expect(explain(s, 1, { type: 'back' }).why).toContain('20 分')
+  })
+  it('第 1 到 5 轮依次洗入 5、7、8、10、12 分的那件', () => {
+    expect([...RELIC_VALUE]).toEqual([5, 7, 8, 10, 12])
+    for (let round = 1; round <= ROUNDS; round++) expect(buildDeck(rngFrom(1), round, []).flatMap((c) => (c.kind === 'relic' ? [RELIC_VALUE[c.id]] : []))).toEqual([RELIC_VALUE[round - 1]])
+  })
+  it('没开、旧局没有这个字段时仍按先后计分；开关收到怪值也只变成开或关', () => {
+    const base = table(3, [relic(4)], [trap('snake')], { round: 5, hand: [0, 0, 0] }), old = { ...base, options: { limit: 0 } }
+    for (const s of [base, old]) { expect(relicPrize(s)).toBe(5); expect(relicValue(s, 4, 4)).toBe(10) }
+    expect(start(engine, 3).state.options.fixed).toBe(false)
+    for (const v of [undefined, null, 0, 'x', [], {}]) expect(typeof engine.init(seats(3), 5, { limit: 0, fixed: v } as never, 0).options.fixed).toBe('boolean')
+  })
+  it('开关只影响遗物的分值：同一个种子、同样的选择，翻出的牌和宝石都一样', () => {
+    const a = playToEnd(engine, 5, { seeds: 1, seedFrom: 9, difficulty: 'easy' })[0]!, b = playToEnd(engine, 5, { seeds: 1, seedFrom: 9, difficulty: 'easy', options: { fixed: true } })[0]!
+    expect(b.camp).toEqual(a.camp)
+    expect(b.relics.map((l) => l.map((r) => r.id))).toEqual(a.relics.map((l) => l.map((r) => r.id)))
+  })
+  it('3 到 8 人、三档难度都能打完，遗物分等于牌面分之和', () => {
+    for (let n = 3; n <= 8; n++) for (const difficulty of ['easy', 'normal', 'hard'] as Difficulty[]) for (const s of playToEnd(engine, n, { seeds: difficulty === 'hard' ? 1 : 4, seedFrom: n * 10, difficulty, options: { fixed: true }, check: conserved })) {
+      for (const r of s.relics.flat()) expect(r.points).toBe(RELIC_VALUE[r.id])
+      const rows = incan.summarize(s).breakdown!.filter((row) => !row.plain)
+      expect(s.camp.map((_, seat) => sum(rows.map((row) => row.values[seat]!)))).toEqual(engine.result(s)!.scores)
+    }
+  })
+  it('AI 按新分值估：路上摆着 12 分的圣杯时，比旧规则的 5 分更愿意独自回营', () => {
+    const old = table(3, [relic(4), trap('fire'), trap('snake'), trap('rock'), gem(1)], [], { round: 5, inside: [false, true, false], hand: [0, 1, 0], camp: [14, 4, 14] })
+    // 拿走圣杯就反超，拿 5 分的还差一截
+    expect(engine.ai(engine.view!(fixed(old), 1), 1, 'hard', rngFrom(3))).toEqual({ type: 'back' })
+    expect(engine.ai(engine.view!(old, 1), 1, 'hard', rngFrom(3))).toEqual({ type: 'go' })
+    const risky = table(3, [relic(4), ...TRAPS.map(trap), gem(1)], [], { round: 5, inside: [false, true, false], hand: [0, 6, 0], camp: [9, 9, 9] })
+    const backs = (s: IncanState) => Array.from({ length: 200 }, (_, i) => engine.ai(engine.view!(s, 1), 1, 'normal', rngFrom(i))).filter((a) => a.type === 'back').length
+    expect(backs(fixed(risky))).toBeGreaterThan(backs(risky) + 40)
+  })
+})
+
+describe('印加宝藏：复盘视角', () => {
+  it('别人的暗选不说是深入还是回营，两种选择说法一样；自己的照常说', () => {
+    const s = table(3, [relic(0), trap('fire'), gem(5, 2)], [gem(7)], { hand: [1, 1, 1] })
+    const [go, back] = (['go', 'back'] as const).map((type) => explain(engine.view!(s, 1), 0, { type }, 1))
+    expect(go).toEqual(back)
+    expect(go!.targets ?? []).toEqual([])
+    const late = choose(s, { 1: 'go', 2: 'go' }).state
+    expect(explain(engine.view!(late, 1), 0, { type: 'go' }, 1)).toEqual(explain(engine.view!(late, 1), 0, { type: 'back' }, 1))
+    expect(explain(s, 0, { type: 'back' }).text).toBe('回营地')
   })
 })
 
@@ -388,6 +446,24 @@ describe('印加宝藏：AI 强弱', () => {
     expect(winRate('hard', 'easy', 4, 80)).toBeGreaterThan(0.6)
     expect(winRate('hard', 'normal', 4, 80)).toBeGreaterThan(0.5)
     expect(winRate('normal', 'easy', 4, 300)).toBeGreaterThan(0.36)
+  })
+  it('普通不会比轻松弱：3 到 8 人一半对一半，普通人均赢得更多；单个轻松混进一桌普通也占不到大便宜', () => {
+    for (let n = 3; n <= 8; n++) {
+      const won = { normal: 0, easy: 0 }, sat = { normal: 0, easy: 0 }
+      for (let g = 0; g < 400; g++) {
+        const rng = rngFrom(g * 7919 + n), level = (seat: Seat) => ((seat + g) % 2 ? 'easy' : 'normal')
+        let s = start(engine, n, {}, 5000 + g).state
+        while (!engine.result(s)) { const who = engine.active(s)[0]!; s = engine.reduce(s, who, engine.ai(engine.view!(s, who), who, level(who), rng), { rand: Math.floor(rng() * 2 ** 32), now: 0 }).state }
+        const { winners } = engine.result(s)!
+        for (let seat = 0; seat < n; seat++) { sat[level(seat)]++; if (winners.includes(seat)) won[level(seat)] += 1 / winners.length }
+      }
+      // 调参前普通的人均胜率只有轻松的 0.4–0.9 倍，现在是 1.4–2.1 倍
+      expect(won.normal / sat.normal, `${n} 人`).toBeGreaterThan((won.easy / sat.easy) * 1.2)
+      expect(winRate('easy', 'normal', n, 400), `${n} 人里单个轻松`).toBeLessThan(1 / n + 0.09)
+    }
+  })
+  it('大师不会输给普通：5 到 8 人里单个大师混进一桌普通，胜率远高于平均', () => {
+    for (let n = 5; n <= 8; n++) expect(winRate('hard', 'normal', n, 60), `${n} 人`).toBeGreaterThan(1.5 / n)
   })
   it('空手时不会回营；没有风险又没什么可捡时继续走', () => {
     const s = table(4, [trap('fire'), trap('snake'), trap('rock')], [], { hand: [0, 0, 0, 0] })

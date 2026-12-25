@@ -6,7 +6,9 @@ import UserAvatar from '../../components/common/UserAvatar.vue'
 import { vAnchor } from '../social/anchor'
 import UiButton from '../../components/ui/UiButton.vue'
 import { useNow } from '../../composables/useCountdown'
+import { toast } from '../../composables/useToast'
 import { play, vibrate } from '../../design-system/sound'
+import { tableNow } from '../core/clock'
 import type { RoomConnection } from '../core/connection'
 import type { GameSession } from '../core/types'
 import { candidates, ROLE_NAME, speaker, type UndercoverAction, type UndercoverState } from './engine'
@@ -18,12 +20,14 @@ const me = computed(() => props.session.mySeat)
 /** 被管理员禁言了：名单在房间信息里，到期或解除时服务端会重新发 */
 const gagged = computed(() => !!props.conn?.room.info?.gagged?.includes(props.conn!.room.you))
 const nameOf = (seat: number | null) => (seat === null ? '' : props.session.players[seat]?.name ?? '')
-const now = useNow(() => props.conn?.clockOffset ?? 0)
+const now = useNow(() => tableNow(props.session, props.conn) - Date.now())
 const seconds = computed(() => Math.max(0, Math.ceil((s.value.endsAt - now.value) / 1000)))
 const talking = computed(() => speaker(s.value))
 const shown = ref(false)
 const text = ref('')
 const choice = ref<number | null>(null)
+/** 我是刚被投出的白板，还能猜一次平民词 */
+const guessing = computed(() => s.value.phase === 'guess' && s.value.out?.seat === me.value && props.session.mode !== 'replay')
 const canVote = computed(() => s.value.phase === 'vote' && me.value !== null && !!s.value.alive[me.value] && s.value.votes[me.value] === null)
 const lastSay = (seat: number) => s.value.says.filter((x) => x.seat === seat).at(-1)
 const roundSays = (seat: number) => s.value.says.filter((x) => x.seat === seat)
@@ -70,17 +74,32 @@ props.session.onEvents((events) => {
     if (e.type === 'say') play('pop')
     if (e.type === 'vote') play('stamp')
     if (e.type === 'tie') play('error')
+    if (e.type === 'guess') play(e.hit ? 'success' : 'error')
     if (e.type === 'out') { play('alarm'); vibrate(40); reveal(e.seat ?? null) }
   }
 })
-function say() { const value = text.value.trim(); if (!value) return; props.session.dispatch({ type: 'say', text: value }); text.value = '' }
+function say() {
+  const value = text.value.trim()
+  if (!value) return
+  // 引擎也会挡，但那要等一个来回；先在这里比对，写好的话留着改
+  if (s.value.mine && value.includes(s.value.mine)) { toast.error('描述里不能出现你的词'); return }
+  props.session.dispatch({ type: 'say', text: value })
+}
+function guess() { if (text.value.trim()) props.session.dispatch({ type: 'guess', text: text.value.trim() }) }
+// 说出去了、轮到别人了才清空：被退回时还能接着改
+watch(() => talking.value === me.value || guessing.value, (mine) => { if (!mine) text.value = '' })
 const hint = computed(() => {
   const x = s.value
   if (x.phase === 'deal') return x.options.llm ? 'AI 正在现编词语' : '正在发词'
   if (x.phase === 'describe') return talking.value === me.value ? '轮到你了，用一句话描述你的词' : `${nameOf(talking.value)}正在描述`
   if (x.phase === 'vote') return x.tie ? `${x.tie.map(nameOf).join('、')}平票，再投一次` : canVote.value ? '谁最可疑？选一个人投票' : '等其他人投票'
+  if (x.phase === 'guess') return guessing.value ? '你被投出去了，还能猜一次平民词，猜中就独赢' : `${nameOf(x.out!.seat)}是白板，正在猜平民词`
+  if (x.phase === 'reveal' && x.guess) return x.guess.hit ? `${nameOf(x.guess.seat)}猜中了平民词，白板独赢` : x.guess.text ? `${nameOf(x.guess.seat)}猜的是「${x.guess.text}」，没猜中` : `${nameOf(x.guess.seat)}是白板，没有猜`
   if (x.phase === 'reveal') return x.out ? `${nameOf(x.out.seat)}出局，身份是${ROLE_NAME[x.out.role]}` : '又平票了，这一轮没有人出局'
-  return x.winner === 'civilian' ? '卧底全部出局，平民获胜' : '卧底藏到了最后'
+  if (x.winner === 'blank') return '白板猜中了平民词，独自获胜'
+  if (x.winner === 'civilian') return x.roles.includes('blank') ? '卧底和白板全部出局，平民获胜' : '卧底全部出局，平民获胜'
+  const last = (['undercover', 'blank'] as const).filter((role) => x.roles.some((r, i) => r === role && x.alive[i]))
+  return `${last.map((role) => ROLE_NAME[role]).join('和')}藏到了最后`
 })
 </script>
 
@@ -100,7 +119,7 @@ const hint = computed(() => {
           <span v-for="x in roundSays(i).slice(0, -1)" :key="x.round" class="old">{{ x.text }}</span>
           <span v-if="lastSay(i)" class="say">{{ lastSay(i)!.text }}</span>
           <span v-else class="say wait">{{ talking === i ? '正在想…' : s.alive[i] ? '还没说' : '' }}</span>
-          <span v-if="(s.phase === 'reveal' || s.tie) && s.tally[i]" class="tally num"><i v-for="n in s.tally[i]" :key="n" :style="{ animationDelay: `${n * 0.12}s` }" />{{ s.tally[i] }} 票</span>
+          <span v-if="(s.phase === 'reveal' || s.phase === 'guess' || s.tie) && s.tally[i]" class="tally num"><i v-for="n in s.tally[i]" :key="n" :style="{ animationDelay: `${n * 0.12}s` }" />{{ s.tally[i] }} 票</span>
         </button>
       </li>
     </ul>
@@ -112,6 +131,8 @@ const hint = computed(() => {
       <p v-if="s.words" class="words">平民词 <b>{{ s.words.civilian }}</b>，卧底词 <b>{{ s.words.undercover }}</b></p>
       <div v-if="gagged && s.phase === 'describe' && talking === me && session.mode !== 'replay'" class="ballot"><p class="hush">禁言中，不能打字</p><UiButton variant="primary" :disabled="session.busy" @click="session.dispatch({ type: 'say', text: '（禁言中，没有发言）' })">跳过发言</UiButton></div>
       <form v-else-if="s.phase === 'describe' && talking === me && session.mode !== 'replay'" @submit.prevent="say"><input v-model="text" class="input" maxlength="40" autocomplete="off" enterkeyhint="send" placeholder="别太直白，也别太离谱" aria-label="描述" /><UiButton type="submit" variant="primary" :disabled="!text.trim() || session.busy"><SendHorizontal :size="17" />说</UiButton></form>
+      <div v-if="guessing && gagged" class="ballot"><p class="hush">禁言中，不能打字</p><UiButton :disabled="session.busy" @click="session.dispatch({ type: 'pass' })">不猜了</UiButton></div>
+      <form v-else-if="guessing" data-act="guess" @submit.prevent="guess"><input v-model="text" class="input" maxlength="8" autocomplete="off" enterkeyhint="send" placeholder="平民的词是什么" aria-label="猜平民词" /><UiButton type="submit" variant="primary" :disabled="!text.trim() || session.busy">猜</UiButton><UiButton :disabled="session.busy" @click="session.dispatch({ type: 'pass' })">不猜了</UiButton></form>
       <div v-if="canVote" class="ballot"><UiButton @click="session.dispatch({ type: 'vote', target: -1 })">弃票</UiButton><UiButton variant="primary" :disabled="choice === null || session.busy" @click="session.dispatch({ type: 'vote', target: choice! })">{{ choice === null ? '先选一个人' : `投给 ${nameOf(choice)}` }}</UiButton></div>
     </div>
 

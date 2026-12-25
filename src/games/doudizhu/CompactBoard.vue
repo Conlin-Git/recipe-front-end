@@ -2,16 +2,16 @@
 /** 高度很矮时（手机横屏复盘）的牌桌：三家并排，牌都用小牌条，保证看得清局面。 */
 import MiniCards from './MiniCards.vue'
 import RoleIcon from './RoleIcon.vue'
-import type { DdzState } from './rules'
+import { type DdzState, deciding } from './rules'
 
 defineProps<{ s: DdzState; order: number[]; nameOf: (seat: number) => string; said: (seat: number) => string; tip: string }>()
 </script>
 
 <template>
   <div class="compact">
-    <section v-for="seat in order" :key="seat" :class="{ on: s.turn === seat && (s.phase === 'play' || s.phase === 'bid') }">
+    <section v-for="seat in order" :key="seat" :class="{ on: s.turn === seat && (s.phase === 'play' || s.phase === 'bid') || deciding(s).includes(seat) }">
       <p><RoleIcon v-if="s.landlord !== null" :landlord="seat === s.landlord" /><b>{{ nameOf(seat) }}</b><span class="num">{{ s.counts[seat] }} 张</span></p>
-      <p class="laid"><em>{{ s.phase === 'bid' ? '叫牌' : '出' }}</em><MiniCards v-if="s.table[seat]?.cards.length" :cards="s.table[seat]!.cards" /><span v-else>{{ said(seat) || '—' }}</span></p>
+      <p class="laid"><em>{{ s.phase === 'bid' ? '叫牌' : s.phase === 'double' ? '加倍' : '出' }}</em><MiniCards v-if="s.table[seat]?.cards.length" :cards="s.table[seat]!.cards" /><span v-else>{{ said(seat) || '—' }}</span></p>
       <MiniCards v-if="s.hands[seat]!.length" class="own" :cards="s.hands[seat]!" />
     </section>
     <footer>{{ tip }}</footer>

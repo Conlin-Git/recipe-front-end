@@ -14,9 +14,11 @@ export interface NimmtOptions {
   limit: number
   /** 精简牌库：只用 1 到 人数 × 10 + 4 */
   lean: boolean
+  /** 两头接：比行首小的牌也能接在左边。没开就没有这一项 */
+  both?: boolean
 }
 export interface Shown { seat: Seat; card: number }
-export interface Placed extends Shown { row: number; heads: number }
+export interface Placed extends Shown { row: number; heads: number; /** 接在左边 */ left?: boolean }
 export interface NimmtState {
   options: NimmtOptions
   /** pick：全员暗选；row：queue 第一位的牌比四行都小，等他选行；over：整场结束 */
@@ -50,12 +52,20 @@ export function rowFor(rows: readonly (readonly number[])[], card: number): numb
   rows.forEach((row, i) => { if (endOf(row) < card && (best < 0 || endOf(row) > endOf(rows[best]!))) best = i })
   return best
 }
-/** 现在就接的话会怎样：接到哪行、是第几张、要吃几个牛头。row 为 -1 时要自己选一行 */
-export function forecast(rows: readonly (readonly number[])[], card: number): { row: number; nth: number; heads: number } {
+/** 接到哪一行、哪一头。两头接时比行尾大接右边、比行首小接左边，取差得最少的，一样时右边优先；哪头都接不上时 row 为 -1 */
+export function spotFor(rows: readonly (readonly number[])[], card: number, both = false): { row: number; left: boolean } {
   const row = rowFor(rows, card)
+  if (!both) return { row, left: false }
+  let best = { row, left: false }, gap = row < 0 ? Infinity : card - endOf(rows[row]!)
+  rows.forEach((line, i) => { const d = line[0]! - card; if (d > 0 && d < gap) { gap = d; best = { row: i, left: true } } })
+  return best
+}
+/** 现在就接的话会怎样：接到哪行、是第几张、要吃几个牛头；left 是接在左边。row 为 -1 时要自己选一行 */
+export function forecast(rows: readonly (readonly number[])[], card: number, both = false): { row: number; nth: number; heads: number; left?: boolean } {
+  const { row, left } = spotFor(rows, card, both), side = left ? { left } : {}
   if (row < 0) return { row, nth: 1, heads: Math.min(...rows.map(sumHeads)) }
   const nth = rows[row]!.length + 1
-  return { row, nth, heads: nth > FULL ? sumHeads(rows[row]!) : 0 }
+  return { row, nth, heads: nth > FULL ? sumHeads(rows[row]!) : 0, ...side }
 }
 /** 牛头最少的行；一样少时取张数多的，把长行清掉 */
 export function cheapest(rows: readonly (readonly number[])[]): number {

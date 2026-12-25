@@ -1,7 +1,7 @@
 import { randInt, rngFrom } from '../core/rng'
 import type { Difficulty, GameEngine, GameEvent, Seat } from '../core/types'
-import { bestMove, considerDraw, LEVELS } from './ai'
-import { canCross, CELLS, checkers, inCheck, legalMoves, moved, notation, opening, sideName, whyNot, type Board, type Side } from './rules'
+import { bestMove, considerDraw, evaluate, LEVELS } from './ai'
+import { canCross, CELLS, checkers, inCheck, legalMoves, moved, notation, ODDS, opening, sideName, whyNot, type Board, type Odds, type Side } from './rules'
 
 /** 已经走过的一步。taken 为 0 表示没有吃子 */
 export interface Ply { from: number; to: number; piece: number; taken: number; check: boolean; text: string }
@@ -11,6 +11,8 @@ export interface XiangqiState {
   board: Board
   /** 执红的座位，先走 */
   red: Seat
+  /** 红方让了什么子；以前的对局没有这一项 */
+  odds?: Odds
   turn: Seat
   moves: Ply[]
   /** 连续多少步没有吃子 */
@@ -23,7 +25,8 @@ export interface XiangqiState {
   hotseat: boolean
 }
 export type XiangqiAction = { type: 'move'; from: number; to: number } | { type: 'offer' } | { type: 'answer'; accept: boolean } | { type: 'resign' }
-export interface XiangqiOptions { red: 'host' | 'guest' | 'random'; hotseat?: boolean }
+/** giver：让子时谁让，让的一方执红。hostSeat：房主坐几号，开局时由服务端写上；单机没有，当成 0 号 */
+export interface XiangqiOptions { red: 'host' | 'guest' | 'random'; odds?: Odds; giver?: 'host' | 'guest'; hotseat?: boolean; hostSeat?: number }
 
 /** 60 回合、双方各走一步算一回合 */
 export const QUIET_LIMIT = 120
@@ -88,10 +91,13 @@ export function reasonOf(s: XiangqiState): string {
 const square = (at: unknown): at is number => Number.isInteger(at) && (at as number) >= 0 && (at as number) < CELLS
 
 export const engine: GameEngine<XiangqiState, XiangqiAction, XiangqiOptions> = {
-  defaultOptions: { red: 'host' },
+  defaultOptions: { red: 'host', odds: 'none', giver: 'host' },
   init(_players, seed, options) {
-    const red = options.red === 'random' ? randInt(rngFrom(seed), 2) : options.red === 'guest' ? 1 : 0
-    return { board: opening(), red, turn: red, moves: [], quiet: 0, offer: null, offered: [null, null], over: null, hotseat: !!options.hotseat }
+    const host = options.hostSeat === 1 ? 1 : 0
+    const odds: Odds = typeof options.odds === 'string' && Object.hasOwn(ODDS, options.odds) ? options.odds : 'none'
+    const who = odds === 'none' ? options.red : options.giver
+    const red = who === 'random' ? randInt(rngFrom(seed), 2) : who === 'guest' ? 1 - host : host
+    return { board: opening(odds), red, odds, turn: red, moves: [], quiet: 0, offer: null, offered: [null, null], over: null, hotseat: !!options.hotseat }
   },
   active: (s) => (s.over ? [] : [s.offer === null ? s.turn : 1 - s.offer]),
   validate(s, seat, action) {
@@ -137,8 +143,9 @@ export const engine: GameEngine<XiangqiState, XiangqiAction, XiangqiOptions> = {
   },
   ai(s, seat, difficulty: Difficulty, rng) {
     const level = LEVELS[difficulty]
-    if (s.offer !== null) return { type: 'answer', accept: considerDraw(s.board, -sideAt(s, seat) as Side, s.moves, s.quiet, rng) }
-    const { from, to } = bestMove(s.board, sideAt(s, seat), s.moves, level, rng)
+    const odds = s.odds ?? 'none'
+    if (s.offer !== null) return { type: 'answer', accept: considerDraw(s.board, -sideAt(s, seat) as Side, s.moves, s.quiet, rng, sideAt(s, seat) > 0 ? -evaluate(opening(odds)) : 0) }
+    const { from, to } = bestMove(s.board, sideAt(s, seat), s.moves, level, rng, odds === 'none')
     return { type: 'move', from, to }
   },
   score: (s, seat) => sideName(sideAt(s, seat)),

@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { Share2 } from 'lucide-vue-next'
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { getWordle, guessWordle, type WordleState } from '../../api/life'
+import { ApiError } from '../../api/request'
 import ScratchFoil from '../../components/desk/ScratchFoil.vue'
 import RecipeDialog from '../../components/life/RecipeDialog.vue'
 import EmptyState from '../../components/ui/EmptyState.vue'
@@ -24,6 +25,22 @@ const now = useNow(() => 0, 1000)
 
 async function load() { error.value = ''; try { game.value = await getWordle() } catch (e) { error.value = e instanceof Error ? e.message : '题目加载失败' } }
 onMounted(load)
+/** 过了零点，桌上这道已经是昨天的：换成新的一道，正在写的字留着 */
+let asked = 0
+async function renew() {
+  asked = now.value
+  const old = game.value?.date, next = await getWordle()
+  if (next.date === old) return false
+  fresh.value = -1
+  game.value = next
+  toast.success('过零点了，换上了今天的新题', { silent: true, duration: 4000 })
+  return true
+}
+// 两边的钟可能差几秒，还没换就过一会儿再问；正看着昨天那道的做法时不打断
+watch(now, (time) => {
+  const due = game.value?.next_at
+  if (due && time >= due && time - asked > 20_000 && !busy.value && !recipe.value && !document.hidden) void renew().catch(() => {})
+})
 
 async function submit() {
   const guess = text.value.trim()
@@ -31,7 +48,7 @@ async function submit() {
   if (!/^[\u4e00-\u9fff]{2,8}$/.test(guess)) { fail('写一个 2–8 个字的菜名'); return }
   busy.value = true
   try {
-    const next = await guessWordle(guess)
+    const next = await guessWordle(guess, game.value.date)
     fresh.value = next.guesses.length - 1
     game.value = next
     text.value = ''
@@ -41,7 +58,10 @@ async function submit() {
       if (next.status === 'won') { play('win'); void celebrate('rain'); announceUnlocked(next.unlocked) }
       if (next.status === 'lost') play('lose')
     }, 140 * marks.length + 380)
-  } catch (e) { fail(e instanceof Error ? e.message : '提交失败，请重试') } finally { busy.value = false }
+  } catch (e) {
+    // 拿昨天的题来猜的：换上新题，这次没有计数
+    if (e instanceof ApiError && e.status === 409) { if (!(await renew().catch(() => false))) fail('过零点了，今天的新题还没取到，再试一次') } else fail(e instanceof Error ? e.message : '提交失败，请重试')
+  } finally { busy.value = false }
 }
 function fail(message: string) { toast.error(message); shaking.value = true; setTimeout(() => { shaking.value = false }, 430) }
 

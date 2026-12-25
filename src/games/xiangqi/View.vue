@@ -12,7 +12,7 @@ import Disc from './Disc.vue'
 import { offerWait, reasonOf, seatOf, sideAt, type EndKind, type XiangqiAction, type XiangqiState } from './engine'
 import { cramped, geometry, WIDE } from './geometry'
 import MoveList from './MoveList.vue'
-import { CELLS, colOf, kingAt, lead, legalMoves, opening, rowOf, sideName, sideOf, toOf, whyNot, type Side } from './rules'
+import { CELLS, colOf, kingAt, lead, legalMoves, ODDS, opening, rowOf, sideName, sideOf, toOf, whyNot, type Side } from './rules'
 
 const props = defineProps<{ session: GameSession<XiangqiState, XiangqiAction>; conn: unknown }>()
 const s = computed(() => props.session.state)
@@ -56,7 +56,7 @@ interface Man { id: number; piece: number; at: number }
 /** 从开局把棋谱走一遍，给每个子一个固定编号（它的起始位置），这样移动时是同一个元素在滑 */
 const men = computed(() => {
   const now = new Map<number, Man>()
-  opening().forEach((piece, at) => { if (piece) now.set(at, { id: at, piece, at }) })
+  opening(s.value.odds).forEach((piece, at) => { if (piece) now.set(at, { id: at, piece, at }) })
   for (const m of s.value.moves) {
     const man = now.get(m.from)
     now.delete(m.from)
@@ -264,17 +264,19 @@ const ended = ref(!!s.value.over && !replaying.value)
 watch(() => s.value.over, (over) => { if (!over) ended.value = false; else if (!replaying.value) later(2600, () => { ended.value = !!s.value.over }) })
 const open = ref(false)
 const lastText = computed(() => (last.value ? `${Math.ceil(s.value.moves.length / 2)}. ${last.value.text}` : '还没落子'))
+/** 让子局开局先说清楚少了什么 */
+const odds = computed(() => (s.value.odds && s.value.odds !== 'none' && !s.value.moves.length ? `红方${ODDS[s.value.odds].name}，` : ''))
 const nameAt = (seat: number) => props.session.players[seat]?.name ?? sideName(sideAt(s.value, seat))
 const prompt = computed(() => {
   const st = s.value, side = sideName(turnSide.value)
   if (st.over) return reasonOf(st)
-  if (replaying.value) return last.value ? `${sideName(sideOf(last.value.piece))}走了${last.value.text}` : '开局，红方先走'
+  if (replaying.value) return last.value ? `${sideName(sideOf(last.value.piece))}走了${last.value.text}` : `${odds.value || '开局，'}红方先走`
   if (st.offer !== null) return asked.value ? `${sideName(sideAt(st, st.offer))}提和，同意吗？` : `${st.offer === props.session.mySeat ? '已' : sideName(sideAt(st, st.offer))}提和，等${nameAt(1 - st.offer)}答复`
-  if (!props.session.isMyTurn) return `${last.value?.check ? `${side}被将军，` : ''}等${nameAt(st.turn)}走棋`
+  if (!props.session.isMyTurn) return `${odds.value}${last.value?.check ? `${side}被将军，` : ''}等${nameAt(st.turn)}走棋`
   if (props.session.busy) return '正在落子…'
   const who = st.hotseat ? `轮到${side}` : `轮到你走，执${turnSide.value > 0 ? '红' : '黑'}`
   if (chosen.value !== null && targets.value.size) return [...targets.value].some((at) => st.board[at]) ? '点圆点落子，带圈的可以吃' : '点圆点落子，或直接拖过去'
-  return last.value?.check ? `${st.hotseat ? side : '你'}被将军了，先解将` : who
+  return last.value?.check ? `${st.hotseat ? side : '你'}被将军了，先解将` : `${odds.value}${who}`
 })
 const hot = computed(() => !s.value.over && !!last.value?.check && props.session.isMyTurn)
 const label = computed(() => `中国象棋棋盘，已走 ${s.value.moves.length} 步${last.value ? `，上一步${last.value.text}` : ''}`)

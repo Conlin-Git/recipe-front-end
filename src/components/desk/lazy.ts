@@ -1,4 +1,4 @@
-/** 点了才下载的一层：没下载成就收回打开状态并说一声，不然点了一直没反应，再点也不会重来。 */
+/** 点了才下载的一层：没下载成就收回打开状态并说一声，不然点了一直没反应，再点也不会重来。浏览器会记住这次失败，要刷新才能重来 */
 import { defineAsyncComponent, type Component } from 'vue'
 import { toast } from '../../composables/useToast'
 

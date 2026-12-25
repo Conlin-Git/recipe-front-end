@@ -87,6 +87,8 @@ export interface GameSession<S = unknown, A = unknown> {
   readonly result: GameResult | null
   /** 动作已发出、等待确认 */
   readonly busy: boolean
+  /** 单机桌的钟比真实时间慢多少毫秒（暂时离开、悔棋）。界面不直接用，走 core/clock.ts 的 tableNow */
+  readonly lag?: number
   /** 现在显示的是本机先走出来的一步，等确认后才算数；只有联机且模块声明了 foresee 才会出现 */
   readonly previewing?: boolean
   dispatch(action: A): void

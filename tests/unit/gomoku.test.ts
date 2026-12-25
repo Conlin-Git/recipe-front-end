@@ -16,6 +16,15 @@ it('四个方向都能判五连，斜线不会跨行误判', () => {
   const wrap = [at(13, 2), at(14, 2), at(0, 3), at(1, 3), at(2, 3)]
   expect(script(wrap.flatMap((m, i) => (i < 4 ? [m, far[i]!] : [m]))).winner).toBeNull()
 })
+it('残缺动作给出原因，不抛错', () => {
+  const s = start(engine, 2).state
+  for (const bad of [null, undefined, 1, 'place', [], {}, { type: 'x' }, { type: 'place' }, { type: 'place', at: '3' }]) for (const seat of [0, 1]) expect(engine.validate(s, seat, bad as never, { rand: 1, now: 0 }), JSON.stringify(bad)).toMatch(/[一-龥]/)
+})
+it('「房主执黑」认的是房主坐的那个座位', () => {
+  const black = (first: 'host' | 'guest', hostSeat?: unknown) => start(engine, 2, { first, hostSeat } as never).state.black
+  expect([black('host', 1), black('guest', 1), black('host', 0), black('guest', 0)]).toEqual([1, 0, 0, 1])
+  for (const odd of [undefined, null, 2, -1, 0.5, '1', NaN, {}]) expect([black('host', odd), black('guest', odd)], String(odd)).toEqual([0, 1])
+})
 it('AI 会堵活四前的冲四，也会直接取胜', () => {
   const s = script([at(4, 7), at(3, 7), at(5, 7), at(0, 0), at(6, 7), at(0, 2), at(7, 7)])
   expect(engine.ai(s, 1, 'normal', () => 0.5)).toEqual({ type: 'place', at: at(8, 7) })

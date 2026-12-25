@@ -8,9 +8,9 @@ import { ticketValue } from '../../src/games/camelup/ai'
 import { engine } from '../../src/games/camelup/engine'
 import { explain } from '../../src/games/camelup/explain'
 import game from '../../src/games/camelup/index'
-import { encode, hop, legBranches, legOdds, raceOdds } from '../../src/games/camelup/odds'
+import { hop, legBranches, legOdds, raceOdds } from '../../src/games/camelup/odds'
 import {
-  advance, BLACK, crossed, diceLeft, FINISH, finalDeltas, finalHand, nextTicket, PALE, RACERS, ranking, SPACES, spaceOf, START_COINS, ticketDelta,
+  advance, BLACK, crossed, diceLeft, encode, FINISH, finalDeltas, finalHand, nextTicket, PALE, RACERS, ranking, SPACES, spaceOf, START_COINS, ticketDelta,
   type CamelAction, type CamelState, type FinalBet, type Tile,
 } from '../../src/games/camelup/rules'
 import View from '../../src/games/camelup/View.vue'
@@ -108,6 +108,34 @@ describe('骆驼大赛：移动', () => {
     expect(advance(track, [], PALE, 1)).toMatchObject({ from: 2, to: 1 })
     expect(advance(track, [], PALE, 3)).toMatchObject({ from: 2, to: 0, owner: null })
     expect(advance(lay({ 1: [PALE, RED] }), [], PALE, 1).track[0]).toEqual([PALE, RED])
+  })
+  /** 摇很多次灰骰子，统计每种颜色朝上时真正走的是哪只 */
+  const greyMoves = (map: Record<number, number[]>) => {
+    const s = table(2, map, { dice: only() }, true), seen = { [BLACK]: new Set<number>(), [PALE]: new Set<number>() }
+    s.dice = s.dice.slice(0, 4)
+    for (let rand = 0; rand < 400; rand++) {
+      const { events } = go(s, { type: 'roll' }, rand), [rolled, walk] = [events[0]!, events[1]!]
+      if (rolled.camel < BLACK) continue
+      seen[rolled.camel as typeof BLACK | typeof PALE].add(walk.camels[0])
+      expect(rolled.mover ?? rolled.camel).toBe(walk.camels[0])
+    }
+    return [[...seen[BLACK]], [...seen[PALE]]]
+  }
+  it('灰骰子的两条例外：一只直接压着另一只，必动上面那只；只有一只驮着参赛骆驼，必动它；其余看颜色', () => {
+    const rest = { 1: [GREEN], 3: [BLUE], 7: [WHITE] }
+    // 只有一只驮着人
+    expect(greyMoves({ ...rest, 12: [BLACK, RED], 14: [PALE], 9: [YELLOW] })).toEqual([[BLACK], [BLACK]])
+    expect(greyMoves({ ...rest, 12: [BLACK], 14: [RED, PALE, YELLOW] })).toEqual([[PALE], [PALE]])
+    // 同一摞里隔着参赛骆驼：下面那只驮着人，上面那只没有
+    expect(greyMoves({ ...rest, 12: [BLACK, RED, YELLOW, PALE] })).toEqual([[BLACK], [BLACK]])
+    // 直接叠着：不管上面那只驮没驮人，都动上面那只
+    expect(greyMoves({ ...rest, 12: [BLACK, PALE], 9: [RED, YELLOW] })).toEqual([[PALE], [PALE]])
+    expect(greyMoves({ ...rest, 12: [PALE, BLACK, RED], 9: [YELLOW] })).toEqual([[BLACK], [BLACK]])
+    // 都没驮、都驮着、压在参赛骆驼上面：看颜色
+    expect(greyMoves({ ...rest, 12: [BLACK], 14: [PALE], 9: [RED, YELLOW] })).toEqual([[BLACK], [PALE]])
+    expect(greyMoves({ ...rest, 12: [BLACK, RED], 14: [PALE, YELLOW] })).toEqual([[BLACK], [PALE]])
+    expect(greyMoves({ ...rest, 12: [BLACK, RED, PALE, YELLOW] })).toEqual([[BLACK], [PALE]])
+    expect(greyMoves({ ...rest, 12: [RED, BLACK], 14: [YELLOW, PALE] })).toEqual([[BLACK], [PALE]])
   })
   it('灰骰子每赛段只出黑白其中一只，仍然是掷满 5 颗结束', () => {
     let s = table(2, { 1: [RED, YELLOW, GREEN, BLUE, WHITE], 16: [BLACK], 15: [PALE] }, {}, true)
@@ -293,6 +321,14 @@ describe('骆驼大赛：隐藏信息与格式', () => {
   })
 })
 
+/** 规则书上灰骰子的两条例外，照原文另写一遍，拿来对照 */
+function greyCamel(track: number[][], color: number) {
+  const other = color === BLACK ? PALE : BLACK, above = (c: number) => { const pile = track[spaceOf(track, c)]!; return pile.slice(pile.indexOf(c) + 1) }
+  if (above(BLACK)[0] === PALE) return PALE
+  if (above(PALE)[0] === BLACK) return BLACK
+  const carries = (c: number) => above(c).some((x) => x < BLACK)
+  return carries(color) || !carries(other) ? color : other
+}
 /** 用规则引擎随机掷完一个赛段，统计第一、第二和落脚次数 */
 function sample(s: CamelState, rounds: number, seed: number) {
   const rng = rngFrom(seed), first = Array(5).fill(0), second = Array(5).fill(0), hits = Array(FINISH + 1).fill(0)
@@ -301,7 +337,7 @@ function sample(s: CamelState, rounds: number, seed: number) {
     const bag = diceLeft(s)
     for (let n = 5 - s.dice.length; n > 0 && !crossed(track); n--) {
       const die = bag.splice(Math.floor(rng() * bag.length), 1)[0]!
-      const move = advance(track, s.tiles, die === BLACK && rng() < 0.5 ? PALE : die, 1 + Math.floor(rng() * 3))
+      const move = advance(track, s.tiles, die === BLACK ? greyCamel(track, rng() < 0.5 ? PALE : BLACK) : die, 1 + Math.floor(rng() * 3))
       if (move.stop) hits[move.stop] += 1 / rounds
       track = move.track
     }
@@ -318,6 +354,8 @@ const POSITIONS: Array<[string, CamelState]> = [
   ['只剩两颗骰子', table(2, { 4: [RED, YELLOW], 6: [GREEN, BLUE, WHITE] }, { dice: only(RED, GREEN) })],
   ['随时可能冲线', table(2, { 11: [RED], 13: [YELLOW, GREEN], 14: [BLUE, WHITE] }, { tiles: [{ at: 16, kind: 1 }, null] })],
   ['疯狂骆驼', table(2, { 4: [RED, BLACK, YELLOW], 6: [GREEN, PALE], 7: [BLUE], 3: [WHITE] }, { tiles: [{ at: 9, kind: -1 }, { at: 2, kind: 1 }] }, true)],
+  ['两只疯狂骆驼直接叠着', table(2, { 3: [RED, YELLOW], 5: [GREEN, BLUE], 6: [WHITE], 7: [BLACK, PALE] }, { dice: only(WHITE, BLUE) }, true)],
+  ['只有一只疯狂骆驼驮着人', table(2, { 5: [GREEN], 7: [BLACK, RED], 6: [PALE], 8: [WHITE, BLUE], 4: [YELLOW] }, { tiles: [{ at: 3, kind: -1 }, null] }, true)],
   ['疯狂骆驼随时可能逆行冲线', table(2, { 1: [YELLOW], 2: [BLACK, RED], 3: [WHITE, PALE], 6: [GREEN], 7: [BLUE] }, {}, true)],
 ]
 
@@ -357,6 +395,29 @@ describe('骆驼大赛：概率推算', () => {
       }
     }
   })
+  it('引擎实际摇出来的结果和推算一致：灰骰子的例外两边用的是同一条', () => {
+    const s = table(2, { 5: [GREEN], 7: [BLACK, RED], 6: [PALE], 8: [WHITE, BLUE], 4: [YELLOW] }, {}, true), rng = rngFrom(77), rounds = 20000
+    const lead = Array(5).fill(0), odds = legOdds(s)
+    for (let i = 0; i < rounds; i++) {
+      let now = s
+      while (now.leg === 1 && !now.over) now = engine.reduce(now, now.turn, { type: 'roll' }, { rand: Math.floor(rng() * 2 ** 32), now: 0 }).state
+      lead[now.last!.first] += 1 / rounds
+    }
+    near(odds.first, lead, 0.015)
+  })
+  it('整场模拟和引擎实际跑完一致', () => {
+    const s = table(2, { 9: [GREEN, WHITE], 12: [PALE, BLACK, RED], 11: [YELLOW], 13: [BLUE] }, {}, true), rng = rngFrom(78), rounds = 6000
+    const win = Array(5).fill(0), lose = Array(5).fill(0), odds = raceOdds(s, 40000, rngFrom(5))
+    for (let i = 0; i < rounds; i++) {
+      let now = s
+      while (!now.over) now = engine.reduce(now, now.turn, { type: 'roll' }, { rand: Math.floor(rng() * 2 ** 32), now: 0 }).state
+      const order = ranking(now.track)
+      win[order[0]!] += 1 / rounds
+      lose[order[4]!] += 1 / rounds
+    }
+    near(odds.win, win, 0.025)
+    near(odds.lose, lose, 0.025)
+  })
   it('整场模拟：遥遥领先的夺冠概率接近 1，落在最后的最可能垫底', () => {
     const race = raceOdds(table(2, { 1: [RED], 4: [YELLOW], 5: [GREEN], 6: [BLUE], 16: [WHITE] }), 1000, rngFrom(3))
     expect(race.win[WHITE]).toBeGreaterThan(0.97)
@@ -365,6 +426,18 @@ describe('骆驼大赛：概率推算', () => {
   })
   it('一张票的期望按票面、第二名和扣分加权', () => {
     expect(ticketValue({ first: [0.5], second: [0.3] }, 0, 5)).toBeCloseTo(2.5 + 0.3 - 0.2, 9)
+  })
+})
+
+describe('骆驼大赛：复盘视角', () => {
+  it('别人的终局押注不说押的是哪只骆驼，也不高亮它；自己的和公开的动作照常说', () => {
+    const s = table(3, SPREAD), action: CamelAction = { type: 'final', camel: WHITE, pile: 'win' }
+    expect(explain(s, 0, action).text).toContain('白骆驼')
+    const hidden = explain(engine.view!(s, 1), 0, action, 1), all = JSON.stringify(hidden)
+    expect(hidden.text).toContain('冠军')
+    expect(all).not.toMatch(/白骆驼|data-hand|\d+%/)
+    expect(JSON.stringify(explain(engine.view!(s, 1), 0, { ...action, camel: RED }, 1))).toBe(all)
+    expect(explain(engine.view!(s, 1), 0, { type: 'bet', camel: WHITE }, 1).text).toContain('白骆驼')
   })
 })
 

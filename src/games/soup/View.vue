@@ -4,6 +4,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { askSoup, generateSoup, listSoups, revealSoup, type SoupPuzzle } from '../../api/party'
 import SegmentedControl from '../../components/ui/SegmentedControl.vue'
 import UiButton from '../../components/ui/UiButton.vue'
+import { useNow } from '../../composables/useCountdown'
 import { toast } from '../../composables/useToast'
 import { celebrate } from '../../design-system/motion'
 import { play } from '../../design-system/sound'
@@ -56,6 +57,18 @@ async function giveup() {
   await send({ type: 'giveup' })
 }
 async function reveal() { try { await send({ type: 'reveal', answer: (await revealSoup(s.value.puzzle!.id)).answer }) } catch (e) { toast.error(e instanceof Error ? e.message : '汤底没有取到') } }
+// 有人想看汤底，桌上却有人已经走了：由第一个同意的人报一声，就不用等他点头。断线的多等一会儿，去回个微信的不算走了
+const OFFLINE_MS = 45_000
+const lostAt = new Map<number, number>(), clock = useNow(() => 0, 5000)
+watch(() => props.session.players.map((p) => p.connected), (now) => now.forEach((on, seat) => { if (on) lostAt.delete(seat); else if (!lostAt.has(seat)) lostAt.set(seat, Date.now()) }), { immediate: true })
+const absent = computed(() => { const now = clock.value; return props.session.players.filter((p) => p.kind === 'ai' || p.autopilot || (!p.connected && now - (lostAt.get(p.seat) ?? now) > OFFLINE_MS)).map((p) => p.seat) })
+const missing = computed(() => {
+  const { phase, giveup: said, gone = [] } = s.value
+  if (phase !== 'ask' || agreed.value || props.session.mode !== 'online' || said.find((seat) => !absent.value.includes(seat)) !== props.session.mySeat) return ''
+  const of = (list: number[]) => list.filter((seat) => !said.includes(seat)).join()
+  return of(absent.value) === of(gone) ? '' : `${said.length}:${of(absent.value)}`
+})
+watch(missing, (list) => { if (list) void send({ type: 'gone', seats: absent.value }) }, { immediate: true })
 // 达到人数后，由最后同意的人负责取汤底；他掉线时由房主代劳，房主也不在就轮到第一个在线的玩家
 const revealer = computed(() => {
   if (!agreed.value || s.value.phase !== 'ask') return null

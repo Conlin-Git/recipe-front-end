@@ -6,13 +6,14 @@ import FloatingDelta from '../../components/ui/FloatingDelta.vue'
 import RollingNumber from '../../components/ui/RollingNumber.vue'
 import { flyTo, reducedMotion } from '../../design-system/motion'
 import { play, vibrate } from '../../design-system/sound'
+import { tableNow } from '../core/clock'
 import type { RoomConnection } from '../core/connection'
 import type { GameEvent, GameSession, Seat } from '../core/types'
 import { CAMP_ART, FLAME_ART, RELIC_ART, TORCH_ART, TRAP_ART } from './art'
 import CaveTile from './CaveTile.vue'
 import Gem from './Gem.vue'
 import Meeple from './Meeple.vue'
-import { endText, gemsLeft, goneBefore, insiders, pending, percent, RELIC_NAME, relicPoints, relicPrize, relicScore, relicsLeft, relicsTaken, risk, ROUNDS, seatsOf, seen, TRAP_COPIES, TRAP_NAME, trapLeft, TRAPS, type Choice, type IncanAction, type IncanState, type Trap } from './rules'
+import { endText, gemsLeft, goneBefore, insiders, pending, percent, RELIC_NAME, relicPrize, relicScore, relicsLeft, relicsTaken, relicValue, risk, ROUNDS, seatsOf, seen, TRAP_COPIES, TRAP_NAME, trapLeft, TRAPS, type Choice, type IncanAction, type IncanState, type Trap } from './rules'
 
 const props = defineProps<{ session: GameSession<IncanState, IncanAction>; conn: RoomConnection | null }>()
 
@@ -113,7 +114,7 @@ async function perform(e: GameEvent, state: IncanState) {
       if (tile.kind === 'gem') dealing.value = at
       // 凑成一对的那张当场移除，张数才对得上
       edit((s) => { s.path.push(tile); s.deckLeft--; if (tile.kind === 'trap' && seen(s.path, tile.trap) > 1) s.removed.push(tile.trap) })
-      news.value = tile.kind === 'gem' ? `翻到 ${tile.value} 颗宝石` : tile.kind === 'relic' ? `发现遗物「${RELIC_NAME[tile.id]}」` : TRAP_NAME[tile.trap as Trap]
+      news.value = tile.kind === 'gem' ? `翻到 ${tile.value} 颗宝石` : tile.kind === 'relic' ? `发现遗物「${RELIC_NAME[tile.id]}」，值 ${relicAt(at)} 分` : TRAP_NAME[tile.trap as Trap]
       play('card')
       await nextTick()
       toEnd()
@@ -171,7 +172,7 @@ watch(() => shown.value.path.length, () => void nextTick(() => { if (!animating.
 
 // ---------------- 倒计时 ----------------
 const clock = ref(0)
-const beat = () => { clock.value = props.conn?.now() ?? Date.now() }
+const beat = () => { clock.value = tableNow(props.session, props.conn) }
 const ticker = props.session.state.options.limit && props.session.mode !== 'replay' ? setInterval(beat, 250) : undefined
 beat()
 const countdown = computed(() => {
@@ -197,8 +198,8 @@ const riskTip = computed(() => fallen.value ? '本轮塌方|同一种陷阱出�
 const torch = computed(() => Math.max(0.4, 1 - shown.value.path.length * 0.05))
 const dim = (at: number) => Math.max(0.62, 1 - (shown.value.path.length - 1 - at) * (0.03 + shown.value.path.length * 0.003))
 const nth = (at: number) => { const t = shown.value.path[at]!; return t.kind === 'trap' ? seen(shown.value.path.slice(0, at + 1), t.trap) : 1 }
-/** 路上第 i 张遗物带走时值几分：从洞口往里依次计件 */
-const relicAt = (i: number) => relicPoints(relicsTaken(shown.value) + relicsLeft(shown.value.path.slice(0, i)) + 1)
+/** 路上第 i 张是遗物时，带走值几分：从洞口往里依次计件 */
+const relicAt = (i: number) => { const t = shown.value.path[i]!; return t.kind === 'relic' ? relicValue(shown.value, t.id, relicsTaken(shown.value) + relicsLeft(shown.value.path.slice(0, i)) + 1) : 0 }
 /** 三个小点从左到右：已永久移除、本轮已翻开、还在牌堆里 */
 const pips = (trap: Trap) => Array.from({ length: TRAP_COPIES }, (_, i) => { const lost = goneBefore(shown.value, trap); return i < lost ? 'lost' : i < lost + seen(shown.value.path, trap) ? 'lit' : '' })
 const trapTip = (trap: Trap) => `${TRAP_NAME[trap]}|本轮翻出 ${seen(shown.value.path, trap)} 张，牌堆里还剩 ${trapLeft(shown.value, trap)} 张${goneBefore(shown.value, trap) ? `，已永久移除 ${goneBefore(shown.value, trap)} 张` : ''}`

@@ -1,7 +1,8 @@
-/** 斗地主流程：发牌、叫地主、出牌、结算、多局。函数都直接改传入的状态，由引擎负责先复制。 */
+/** 斗地主流程：发牌、叫地主、加倍、出牌、结算、多局。函数都直接改传入的状态，由引擎负责先复制。 */
 import { randInt, shuffle } from '../core/rng'
 import type { GameEvent, Seat } from '../core/types'
 import { deck } from '../shared/cards'
+import { openPicks, type Picks, revealed, submit, waiting } from '../shared/simultaneous'
 import { arrange, beats, type Combo, comboName, isBomb, read, sizeOf, sortCards } from './combos'
 
 export const SEATS = 3
@@ -18,6 +19,10 @@ export interface DdzOptions {
   rob: boolean
   /** 出牌限时秒数，0 不限 */
   limit: number
+  /** 不洗牌：沿用上一局打出来的牌序，炸弹多。没开就没有这一项，下同 */
+  lazy?: boolean
+  /** 加倍：定下地主后三人暗选 */
+  double?: boolean
 }
 export interface Bid {
   seat: Seat
@@ -37,10 +42,13 @@ export interface RoundRecord {
   bombs: number[]
   /** spring 春天；anti 反春天 */
   spring: 'spring' | 'anti' | null
+  /** 三家共用的倍数，不含各人的加倍 */
   times: number
   /** 最先出完的人 */
   out: Seat
   gains: number[]
+  /** 按座位：加倍了没有。没开加倍就没有这一项 */
+  doubled?: boolean[]
 }
 export interface DdzState {
   options: DdzOptions
@@ -48,7 +56,7 @@ export interface DdzState {
   humans: boolean[]
   /** 第几局，从 1 开始 */
   round: number
-  phase: 'bid' | 'play' | 'rest' | 'over'
+  phase: 'bid' | 'double' | 'play' | 'rest' | 'over'
   turn: Seat
   /** 视图里别人的手牌为空数组，张数看 counts；一局结束后全部亮出 */
   hands: string[][]
@@ -78,9 +86,12 @@ export interface DdzState {
   restUntil: number
   /** 当前这一步最晚什么时候走；不限时为 0 */
   turnUntil: number
+  /** 加不加倍的暗选：没定地主时是 null，选完以后三家的都公开。没开加倍就没有这一项 */
+  stakes?: Picks<boolean> | null
 }
 export type DdzAction =
   | { type: 'bid'; value: number }
+  | { type: 'double'; on: boolean }
   | { type: 'play'; cards: string[] }
   | { type: 'pass' }
   /** 限时到了，由系统代走 */
@@ -93,6 +104,10 @@ type Events = GameEvent[]
 export const nextOf = (seat: Seat) => (seat + 1) % SEATS
 export const totalsOf = (s: DdzState): number[] => s.records.reduce((sum, r) => sum.map((n, i) => n + r.gains[i]!), Array<number>(SEATS).fill(0))
 export const timesOf = (s: DdzState) => Math.max(1, s.bid) * 2 ** (s.robs + s.bombs.reduce((a, b) => a + b, 0))
+/** 选加不加倍时还没选的人 */
+export const deciding = (s: DdzState): Seat[] => (s.phase === 'double' && s.stakes ? waiting(s.stakes) : [])
+/** 这个农民和地主之间的倍数：地主加倍、他自己加倍，各翻一次 */
+export const stakeOf = (landlord: Seat, farmer: Seat, doubled: ReadonlyArray<boolean | null> | undefined) => (doubled?.[landlord] ? 2 : 1) * (doubled?.[farmer] ? 2 : 1)
 /** a、b 是不是一边的；没定地主时谁和谁都不是 */
 export const allied = (s: DdzState, a: Seat, b: Seat) => a === b || (s.landlord !== null && a !== s.landlord && b !== s.landlord)
 export const waitingFor = (s: DdzState): Seat[] => {
@@ -115,17 +130,30 @@ export function newMatch(humans: boolean[], options: DdzOptions): DdzState {
     last: null, table: [null, null, null], passes: 0, moves: [], records: [], ready: [false, false, false], restUntil: 0, turnUntil: 0,
   }
 }
-function arm(s: DdzState, now: number, extra = 0) { s.turnUntil = s.options.limit && (s.phase === 'bid' || s.phase === 'play') ? now + s.options.limit * 1000 + extra : 0 }
+function arm(s: DdzState, now: number, extra = 0) { s.turnUntil = s.options.limit && (s.phase === 'bid' || s.phase === 'double' || s.phase === 'play') ? now + s.options.limit * 1000 + extra : 0 }
 
-/** 洗牌发牌。fresh 为真是新的一局，否则是流局重发 */
+/** 不洗牌：打出的牌按顺序、再加剩下的手牌收成一摞，交错洗一次、切一次。第一局从理好的牌开始 */
+function regather(s: DdzState, rng: () => number): string[] {
+  const used = [...playedOf(s), ...s.hands.flat()], pile = new Set(used).size === 54 ? used : sortCards(deck(true))
+  const half = pile.reduce((n) => n + (rng() < 0.5 ? 1 : 0), 0), a = pile.slice(0, half), b = pile.slice(half), mixed: string[] = []
+  while (a.length || b.length) mixed.push((rng() * (a.length + b.length) < a.length ? a : b).shift()!)
+  const at = 1 + randInt(rng, mixed.length - 1)
+  return [...mixed.slice(at), ...mixed.slice(0, at)]
+}
+/** 一次几张地发三轮，同点数的牌才聚得到一起 */
+const BATCHES = [6, 6, 5]
+/** 洗牌发牌。fresh 为真是新的一局，否则是流局重发；不洗牌只管新的一局，流局照常洗匀 */
 export function deal(s: DdzState, fresh: boolean, rng: () => number, now: number, events: Events) {
-  const cards = shuffle(rng, deck(true))
-  s.hands = [0, 1, 2].map((i) => sortCards(cards.slice(i * 17, i * 17 + 17)))
+  const lazy = fresh && !!s.options.lazy, cards = lazy ? regather(s, rng) : shuffle(rng, deck(true)), first = randInt(rng, SEATS)
+  let at = 0
+  const batched: string[][] = [[], [], []]
+  if (lazy) for (const n of BATCHES) for (let k = 0; k < SEATS; k++) batched[(first + k) % SEATS]!.push(...cards.slice(at, (at += n)))
+  s.hands = [0, 1, 2].map((i) => sortCards(lazy ? batched[i]! : cards.slice(i * 17, i * 17 + 17)))
   s.counts = [17, 17, 17]
   s.bottom = sortCards(cards.slice(51))
   if (fresh) { s.round++; s.fails = 0 }
-  s.first = s.turn = randInt(rng, SEATS)
-  Object.assign(s, { phase: 'bid', bids: [], forced: false, landlord: null, bid: 0, robs: 0, bombs: [0, 0, 0], last: null, table: [null, null, null], passes: 0, moves: [], ready: [false, false, false], restUntil: 0 } satisfies Partial<DdzState>)
+  s.first = s.turn = first
+  Object.assign(s, { phase: 'bid', bids: [], forced: false, landlord: null, bid: 0, robs: 0, bombs: [0, 0, 0], last: null, table: [null, null, null], passes: 0, moves: [], ready: [false, false, false], restUntil: 0, ...(s.options.double ? { stakes: null } : {}) } satisfies Partial<DdzState>)
   events.push({ type: 'deal', round: s.round, first: s.first, again: !fresh, fails: s.fails })
   if (s.fails >= MAX_FAILS) { s.forced = true; s.bid = 1; crown(s, s.first, now, events) }
   // 开局要看发牌动画，多给几秒
@@ -133,11 +161,21 @@ export function deal(s: DdzState, fresh: boolean, rng: () => number, now: number
 }
 function crown(s: DdzState, seat: Seat, now: number, events: Events) {
   s.landlord = s.turn = seat
-  s.phase = 'play'
+  s.phase = s.options.double ? 'double' : 'play'
+  if (s.options.double) s.stakes = openPicks<boolean>(SEATS)
   s.hands[seat] = sortCards([...s.hands[seat]!, ...s.bottom])
   s.counts[seat] = 20
   events.push({ type: 'landlord', seat, bottom: s.bottom, bid: s.bid, times: timesOf(s), forced: s.forced })
   arm(s, now, s.forced ? 6000 : 3000)
+}
+/** 选加不加倍；三家都选好了一起翻开，地主开始出牌 */
+export function double(s: DdzState, seat: Seat, on: boolean, now: number, events: Events) {
+  s.stakes = submit(s.stakes!, seat, on)
+  events.push({ type: 'stake', seat })
+  if (!revealed(s.stakes)) return
+  s.phase = 'play'
+  events.push({ type: 'stakes', doubled: [...s.stakes.value] })
+  arm(s, now, 2000)
 }
 /** 现在是在「抢」还是在「叫」 */
 export const robbing = (s: DdzState) => s.options.rob && s.bids.some((b) => b.value > 0)
@@ -204,8 +242,13 @@ export function pass(s: DdzState, seat: Seat, now: number, events: Events) {
   }
   arm(s, now)
 }
-/** 到时自动走：叫牌算不叫，能不出就不出，必须出时出最小的单张 */
+/** 到时自动走：叫牌算不叫，没选加不加倍的都算不加，能不出就不出，必须出时出最小的单张 */
 export function timeout(s: DdzState, now: number, rng: () => number, events: Events) {
+  if (s.phase === 'double') {
+    events.push({ type: 'timeout', seat: null })
+    for (const seat of deciding(s)) double(s, seat, false, now, events)
+    return
+  }
   const seat = s.turn
   events.push({ type: 'timeout', seat })
   if (s.phase === 'bid') bid(s, seat, 0, now, rng, events)
@@ -218,8 +261,11 @@ function finish(s: DdzState, out: Seat, now: number, events: Events) {
   const hands = [0, 1, 2].map((i) => s.moves.filter((m) => m.seat === i && m.cards.length).length)
   const spring = won ? (hands.every((n, i) => i === landlord || !n) ? 'spring' : null) : hands[landlord] === 1 ? 'anti' : null
   const times = timesOf(s) * (spring ? 2 : 1), sign = won ? 1 : -1
-  const gains = [0, 1, 2].map((i) => (i === landlord ? 2 : -1) * sign * times)
-  s.records.push({ landlord, bid: s.bid, robs: s.robs, bombs: [...s.bombs], spring, times, out, gains })
+  const doubled = s.stakes?.value.map((v) => v === true)
+  // 两个农民分别和地主算，地主拿的是两份的合计，三家加起来总是 0
+  const gains = [0, 1, 2].map((i) => (i === landlord ? 0 : -sign * times * stakeOf(landlord, i, doubled)))
+  gains[landlord] = -gains.reduce((a, b) => a + b, 0)
+  s.records.push({ landlord, bid: s.bid, robs: s.robs, bombs: [...s.bombs], spring, times, out, gains, ...(doubled ? { doubled } : {}) })
   s.phase = s.round >= s.options.rounds ? 'over' : 'rest'
   s.turnUntil = 0
   s.restUntil = s.phase === 'rest' ? now + REST_MS : 0

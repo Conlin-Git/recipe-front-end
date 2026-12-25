@@ -4,6 +4,7 @@ import { createApp, h, shallowReactive } from 'vue'
 import { rngFrom } from '../../src/games/core/rng'
 import type { Difficulty } from '../../src/games/core/types'
 import { engine } from '../../src/games/uno/engine'
+import game from '../../src/games/uno/index'
 import { DECK, faceOf, pointsOf, type UnoAction, type UnoOptions, type UnoState } from '../../src/games/uno/model'
 import { playToEnd, seats, start } from './helpers'
 
@@ -247,6 +248,40 @@ describe('自对弈', () => {
     expect(duel('normal', 'easy', 2, 600)).toBeGreaterThan(0.6)
     expect(duel('hard', 'easy', 4, 60)).toBeGreaterThan(0.34)
   }, 15_000)
+  it('普通档开 7-0：换完手牌会变多就先出别的，变少或只剩它能出时照出', () => {
+    const many = ['b1a', 'b2a', 'b3a', 'b4a', 'b5a'], think = (hands: string[][], extra: Partial<UnoState> = {}, options: Partial<UnoOptions> = { swap: true }) =>
+      new Set(Array.from({ length: 12 }, (_, i) => { const s = setup(hands, 'r5a', extra, options), a = engine.ai(engine.view!(s, 0), 0, 'normal', rngFrom(i)); expect(reject(s, 0, a)).toBeNull(); return a.type === 'play' ? a.card : a.type }))
+    // 手里 3 张，最少的对手有 5 张：出 7 会从 2 张换成 5 张
+    expect(think([['r7a', 'r1a', 'g2a'], many, [...many.slice(0, 4), 'b6a', 'b8a']])).toEqual(new Set(['r1a']))
+    // 0 会接到上家的牌；变色牌也比白送手牌强
+    expect(think([['r0a', 'r1a', 'g2a'], ['y1a'], many])).toEqual(new Set(['r1a']))
+    expect(think([['r0a', 'wWa', 'g2a'], ['y1a'], many])).toEqual(new Set(['wWa']))
+    // 反向时上家是另一边
+    expect(think([['r0a', 'wWa', 'g2a'], ['y1a'], many], { dir: -1 })).toEqual(new Set(['r0a']))
+    // 换回来更少，或者没有别的能出
+    expect(think([['r7a', 'r1a', 'g2a', 'g3a'], many, ['y1a', 'y2a']])).toEqual(new Set(['r7a']))
+    expect(think([['r7a', 'g1a', 'g2a'], many, many.map((c) => c.replace('a', 'b'))])).toEqual(new Set(['r7a']))
+    expect(think([['r7a', 'r1a', 'g2a'], many, ['y1a', 'y2a', 'y3a']], {}, { swap: false })).toEqual(new Set(['r7a']))
+    // 最后一张是 7 或 0，直接赢
+    expect(think([['r7a'], many])).toEqual(new Set(['r7a']))
+  })
+  it('规则弹窗里 7-0、一直摸、喊 UNO 的说法和引擎一致', () => {
+    const swap = { swap: true }, many = ['b1a', 'b2a', 'b3a']
+    // 打 7、打 0 以后自己手里还是 1 张：也要喊
+    expect(act(setup([['r7a', 'g1a'], ['y1a'], many], 'r5a', {}, swap), 0, { type: 'play', card: 'r7a', target: 1 }).state.open).toBe(0)
+    expect(act(setup([['r0a', 'g1a'], many, ['y1a']], 'r5a', {}, swap), 0, { type: 'play', card: 'r0a' }).state.open).toBe(0)
+    // 换回来不止 1 张就不用；被换到只剩 1 张的人、从 3 张打到 2 张再换来 1 张的人都不用
+    expect(act(setup([['r7a', 'g1a'], many, ['y1a']], 'r5a', {}, swap), 0, { type: 'play', card: 'r7a', target: 1 }).state).toMatchObject({ open: null, counts: [3, 1, 1] })
+    expect(act(setup([['r7a', 'g1a', 'g2a'], ['y1a'], many], 'r5a', {}, swap), 0, { type: 'play', card: 'r7a', target: 1 }).state).toMatchObject({ open: null, counts: [1, 2, 3] })
+    // 最后一张是 7 或 0：直接赢，不换
+    for (const card of ['r7a', 'r0a']) expect(act(setup([[card], many, ['y1a']], 'r5a', {}, swap), 0, { type: 'play', card }).state).toMatchObject({ winner: 0, hands: [[], many, ['y1a']] })
+    // 一直摸：手里有牌能出还选择摸，只摸 1 张；没有才摸到能出为止
+    const until = { drawUntil: true, playDrawn: true }, top = ['g1a', 'g2a', 'r3a']
+    expect(act(setup([['r1a', 'y1a'], many], 'r5a', {}, until, top), 0, { type: 'draw' }).state.counts[0]).toBe(3)
+    expect(act(setup([['y1a', 'y2a'], many], 'r5a', {}, until, top), 0, { type: 'draw' }).state.counts[0]).toBe(5)
+    const text = JSON.stringify(game.rules)
+    for (const word of ['7-0 换牌', '一直摸', '只摸 1 张', '直接赢']) expect(text).toContain(word)
+  })
   it('hard 单步远低于 1.5 秒', () => {
     const s = setup([['r1a', 'r2a', 'r3a', 'rSa', 'rRa', 'wWa', 'wFa', 'b5a'], ...Array.from({ length: 7 }, (_, i) => [`g${i + 1}a`, `y${i + 1}a`, `b${i + 1}b`])], 'r5a')
     const t = performance.now()

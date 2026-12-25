@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * 通用弹窗：桌面居中卡片，手机为底部抽屉。
- * Esc / 点遮罩 / × 关闭；打开时把焦点移入并锁在弹窗内，关闭后还给触发元素。
+ * Esc / 返回键 / 点遮罩 / × 关闭；打开时把焦点移入并锁在弹窗内，关闭后还给触发元素。
  */
 import { X } from 'lucide-vue-next'
 import { nextTick, onBeforeUnmount, ref, useId, watch } from 'vue'
@@ -17,7 +17,7 @@ let opener: HTMLElement | null = null
 
 function focusables() {
   return [...(card.value?.querySelectorAll<HTMLElement>('button, a[href], input, select, textarea, [tabindex]:not([tabindex="-1"])') ?? [])]
-    .filter((el) => !el.hasAttribute('disabled') && el.offsetParent !== null)
+    .filter((el) => !el.hasAttribute('disabled') && el.tabIndex >= 0 && el.offsetParent !== null)
 }
 function onKeydown(event: KeyboardEvent) {
   if (event.key === 'Escape' && !event.isComposing) {
@@ -26,8 +26,9 @@ function onKeydown(event: KeyboardEvent) {
   } else if (event.key === 'Tab') {
     const items = focusables()
     const first = items[0], last = items.at(-1)
-    if (!first || !last) return
-    if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus() }
+    if (!first || !last) { event.preventDefault(); return }
+    // 刚打开时焦点在弹窗自己身上，往回走也不能出去
+    if (event.shiftKey && (document.activeElement === first || document.activeElement === card.value)) { event.preventDefault(); last.focus() }
     else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus() }
   }
 }
@@ -44,7 +45,7 @@ watch(() => props.open, async (open) => {
   }
 }, { immediate: true })
 onBeforeUnmount(() => opener?.focus?.({ preventScroll: true }))
-useCover(() => props.open)
+useCover(() => props.open, () => (props.persistent ? undefined : () => emit('close')))
 </script>
 
 <template>

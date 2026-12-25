@@ -3,7 +3,7 @@ import { rngFrom } from '../core/rng'
 import type { GameEngine, GameEvent, Seat } from '../core/types'
 import { openPicks, pickProblem, revealed, seal, submit, waiting } from '../shared/simultaneous'
 import { think } from './ai'
-import { deal, FULL, HAND, type NimmtAction, type NimmtOptions, type NimmtState, playersOf, ROWS, rowFor, sumHeads, totalsOf } from './rules'
+import { deal, FULL, HAND, type NimmtAction, type NimmtOptions, type NimmtState, playersOf, ROWS, spotFor, sumHeads, totalsOf } from './rules'
 
 const LIMITS = [0, 33, 66]
 const clone = (s: NimmtState): NimmtState => ({
@@ -11,21 +11,22 @@ const clone = (s: NimmtState): NimmtState => ({
   seen: [...s.seen], rounds: s.rounds.map((r) => [...r]), last: s.last.map((p) => ({ ...p })),
 })
 
-/** 把队首的牌接到 row；给 chosen 表示比四行都小、自己挑的行，整行都要吃掉 */
-function place(s: NimmtState, row: number, chosen: boolean, events: GameEvent[]) {
+/** 把队首的牌接到 row；chosen 表示哪行都接不上、自己挑的行，整行都要吃掉。left 是两头接时接在左边 */
+function place(s: NimmtState, row: number, chosen: boolean, events: GameEvent[], left = false) {
   const { seat, card } = s.queue.shift()!, line = s.rows[row]!
   const eats = chosen || line.length >= FULL, heads = eats ? sumHeads(line) : 0
-  s.rows[row] = eats ? [card] : [...line, card]
+  const side = left ? { left } : {}
+  s.rows[row] = eats ? [card] : left ? [card, ...line] : [...line, card]
   s.rounds[s.rounds.length - 1]![seat]! += heads
-  s.last.push({ seat, card, row, heads })
-  events.push(eats ? { type: 'take', seat, card, row, cards: line, heads, why: chosen ? 'low' : 'sixth' } : { type: 'place', seat, card, row, nth: line.length + 1 })
+  s.last.push({ seat, card, row, heads, ...side })
+  events.push(eats ? { type: 'take', seat, card, row, cards: line, heads, why: chosen ? 'low' : 'sixth', ...side } : { type: 'place', seat, card, row, nth: line.length + 1, ...side })
 }
-/** 从小到大接牌。遇到比四行都小的就停下来等他选行；接完了收尾 */
+/** 从小到大接牌。遇到比四行都小的（两头接时是哪头都接不上的）就停下来等他选行；接完了收尾 */
 function resolve(s: NimmtState, events: GameEvent[], rand: number) {
   while (s.queue.length) {
-    const row = rowFor(s.rows, s.queue[0]!.card)
+    const { row, left } = spotFor(s.rows, s.queue[0]!.card, s.options.both)
     if (row < 0) { s.phase = 'row'; events.push({ type: 'low', ...s.queue[0]! }); return }
-    place(s, row, false, events)
+    place(s, row, false, events, left)
   }
   if (s.trick < HAND) { s.phase = 'pick'; s.trick++; return }
   // 10 张都打完才算分：中途到了上限也要把这一局打完
@@ -39,10 +40,10 @@ function resolve(s: NimmtState, events: GameEvent[], rand: number) {
 }
 
 export const engine: GameEngine<NimmtState, NimmtAction, NimmtOptions> = {
-  defaultOptions: { limit: 66, lean: false },
+  defaultOptions: { limit: 66, lean: false, both: false },
   init(players, seed, options) {
     const limit = LIMITS.includes(options?.limit) ? options.limit : 66, lean = options?.lean === true
-    return { options: { limit, lean }, round: 1, rounds: [players.map(() => 0)], ...deal(players.length, lean, rngFrom(seed)) }
+    return { options: { limit, lean, ...(options?.both === true ? { both: true } : {}) }, round: 1, rounds: [players.map(() => 0)], ...deal(players.length, lean, rngFrom(seed)) }
   },
   active: (s) => (s.phase === 'pick' ? waiting(s.picks) : s.phase === 'row' ? [s.queue[0]!.seat] : []),
   validate(s, seat, action) {

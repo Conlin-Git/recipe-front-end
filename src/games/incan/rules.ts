@@ -33,6 +33,8 @@ export interface RoundLog {
 export interface IncanOptions {
   /** 每步决定的限时秒数，0 为不限 */
   limit: number
+  /** 新版遗物房规：分值跟着遗物走，不看先后。更新前开的局没有这个字段 */
+  fixed?: boolean
 }
 export interface IncanState {
   options: IncanOptions
@@ -70,10 +72,16 @@ export const relicsTaken = (s: IncanState) => s.relics.reduce((n, list) => n + l
 export const relicsHidden = (s: IncanState) => [...(s.carried ?? []), s.round - 1].filter((id) => !s.path.some((t) => t.kind === 'relic' && t.id === id))
 /** 全场第 nth 件被带走的遗物值几分，从 1 数起 */
 export const relicPoints = (nth: number) => (nth <= 3 ? 5 : 10)
-/** 已经带走 taken 件之后，再一次带走 count 件值几分 */
-export const relicsWorth = (count: number, taken: number) => { let sum = 0; for (let i = 1; i <= count; i++) sum += relicPoints(taken + i); return sum }
+/** 新版遗物的分值，按遗物编号，也就是洗进来的轮次 */
+export const RELIC_VALUE = [5, 7, 8, 10, 12] as const
+/** 编号 id 的遗物作为全场第 nth 件被带走时值几分 */
+export const relicValue = (s: Pick<IncanState, 'options'>, id: number, nth: number) => (s.options.fixed ? RELIC_VALUE[id]! : relicPoints(nth))
 /** 独自回营时，路上的遗物一共值几分 */
-export const relicPrize = (s: IncanState) => relicsWorth(relicsLeft(s.path), relicsTaken(s))
+export function relicPrize(s: IncanState): number {
+  let sum = 0, nth = relicsTaken(s)
+  for (const t of s.path) if (t.kind === 'relic' && t.left) sum += relicValue(s, t.id, ++nth)
+  return sum
+}
 export const relicScore = (s: IncanState, seat: Seat) => (s.relics[seat] ?? []).reduce((n, r) => n + r.points, 0)
 export const totalOf = (s: IncanState, seat: Seat) => (s.camp[seat] ?? 0) + relicScore(s, seat)
 export const seen = (path: readonly Tile[], trap: Trap) => path.filter((t) => t.kind === 'trap' && t.trap === trap).length

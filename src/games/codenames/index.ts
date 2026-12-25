@@ -45,7 +45,7 @@ export default {
   remoteAi,
   remoteOn: (s: CodenamesState) => !!s.llm,
   soloSeats: [2, 4, 6, 8],
-  options: [{ key: 'aiSpymaster', label: '队长由系统担任', hint: '所有人都当队员来猜。某队只有一个人时自动开启', type: 'switch' }, { key: 'llm', label: 'AI 座位用大模型', hint: '实验功能，需要登录；4 秒内没想好就改用本地规则', type: 'switch' }],
+  options: [{ key: 'aiSpymaster', label: '队长由系统担任', hint: '所有人都当队员来猜。某队只有一个人时自动开启', type: 'switch' }, { key: 'seconds', label: '限时', hint: '出线索、猜词分开算，到时间自动往下走', type: 'select', choices: [{ value: 0, label: '不限' }, { value: 90, label: '90 秒' }, { value: 180, label: '180 秒' }] }, { key: 'llm', label: 'AI 座位用大模型', hint: '实验功能，需要登录；4 秒内没想好就改用本地规则', type: 'switch' }],
   explain,
   hint: true,
   guide,
@@ -54,6 +54,7 @@ export default {
     { title: '分队', items: ['座位号单数红队、双数蓝队，每队最靠前的座位当队长，其余是队员。', '队长能看到所有身份，队员看不到。两个人玩时，队长由系统担任，你们各带一队对战。'] },
     { title: '出线索', items: ['队长说一个词加一个数字，例如「海洋 2」，表示有两张己方词和海洋有关。', '线索是 2–6 个汉字或一个英文单词，不能和场上还没翻开的词相同或互相包含。', '数字 0 表示「己方词都和它无关」；选无限则不限翻牌次数。'] },
     { title: '猜词', items: ['队员每轮至少翻一张。猜中己方可以继续，最多翻「数字 + 1」张，也可以随时收手。', '翻到路人或对方的词，回合立即结束；翻到对方的词等于替对方找人。', '拿不准时先「标记」，只有本队看得到，方便商量。'] },
+    { title: '限时（房规）', items: ['出线索和猜词可以各限 90 秒或 180 秒，默认不限。', '出线索超时，系统替队长给一条数字 1 的线索。', '猜词的时间从线索给出算起，翻对了不会重新计时。超时就换对方，一张没翻也一样。'] },
     { title: '操作', items: ['点一下词卡选中，再点一次翻开；选中后也可以点下方的「标记」。', '队长看到的色条是身份提示，整张变色并翻面才算猜出。'] },
   ],
 } satisfies GameModule

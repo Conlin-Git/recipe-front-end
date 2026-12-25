@@ -1,7 +1,7 @@
 import type { Explained, Summary } from '../core/registry'
 import type { Seat } from '../core/types'
-import { describe, GOODS_NAME, LANDS, TILES } from './data'
-import { depotOf, sellRate, shipLoad, type BurgundyAction, type BurgundyState } from './engine'
+import { describe, GOODS_NAME, LANDS, SHIP_TWO, TILES } from './data'
+import { depotOf, has, sellRate, shipLoad, type BurgundyAction, type BurgundyState } from './engine'
 
 export function explain(s: BurgundyState, seat: Seat, a: BurgundyAction): Explained {
   const p = s.players[seat]!, land = LANDS[p.land]!, buttons = ['.burg .go']
@@ -16,7 +16,7 @@ export function explain(s: BurgundyState, seat: Seat, a: BurgundyAction): Explai
     }
     case 'sell': return { text: `${dice}卖掉 ${p.goods[a.good]} 块${GOODS_NAME[a.good]}`, why: `得 ${p.goods[a.good]! * sellRate(s)} 分，外加货款`, targets: [`[data-good="${a.good}"]`] }
     case 'workers': return { text: `${dice}雇工人`, why: '工人能调整骰点，下一轮更灵活', targets: buttons }
-    case 'ship': return { text: `从 ${a.depot + 1} 号仓库搬走 ${shipLoad(s, p, a.depot).reduce((x, y) => x + y, 0)} 块货物`, why: '攒够同种货物再一起卖更划算', targets: [`.burg .depot:nth-child(${a.depot + 1})`] }
+    case 'ship': return { text: `从 ${a.depot + 1} 号${has(p, SHIP_TWO) ? `和 ${((a.depot + 1) % 6) + 1} 号` : ''}仓库搬走 ${shipLoad(s, p, a.depot).reduce((x, y) => x + y, 0)} 块货物`, why: '攒够同种货物再一起卖更划算', targets: [`.burg .depot:nth-child(${a.depot + 1})`] }
     case 'skip': return { text: '放弃这个连锁效果', targets: buttons }
     case 'end': return { text: '结束回合', targets: buttons }
   }

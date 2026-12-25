@@ -134,6 +134,8 @@ export const otherEnd = (track: Track, c: number) => (track.a === c ? track.b : 
 /** 占一条长度为下标的线路得几分 */
 export const POINTS = [0, 1, 2, 4, 7, 10, 15]
 export const LONGEST_BONUS = 10
+/** 环球旅客房规：完成车票最多的人加几分 */
+export const GLOBE_BONUS = 15
 
 export interface Ticket { id: number; a: number; b: number; points: number; long: boolean }
 /** 分值就是两城之间的最短路长度，单测会逐张核对 */

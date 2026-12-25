@@ -44,13 +44,19 @@ export interface GameModule {
   prepare?: (options: any, context: { room: string | null }) => Promise<any>
   /** 可选本地人数（单机时显示人数选择） */
   soloSeats?: number[]
+  /** 正忙着、不该催的人，和他在做什么：你画我猜的画手一直算在行动，但他不是在想 */
+  busy?: (state: any) => Record<Seat, string>
   /** 支持同一台设备轮流操作 */
   hotseat?: boolean
   /** 终局演出需要的毫秒数，之后才弹出结算（默认 900） */
   outro?: number
   guide?: GameGuide
-  /** 解说一个动作：复盘逐步解说与「提示一步」共用。state 是动作发生前的局面 */
-  explain?: (state: any, seat: Seat, action: any) => Explained
+  /**
+   * 解说一个动作：复盘逐步解说与「提示一步」共用。state 是动作发生前的局面。
+   * viewer 只在复盘选了某人的视角、而且这一步是别人走的时候才有：state 已经按他的视角脱敏，动作还是原样，
+   * 里面他当时看不到的（留了哪张、押了谁、暗选了什么）不能说出来，换成不带名字的说法。
+   */
+  explain?: (state: any, seat: Seat, action: any, viewer?: Seat) => Explained
   /** 单机时提供「提示一步」，需要有本地 AI 和 explain */
   hint?: boolean
   /** 单机与同屏时提供「悔棋」 */

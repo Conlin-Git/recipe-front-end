@@ -39,8 +39,8 @@ export interface CamelState {
   track: number[][]
   /** 按座位放，每人最多一块 */
   tiles: Array<Tile | null>
-  /** 本赛段已掷出的骰子；灰骰子记成掷出的那只疯狂骆驼 */
-  dice: Array<{ camel: number; value: number }>
+  /** 本赛段已掷出的骰子；灰骰子记成掷出的颜色，按例外换另一只走时 mover 是它 */
+  dice: Array<{ camel: number; value: number; mover?: number }>
   players: Player[]
   finals: Record<Pile, FinalBet[]>
   turn: Seat
@@ -61,6 +61,29 @@ export type CamelAction =
   | { type: 'final'; camel: number; pile: Pile }
 
 export const isCrazy = (camel: number) => camel >= BLACK
+/** 每只骆驼的位置压成 格号 × 8 + 层数：推算胜率用，一次比较就知道谁压着谁。没参赛的疯狂骆驼停在 0 号格，不影响任何计算 */
+export function encode(track: number[][]): Uint8Array {
+  const cell = new Uint8Array(PALE + 1)
+  track.forEach((stack, at) => stack.forEach((c, i) => { cell[c] = (at << 3) + i }))
+  return cell
+}
+/**
+ * 灰骰子不看颜色、必须动的那只疯狂骆驼；没有这种情形返回 null，按颜色走。cell 是 encode 的结果。
+ * 先看叠罗汉：一只直接压着另一只，动上面那只；再看是不是只有一只驮着参赛骆驼，是就动它。
+ */
+export function mustMove(cell: ArrayLike<number>): number | null {
+  const black = cell[BLACK]!, pale = cell[PALE]!
+  // 一格最多 7 层，编号差 1 只可能是同一格里紧挨着的两层
+  if (black - pale === 1) return BLACK
+  if (pale - black === 1) return PALE
+  let onBlack = false, onPale = false
+  for (let i = 0; i < BLACK; i++) {
+    const v = cell[i]!
+    if (v > black && v >> 3 === black >> 3) onBlack = true
+    if (v > pale && v >> 3 === pale >> 3) onPale = true
+  }
+  return onBlack === onPale ? null : onBlack ? BLACK : PALE
+}
 /** 还没掷出的骰子：0–4 是参赛骆驼，BLACK 代表黑白共用的灰骰子 */
 export function diceLeft(s: Pick<CamelState, 'crazy' | 'dice'>): number[] {
   const rolled = new Set(s.dice.map((d) => Math.min(d.camel, BLACK)))

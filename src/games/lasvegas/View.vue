@@ -8,10 +8,10 @@ import { flyTo } from '../../design-system/motion'
 import { play, vibrate } from '../../design-system/sound'
 import type { GameEvent, GameSession, Seat } from '../core/types'
 import CasinoCard from './CasinoCard.vue'
-import { outlook } from './explain'
+import { outlook, same } from './explain'
 import FlatDie from './FlatDie.vue'
 import RoyalChip from './RoyalChip.vue'
-import { cash, CASINOS, CHIP_VALUE, chipsOf, handLeft, passBlock, rolled, ROUNDS, type CasinoResult, type LvAction, type LvState, type Payout } from './rules'
+import { cash, CASINOS, CHIP_VALUE, chipsOf, force, handLeft, passBlock, rolled, ROUNDS, type CasinoResult, type Hand, type LvAction, type LvState, type Payout } from './rules'
 import { casinoName, diceVars } from './theme'
 import { fresh, settlePace, STEP } from './timing'
 import TumbleDie from './TumbleDie.vue'
@@ -88,7 +88,7 @@ async function perform(e: GameEvent, state: LvState) {
       spin.value = 1000 * pace()
       rollId.value++
       rolling.value = true
-      edit((s) => { s.turn = e.seat; s.phase = 'place'; s.roll = { own: e.own, neutral: e.neutral } })
+      edit((s) => { s.turn = e.seat; s.phase = 'place'; s.roll = { own: e.own, neutral: e.neutral, ...(e.big ? { big: e.big } : {}) } })
       play('dice')
       if (mine) vibrate([10, 60, 10])
       await wait(1000)
@@ -106,8 +106,9 @@ async function perform(e: GameEvent, state: LvState) {
       play('wood')
       if (mine) vibrate(10)
       edit((s) => {
-        const { dice } = s.casinos[e.face - 1]!, hand = s.hands[e.seat]!
-        dice[e.seat]! += e.own
+        const casino = s.casinos[e.face - 1]!, { dice } = casino, hand = s.hands[e.seat]!
+        dice[e.seat]! += force(e as unknown as Hand)
+        if (e.big) { casino.big?.push(e.seat); hand.big = false }
         dice[s.n]! += e.neutral
         hand.own -= e.own
         hand.neutral -= e.neutral
@@ -193,7 +194,7 @@ const fill = (text: string) => text.replace(/@(\d+)/g, (_, seat: string) => name
 /** 结算时念出这座赌场发生了什么 */
 function report(face: number, c: CasinoResult): string {
   const counts = [...new Set(c.tied.map((i) => c.dice[i]!))].sort((a, b) => b - a)
-  const off = counts.map((d) => `${c.tied.filter((i) => c.dice[i] === d).map(nameOf).join('、')}同为 ${d} 颗，抵消`)
+  const off = counts.map((d) => `${c.tied.filter((i) => c.dice[i] === d).map(nameOf).join('、')}${same(shown.value)} ${d} 颗，抵消`)
   const paid = c.pays.map((p) => (p.party === shown.value.n ? `搅局骰赢的 ${p.bill} 万弃掉` : `${nameOf(p.party)}拿走 ${p.bill} 万`))
   return `${casinoName(face)}：${[...off, ...(paid.length ? paid : ['没人拿到钱'])].join('；')}`
 }
@@ -203,16 +204,18 @@ const me = computed(() => props.session.mySeat)
 const ready = computed(() => props.session.isMyTurn && !props.session.busy && !animating.value && !props.session.result && props.session.mode !== 'replay')
 const placing = computed(() => ready.value && shown.value.phase === 'place')
 const picked = ref(0)
-/** 掷出的骰子按点数归堆，自己的在前、搅局骰在后 */
+/** 一堆骰子逐颗列出来：大骰子最前，然后是自己的，搅局骰在后 */
+const diceOf = (h: Hand) => [...Array.from({ length: h.own }, (_, i) => ({ party: shown.value.turn as number, big: !!h.big && !i })), ...Array.from({ length: h.neutral }, () => ({ party: shown.value.n, big: false }))]
+/** 掷出的骰子按点数归堆 */
 const groups = computed(() => {
   const s = shown.value
   if (!s.roll) return []
-  return Array.from({ length: CASINOS }, (_, i) => ({ face: i + 1, ...rolled(s, i + 1) })).filter((g) => handLeft(g) > 0).map((g) => ({ ...g, dice: [...Array<number>(g.own).fill(s.turn), ...Array<number>(g.neutral).fill(s.n)] }))
+  return Array.from({ length: CASINOS }, (_, i) => ({ face: i + 1, ...rolled(s, i + 1) })).filter((g) => handLeft(g) > 0).map((g) => ({ ...g, dice: diceOf(g) }))
 })
 /** 还没掷的骰子，摆在托盘里等着 */
-const idle = computed(() => { const s = shown.value, h = s.hands[s.turn]!; return s.phase === 'roll' ? [...Array<number>(h.own).fill(s.turn), ...Array<number>(h.neutral).fill(s.n)] : [] })
+const idle = computed(() => (shown.value.phase === 'roll' ? diceOf(shown.value.hands[shown.value.turn]!) : []))
 const option = (face: number) => (placing.value ? groups.value.find((g) => g.face === face) ?? null : null)
-const pendingAt = (face: number) => { const g = picked.value === face ? option(face) : null; return g && me.value !== null ? { seat: me.value, own: g.own, neutral: g.neutral } : null }
+const pendingAt = (face: number) => { const g = picked.value === face ? option(face) : null; return g && me.value !== null ? { ...g, seat: me.value } : null }
 // 只掷出一种点数时没得选，直接替玩家选好；轮次变化时清掉旧选择
 watch([placing, groups], () => { if (!placing.value) picked.value = 0; else if (groups.value.length === 1) picked.value = groups.value[0]!.face })
 
@@ -235,7 +238,7 @@ const settling = computed(() => !!news.value)
 const standingOf = (seat: Seat) => shown.value.income.map((round) => round[seat]!)
 const walletTip = (seat: Seat) => {
   const rounds = standingOf(seat), h = shown.value.hands[seat]!
-  return `${nameOf(seat)} · ${cash(shown.value, seat)} 万|手上还有 ${h.own} 颗骰子${h.neutral ? `和 ${h.neutral} 颗搅局骰` : ''}，共 ${shown.value.wallets[seat]!.length} 张钞票${shown.value.chips?.length ? `、${chipsOf(shown.value, seat)} 枚筹码（每枚算 1 万）` : ''}。${rounds.length ? rounds.map((v, i) => `第 ${i + 1} 轮 ${v} 万`).join('，') : '还没有进账'}`
+  return `${nameOf(seat)} · ${cash(shown.value, seat)} 万|手上还有 ${h.own} 颗骰子${h.big ? '（大骰子还在）' : ''}${h.neutral ? `和 ${h.neutral} 颗搅局骰` : ''}，共 ${shown.value.wallets[seat]!.length} 张钞票${shown.value.chips?.length ? `、${chipsOf(shown.value, seat)} 枚筹码（每枚算 1 万）` : ''}。${rounds.length ? rounds.map((v, i) => `第 ${i + 1} 轮 ${v} 万`).join('，') : '还没有进账'}`
 }
 const tip = computed(() => {
   const s = shown.value
@@ -263,7 +266,7 @@ const roundCells = (seat: Seat) => Array.from({ length: ROUNDS }, (_, i) => show
           <b class="name">{{ nameOf(seat) }}</b>
           <span class="cash num"><RollingNumber :value="cash(shown, seat)" /><small>万</small><FloatingDelta class="gain" :items="gains.filter((g) => g.seat === seat)" /></span>
           <span class="left num" :class="{ out: !handLeft(shown.hands[seat]!) }">
-            <FlatDie :value="5" />{{ shown.hands[seat]!.own }}
+            <FlatDie :value="5" :big="shown.hands[seat]!.big" />{{ shown.hands[seat]!.own }}
             <span v-if="shown.neutral" class="white" :style="diceVars(shown.n, shown.n)"><FlatDie :value="5" />{{ shown.hands[seat]!.neutral }}</span>
             <span v-if="shown.chips?.length" class="chips"><RoyalChip :size="14" />{{ chipsOf(shown, seat) }}</span>
           </span>
@@ -290,10 +293,10 @@ const roundCells = (seat: Seat) => Array.from({ length: ROUNDS }, (_, i) => show
           <div v-else-if="groups.length" :key="`roll-${rollId}`" class="groups">
             <button
               v-for="g in groups" :key="g.face" type="button" class="group" :class="{ on: picked === g.face, chosen: !ready && stage === g.face, away: leaving === g.face }" :data-group="g.face" :disabled="!placing"
-              :aria-label="`${g.face} 点，${g.own} 颗${g.neutral ? `和 ${g.neutral} 颗搅局骰` : ''}`" :aria-pressed="picked === g.face" @click="choose(g.face)"
-            ><span class="pile"><TumbleDie v-for="(party, i) in g.dice" :key="i" :value="g.face" :index="i + g.face" :spin="spin" :style="diceVars(party, shown.n)" /></span></button>
+              :aria-label="`${g.face} 点，${g.own} 颗${g.big ? '，有大骰子' : ''}${g.neutral ? `和 ${g.neutral} 颗搅局骰` : ''}`" :aria-pressed="picked === g.face" @click="choose(g.face)"
+            ><span class="pile"><TumbleDie v-for="(d, i) in g.dice" :key="i" :value="g.face" :index="i + g.face" :spin="spin" :big="d.big" :style="diceVars(d.party, shown.n)" /></span></button>
           </div>
-          <div v-else key="idle" class="groups waiting"><TumbleDie v-for="(party, i) in idle" :key="i" :value="(i % 6) + 1" :index="i" :spin="0" :style="diceVars(party, shown.n)" /></div>
+          <div v-else key="idle" class="groups waiting"><TumbleDie v-for="(d, i) in idle" :key="i" :value="(i % 6) + 1" :index="i" :spin="0" :big="d.big" :style="diceVars(d.party, shown.n)" /></div>
         </div>
       </section>
 
@@ -322,6 +325,8 @@ const roundCells = (seat: Seat) => Array.from({ length: ROUNDS }, (_, i) => show
 /* 钱包贴着顶边，往上飘会被裁掉，改从数字下方起飞 */
 .gain { top: 26px; }
 .left { grid-area: left; display: flex; align-items: center; gap: 2px; font-size: 13px; line-height: 17px; color: var(--text-h); }
+/* 钱包窄，大骰子在这里只镶金边、不放大 */
+.left > .flat-die { width: 1em; height: 1em; }
 .white { display: inline-flex; align-items: center; gap: 2px; margin-left: 3px; }
 .left.out { opacity: .45; }
 .rounds { display: none; }

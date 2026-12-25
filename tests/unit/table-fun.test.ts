@@ -116,12 +116,12 @@ describe('结算里的掀桌', () => {
       t.app.unmount()
     }
   })
-  it('「听听这一局」：单机能听，联机没登录的游客看不到', async () => {
+  it('「听听这一局」：单机能听，联机没登录的游客也能听', async () => {
     const solo = await finish([1])
     expect(solo.button('听听这一局')).toBeTruthy()
     solo.app.unmount()
     const guest = await finish([1], { online: true })
-    expect(guest.button('听听这一局')).toBeUndefined()
+    expect(guest.button('听听这一局')).toBeTruthy()
     expect(guest.button('复盘')).toBeTruthy()
     guest.app.unmount()
   })

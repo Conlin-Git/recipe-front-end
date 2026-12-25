@@ -1,19 +1,20 @@
 import { rngFrom } from '../core/rng'
 import type { GameEngine, GameEvent } from '../core/types'
+import { pickProblem, seal } from '../shared/simultaneous'
 import { decide } from './ai'
-import { bid, type DdzAction, type DdzOptions, type DdzState, deal, newMatch, pass, play, playProblem, robbing, SEATS, SLACK, timeout, totalsOf, waitingFor } from './rules'
+import { bid, type DdzAction, type DdzOptions, type DdzState, deal, deciding, double, newMatch, pass, play, playProblem, robbing, SEATS, SLACK, timeout, totalsOf, waitingFor } from './rules'
 
 const clone = (s: DdzState): DdzState => JSON.parse(JSON.stringify(s)) as DdzState
 const among = (value: unknown, list: number[], fallback: number) => (list.includes(Number(value)) ? Number(value) : fallback)
 
 export const engine: GameEngine<DdzState, DdzAction, DdzOptions> = {
-  defaultOptions: { rounds: 3, rob: false, limit: 0 },
+  defaultOptions: { rounds: 3, rob: false, limit: 0, lazy: false, double: false },
   init(players, seed, options, now) {
-    const s = newMatch(players.map((p) => p.kind === 'human'), { rounds: among(options.rounds, [3, 6, 9], 3), rob: !!options.rob, limit: among(options.limit, [0, 20, 30], 0) })
+    const s = newMatch(players.map((p) => p.kind === 'human'), { rounds: among(options.rounds, [3, 6, 9], 3), rob: !!options.rob, limit: among(options.limit, [0, 20, 30], 0), ...(options.lazy === true ? { lazy: true } : {}), ...(options.double === true ? { double: true } : {}) })
     deal(s, true, rngFrom(seed), now, [])
     return s
   },
-  active: (s) => (s.phase === 'over' ? [] : s.phase === 'rest' ? waitingFor(s) : [s.turn]),
+  active: (s) => (s.phase === 'over' ? [] : s.phase === 'rest' ? waitingFor(s) : s.phase === 'double' ? deciding(s) : [s.turn]),
   validate(s, seat, action, ctx) {
     if (s.phase === 'over') return '对局已经结束'
     if (!action || typeof action !== 'object') return '动作格式不正确'
@@ -22,6 +23,12 @@ export const engine: GameEngine<DdzState, DdzAction, DdzOptions> = {
       if (action.type === 'next') return ctx.now >= s.restUntil - SLACK ? null : '再给大家一点时间看结果'
       if (action.type !== 'ready') return '这一局已经打完，先开始下一局'
       return waitingFor(s).includes(seat) ? null : '已经准备好了，等其他人'
+    }
+    // 加倍是三家一起暗选，不分先后
+    if (s.phase === 'double' && s.stakes) {
+      if (action.type === 'timeout') return s.turnUntil && ctx.now >= s.turnUntil - SLACK ? null : '时间还没到'
+      if (action.type !== 'double') return '先选加不加倍'
+      return pickProblem(s.stakes, seat) ?? (typeof action.on === 'boolean' ? null : '只能加倍或不加倍')
     }
     if (seat !== s.turn) return '还没轮到你'
     if (action.type === 'timeout') return s.turnUntil && ctx.now >= s.turnUntil - SLACK ? null : '时间还没到'
@@ -43,6 +50,7 @@ export const engine: GameEngine<DdzState, DdzAction, DdzOptions> = {
     const s = clone(state), events: GameEvent[] = [], rng = rngFrom(ctx.rand)
     switch (action.type) {
       case 'bid': bid(s, seat, action.value, ctx.now, rng, events); break
+      case 'double': double(s, seat, action.on, ctx.now, events); break
       case 'play': play(s, seat, action.cards, ctx.now, events); break
       case 'pass': pass(s, seat, ctx.now, events); break
       case 'timeout': timeout(s, ctx.now, rng, events); break
@@ -56,13 +64,13 @@ export const engine: GameEngine<DdzState, DdzAction, DdzOptions> = {
     const scores = totalsOf(s), top = Math.max(...scores)
     return { winners: scores.flatMap((n, i) => (n === top ? [i] : [])), scores, reason: `打完 ${s.records.length} 局，总积分最高 ${top} 分` }
   },
-  /** 一局打完后剩余手牌公开；其余时候只看得到自己的手牌，底牌要等定下地主才公开。事件里从不带秘密 */
-  view: (s, seat) => (s.phase === 'rest' || s.phase === 'over' ? s : { ...s, hands: s.hands.map((hand, i) => (i === seat ? hand : [])), bottom: s.phase === 'bid' ? [] : s.bottom }),
+  /** 一局打完后剩余手牌公开；其余时候只看得到自己的手牌，底牌要等定下地主才公开，加不加倍要等三家都选完。事件里从不带秘密 */
+  view: (s, seat) => (s.phase === 'rest' || s.phase === 'over' ? s : { ...s, hands: s.hands.map((hand, i) => (i === seat ? hand : [])), bottom: s.phase === 'bid' ? [] : s.bottom, ...(s.phase === 'double' && s.stakes ? { stakes: seal(s.stakes, seat) } : {}) }),
   viewEvents: (events) => events,
   score: (s, seat) => totalsOf(s)[seat]!,
   deadline(s) {
     if (s.phase === 'rest') return { at: s.restUntil, seat: waitingFor(s)[0] ?? 0, action: { type: 'next' } }
-    return s.turnUntil ? { at: s.turnUntil, seat: s.turn, action: { type: 'timeout' } } : null
+    return s.turnUntil ? { at: s.turnUntil, seat: deciding(s)[0] ?? s.turn, action: { type: 'timeout' } } : null
   },
   ai: (view, seat, difficulty, rng) => decide(view, seat, difficulty, rng),
 }

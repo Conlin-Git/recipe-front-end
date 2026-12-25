@@ -105,8 +105,8 @@ export async function subscribeStream(
   )
 
   if (resp.status === 401) {
-    // token 过期：清除登录态，头部会切换回登录按钮
-    auth.logoutIfCurrent(token, sessionVersion)
+    // 过期了等他登回来；别的标签页刚换过凭证的话已经换上，上层重连时就用新的
+    auth.expire(token, sessionVersion)
     throw new Error('登录已过期，请重新登录')
   }
   if (!resp.ok || !resp.body) {

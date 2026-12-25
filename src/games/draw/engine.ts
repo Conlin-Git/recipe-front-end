@@ -72,7 +72,8 @@ export const engine: GameEngine<DrawState, DrawAction, DrawOptions> = {
   },
   active(s) {
     if (s.phase === 'choose') return [drawerOf(s)]
-    if (s.phase === 'draw') return Array.from({ length: s.seats }, (_, i) => i).filter((i) => i !== drawerOf(s) && !s.solved.includes(i) && !s.away.includes(i))
+    // 画手也算在内：他走了由托管替他跳过，不让大家对着白纸等满整轮
+    if (s.phase === 'draw') return Array.from({ length: s.seats }, (_, i) => i).filter((i) => i === drawerOf(s) || (!s.solved.includes(i) && !s.away.includes(i)))
     return []
   },
   validate(s, seat, action, ctx) {
@@ -157,6 +158,6 @@ export const engine: GameEngine<DrawState, DrawAction, DrawOptions> = {
     const hint = s.phase === 'draw' ? hintDue(s) : null
     return { at: Math.min(s.endsAt, hint?.at ?? Infinity), seat: drawerOf(s), action: { type: 'time' } }
   },
-  // 只在有人离开被托管时用到：替他选词；轮到猜题就不等他
-  ai: (s) => (s.phase === 'choose' ? { type: 'choose', index: 0 } : { type: 'away' }),
+  // 只在有人离开被托管时用到：替他选词，轮到他画就跳过；轮到猜题就不等他
+  ai: (s, seat) => (s.phase === 'choose' ? { type: 'choose', index: 0 } : { type: seat === drawerOf(s) ? 'giveup' : 'away' }),
 }

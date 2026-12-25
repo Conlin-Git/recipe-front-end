@@ -2,11 +2,11 @@ import { describe, expect, it } from 'vitest'
 import { rngFrom } from '../../src/games/core/rng'
 import type { Difficulty, GameEvent } from '../../src/games/core/types'
 import { bounds, unseen } from '../../src/games/seasalt/ai'
-import { CARDS, type Color, COLORS, type Kind, KINDS, kindOf, LADDER, pairKind, SPREAD, TOTAL } from '../../src/games/seasalt/data'
+import { CARDS, type Color, COLORS, type Kind, KINDS, kindOf, LADDER, nameOf as cardName, pairKind, SPREAD, TOTAL } from '../../src/games/seasalt/data'
 import { engine } from '../../src/games/seasalt/engine'
 import { explain, summarize } from '../../src/games/seasalt/explain'
 import game from '../../src/games/seasalt/index'
-import { blank, canCall, cardsOf, DRAIN_AT, goalOf, pairsOf, pointsOf, ROUND_CAP, scoreOf, type SeaAction, type SeaState, sumOf } from '../../src/games/seasalt/rules'
+import { blank, canCall, cardsOf, DRAIN_AT, goalOf, pairsOf, pointsOf, preyOf, ROUND_CAP, scoreOf, type SeaAction, type SeaState, sumOf } from '../../src/games/seasalt/rules'
 import { playToEnd, seats, start } from './helpers'
 
 const ctx = { rand: 7, now: 1000 }
@@ -309,6 +309,42 @@ describe('喊停', () => {
     duo = act(duo, 1, { type: 'take', pile: 0 }).state
     expect(names(act(duo, 1, { type: 'pair', cards: hunt }).events)).toContain('fizzle')
   })
+  it('走完最后一回合的人亮出手牌、不能再被偷；船对多走的那个回合走完才算', () => {
+    const hunt = cards('swimmer', 'shark'), boats = cards('boat', 'boat'), rest = cards('penguin', 'octopus')
+    let s = act(setup(4, { hands: [SEVEN(), [...boats, ...rest], hunt, cards('shell')], piles: [cards('fish', 'fish', 'fish', 'fish'), []] }), 0, { type: 'last' }).state
+    s = act(s, 1, { type: 'take', pile: 0 }).state
+    s = act(s, 1, { type: 'pair', cards: boats }).state
+    // 船对又得了一个回合：还没走完，手牌照样盖着
+    for (const v of [0, 2, 3, null]) expect(engine.view!(s, v).hands[1]).toEqual([])
+    s = act(s, 1, { type: 'take', pile: 0 }).state
+    const ended = act(s, 1, { type: 'end' })
+    s = ended.state
+    const open = [...rest, ...cards('fish', 'fish', 'fish', 'fish').slice(2)].sort()
+    for (const v of [0, 1, 2, 3, null]) {
+      expect([...engine.view!(s, v).hands[1]!].sort()).toEqual(open)
+      expect([...engine.viewEvents!(ended.events, v, s).find((e) => e.type === 'end')!.cards].sort()).toEqual(open)
+      if (v !== 2) expect(engine.view!(s, v).hands[2]).toEqual([])
+    }
+    s = act(s, 2, { type: 'take', pile: 0 }).state
+    expect(preyOf(s, 2)).toEqual([3])
+    expect(reject(s, 2, { type: 'pair', cards: hunt, target: 1 })).toContain('走完')
+    expect(reject(s, 2, { type: 'pair', cards: hunt, target: 0 })).toContain('喊了最后机会')
+    expect(reject(s, 2, { type: 'pair', cards: hunt, target: 3 })).toBeNull()
+    for (const level of ['easy', 'normal', 'hard'] as const) for (let seed = 1; seed < 6; seed++) {
+      const a = engine.ai(engine.view!(s, 2), 2, level, rngFrom(seed))
+      if (a.type === 'pair') expect(a.target).toBe(3)
+    }
+    // 最后走的人没有能偷的对象：打得出去，但没有效果
+    s = act(s, 2, { type: 'end' }).state
+    const late = { ...s, hands: s.hands.map((h, i) => (i === 3 ? hunt : i === 2 ? cards('shell') : h)), counts: [6, 4, 1, 2], phase: 'act' as const }
+    expect(preyOf(late, 3)).toEqual([])
+    expect(names(act(late, 3, { type: 'pair', cards: hunt }).events)).toContain('fizzle')
+  })
+  it('平常结束回合不亮牌', () => {
+    const s = act(setup(3, { hands: [cards('penguin'), cards('shell'), []] }), 0, { type: 'end' })
+    expect(s.events.find((e) => e.type === 'end')).toEqual({ type: 'end', seat: 0 })
+    expect(engine.view!(s.state, 1).hands[0]).toEqual([])
+  })
   it('牌堆摸空之后最后机会照样走完，不会作废', () => {
     let s = act(setup(2, { hands: [SEVEN()], deck: [], piles: [[], []] }), 0, { type: 'last' }).state
     expect(s).toMatchObject({ turn: 1, phase: 'act' })
@@ -343,7 +379,25 @@ describe('四张美人鱼', () => {
 })
 
 describe('一局与一场的结束', () => {
-  it('牌堆摸空没人喊停：作废，谁都不得分，先手照样顺延', () => {
+  it('下一局由结束上一局的人的下家先手：喊停的按喊的人算，作废按最后行动的人算', () => {
+    const next = (s: SeaState) => { let now = s; for (const seat of [0, 1, 2]) now = act(now, seat, { type: 'ready' }).state; return now }
+    // 这一局是 0 号先手，1 号喊停：下一局 2 号先手
+    const stop = act(setup(3, { hands: [[], SEVEN()], turn: 1 }), 1, { type: 'stop' }).state
+    expect(next(stop)).toMatchObject({ starter: 2, turn: 2 })
+    expect(act(stop, 0, { type: 'next' }, { rand: 5, now: 1e9 }).state.starter).toBe(2)
+    // 2 号喊最后机会，最后走完的是 1 号：仍按喊的人算，0 号先手
+    let last = act(setup(3, { hands: [[], [], SEVEN()], turn: 2, deck: [], piles: [[], []] }), 2, { type: 'last' }).state
+    last = act(act(last, 0, { type: 'end' }).state, 1, { type: 'end' }).state
+    expect(last.recap!.how).toBe('last')
+    expect(next(last)).toMatchObject({ starter: 0, turn: 0 })
+    // 摸空作废：最后行动的是 2 号
+    expect(next(act(setup(3, { turn: 2, deck: [] }), 2, { type: 'end' }).state)).toMatchObject({ starter: 0, turn: 0 })
+    expect(next(act(setup(3, { turn: 1, deck: [], voids: DRAIN_AT - 1 }), 1, { type: 'end' }).state)).toMatchObject({ starter: 2, turn: 2 })
+    // 一桌 AI：由下一局的先手代为继续
+    expect(engine.active({ ...stop, humans: [false, false, false] })).toEqual([2])
+    expect(engine.active({ ...last, humans: [false, false, false] })).toEqual([0])
+  })
+  it('牌堆摸空没人喊停：作废，谁都不得分', () => {
     const s = act(setup(3, { hands: [SEVEN()], deck: [], totals: [10, 5, 3] }), 0, { type: 'end' }).state
     expect(s).toMatchObject({ phase: 'rest', voids: 1, totals: [10, 5, 3], recap: { how: 'void' } })
     let next = s
@@ -428,7 +482,7 @@ describe('隐藏信息', () => {
           expect(view.left).toBe(state.deck.length)
           expect(text).not.toMatch(/undefined|NaN/)
           view.hands.forEach((hand, j) => {
-            const open = j === v || (state.call === 'last' && state.caller === j) || (!!state.recap && state.recap.how !== 'void' && (state.recap.how !== 'mermaid' || state.winners.includes(j)))
+            const open = j === v || (state.call === 'last' && !state.queue.includes(j)) || (!!state.recap && state.recap.how !== 'void' && (state.recap.how !== 'mermaid' || state.winners.includes(j)))
             expect(hand).toEqual(open ? state.hands[j] : [])
             // 记得的牌必须真的在他手里，而且来路公开
             if (v !== null && j !== v) for (const c of view.known[v]![j]!) expect(state.hands[j]).toContain(c)
@@ -485,6 +539,23 @@ describe('健壮性', () => {
     }
     expect([...seen].sort()).toEqual(['dig', 'draw', 'end', 'keep', 'last', 'pair', 'ready', 'stop', 'take'])
     expect(explain(setup(2), 0, { type: 'next' }).text).toContain('下一局')
+  })
+  it('复盘选了别人的视角：解说不说出他留下的是哪张，也不泄露他的分数', () => {
+    const rng = rngFrom(17)
+    let s = engine.init(seats(3), 5, engine.defaultOptions, 0), kept = 0, called = 0
+    while (!engine.result(s) && s.round < 6) {
+      const seat = engine.active(s)[0]!, a = engine.ai(engine.view!(s, seat), seat, 'normal', rng), viewer = (seat + 1) % 3, e = explain(engine.view!(s, viewer), seat, a)
+      if (a.type === 'keep') {
+        kept++
+        expect(JSON.stringify(e)).not.toContain(cardName(a.card))
+        expect(JSON.stringify(e)).not.toMatch(/data-drawn|牌面分/)
+      }
+      if (a.type === 'stop' || a.type === 'last') { if (s.counts[seat]) { called++; expect(e.why).not.toMatch(/\d/) } }
+      if (a.type === 'take' || a.type === 'dig') { expect(e.text).toMatch(/弃牌堆/); if (s.counts[seat]) expect(e.why).toBeUndefined() }
+      s = act(s, seat, a, { rand: Math.floor(rng() * 2 ** 32), now: 0 }).state
+    }
+    expect(kept).toBeGreaterThan(5)
+    expect(called).toBeGreaterThan(0)
   })
   it('任何时候 58 张牌一张不多一张不少', () => {
     playToEnd(engine, 4, { seeds: 2, difficulty: 'easy', check: (s) => {

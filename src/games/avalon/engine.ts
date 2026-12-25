@@ -4,9 +4,11 @@ import type { GameEngine, GameEvent, Seat } from '../core/types'
 import { openPicks, pickProblem, revealed, seal, submit, waiting } from '../shared/simultaneous'
 import { think } from './ai'
 import { campOf, CAMP_NAME, castOf, type Choice, GOAL, MAX_REJECTS, needOf, type Role, ROLE_ORDER, ROLES, sizeOf } from './data'
-import { assassinOf, type AvalonAction, type AvalonOptions, type AvalonState, isEvil, playersOf, sightOf, tallyOf } from './rules'
+import { assassinOf, type AvalonAction, type AvalonOptions, type AvalonState, isEvil, ladyOf, lookable, playersOf, sightOf, tallyOf } from './rules'
 
 const LIMITS = [0, 90, 180]
+/** 湖中仙女至少几个人才用得上 */
+const LADY_MIN = 7
 /** 房规可能来自旧房间或别人的浏览器：开关写成布尔值也认，认不出的按默认 */
 const choice = (value: unknown): Choice => (value === true || value === 'on' ? 'on' : value === false || value === 'off' ? 'off' : 'auto')
 const seated = (s: AvalonState, seat: unknown): seat is Seat => Number.isInteger(seat) && (seat as number) >= 0 && (seat as number) < playersOf(s)
@@ -46,26 +48,32 @@ function resolve(s: AvalonState, ctx: { rand: number; now: number }, events: Gam
     return { ...next, phase: 'over', team: [], winner: 'evil', cause: 'quests' }
   }
   if (score.good >= GOAL) return { ...next, phase: 'stab', team: [] }
-  return regroup({ ...next, round: s.round + 1 }, ctx.now)
+  const later = { ...next, round: s.round + 1 }
+  // 第 2、3、4 次任务之后先由湖中仙女查一个人，再换队长
+  return s.lady && s.round >= 1 && s.round <= 3 ? { ...later, phase: 'lady', team: [] } : regroup(later, ctx.now)
 }
 
 export const engine: GameEngine<AvalonState, AvalonAction, AvalonOptions> = {
-  defaultOptions: { percival: 'auto', mordred: 'auto', oberon: 'auto', seconds: 0 },
+  defaultOptions: { percival: 'auto', mordred: 'auto', oberon: 'auto', seconds: 0, lady: false },
   init(players, seed, raw, now) {
     const n = players.length, rng = rngFrom(seed)
-    const options: AvalonOptions = { percival: choice(raw?.percival), mordred: choice(raw?.mordred), oberon: choice(raw?.oberon), seconds: LIMITS.includes(Number(raw?.seconds)) ? Number(raw.seconds) : 0 }
+    const options: AvalonOptions = { percival: choice(raw?.percival), mordred: choice(raw?.mordred), oberon: choice(raw?.oberon), seconds: LIMITS.includes(Number(raw?.seconds)) ? Number(raw.seconds) : 0, lady: raw?.lady === true && n >= LADY_MIN }
     const { good, evil, cut } = castOf(n, options), all: Role[] = [...good, ...evil]
+    const roles = shuffle(rng, all), leader = Math.floor(rng() * n)
     return {
       options, names: players.map((p) => p.name), viewer: null, phase: 'team',
-      cast: ROLE_ORDER.flatMap((role) => all.filter((r) => r === role)), cut, roles: shuffle(rng, all), marks: players.map(() => null),
-      round: 0, rejects: 0, leader: Math.floor(rng() * n), team: [], votes: openPicks(n, []), cards: openPicks(n, []), log: [],
+      cast: ROLE_ORDER.flatMap((role) => all.filter((r) => r === role)), cut, roles, marks: players.map(() => null),
+      round: 0, rejects: 0, leader, team: [], votes: openPicks(n, []), cards: openPicks(n, []), log: [],
       endsAt: options.seconds ? now + options.seconds * 1000 : 0, stab: null, winner: null, cause: null,
+      // 先由第一任队长的上一座拿着
+      lady: options.lady ? { held: [(leader + n - 1) % n], looks: [] } : null,
     }
   },
   active(s) {
     if (s.phase === 'team') return [s.leader]
     if (s.phase === 'vote') return waiting(s.votes)
     if (s.phase === 'quest') return waiting(s.cards)
+    if (s.phase === 'lady') return [ladyOf(s)!]
     return s.phase === 'stab' ? [assassinOf(s)] : []
   },
   validate(s, seat, action, ctx) {
@@ -92,6 +100,12 @@ export const engine: GameEngine<AvalonState, AvalonAction, AvalonOptions> = {
         if (typeof action.ok !== 'boolean') return '请选择成功或失败'
         return action.ok || isEvil(s.roles[seat]) ? null : '好人只能出成功'
       }
+      case 'look':
+        if (s.phase !== 'lady') return '现在不是用湖中仙女的时候'
+        if (ladyOf(s) !== seat) return '湖中仙女不在你手里'
+        if (!seated(s, action.seat)) return '没有这个人'
+        if (action.seat === seat) return '不能查自己'
+        return lookable(s).includes(action.seat) ? null : '他拿过湖中仙女，不能再查'
       case 'stab': {
         if (s.phase !== 'stab') return '还没到刺杀的时候'
         if (s.roles[seat] !== 'assassin') return '只有刺客能指认'
@@ -121,6 +135,11 @@ export const engine: GameEngine<AvalonState, AvalonAction, AvalonOptions> = {
         events.push({ type: 'card', seat })
         return { state: revealed(next.cards) ? resolve(next, ctx, events) : next, events }
       }
+      case 'look': {
+        const { held, looks } = s.lady!, camp = campOf(s.roles[action.seat]!)
+        events.push({ type: 'look', seat, target: action.seat })
+        return { state: regroup({ ...s, lady: { held: [...held, action.seat], looks: [...looks, { after: s.round, by: seat, seat: action.seat, camp }] } }, ctx.now), events }
+      }
       case 'stab': {
         const hit = s.roles[action.seat] === 'merlin', winner = hit ? 'evil' : 'good'
         events.push({ type: 'stab', seat, target: action.seat, hit }, { type: 'over', winner })
@@ -147,10 +166,11 @@ export const engine: GameEngine<AvalonState, AvalonAction, AvalonOptions> = {
       roles: s.roles.map((role, i) => (open || i === seat || (late && role === 'assassin') ? role : null)),
       marks: seat === null ? s.marks : sightOf(s.roles, seat, open),
       votes: seal(s.votes, seat), cards: seal(s.cards, seat),
+      lady: s.lady ? { ...s.lady, looks: s.lady.looks.map((l) => ({ ...l, camp: open || l.by === seat ? l.camp : null })) } : null,
     }
   },
   // 事件只写「谁选好了」和已经翻开的结果；仍然挡一道，防止以后有人往里加秘密
-  viewEvents: (events) => events.map((e) => (e.type === 'vote' || e.type === 'card' ? { type: e.type, seat: e.seat } : e)),
+  viewEvents: (events) => events.map((e) => (e.type === 'vote' || e.type === 'card' ? { type: e.type, seat: e.seat } : e.type === 'look' ? { type: e.type, seat: e.seat, target: e.target } : e)),
   ai: think,
   deadline: (s) => (s.phase === 'team' && s.options.seconds ? { at: s.endsAt, seat: s.leader, action: { type: 'time' } } : null),
 }

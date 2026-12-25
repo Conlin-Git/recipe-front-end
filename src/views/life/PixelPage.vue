@@ -26,7 +26,8 @@ const cells = shallowRef<Int16Array>(blank(16))
 const color = ref(5)
 const tool = ref<Tool>('pen')
 const mirror = ref(false)
-const history: Int16Array[] = []
+/** 每一步连同当时的色板和尺寸一起记：格子里存的是颜色的序号，换了色板就对不上了 */
+const history: Array<{ cells: Int16Array; size: number; palette: PaletteId }> = []
 const canUndo = ref(false)
 const colors = computed(() => PALETTES[palette.value].colors)
 const isEmpty = computed(() => cells.value.every((c) => c < 0))
@@ -60,8 +61,17 @@ function draw() {
   if (hover >= 0) for (const i of targets(hover)) { ctx.strokeStyle = '#211b16'; ctx.lineWidth = 4; ctx.strokeRect((i % n) * unit + 2, Math.floor(i / n) * unit + 2, unit - 4, unit - 4) }
 }
 const targets = (i: number) => { const n = size.value, m = Math.floor(i / n) * n + (n - 1 - (i % n)); return mirror.value && m !== i ? [i, m] : [i] }
-function remember() { history.push(cells.value.slice()); if (history.length > 60) history.shift(); canUndo.value = true }
-function undo() { const last = history.pop(); if (last && last.length === size.value ** 2) { cells.value = last; play('slide') } canUndo.value = history.length > 0 }
+function remember() { history.push({ cells: cells.value.slice(), size: size.value, palette: palette.value }); if (history.length > 60) history.shift(); canUndo.value = true }
+function dress(id: PaletteId) { palette.value = id; color.value = Math.min(color.value, PALETTES[id].colors.length - 1) }
+function undo() {
+  const last = history.pop()
+  canUndo.value = history.length > 0
+  if (!last) return
+  size.value = last.size
+  dress(last.palette)
+  cells.value = last.cells
+  play('slide')
+}
 function put(i: number) {
   const value = tool.value === 'erase' ? -1 : color.value
   const list = targets(i).filter((t) => cells.value[t] !== value)
@@ -105,12 +115,17 @@ function resize(next: number) {
   if (next === size.value) return
   const old = cells.value, from = size.value, out = blank(next), k = next / from
   for (let y = 0; y < next; y++) for (let x = 0; x < next; x++) out[y * next + x] = old[Math.floor(y / k) * from + Math.floor(x / k)]!
-  history.length = 0
-  canUndo.value = false
+  remember()
   size.value = next
   cells.value = out
 }
-function setPalette(id: PaletteId) { palette.value = id; color.value = Math.min(color.value, PALETTES[id].colors.length - 1); if (cells.value.some((c) => c >= PALETTES[id].colors.length)) { remember(); cells.value = cells.value.map((c) => (c < 0 ? c : c % PALETTES[id].colors.length)) } }
+function setPalette(id: PaletteId) {
+  if (id === palette.value) return
+  const n = PALETTES[id].colors.length
+  remember()
+  dress(id)
+  if (cells.value.some((c) => c >= n)) cells.value = cells.value.map((c) => (c < 0 ? c : c % n))
+}
 
 // ---- 照片转像素 ----
 const photo = shallowRef<ImageBitmap | null>(null)
@@ -128,7 +143,7 @@ async function choose(files: FileList | null | undefined) {
 }
 const converted = computed(() => (photo.value ? pixelate(photo.value, { size: photoSize.value, colors: PALETTES[photoPalette.value].colors, dither: dither.value, zoom: zoom.value, contrast: contrast.value }) : null))
 watch(converted, (c) => { preview.value = c ? render(c, photoSize.value, PALETTES[photoPalette.value].colors, 384).toDataURL() : '' })
-function usePhoto() { if (!converted.value) return; history.length = 0; canUndo.value = false; size.value = photoSize.value; palette.value = photoPalette.value; cells.value = converted.value; photoOpen.value = false; play('success'); void earn('pixel') }
+function usePhoto() { if (!converted.value) return; remember(); size.value = photoSize.value; dress(photoPalette.value); cells.value = converted.value; photoOpen.value = false; play('success'); void earn('pixel') }
 
 // ---- 导出 ----
 async function download() {

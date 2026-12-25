@@ -438,6 +438,8 @@ function finish(s: BurgundyState, events: GameEvent[]) {
     events.push({ type: 'final', seat, ...f })
     return f
   })
+  // 最后一轮放的船也算数：平局比行动顺序，要用放完以后的
+  s.order = turnOrder(s)
   s.step = 'over'
 }
 

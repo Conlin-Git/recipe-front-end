@@ -20,7 +20,8 @@ export function explain(s: CatanState, seat: Seat, a: CatanAction): Explained {
     case 'card': return { text: '买一张发展卡', why: `${price('card')}，可能是骑士或胜利点`, targets: ['.cat .build:nth-child(4)'] }
     case 'roll': return { text: '掷骰子', targets: foot }
     case 'discard': return { text: `弃掉 ${list(a.cards)}`, why: '留下马上能用来建造的资源', targets: a.cards.flatMap((n, r) => (n ? [`[data-hand="${r}"]`] : [])) }
-    case 'robber': return { text: `把强盗移到${s.lands[a.at] === -1 ? '沙漠' : `${s.numbers[a.at]} 点${LAND_NAME[s.lands[a.at]!]}`}`, why: '卡住领先玩家的产出', targets: [spot(centers[a.at]!, 50)] }
+    case 'robber': if (a.at === s.robber) return { text: '强盗留在沙漠', why: '友善强盗：别处都挨着只有 2 分的人', targets: [spot(centers[a.at]!, 50)] }
+      return { text: `把强盗移到${s.lands[a.at] === -1 ? '沙漠' : `${s.numbers[a.at]} 点${LAND_NAME[s.lands[a.at]!]}`}`, why: '卡住领先玩家的产出', targets: [spot(centers[a.at]!, 50)] }
     case 'steal': return { text: `抢 @${a.from} 一张牌`, why: `他手里有 ${s.count[a.from]} 张`, targets: ['.cat .sheet'] }
     case 'knight': return { text: `打出${CARDS[KNIGHT]!.name}`, why: '移走强盗、抢一张牌，还能争最大骑士', targets: ['.cat .mycards'] }
     case 'roads': return { text: `打出${CARDS[ROADS]!.name}`, why: CARDS[ROADS]!.text, targets: ['.cat .mycards'] }

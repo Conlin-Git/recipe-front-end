@@ -1,4 +1,4 @@
-import { ApiError, BASE_URL, request } from './request'
+import { ApiError, reach, request } from './request'
 import { useAuthStore } from '../stores/auth'
 
 export type Tier = '冲' | '稳' | '保' | '不可达' | '偏低' | '数据不足'
@@ -164,7 +164,7 @@ export const deleteVolunteer = (id: number) => request<void>(`/gaokao/volunteers
 
 export async function downloadVolunteer(id: number, title: string) {
   const { token } = useAuthStore()
-  const resp = await fetch(`${BASE_URL}/gaokao/volunteers/${id}/export`, { headers: { Authorization: `Bearer ${token}` } })
+  const resp = await reach(`/gaokao/volunteers/${id}/export`, { headers: { Authorization: `Bearer ${token}` } })
   if (!resp.ok) throw new ApiError(resp.status, '导出失败，请稍后重试')
   saveBlob(await resp.blob(), `${title}.xlsx`)
 }

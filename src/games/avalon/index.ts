@@ -10,6 +10,8 @@ function aiDelay(s: AvalonState): number {
   if (s.phase === 'vote') return s.votes.done.some(Boolean) ? 120 : 900
   if (s.phase === 'quest') return s.cards.done.some(Boolean) ? 140 : 2500
   if (s.phase === 'stab') return 7000
+  // 湖中仙女刚查完，这一轮还没组过队
+  if (s.phase === 'team' && s.lady?.looks.at(-1)?.after === s.round && last && last.round < s.round) return 2400
   return !last ? 1600 : last.fails === null ? 2900 : 3000 + last.team.length * 420
 }
 const roleChoices = [{ value: 'auto', label: '按人数默认' }, { value: 'on', label: '加入' }, { value: 'off', label: '不加入' }]
@@ -23,6 +25,7 @@ export default {
     { key: 'mordred', label: '莫德雷德', hint: '梅林看不到他，默认 10 人局加入', type: 'select', choices: roleChoices },
     { key: 'oberon', label: '奥伯伦', hint: '坏人互不认识他，默认 7、10 人局加入', type: 'select', choices: roleChoices },
     { key: 'seconds', label: '组队限时', hint: '到时间随机派人', type: 'select', choices: [{ value: 0, label: '不限' }, { value: 90, label: '90 秒' }, { value: 180, label: '180 秒' }] },
+    { key: 'lady', label: '湖中仙女', hint: '7 人以上才生效。第 2、3、4 次任务后，拿着它的人悄悄查一个人是好是坏', type: 'switch' },
   ],
   aiDelay,
   // 最后一次任务或刺杀揭晓，再逐个翻开身份
@@ -62,6 +65,7 @@ export default {
       '出发后，队员各自悄悄交一张牌：好人只能出成功，坏人可以出成功或失败。交齐后只公布有几张失败，不公布是谁出的。',
     ] },
     { title: '刺杀', items: ['好人完成三次任务后，刺客亮明身份，可以和认识的同伙商量，再指认一个人。', '奥伯伦这时仍不公开，刺客不会得到提示，有可能误指到他。', '指中梅林，坏人反败为胜；指到别人，包括奥伯伦，都是好人获胜。', '对局结束后公开所有人的身份。'] },
+    { title: '湖中仙女（房规）', items: ['默认不用，打开后 7 人及以上才生效，人数不够就当没开。', '一开始由第一位队长的上一座拿着。第 2、3、4 次任务结算后，只要对局还没分出胜负、也没进入刺杀，拿着它的人就要查一个人。', '不能查自己，也不能查拿过它的人。谁查了谁大家都知道，是好是坏只有查的人自己看得到，说不说、说不说真话由他。', '查完，湖中仙女交给被查的人。结果会一直留在身份卡里，按住就能看。'] },
     { title: '房规与掉线', items: ['组队限时可以设成 90 秒或 180 秒，到时间会随机派出一支合法的队伍。', '有人掉线时，轮到他行动会由 AI 暂时接手，不会卡住全场。'] },
     { title: '小技巧', items: ['坏人的投票往往比任务结果更早露馅，多翻翻投票记录。', '梅林别每次都投得那么准，刺客一直在看。', '旁边有人时，别忘了松手盖住身份；任务牌选中后会自动盖上。'] },
   ],

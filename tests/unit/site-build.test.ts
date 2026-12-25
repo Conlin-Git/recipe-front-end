@@ -1,8 +1,9 @@
-/** 构建期的几件小事：图标分组、离线预缓存名单、预览标签、Brotli。 */
+/** 构建期的几件小事：图标分组、离线预缓存名单、预览标签、预压缩。 */
+import { randomBytes } from 'node:crypto'
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { brotliDecompressSync } from 'node:zlib'
+import { brotliDecompressSync, gunzipSync } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
 import { iconGroups, iconsOf, type Graph } from '../../vite.icons'
 import { compressDir, entryFiles, shellPrecache, siteTags } from '../../vite.site'
@@ -61,14 +62,25 @@ describe('链接预览', () => {
   })
 })
 
-it('Brotli：只给够大的文本文件配一份，原文件不动', async () => {
+it('预压缩：够大又压得动的各配一份 .br 和 .gz，原文件不动', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'fz-br-')), text = 'const table = "方桌";\n'.repeat(200)
   try {
     for (const name of ['a.js', 'b.css', 'c.svg', 'd.json', 'e.html', 'f.png', 'g.wasm']) writeFileSync(join(dir, name), text)
     writeFileSync(join(dir, 'tiny.js'), 'let a')
-    expect((await compressDir(dir)).count).toBe(5)
-    expect(readdirSync(dir).filter((f) => f.endsWith('.br')).sort()).toEqual(['a.js.br', 'b.css.br', 'c.svg.br', 'd.json.br', 'e.html.br'])
-    expect(brotliDecompressSync(readFileSync(join(dir, 'a.js.br'))).toString()).toBe(text)
+    writeFileSync(join(dir, 'noise.wasm'), randomBytes(4096)) // 压不小的不放
+    expect((await compressDir(dir)).count).toBe(6)
+    for (const [ext, open] of [['br', brotliDecompressSync], ['gz', gunzipSync]] as const) {
+      expect(readdirSync(dir).filter((f) => f.endsWith(`.${ext}`)).sort()).toEqual(['a.js', 'b.css', 'c.svg', 'd.json', 'e.html', 'g.wasm'].map((f) => `${f}.${ext}`))
+      expect(open(readFileSync(join(dir, `a.js.${ext}`))).toString()).toBe(text)
+    }
     expect(readFileSync(join(dir, 'a.js'), 'utf8')).toBe(text)
   } finally { rmSync(dir, { recursive: true }) }
+})
+
+it('应用图标不进预缓存，但仍然写在安装清单里、文件也还在', () => {
+  const config = readFileSync('vite.config.ts', 'utf8'), icons = [...config.matchAll(/src: '\/(icon-[\w-]+\.png)'/g)].map((m) => m[1]!)
+  expect(icons).toHaveLength(3)
+  expect(config).toContain('includeManifestIcons: false')
+  expect(config).toMatch(/globIgnores: \[[^\]]*'icon-\*\.png'[^\]]*'apple-touch-icon\.png'/)
+  for (const icon of [...icons, 'apple-touch-icon.png']) expect(readFileSync(`public/${icon}`).length).toBeGreaterThan(0)
 })

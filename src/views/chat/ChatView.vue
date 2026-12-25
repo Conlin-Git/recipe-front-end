@@ -69,6 +69,7 @@ function ask(question: string) {
 function create() {
   drawer.value = false
   flow.startNewConversation()
+  chat.recentId = null
   if (props.embedded) pin(null)
   else if (route.params.id) void router.push('/chat')
 }
@@ -80,10 +81,13 @@ async function open(id: number) {
   if (id !== Number(route.params.id)) await router.push(`/chat/${id}`)
   else await load(id)
 }
-async function load(id: number, ready?: Promise<unknown>) {
+/** 刷新回来时那条回答可能还在写，要先问一声才知道接不接。完整页从列表里看，书房没有列表，单独问这一条 */
+async function load(id: number, ready = props.embedded ? flow.syncConversation(id).catch(() => {}) : undefined) {
   try {
     await flow.selectConversation(id, ready)
   } catch (e) {
+    if (auth.expired) return // 登回来会重新取，见下面
+    chat.recentId = null
     toast.error(e instanceof Error ? e.message : '会话加载失败')
     if (props.embedded) { flow.startNewConversation(); pin(null) }
     else void router.replace('/chat')
@@ -113,23 +117,35 @@ watch(() => route.params.id, (id) => {
   else if (currentConversationId.value) flow.startNewConversation()
 })
 
-onMounted(async () => {
-  if (!auth.isLoggedIn) return
-  flow.startPolling()
+/** 手机上看的是志愿台那一栏，对话藏着：先不接上次的会话，取了历史就算看过，未读的红点会悄悄没了 */
+const tucked = computed(() => props.embedded === true && isNarrow.value && route.query.tab === 'gaokao')
+watch(tucked, (now) => { if (!now && auth.isLoggedIn && !currentConversationId.value && !messages.value.length && !busy.value) void enter() })
+async function enter() {
   const question = ui.draft.trim()
-  const id = props.embedded ? pinned() : Number(route.params.id)
+  // 书房地址里没写是哪条：接着这次打开以来最近的那条；带着新问题来的另开一条
+  const id = props.embedded ? pinned() || (!question && !tucked.value && chat.recentId) || 0 : Number(route.params.id)
   // 从其他页面回来时 store 里还留着上一个会话，先清掉再按地址加载
   flow.startNewConversation()
   ui.draft = ''
   // 点进某个会话时只看会话，不替用户发东西
   if (question && !id) ask(question)
-  if (props.embedded) { if (id) await load(id); return }
-  loadingList.value = true
-  const list = flow.loadConversations()
-    .catch((e) => { toast.error(e instanceof Error ? e.message : '会话列表加载失败') })
-    .finally(() => { loadingList.value = false })
+  if (props.embedded) { if (id) { if (id !== pinned()) pin(id); await load(id) } return }
   // 历史与列表并行：加载期间输入框是锁住的，不会把追问发成新会话
+  const list = loadList()
   if (id) await load(id, list)
+}
+async function loadList() {
+  loadingList.value = true
+  try { await flow.loadConversations() } catch (e) { toast.error(e instanceof Error ? e.message : '会话列表加载失败') } finally { loadingList.value = false }
+}
+const me = auth.who
+onMounted(() => { if (auth.isLoggedIn) { flow.startPolling(); void enter() } })
+// 登录过期后他又登回来了：断在半路的回答接上，那会儿没取到的重新取。输入框里的字一直在
+watch(() => auth.token, (token) => {
+  if (!token || auth.who !== me) return
+  if (detachedGenerating.value) void flow.resume()
+  else if (!currentConversationId.value && !messages.value.length) void enter()
+  else if (!props.embedded && !conversations.value.length) void loadList()
 })
 onBeforeUnmount(() => { flow.stopPolling(); flow.stopWatching() })
 const foot = ref<HTMLElement | null>(null)
@@ -142,7 +158,7 @@ defineExpose({ ask: (question: string) => { if (busy.value) toast.error('方糖�
 
 <template>
   <div class="chat" :class="{ embedded }">
-    <ConversationList v-if="!embedded" :open="drawer" :collapsed="collapsed && !isNarrow" :loading="loadingList" :remove="remove" @close="toggleSidebar" @more="flow.loadMoreConversations" @select="open" @create="create" />
+    <ConversationList v-if="!embedded" :open="drawer" :collapsed="collapsed && !isNarrow" :loading="loadingList" :remove="remove" :more="flow.loadMoreConversations" @close="toggleSidebar" @select="open" @create="create" />
     <section class="panel" aria-label="对话">
       <header class="head">
         <button v-if="embedded" class="toggle" type="button" @click="router.push(currentConversationId ? `/chat/${currentConversationId}` : '/chat')"><PanelLeft :size="15" />全部会话</button><button v-else class="toggle" type="button" data-silent :aria-expanded="isNarrow ? drawer : !collapsed" @click="toggleSidebar"><PanelLeft :size="15" />{{ sidebarLabel }}</button>

@@ -120,6 +120,15 @@ function slide(from: DOMRect | undefined, to: Element | null) {
   const now = to.getBoundingClientRect()
   to.animate([{ transform: `translate(${from.left - now.left}px, ${from.top - now.top}px)` }, { transform: 'none' }], { duration: 320 * pace(), easing: 'cubic-bezier(.22,1,.36,1)' })
 }
+/** 接在左边：整行往右挪一格，空出第一格（记作 0）；已经有 5 张时，最右边那张挪进第 6 格 */
+async function shove(row: number, cards: number[]) {
+  const spots = cards.map((_, i) => cell(row, i)?.firstElementChild?.getBoundingClientRect())
+  edit((s) => { s.rows[row] = [0, ...cards.slice(0, FULL - 1)] })
+  if (cards.length >= FULL) sixth.value = { row, card: cards[FULL - 1]! }
+  await nextTick()
+  spots.forEach((from, i) => slide(from, i === FULL - 1 ? find(`[data-row="${row}"] .over`) : cell(row, i + 1)?.firstElementChild ?? null))
+  await wait(Math.min(220, beat()))
+}
 
 async function perform(e: GameEvent) {
   const who = e.seat === undefined ? '' : nameOf(e.seat), mine = e.seat === props.session.mySeat
@@ -137,7 +146,18 @@ async function perform(e: GameEvent) {
       await wait(700)
       break
     case 'place': {
-      news.value = `${who}的 ${e.card} 接到第 ${e.row + 1} 行`
+      news.value = `${who}的 ${e.card} 接到第 ${e.row + 1} 行${e.left ? '左边' : ''}`
+      if (e.left) {
+        // 左边要先让位：等前面几张都落定再挪，不然落点会错开
+        await landing()
+        await shove(e.row, shown.value.rows[e.row]!)
+        const flight = fly(await lift(e.seat, e.card), cell(e.row, 0), Math.max(300, beat()))
+        edit((s) => { s.queue = s.queue.filter((q) => q.seat !== e.seat) })
+        await flight
+        edit((s) => { s.rows[e.row]![0] = e.card })
+        play('card')
+        break
+      }
       const source = await lift(e.seat, e.card)
       track(fly(source, cell(e.row, e.nth - 1), Math.max(300, beat())).then(() => { edit((s) => { s.rows[e.row]!.push(e.card) }); play('card') }))
       edit((s) => { s.queue = s.queue.filter((q) => q.seat !== e.seat) })
@@ -147,7 +167,7 @@ async function perform(e: GameEvent) {
     case 'low':
       await landing()
       acting.value = e.seat
-      news.value = `${who}的 ${e.card} 比四行末尾都小`
+      news.value = `${who}的 ${e.card} ${misfit.value}`
       play('pop')
       await wait(mine ? 120 : 420)
       break
@@ -157,7 +177,16 @@ async function perform(e: GameEvent) {
       news.value = chosen ? `${who}收走第 ${e.row + 1} 行，吃 ${e.heads} 个牛头` : `${who}的 ${e.card} 是第 6 张，吃掉 ${e.heads} 个牛头`
       acting.value = e.seat
       let from: DOMRect | undefined
-      if (!chosen) {
+      if (e.left) {
+        await shove(e.row, e.cards)
+        const flight = fly(await lift(e.seat, e.card), cell(e.row, 0), Math.max(320, beat()))
+        edit((s) => { s.queue = s.queue.filter((q) => q.seat !== e.seat) })
+        await flight
+        edit((s) => { s.rows[e.row]![0] = e.card })
+        await nextTick()
+        play('stamp')
+        await wait(180)
+      } else if (!chosen) {
         const flight = fly(await lift(e.seat, e.card), cell(e.row, FULL), Math.max(320, beat()))
         edit((s) => { s.queue = s.queue.filter((q) => q.seat !== e.seat) })
         await flight
@@ -167,7 +196,7 @@ async function perform(e: GameEvent) {
         from = cell(e.row, FULL)?.getBoundingClientRect()
       }
       // 整行飞向吃牛头的人
-      const eaten = Array.from({ length: e.cards.length }, (_, i) => cell(e.row, i)?.firstElementChild ?? null)
+      const eaten = Array.from({ length: e.cards.length }, (_, i) => (e.left ? (i === FULL - 1 ? find(`[data-row="${e.row}"] .over`) : cell(e.row, i + 1)?.firstElementChild) : cell(e.row, i)?.firstElementChild) ?? null)
       await Promise.all(eaten.map(async (el, i) => {
         await wait(i * 45)
         const flight = fly(el, chip?.querySelector('[data-heads]') ?? null, 420, { arc: 30, catcher: chip })
@@ -217,6 +246,9 @@ const me = computed(() => props.session.mySeat)
 const nameOf = (seat: Seat) => (seat === me.value && !replaying.value ? '你' : props.session.players[seat]?.name ?? `玩家 ${seat + 1}`)
 const totals = computed(() => totalsOf(shown.value))
 const limit = computed(() => shown.value.options.limit)
+const both = computed(() => !!shown.value.options.both)
+/** 要自己选一行收走的原因 */
+const misfit = computed(() => (both.value ? '四行的两头都接不上' : '比四行末尾都小'))
 /** 进度条的满格：有上限时是上限，一局定胜负时取全场最多的人 */
 const scale = computed(() => limit.value || Math.max(1, ...totals.value))
 const seats = computed(() => {
@@ -260,7 +292,7 @@ watch(() => [shown.value.round, shown.value.trick, shown.value.phase, canPick.va
 const chosen = computed(() => (selected.value.length && canPick.value ? Number(selected.value[0]) : null))
 /** 选中的牌、或者自己已经扣下的牌，按现在的桌面会接到哪里 */
 const waitingCard = computed(() => (me.value !== null && !animating.value ? shown.value.picks.value[me.value] ?? null : null))
-const aim = computed(() => { const card = chosen.value ?? waitingCard.value; return card === null ? null : { card, ...forecast(shown.value.rows, card) } })
+const aim = computed(() => { const card = chosen.value ?? waitingCard.value; return card === null ? null : { card, ...forecast(shown.value.rows, card, both.value) } })
 function submit(card: string | undefined) {
   if (!card || !canPick.value) return
   vibrate(10)
@@ -274,9 +306,10 @@ function take(row: number) {
 }
 
 const lines = computed(() => shown.value.rows.map((cards, i) => {
-  const heads = sumHeads(cards), full = cards.length >= FULL, aimed = aim.value?.row === i ? aim.value : null
+  // 0 是演出时空出来的第一格；要接在左边的预告也先空一格出来
+  const heads = sumHeads(cards.filter(Boolean)), full = cards.length >= FULL, aimed = aim.value?.row === i ? aim.value : null, front = !!aimed?.left && !aimed.heads
   return {
-    cards, heads, full, aimed, preview: aimed && !aimed.heads ? aimed.nth - 1 : -1, doom: !!aimed && aimed.nth > FULL,
+    cards: front ? [0, ...cards] : cards, heads, full, aimed, preview: front ? 0 : aimed && !aimed.heads ? aimed.nth - 1 : -1, doom: !!aimed && aimed.nth > FULL,
     note: full ? '已满' : `可放 ${FULL - cards.length}`,
     tip: `第 ${i + 1} 行，${cards.length} 张、${heads} 个牛头|${full ? '再接上来就是第 6 张，要吃掉整行。' : `还能放 ${FULL - cards.length} 张，之后再接的人要吃掉整行。`}`,
   }
@@ -291,13 +324,14 @@ const tip = computed(() => {
   if (replaying.value) return s.phase === 'row' ? `等 ${nameOf(s.queue[0]!.seat)} 选一行收走` : s.phase === 'over' ? '对局结束' : `第 ${s.round} 局第 ${s.trick} 张，暗中选牌`
   if (s.phase === 'row') {
     const { seat, card } = s.queue[0]!
-    return canRow.value ? `你的 ${card} 比四行末尾都小，点一行收走` : `${nameOf(seat)}的 ${card} 比四行末尾都小，等 ${nameOf(seat)} 选一行收走`
+    return canRow.value ? `你的 ${card} ${misfit.value}，点一行收走` : `${nameOf(seat)}的 ${card} ${misfit.value}，等 ${nameOf(seat)} 选一行收走`
   }
   if (canPick.value) {
     const a = aim.value
     if (!a) return '选一张扣下，大家选好后一起翻开'
-    if (a.row < 0) return `${a.card} 比四行都小，要自己选一行吃掉，最少 ${a.heads} 个牛头`
-    return a.nth > FULL ? `${a.card} 现在会成为第 ${a.row + 1} 行的第 6 张，吃 ${a.heads} 个牛头` : `${a.card} 现在会接到第 ${a.row + 1} 行，是第 ${a.nth} 张`
+    if (a.row < 0) return `${a.card} ${both.value ? misfit.value : '比四行都小'}，要自己选一行吃掉，最少 ${a.heads} 个牛头`
+    const side = !both.value ? '' : a.left ? '左边' : '右边'
+    return a.nth > FULL ? `${a.card} 现在会成为第 ${a.row + 1} 行${side}的第 6 张，吃 ${a.heads} 个牛头` : `${a.card} 现在会接到第 ${a.row + 1} 行${side}，是第 ${a.nth} 张`
   }
   const slow = props.session.active.filter((seat) => seat !== me.value)
   const who = slow.length > 3 ? `还差 ${slow.length} 人` : slow.length ? `等 ${slow.map(nameOf).join('、')} 出牌` : '马上翻牌'
@@ -327,7 +361,7 @@ const labelOf = (card: string) => `${card}，${headsOf(Number(card))} 个牛头`
         </component>
       </section>
 
-      <p class="meta num"><span>第 {{ shown.round }} 局 · 第 {{ shown.trick }}/{{ HAND }} 张</span><span>{{ limit ? `${limit} 个牛头结束` : '一局定胜负' }}<em v-if="asideOf(shown)"> · {{ asideOf(shown) }} 张没发</em></span></p>
+      <p class="meta num"><span>第 {{ shown.round }} 局 · 第 {{ shown.trick }}/{{ HAND }} 张</span><span>{{ limit ? `${limit} 个牛头结束` : '一局定胜负' }}<em v-if="asideOf(shown)"> · {{ asideOf(shown) }} 张没发</em><em v-if="both"> · 两头接</em></span></p>
 
       <section class="board" data-tour="step-1" aria-label="四行牌阵">
         <div class="lines">

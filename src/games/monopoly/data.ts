@@ -50,7 +50,7 @@ export const CHANCE: readonly Card[] = [
   { text: '花开时节，去洛阳赏牡丹', effect: { do: 'goto', at: LUOYANG } },
   { text: '抢到了末班车票，去最近的车站。有主的话付双倍车费', effect: { do: 'station' } },
   { text: '错过了站，坐到下一个车站再说。有主的话付双倍车费', effect: { do: 'station' } },
-  { text: '忘交水电费，去最近的公用事业。有主的话按点数 10 倍付', effect: { do: 'utility' } },
+  { text: '忘交水电费，去最近的公用事业。有主的话按刚才掷的点数 10 倍付', effect: { do: 'utility' } },
   { text: '存的定期到期了，拿到利息 50 元', effect: { do: 'cash', amount: 50 } },
   { text: '律师朋友欠你一个人情。凭此卡可以免费出狱', effect: { do: 'free' } },
   { text: '钥匙忘带了，往回走 3 步', effect: { do: 'back', steps: 3 } },

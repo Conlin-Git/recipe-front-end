@@ -2,7 +2,7 @@
  * fetch 统一封装：baseURL、token 注入、统一错误格式。
  * 所有 api/*.ts 都走这里，组件不直接 fetch。
  */
-import { useAuthStore } from '../stores/auth'
+import { useAuthStore, whoOf } from '../stores/auth'
 
 const BASE_URL = '/api/v1'
 
@@ -60,6 +60,14 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
   }
 }
 
+/**
+ * 发出去的那一下。断网时浏览器抛的是英文 TypeError，各家还不一样，换成一句看得懂的。
+ * 故意不用 ApiError：语音、成绩盒子靠「不是 ApiError」认出是断网。主动取消的原样抛出。
+ */
+export const reach = (path: string, init: RequestInit) => fetch(`${BASE_URL}${path}`, init).catch((error: unknown) => {
+  throw error instanceof TypeError ? new Error('网络断开了，请检查后重试', { cause: error }) : error
+})
+
 async function send<T>(path: string, options: RequestInit, late: () => boolean): Promise<T> {
   const auth = useAuthStore()
   const headers = new Headers(options.headers)
@@ -72,7 +80,7 @@ async function send<T>(path: string, options: RequestInit, late: () => boolean):
     headers.set('Authorization', `Bearer ${token}`)
   }
 
-  const resp = await fetch(`${BASE_URL}${path}`, { ...options, headers })
+  const resp = await reach(path, { ...options, headers })
 
   // 204 No Content
   if (resp.status === 204) return undefined as T
@@ -81,7 +89,9 @@ async function send<T>(path: string, options: RequestInit, late: () => boolean):
   if (resp.status === 401) {
     // 带 token 的 401 = 登录过期（清登录态）；登录接口自身的 401（密码错误）
     // 没有 token，直接用后端 msg 提示，不误报「登录过期」
-    auth.logoutIfCurrent(token, sessionVersion)
+    auth.expire(token, sessionVersion)
+    // 已经换成同一个人更新的那份了（在别的标签页重新登录过、改过密码）：401 说明这次没办，拿新的再发一次
+    if (token && auth.token && auth.token !== token && auth.who === whoOf(token)) return send(path, options, late)
     throw new ApiError(401, body?.msg ?? '未登录或登录已过期')
   }
   if (!resp.ok) {

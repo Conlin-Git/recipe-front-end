@@ -523,6 +523,19 @@ describe('房间裁定', () => {
     expect(engine.result(act(left, 1, { type: 'quit' }))!.winners).toEqual([])
     expect(engine.result(act(left, 1, { type: 'dead', me: rep(10), foe: null }))!.winners).toEqual([1])
   })
+  it('离开、到点结算时夹带的成绩一概不收，这局照样能结束', () => {
+    for (const me of [{}, { parts: 1 }, 1, [], rep(9000, 0, 99_999)]) for (const type of ['quit', 'settle'] as const) {
+      const odd = { type, me, foe: me } as never
+      if (type === 'quit') {
+        const left = act(open(), 1, odd)
+        expect(left.reports).toEqual([null, null])
+        expect(engine.result(act(left, 0, { type: 'alive', me: rep(9999, 0, 10), foe: null }))).toMatchObject({ winners: [0], scores: [10, 0] })
+      } else {
+        const s = act(open(), 1, { type: 'dead', me: rep(50_000, 0, 20), foe: null })
+        expect(engine.result(act(s, 0, odd, engine.deadline!(s)!.at))).toMatchObject({ winners: [0], scores: [0, 20] })
+      }
+    }
+  })
   it('房间里只有一个人：顶死就结束，没有胜负', () => { expect(engine.result(act(open(1), 0, { type: 'dead', me: rep(1000, 0, 70), foe: null }))).toMatchObject({ winners: [], scores: [70] }) })
   it('畸形动作给出原因，不抛错', () => {
     const bad = [null, undefined, 1, 'dead', [], {}, { type: 'x' }, { type: 'dead' }, { type: 'dead', me: {}, foe: null }, { type: 'dead', me: { ...rep(1), parts: [1, 2, 3] }, foe: null }, { type: 'dead', me: { ...rep(1), ms: 1.5 }, foe: null }, { type: 'dead', me: { ...rep(1), board: '12' }, foe: null }, { type: 'dead', me: rep(1), foe: 5 }, { type: 'alive', me: null, foe: null }, { type: 'claim', me: rep(1) }]

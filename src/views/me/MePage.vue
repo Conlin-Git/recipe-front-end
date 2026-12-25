@@ -30,15 +30,18 @@ const ui = useUiStore()
 const stats = ref<Awaited<ReturnType<typeof getStats>>>([])
 const achievements = ref<Achievement[]>([])
 const ready = ref(false)
+/** 没取到和真的一局没玩过要分清：取不到时不能摆一排 0 出来 */
+const lost = ref(false)
 
-onMounted(async () => {
+async function load() {
   const [me, s, a] = await Promise.allSettled([auth.user ? Promise.resolve(auth.user) : getMe(), getStats(), getAchievements()])
   if (me.status === 'fulfilled') auth.setUser(me.value)
   if (s.status === 'fulfilled') stats.value = s.value
   if (a.status === 'fulfilled') achievements.value = a.value
-  if (s.status === 'rejected' || a.status === 'rejected') toast.error('战绩没有加载完整，刷新再试')
+  lost.value = s.status === 'rejected' || a.status === 'rejected'
   ready.value = true
-})
+}
+onMounted(load)
 // ---- 手机上分三个标签，一次只看一块；电脑上全摆着，切换条不出现 ----
 type Tab = 'record' | 'shelf' | 'setup'
 const TABS: Array<{ value: Tab; label: string }> = [{ value: 'record', label: '战绩' }, { value: 'shelf', label: '收藏' }, { value: 'setup', label: '设置' }]
@@ -115,7 +118,7 @@ const when = (iso: string) => new Date(iso).toLocaleDateString('zh-CN', { year: 
         <p>@{{ auth.user?.username }}<template v-if="auth.user?.created_at">，{{ when(auth.user.created_at) }} 加入</template></p>
       </div>
       <SegmentedControl v-model="tab" class="tabs" block label="我的" :options="TABS" />
-      <dl><div><dt>联机局数</dt><dd class="num">{{ totals.plays }}</dd></div><div><dt>赢了</dt><dd class="num">{{ totals.wins }}</dd></div><div><dt>徽章</dt><dd class="num">{{ unlocked }}<small>/{{ achievements.length }}</small></dd></div></dl>
+      <dl><div><dt>联机局数</dt><dd class="num">{{ lost && !stats.length ? '–' : totals.plays }}</dd></div><div><dt>赢了</dt><dd class="num">{{ lost && !stats.length ? '–' : totals.wins }}</dd></div><div><dt>徽章</dt><dd class="num"><template v-if="lost && !achievements.length">–</template><template v-else>{{ unlocked }}<small>/{{ achievements.length }}</small></template></dd></div></dl>
       <div class="acts"><UiButton size="sm" @click="router.push('/life/pixel')"><Palette :size="15" />画个像素头像</UiButton><UiButton size="sm" @click="passwordOpen = true"><KeyRound :size="15" />修改密码</UiButton><UiButton size="sm" @click="ui.drawerOpen = true"><Archive :size="15" />拉开抽屉</UiButton><UiButton size="sm" @click="ui.settingsOpen = true"><Settings :size="15" />设置与关于</UiButton><UiButton size="sm" variant="ghost" @click="logout"><LogOut :size="15" />退出登录</UiButton><UiButton size="sm" variant="ghost" @click="leaving = true"><UserX :size="15" />注销账号</UiButton></div>
     </section>
 
@@ -135,7 +138,7 @@ const when = (iso: string) => new Date(iso).toLocaleDateString('zh-CN', { year: 
         </li>
         <li v-for="n in ready ? 0 : 8" :key="`s${n}`" class="skeleton wait" />
       </ul>
-      <EmptyState v-if="ready && !achievements.length && tab === 'shelf'" mood="mend" title="徽章没有取到" description="刷新一下再试。" />
+      <EmptyState v-if="ready && !achievements.length && tab === 'shelf'" mood="mend" title="徽章没有取到" description="多半是网络断了一下。"><UiButton variant="primary" @click="load">再取一次</UiButton></EmptyState>
     </div>
 
     <div class="part" :class="{ off: showing !== 'tickets' }">
@@ -149,6 +152,7 @@ const when = (iso: string) => new Date(iso).toLocaleDateString('zh-CN', { year: 
     <div class="part" :class="{ off: showing !== 'mine' }">
       <h2>我的战绩</h2>
       <ul v-if="rows.length" class="card stats"><li v-for="r in rows" :key="r.game + r.mode"><b>{{ r.name }}</b><span v-if="r.mode === 'online'" class="bar"><i :style="{ transform: `scaleX(${r.plays ? r.wins / r.plays : 0})` }" /></span><span class="text num">{{ r.text }}</span></li></ul>
+      <EmptyState v-else-if="ready && lost" mood="mend" title="战绩没有取到" description="多半是网络断了一下，记下的成绩都还在。"><UiButton variant="primary" @click="load">再取一次</UiButton></EmptyState>
       <EmptyState v-else-if="ready" mood="cheer" title="还没有战绩" description="去开桌玩一局，成绩会记在这里。"><UiButton variant="primary" @click="router.push('/games')">去开桌</UiButton></EmptyState>
     </div>
 

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /** 一个座位：头像与座位号、队长皇冠、在不在队伍里、投票牌、我知道的身份标记；终局时头像翻成身份画像。 */
-import { Check, Crown, Shield, Swords, X } from 'lucide-vue-next'
+import { Check, Crown, Shield, Swords, Waves, X } from 'lucide-vue-next'
 import AssetImage from '../../components/games/AssetImage.vue'
 import PlayerFace from '../../components/games/PlayerFace.vue'
 import type { PlayerInfo, Seat } from '../core/types'
@@ -14,8 +14,10 @@ export interface SeatInfoView {
   leader: boolean
   /** 在当前队伍里 */
   team: boolean
-  /** 正在被我选中：组队或刺杀 */
-  chosen: '' | 'team' | 'stab'
+  /** 正在被我选中：组队、用湖中仙女查、刺杀 */
+  chosen: '' | 'team' | 'look' | 'stab'
+  /** 湖中仙女在他手里 */
+  lady: boolean
   can: boolean
   /** 投票牌：空位、盖着、翻开 */
   token: { state: 'none' | 'empty' | 'back' | 'yes' | 'no'; past: boolean }
@@ -34,7 +36,7 @@ defineProps<{ info: SeatInfoView; player: PlayerInfo | undefined }>()
 <template>
   <component
     :is="info.can ? 'button' : 'div'" class="seat-tile" :type="info.can ? 'button' : undefined" :aria-pressed="info.can ? !!info.chosen : undefined" :data-tip="info.can ? undefined : info.tip" :aria-label="info.tip.replace('|', '，')"
-    :class="[info.role ? campOf(info.role) : '', { self: info.self, team: info.team, can: info.can, picked: info.chosen === 'team', marked: info.chosen === 'stab', struck: info.struck, won: info.won }]"
+    :class="[info.role ? campOf(info.role) : '', { self: info.self, team: info.team, can: info.can, picked: info.chosen === 'team' || info.chosen === 'look', marked: info.chosen === 'stab', struck: info.struck, won: info.won }]"
   >
     <span class="face" data-face>
       <span class="turn" :class="{ over: info.role }">
@@ -43,6 +45,7 @@ defineProps<{ info: SeatInfoView; player: PlayerInfo | undefined }>()
       </span>
       <i class="seat-no num">{{ info.seat + 1 }}</i>
       <span v-if="info.leader" class="crown" data-crown><Crown :size="15" /></span>
+      <span v-if="info.lady" class="lady" data-lady><Waves :size="12" :stroke-width="3" /></span>
     </span>
     <span class="who"><b>{{ info.name }}</b><span class="line"><em v-if="info.tag" :class="info.tag.tone">{{ info.tag.text }}</em><small v-if="info.status">{{ info.status }}</small></span></span>
     <span class="marks">
@@ -74,6 +77,8 @@ defineProps<{ info: SeatInfoView; player: PlayerInfo | undefined }>()
 .portrait :deep(.role-art), .portrait :deep(.asset) { position: absolute; left: -14%; top: -22%; width: 128%; height: auto; max-width: none; }
 .seat-no { position: absolute; z-index: 1; right: -5px; bottom: -4px; display: grid; place-items: center; min-width: 18px; height: 18px; padding: 0 3px; border: 1.5px solid var(--surface); border-radius: 9px; background: var(--text-h); color: var(--surface); font-size: 11px; font-style: normal; font-weight: 700; line-height: 1; }
 .crown { position: absolute; z-index: 1; top: -8px; left: -6px; display: grid; place-items: center; width: 21px; height: 21px; border-radius: 50%; border: 1.3px solid var(--ink); background: #ecb94f; color: #4a3206; box-shadow: 0 1.5px 0 #8f5c0d; }
+/* 湖中仙女：水青色，不用晴空和朱砂，免得看成阵营 */
+.lady { position: absolute; z-index: 1; top: -7px; right: -7px; display: grid; place-items: center; width: 20px; height: 20px; border: 1.3px solid var(--ink); border-radius: 50%; background: #4a9a94; color: var(--ivory); box-shadow: 0 1.5px 0 #2b625d; animation: pin .36s var(--ease-spring) backwards; }
 .who { display: grid; min-width: 0; } .who b { overflow: hidden; font-size: 13.5px; font-weight: 600; line-height: 19px; text-overflow: ellipsis; white-space: nowrap; }
 .line { display: flex; align-items: center; gap: 5px; min-width: 0; height: 17px; } .line small { overflow: hidden; color: var(--text); font-size: 11.5px; line-height: 17px; text-overflow: ellipsis; white-space: nowrap; }
 em { flex: none; padding: 0 6px; border-radius: 6px; font-size: 11.5px; font-style: normal; font-weight: 650; line-height: 17px; white-space: nowrap; } em.good { background: var(--sky-bg); color: var(--sky); } em.evil { background: var(--accent-soft); color: var(--accent); } em.maybe { background: var(--amber-bg); color: var(--amber); }
@@ -99,12 +104,12 @@ em + small { display: none; }
   .seat-tile { --face: 40px; grid-template: 'face marks' auto 'who who' auto / minmax(0, 1fr) auto; align-content: center; gap: 4px 6px; padding: 6px 11px 5px; border-radius: 17px; box-shadow: var(--shadow-1); }
   .team, .picked { box-shadow: var(--shadow-1), 0 0 0 2px color-mix(in srgb, var(--brass) 30%, transparent); }
   .face { grid-area: face; } .who { grid-area: who; } .marks { grid-area: marks; align-self: start; } .who b { font-size: 14.5px; } .line, .line small, em { height: 19px; line-height: 19px; font-size: 12.5px; }
-  .token { width: 32px; height: 32px; } .shield, .blade { width: 27px; height: 30px; } .shield.back { width: 22px; } .seat-no { min-width: 20px; height: 20px; border-radius: 10px; font-size: 12px; } .crown { width: 25px; height: 25px; }
+  .token { width: 32px; height: 32px; } .shield, .blade { width: 27px; height: 30px; } .shield.back { width: 22px; } .seat-no { min-width: 20px; height: 20px; border-radius: 10px; font-size: 12px; } .crown { width: 25px; height: 25px; } .lady { width: 23px; height: 23px; }
 }
 /* 手机横屏：格子窄，名字单独一行 */
 @container av (min-width: 540px) and (max-height: 519.98px) {
   .seat-tile { --face: 27px; grid-template: 'face marks' auto 'who who' auto / minmax(0, 1fr) auto; align-content: center; gap: 4px 3px; min-height: 0; padding: 3px 6px; border-radius: 11px; } .face { grid-area: face; } .who { grid-area: who; } .marks { grid-area: marks; gap: 3px; } .who b { font-size: 12.5px; line-height: 16px; } .line { height: 15px; } .line small, em { font-size: 11px; line-height: 15px; }
-  .token { width: 22px; height: 22px; } .blade { width: 19px; height: 21px; } .shield { position: absolute; right: 5px; bottom: 5px; width: 18px; height: 19px; } .shield.back { width: 14px; } .crown { top: -5px; left: -5px; width: 18px; height: 18px; }
+  .token { width: 22px; height: 22px; } .blade { width: 19px; height: 21px; } .shield { position: absolute; right: 5px; bottom: 5px; width: 18px; height: 19px; } .shield.back { width: 14px; } .crown { top: -5px; left: -5px; width: 18px; height: 18px; } .lady { top: -5px; right: -6px; width: 17px; height: 17px; }
 }
-@container av (min-width: 540px) and (max-height: 210px) { .seat-tile { --face: 20px; gap: 2px 3px; padding: 2px 5px; } .token { width: 17px; height: 17px; } .shield, .blade { position: static; width: 16px; height: 17px; } .who { grid-template-columns: minmax(0, 1fr) auto; gap: 4px; } .who b { font-size: 11.5px; line-height: 15px; } .line small { display: none; } em { padding: 0 3px; } .seat-no { min-width: 15px; height: 15px; } .crown { width: 15px; height: 15px; } }
+@container av (min-width: 540px) and (max-height: 210px) { .seat-tile { --face: 20px; gap: 2px 3px; padding: 2px 5px; } .token { width: 17px; height: 17px; } .shield, .blade { position: static; width: 16px; height: 17px; } .who { grid-template-columns: minmax(0, 1fr) auto; gap: 4px; } .who b { font-size: 11.5px; line-height: 15px; } .line small { display: none; } em { padding: 0 3px; } .seat-no { min-width: 15px; height: 15px; } .crown { width: 15px; height: 15px; } .lady { width: 14px; height: 14px; } }
 </style>

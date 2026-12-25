@@ -2,7 +2,7 @@
 import { randInt, rngFrom, rollDie, shuffle } from '../core/rng'
 import type { GameEngine, GameEvent, Seat } from '../core/types'
 import { chooseAction } from './ai'
-import { BILLS, CASINOS, cash, CHIPS, DICE, handLeft, MIN_POT, neutralEach, passBlock, rolled, ROUNDS, settleCasino, sum, type LvAction, type LvOptions, type LvState } from './rules'
+import { BILLS, CASINOS, cash, CHIPS, DICE, force, handLeft, MIN_POT, neutralEach, passBlock, rolled, ROUNDS, settleCasino, sum, type LvAction, type LvOptions, type LvState } from './rules'
 
 /**
  * 给六座赌场发钞票，直接改传入的副本。
@@ -12,10 +12,10 @@ function deal(s: LvState) {
   s.casinos = Array.from({ length: CASINOS }, () => {
     const bills: number[] = []
     while (sum(bills) < MIN_POT && s.deck.length) bills.push(s.deck.shift()!)
-    return { bills: bills.sort((a, b) => b - a), dice: Array<number>(s.n + 1).fill(0) }
+    return { bills: bills.sort((a, b) => b - a), dice: Array<number>(s.n + 1).fill(0), ...(s.big ? { big: [] } : {}) }
   })
   s.deckLeft = s.deck.length
-  s.hands = Array.from({ length: s.n }, () => ({ own: DICE, neutral: s.neutral }))
+  s.hands = Array.from({ length: s.n }, () => ({ own: DICE, neutral: s.neutral, ...(s.big ? { big: true } : {}) }))
 }
 
 /** 全员押完：逐座赌场付钱，再开下一轮或结束 */
@@ -34,7 +34,7 @@ function settle(s: LvState, events: GameEvent[]) {
   events.push({ type: 'settle', round: s.round, casinos, income })
   if (s.round === ROUNDS) {
     s.phase = 'over'
-    s.casinos = s.casinos.map(({ dice }) => ({ bills: [], dice: dice.map(() => 0) }))
+    s.casinos = s.casinos.map(({ dice }) => ({ bills: [], dice: dice.map(() => 0), ...(s.big ? { big: [] } : {}) }))
     s.deckLeft = s.deck.length
     events.push({ type: 'over' })
     return
@@ -58,7 +58,7 @@ function ranking(s: LvState) {
 }
 
 export const engine: GameEngine<LvState, LvAction, LvOptions> = {
-  defaultOptions: { neutral: true, chips: true },
+  defaultOptions: { neutral: true, chips: true, big: false },
   init(players, seed, options) {
     const rng = rngFrom(seed)
     const n = players.length
@@ -67,7 +67,7 @@ export const engine: GameEngine<LvState, LvAction, LvOptions> = {
       n, neutral: neutralEach(n, options.neutral !== false), round: 1, first, turn: first, phase: 'roll',
       deck: shuffle(rng, BILLS.flatMap(([value, count]) => Array<number>(count).fill(value))), deckLeft: 0, discard: [],
       casinos: [], hands: [], roll: null, wallets: Array.from({ length: n }, () => []), income: [], last: null,
-      chips: options.chips !== false ? Array<number>(n).fill(CHIPS) : [], passStreak: 0,
+      chips: options.chips !== false ? Array<number>(n).fill(CHIPS) : [], passStreak: 0, big: !!options.big,
     }
     deal(s)
     return s
@@ -91,9 +91,11 @@ export const engine: GameEngine<LvState, LvAction, LvOptions> = {
       const rng = rngFrom(ctx.rand)
       const own = Array.from({ length: hand.own }, () => rollDie(rng))
       const neutral = Array.from({ length: hand.neutral }, () => rollDie(rng))
-      s.roll = { own, neutral }
+      // 大骰子还在手上时总是第一颗，点数另记一份
+      const big = hand.big ? { big: own[0]! } : {}
+      s.roll = { own, neutral, ...big }
       s.phase = 'place'
-      return { state: s, events: [{ type: 'roll', seat, own: [...own], neutral: [...neutral] }] }
+      return { state: s, events: [{ type: 'roll', seat, own: [...own], neutral: [...neutral], ...big }] }
     }
     const next = () => Array.from({ length: s.n }, (_, i): Seat => (seat + 1 + i) % s.n).find((i) => handLeft(s.hands[i]!) > 0)
     if (action.type === 'pass') {
@@ -104,16 +106,17 @@ export const engine: GameEngine<LvState, LvAction, LvOptions> = {
       s.turn = next()!
       return { state: s, events: [{ type: 'pass', seat }] }
     }
-    const { own, neutral } = rolled(s, action.face)
-    const { dice } = s.casinos[action.face - 1]!
-    dice[seat]! += own
+    const put = rolled(s, action.face), { own, neutral } = put
+    const casino = s.casinos[action.face - 1]!, { dice } = casino
+    dice[seat]! += force(put)
     dice[s.n]! += neutral
+    if (put.big) { casino.big!.push(seat); hand.big = false }
     hand.own -= own
     hand.neutral -= neutral
     s.roll = null
     s.phase = 'roll'
     s.passStreak = 0
-    const events: GameEvent[] = [{ type: 'place', seat, face: action.face, own, neutral }]
+    const events: GameEvent[] = [{ type: 'place', seat, face: action.face, own, neutral, ...(put.big ? { big: true } : {}) }]
     const after = next()
     if (after === undefined) settle(s, events)
     else s.turn = after

@@ -11,20 +11,33 @@ function restore() { try { const v = JSON.parse(localStorage.getItem(KEY) ?? '{}
 const saved = restore()
 export const pomodoro = reactive({ phase: 'focus' as Phase, minutes: saved.minutes, running: false, endsAt: 0, left: saved.minutes * 60_000, done: saved.done })
 export const total = computed(() => (pomodoro.phase === 'focus' ? pomodoro.minutes : pomodoro.minutes >= 45 ? 10 : 5) * 60_000)
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ minutes: pomodoro.minutes, done: pomodoro.done, day: day() })) } catch { /* 忽略 */ } }
+/** 数的是哪一天的：页面开着过了零点，要从零数起 */
+let today = day()
+function roll() { if (today !== day()) { today = day(); pomodoro.done = 0 } }
+const save = () => { roll(); try { localStorage.setItem(KEY, JSON.stringify({ minutes: pomodoro.minutes, done: pomodoro.done, day: today })) } catch { /* 忽略 */ } }
 let timer: ReturnType<typeof setInterval> | undefined
+
+/** 切走了也能知道到点了。先用网页自己的通知，点了能回到这一页；安卓不许网页直接弹，再交给离线脚本；都不行就算了 */
+async function notify(text: string) {
+  if (!document.hidden || !('Notification' in window) || Notification.permission !== 'granted') return
+  // 上一条没划掉也要再响一次，不然只是静静地换了字
+  const options = { icon: '/icon-192.png', tag: 'pomodoro', renotify: true } as NotificationOptions
+  try { const note = new Notification(text, options); note.onclick = () => { focus(); note.close() }; return } catch { /* 交给离线脚本 */ }
+  try { await (await navigator.serviceWorker?.getRegistration())?.showNotification(text, options) } catch { /* 页面里已经有提示和声音 */ }
+}
 
 function tick() {
   pomodoro.left = Math.max(0, pomodoro.endsAt - Date.now())
   if (pomodoro.left > 0) return
   const focus = pomodoro.phase === 'focus'
-  if (focus) { pomodoro.done++; save() }
+  if (focus) { roll(); pomodoro.done++; save() }
   pause()
   pomodoro.phase = focus ? 'rest' : 'focus'
   pomodoro.left = total.value
   play('win')
-  toast.success(focus ? '专注完成，起来走走' : '休息好了，再来一轮')
-  if (document.hidden && 'Notification' in window && Notification.permission === 'granted') new Notification(focus ? '专注完成，起来走走' : '休息好了，再来一轮', { icon: '/icon-192.png' })
+  const text = focus ? '专注完成，起来走走' : '休息好了，再来一轮'
+  toast.success(text)
+  void notify(text)
 }
 export function start() {
   pomodoro.running = true

@@ -170,6 +170,16 @@ describe('AI', () => {
     expect(relate('自然', '草原')).toBeGreaterThan(relate('自然', '键盘'))
     expect(relate('zebra', '老虎')).toBe(0)
   })
+  it('线索正好是 constructor、toString 这类词：当成没见过的词照常猜，不会出错', () => {
+    for (const word of ['constructor', 'toString', 'valueOf', 'hasOwnProperty', 'isPrototypeOf']) {
+      for (const w of ['老虎', 'constructor']) expect(Number.isFinite(relate(word, w)), word).toBe(true)
+      expect(relate(word, '老虎')).toBe(0)
+      let s = start(engine, 4, {}, 1).state
+      s = act(s, clueGiver(s)!, { type: 'clue', word, count: 2 }).state
+      const seat = engine.active(s)[0]!
+      for (const level of ['easy', 'normal', 'hard'] as const) expect(engine.validate(s, seat, engine.ai(engine.view!(s, seat), seat, level, rngFrom(3)), ctx)).toBeNull()
+    }
+  })
   it('每种人数、三档难度都能打完', () => {
     for (const n of [2, 3, 4, 5, 6, 7, 8]) for (const difficulty of ['easy', 'normal', 'hard'] as const) playToEnd(engine, n, { seeds: 4, difficulty, maxSteps: 120 })
     playToEnd(engine, 6, { seeds: 6, options: { aiSpymaster: true }, maxSteps: 120 })

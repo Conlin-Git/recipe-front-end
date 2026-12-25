@@ -1,8 +1,8 @@
-/** 发布用的三个构建插件：分享预览标签、离线预缓存清单、Brotli 预压缩。 */
+/** 发布用的三个构建插件：分享预览标签、离线预缓存清单、Brotli 和 gzip 预压缩。 */
 import { readdir, readFile, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { promisify } from 'node:util'
-import { brotliCompress, constants } from 'node:zlib'
+import { brotliCompress, constants, gzip } from 'node:zlib'
 import type { Plugin } from 'vite'
 
 /**
@@ -47,38 +47,43 @@ export function shellPrecache() {
   }
 }
 
-const TEXT = /\.(js|css|svg|json|html)$/
+const SOFT = /\.(js|css|svg|json|html|webmanifest|wasm)$/
 /** 比 Nginx 开始压缩的门槛还小的文件，压了也省不出一个网络包 */
 const MIN_BYTES = 1024
-const squeeze = promisify(brotliCompress)
+const squeeze = promisify(brotliCompress), zip = promisify(gzip)
 export async function compressDir(dir: string) {
-  const files = (await readdir(dir, { recursive: true, withFileTypes: true })).filter((f) => f.isFile() && TEXT.test(f.name)).map((f) => join(f.parentPath, f.name))
-  let count = 0, before = 0, after = 0
+  const files = (await readdir(dir, { recursive: true, withFileTypes: true })).filter((f) => f.isFile() && SOFT.test(f.name)).map((f) => join(f.parentPath, f.name))
+  let count = 0, before = 0, after = 0, zipped = 0
   // 压缩在 Node 的线程池里做，一次放进去就会自己排队
   await Promise.all(files.map(async (file) => {
     const raw = await readFile(file)
     if (raw.length < MIN_BYTES) return
-    const small = await squeeze(raw, { params: { [constants.BROTLI_PARAM_MODE]: constants.BROTLI_MODE_TEXT, [constants.BROTLI_PARAM_SIZE_HINT]: raw.length } })
-    if (small.length >= raw.length) return
-    await writeFile(`${file}.br`, small)
+    const [small, zipfile] = await Promise.all([
+      squeeze(raw, { params: { [constants.BROTLI_PARAM_MODE]: file.endsWith('.wasm') ? constants.BROTLI_MODE_GENERIC : constants.BROTLI_MODE_TEXT, [constants.BROTLI_PARAM_SIZE_HINT]: raw.length } }),
+      zip(raw, { level: 9 }),
+    ])
+    // 压不小的就两份都不放，免得发出去反而更大
+    if (Math.max(small.length, zipfile.length) >= raw.length) return
+    await Promise.all([writeFile(`${file}.br`, small), writeFile(`${file}.gz`, zipfile)])
     count++
     before += raw.length
     after += small.length
+    zipped += zipfile.length
   }))
-  return { count, before, after }
+  return { count, before, after, zipped }
 }
-/** 给文本产物各配一份 .br，Nginx 装了 brotli 模块就能直接发，没装也不影响 */
-export function brotli(): Plugin {
+/** 给能压的产物各配一份 .br 和 .gz：Nginx 装了 brotli 模块发前者，没装就用 gzip_static 发后者，都不用现压 */
+export function precompress(): Plugin {
   let out = ''
   return {
-    name: 'brotli', apply: 'build', enforce: 'post',
+    name: 'precompress', apply: 'build', enforce: 'post',
     configResolved(config) { out = resolve(config.root, config.build.outDir) },
     // 排在最后：离线脚本 sw.js 也是收尾时才写出来的
     closeBundle: {
       order: 'post', sequential: true,
       async handler() {
-        const started = Date.now(), { count, before, after } = await compressDir(out)
-        console.log(`\nBrotli  ${count} 个文件，${(before / 1048576).toFixed(1)}MB → ${(after / 1048576).toFixed(1)}MB，${((Date.now() - started) / 1000).toFixed(1)} 秒`)
+        const started = Date.now(), { count, before, after, zipped } = await compressDir(out), mb = (bytes: number) => `${(bytes / 1048576).toFixed(1)}MB`
+        console.log(`\n预压缩  ${count} 个文件，${mb(before)} → br ${mb(after)}、gzip ${mb(zipped)}，${((Date.now() - started) / 1000).toFixed(1)} 秒`)
       },
     },
   }

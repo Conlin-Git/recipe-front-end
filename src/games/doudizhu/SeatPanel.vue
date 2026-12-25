@@ -14,6 +14,8 @@ defineProps<{
   count: number
   total: number
   active: boolean
+  /** 他加倍了 */
+  twice?: boolean
   /** 坐在右边，左右镜像 */
   right?: boolean
   /** 限时还剩几秒 */
@@ -25,11 +27,11 @@ const signed = (n: number) => `${n > 0 ? '+' : ''}${n} 分`
 </script>
 
 <template>
-  <article class="seat" :class="{ on: active, right, few: count > 0 && count <= 2 }" :data-seat="seat" :aria-label="`${name}${landlord === null ? '' : landlord ? '，地主' : '，农民'}，剩 ${count} 张，积分 ${total}`">
+  <article class="seat" :class="{ on: active, right, few: count > 0 && count <= 2 }" :data-seat="seat" :aria-label="`${name}${landlord === null ? '' : landlord ? '，地主' : '，农民'}${twice ? '，加倍了' : ''}，剩 ${count} 张，积分 ${total}`">
     <span class="stack" data-stack><span v-for="i in Math.min(3, Math.ceil(count / 6))" :key="i" class="back" :style="{ '--i': i - 1 }"><PlayingCard /></span><b class="num">{{ count }}</b></span>
     <span class="who">
       <b>{{ name }}</b>
-      <span class="line"><em v-if="landlord !== null" :class="{ lord: landlord }"><RoleIcon :landlord="landlord" />{{ landlord ? '地主' : '农民' }}</em><span class="total"><RollingNumber :value="total" :format="signed" /></span></span>
+      <span class="line"><em v-if="landlord !== null" :class="{ lord: landlord }"><RoleIcon :landlord="landlord" />{{ landlord ? '地主' : '农民' }}</em><i v-if="twice" class="twice">×2</i><span class="total"><RollingNumber :value="total" :format="signed" /></span></span>
     </span>
     <FloatingDelta class="rise" :value="quiet ? undefined : total" />
     <i v-if="count > 0 && count <= 2" class="alarm">只剩 {{ count }} 张</i>
@@ -48,6 +50,9 @@ const signed = (n: number) => `${n > 0 ? '+' : ''}${n} 分`
 .who { flex: 1; min-width: 0; line-height: 1.4; } .who > b { display: block; overflow: hidden; font-size: 13px; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
 .line { display: flex; align-items: center; gap: 7px; min-height: 20px; font-size: 12px; white-space: nowrap; } .right .line { flex-direction: row-reverse; }
 em { display: inline-flex; align-items: center; gap: 3px; color: var(--emerald); font-style: normal; font-weight: 650; } em svg { font-size: 17px; } .lord { color: var(--amber); }
+/* 手机竖屏名牌窄，加倍的标记挂在上沿，和倒计时各占一角 */
+.twice { position: absolute; top: -8px; left: 8px; padding: 0 6px; border-radius: 8px; background: var(--danger); color: var(--surface); font-size: 11px; font-style: normal; font-weight: 750; line-height: 16px; } .right .twice { left: auto; right: 8px; }
+@container ddz (min-width: 540px) { .twice { position: static; } }
 .total { color: var(--text); font-weight: 600; } .rise { top: 34px; } .rise :deep(i) { font-size: 20px; }
 /* 手机竖屏放不下，总分看上面的玩家条 */
 @container ddz (max-width: 539.98px) { .total { display: none; } }

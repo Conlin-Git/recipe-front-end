@@ -6,6 +6,7 @@ import RollingNumber from '../../components/ui/RollingNumber.vue'
 import UiButton from '../../components/ui/UiButton.vue'
 import { flyTo, reducedMotion } from '../../design-system/motion'
 import { play, vibrate } from '../../design-system/sound'
+import { tableNow } from '../core/clock'
 import type { RoomConnection } from '../core/connection'
 import type { GameEvent, GameSession, Seat } from '../core/types'
 import BidBar from '../shared/BidBar.vue'
@@ -197,7 +198,7 @@ onMounted(() => {
   observer.observe(root.value!)
 })
 const clock = ref(0)
-const beat = () => { clock.value = props.conn?.now() ?? Date.now() }
+const beat = () => { clock.value = tableNow(props.session, props.conn) }
 const ticker = props.session.state.options.limit && props.session.mode !== 'replay' ? setInterval(beat, 250) : undefined
 beat()
 const countdown = computed(() => {

@@ -64,7 +64,6 @@ export function useAuthForm(onSuccess: () => void) {
         }
         const { access_token } = await login({ username: name, password: password.value })
         auth.setToken(access_token)
-        auth.setUser(null)
         profileToken.value = access_token
         password.value = ''
       }

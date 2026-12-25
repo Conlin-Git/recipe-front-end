@@ -3,7 +3,7 @@ import { pick, randInt, rngFrom, rollDie, shuffle } from '../core/rng'
 import type { GameEngine, GameEvent, Seat } from '../core/types'
 import { choose } from './ai'
 import {
-  advance, BLACK, crossed, diceLeft, FINISH, finalDeltas, finalHand, LEG_ROLLS, nameOfCamel, nextTicket, PALE, RACERS, ranking, SIDES, SPACES, START_COINS, ticketDelta, tileReason,
+  advance, BLACK, crossed, diceLeft, encode, FINISH, finalDeltas, finalHand, LEG_ROLLS, mustMove, nameOfCamel, nextTicket, PALE, RACERS, ranking, SIDES, SPACES, START_COINS, ticketDelta, tileReason,
   type CamelAction, type CamelOptions, type CamelState, type Ledger, type Pile, type Player,
 } from './rules'
 
@@ -46,11 +46,13 @@ function settleFinals(s: CamelState, events: GameEvent[]) {
 function roll(s: CamelState, seat: Seat, rand: number, events: GameEvent[]) {
   const rng = rngFrom(rand)
   const die = pick(rng, diceLeft(s)), value = rollDie(rng, SIDES)
-  const camel = die === BLACK ? BLACK + randInt(rng, 2) : die
-  s.dice.push({ camel, value })
+  const camel = die === BLACK ? BLACK + randInt(rng, 2) : die, mover = (die === BLACK ? mustMove(encode(s.track)) : null) ?? camel
+  // 骰子照掷出的颜色摆；例外时走的是另一只，另外记下来
+  const face = { camel, value, ...(mover === camel ? {} : { mover }) }
+  s.dice.push(face)
   pay(s.players[seat]!, 'pyramid', 1)
-  events.push({ type: 'roll', seat, camel, value })
-  const move = advance(s.track, s.tiles, camel, value)
+  events.push({ type: 'roll', seat, ...face })
+  const move = advance(s.track, s.tiles, mover, value)
   s.track = move.track
   events.push({ type: 'walk', camels: move.unit, from: move.from, to: move.stop, under: false })
   if (move.owner !== null) {

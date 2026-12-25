@@ -135,18 +135,22 @@ export function pairsOf(hand: readonly number[]): Array<{ kind: PairKind; cards:
   if (swimmer !== undefined && shark !== undefined) out.push({ kind: 'hunt', cards: [swimmer, shark] })
   return out
 }
-/** 能被偷的对手：手里有牌，而且没有喊过最后机会 */
-export const preyOf = (s: Pick<SeaState, 'counts' | 'caller'>, seat: Seat): Seat[] => s.counts.flatMap((n, i) => (i !== seat && n > 0 && i !== s.caller ? [i] : []))
+/** 最后机会里已经亮出手牌、不能再被偷的人：喊的人，和走完最后一个回合的人。船对多走的那个回合走完才算 */
+export const isSafe = (s: Pick<SeaState, 'call' | 'queue'>, seat: Seat) => s.call === 'last' && !s.queue.includes(seat)
+/** 能被偷的对手：手里有牌，而且还没亮出来 */
+export const preyOf = (s: Pick<SeaState, 'counts' | 'call' | 'queue'>, seat: Seat): Seat[] => s.counts.flatMap((n, i) => (i !== seat && n > 0 && !isSafe(s, i) ? [i] : []))
 /** 弃掉的那张能放哪几堆：有空堆时只能放空堆 */
 export function openPiles(s: Pick<SeaState, 'piles'>): number[] {
   const empty = s.piles.flatMap((p, i) => (p.length ? [] : [i]))
   return empty.length ? empty : s.piles.map((_, i) => i)
 }
 export const canCall = (s: SeaState, seat: Seat) => s.phase === 'act' && s.turn === seat && s.call === null && pointsOf(s, seat) >= CALL_AT
+/** 下一局的先手：结束这一局的人的下家。喊停的按喊的人算，作废或摸空按最后行动的人算 */
+export const nextStarter = (s: Pick<SeaState, 'caller' | 'turn' | 'totals'>): Seat => ((s.caller ?? s.turn) + 1) % s.totals.length
 /** 局间还在等谁：没确认的真人；一个真人都没有时由下一局的先手代为继续 */
 export function waitingFor(s: SeaState): Seat[] {
   const humans = s.humans.flatMap((h, i) => (h ? [i] : []))
-  return humans.length ? humans.filter((i) => !s.ready[i]) : [(s.starter + 1) % s.totals.length]
+  return humans.length ? humans.filter((i) => !s.ready[i]) : [nextStarter(s)]
 }
 
 // ---------------- 流程 ----------------
@@ -257,19 +261,20 @@ export function step(s: SeaState, seat: Seat, a: SeaAction, rand: number, now: n
       events?.push({ type: 'call', seat, call: 'last', cards: [...s.hands[seat]!] })
       return begin(s, s.queue[0]!)
     case 'end':
-      events?.push({ type: 'end', seat })
       if (s.call === 'last') {
+        events?.push({ type: 'end', seat, cards: [...s.hands[seat]!] })
         s.queue.shift()
         return s.queue.length ? begin(s, s.queue[0]!) : settle(s, 'last', now, events)
       }
+      events?.push({ type: 'end', seat })
       if (s.deck.length) return begin(s, (seat + 1) % s.totals.length)
       return settle(s, s.voids + 1 >= DRAIN_AT ? 'drain' : 'void', now, events)
     case 'ready':
       s.ready[seat] = true
       events?.push({ type: 'ready', seat })
-      if (s.humans.every((h, i) => !h || s.ready[i])) deal(s, (s.starter + 1) % s.totals.length, rngFrom(rand), events)
+      if (s.humans.every((h, i) => !h || s.ready[i])) deal(s, nextStarter(s), rngFrom(rand), events)
       return
-    case 'next': return deal(s, (s.starter + 1) % s.totals.length, rngFrom(rand), events)
+    case 'next': return deal(s, nextStarter(s), rngFrom(rand), events)
   }
 }
 
@@ -373,5 +378,6 @@ export function check(s: SeaState, seat: Seat, action: unknown, now: number): st
   if (!prey.length) return target === null ? null : '现在没有能偷的对手'
   if (target === null) return '选一名对手'
   if (prey.includes(target as number)) return null
-  return target === s.caller ? '他喊了最后机会，手牌不能再被偷' : target === seat ? '不能偷自己' : s.counts[target as number] === 0 ? '他手里没有牌' : '没有这名对手'
+  if (!Number.isInteger(target) || s.counts[target as number] === undefined) return '没有这名对手'
+  return target === seat ? '不能偷自己' : target === s.caller ? '他喊了最后机会，手牌不能再被偷' : s.counts[target as number] ? '他走完了最后一个回合，手牌不能再被偷' : '他手里没有牌'
 }

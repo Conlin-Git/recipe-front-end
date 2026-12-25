@@ -1,6 +1,6 @@
 /** 全能掌机：按后缀与文件头认主机、键位不冲突、按键包新旧互通。 */
 import { describe, expect, it } from 'vitest'
-import { BUTTONS, gamepadButtons, identify, maskOf, packInput, readInput, remoteKeys, SYSTEM_LIST, SYSTEMS } from '../../src/games/nes/systems'
+import { BUTTONS, gamepadButtons, identify, isSystem, maskOf, packInput, readInput, remoteKeys, SYSTEM_LIST, SYSTEMS } from '../../src/games/nes/systems'
 
 const nes = () => { const b = new Uint8Array(24592); b.set([0x4e, 0x45, 0x53, 0x1a]); return b }
 const gba = () => { const b = new Uint8Array(1024); b[0xb2] = 0x96; return b }
@@ -47,6 +47,10 @@ describe('按键', () => {
     expect(readInput(old)).toEqual({ seq: 9, mask: maskOf(['a', 'right']) })
     expect(new DataView(packInput(1, maskOf(['b', 'start'])).buffer).getUint8(4)).toBe(maskOf(['b', 'start']))
     expect(readInput(new ArrayBuffer(3))).toBeNull()
+  })
+  it('只认这三种机种：对象自带的名字、残缺内容都不算', () => {
+    expect(['fc', 'gba', 'sfc'].every(isSystem)).toBe(true)
+    for (const odd of ['constructor', 'toString', '__proto__', 'hasOwnProperty', '', 'FC', null, undefined, 1, {}, ['fc']]) expect(isSystem(odd), String(odd)).toBe(false)
   })
   it('画布是原生分辨率的整数倍', () => {
     const native = { fc: [256, 240], gba: [240, 160], sfc: [256, 224] } as const

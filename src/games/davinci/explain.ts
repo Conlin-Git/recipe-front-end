@@ -6,9 +6,15 @@ import { COLOR_NAMES, conceal, faceName, gapsFor, tileName, type DavinciAction, 
 const percent = (p: number) => (p > 0.995 ? '可以确定' : `把握大约 ${Math.max(1, Math.round(p * 100))}%`)
 const spot = (at: number, length: number) => (at <= 0 ? '最左边' : at >= length ? '最右边' : `第 ${at + 1} 位`)
 
-/** 复盘时拿到的是完整局面，推理前先按出手的人能看到的脱敏 */
-export function explain(full: DavinciState, seat: Seat, a: DavinciAction): Explained {
+/** 复盘时拿到的是完整局面，推理前先按出手的人能看到的脱敏。viewer 有值时是在用别人的视角复盘：看不到他手里的牌，理由就不替他说 */
+export function explain(full: DavinciState, seat: Seat, a: DavinciAction, viewer?: Seat): Explained {
   const s = conceal(full, seat)
+  if (viewer !== undefined) switch (a.type) {
+    case 'ready': return { text: '就绪' }
+    case 'guess': { const tile = s.rows[a.to]?.[a.at]; return { text: tile ? `猜 @${a.to} 的第 ${a.at + 1} 块是${tileName(tile.c, a.n)}` : `猜 @${a.to} 的牌是 ${faceName(a.n)}` } }
+    case 'stop': return { text: '停手' }
+    case 'place': return { text: `把${s.drawn?.up ? '亮出的' : '新'}牌插到${spot(a.at, s.rows[seat]!.length)}` }
+  }
   switch (a.type) {
     case 'ready': return { text: a.at.length ? `百搭放在${a.at.map((at) => `第 ${at + 1} 位`).join('和')}，就绪` : '就绪', why: a.at.length ? '放在这里最不容易被看出来' : undefined, targets: ['.davinci .go-ready', '.davinci .own .tray'] }
     case 'draw': {

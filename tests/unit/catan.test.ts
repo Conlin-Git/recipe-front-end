@@ -4,7 +4,7 @@ import { createApp, h, nextTick, shallowReactive } from 'vue'
 import { setLively } from '../../src/design-system/lively'
 import { chooseAction } from '../../src/games/catan/ai'
 import { CARD_COUNT, COST, GRID, KNIGHT, MONOPOLY, NUMBERS, PLENTY, POINT, PORTS, ROADS } from '../../src/games/catan/data'
-import { apply, engine, longestRoad, points, produce, rate, type CatanAction, type CatanState } from '../../src/games/catan/engine'
+import { apply, engine, longestRoad, points, produce, rate, robberSpots, type CatanAction, type CatanState } from '../../src/games/catan/engine'
 import { rngFrom } from '../../src/games/core/rng'
 import type { Difficulty, GameEvent, Seat } from '../../src/games/core/types'
 import View from '../../src/games/catan/View.vue'
@@ -333,5 +333,25 @@ describe('等别人走的时候', () => {
     const one = bench({ ...state, lands: state.lands.map((land, i) => (land === 2 && i !== sheep[0] && i !== sheep[1] ? 0 : land)), robber: sheep[0]! })
     expect(await one.count('.graze')).toBe(1)
     one.close()
+  })
+})
+
+describe('友善强盗的界面', () => {
+  it('只亮出能放的地块；哪儿都放不了时亮沙漠，提示说清楚', async () => {
+    const mine = { isMyTurn: true, active: [0] }
+    const robbing = (edit: (s: CatanState) => void) => table((s) => { s.phase = 'robber'; s.friendly = true; edit(s) })
+    const some = robbing((s) => put(s, 1, inner)), t = bench(some, mine)
+    expect(robberSpots(some).length).toBeLessThan(18)
+    expect(await t.count('.spot-h')).toBe(robberSpots(some).length)
+    expect(document.querySelector('.cat')!.textContent).toContain('不碰只有 2 分的人')
+    t.close()
+    const none = robbing((s) => { s.owner = s.owner.map(() => 1) }), u = bench(none, mine)
+    expect(await u.count('.spot-h')).toBe(1)
+    expect(document.querySelector('.cat')!.textContent).toContain('点沙漠让强盗留下')
+    u.close()
+    const off = bench({ ...some, friendly: false }, mine)
+    expect(await off.count('.spot-h')).toBe(18)
+    expect(document.querySelector('.cat')!.textContent).toContain('把强盗移到另一块地')
+    off.close()
   })
 })

@@ -10,12 +10,12 @@ function clean(o: HoldemOptions): HoldemOptions {
   const one = (list: number[], value: unknown, fallback: number) => (list.includes(Number(value)) ? Number(value) : fallback)
   const hands = one(HANDS, o.hands, 10)
   // 打到只剩一人时必须涨盲注，否则可能永远打不完
-  return { stack: one(STACKS, o.stack, 1000), hands, rising: !hands || o.rising !== false, clock: one(CLOCKS, o.clock, 0) }
+  return { stack: one(STACKS, o.stack, 1000), hands, rising: !hands || o.rising !== false, clock: one(CLOCKS, o.clock, 0), ...(o.bounty === true ? { bounty: true } : {}) }
 }
 const BETS = ['fold', 'check', 'call', 'raise', 'allin', 'timeout']
 
 export const engine: GameEngine<HoldemState, HoldemAction, HoldemOptions> = {
-  defaultOptions: { stack: 1000, hands: 10, rising: true, clock: 0 },
+  defaultOptions: { stack: 1000, hands: 10, rising: true, clock: 0, bounty: false },
   init(players, seed, options, now) {
     const rng = rngFrom(seed), s = newMatch(players.map((p) => p.kind === 'human'), clean(options), randInt(rng, players.length))
     deal(s, rng, now, [])

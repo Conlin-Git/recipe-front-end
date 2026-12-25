@@ -34,8 +34,10 @@ import { useUiStore } from '../../stores/ui'
 import type { Stamped } from '../../utils/cinnabar'
 import { depart } from '../../utils/depart'
 import { satDown } from '../../utils/deskTally'
+import { copyText, inviteLines, inviteLink, inviteOf, inviteText, sharePanel } from '../../utils/share'
 import { award } from '../../utils/trophies'
 import BaseDialog from '../common/BaseDialog.vue'
+import { lazyDesk } from '../desk/lazy'
 import MascotFigure from '../mascot/MascotFigure.vue'
 import { wearOf } from '../mascot/wear'
 import { SPACES } from '../shell/spaces'
@@ -60,15 +62,16 @@ import { slim, useTableForm } from './tableForm'
 import TableMore from './TableMore.vue'
 import TipLayer from './TipLayer.vue'
 
-const PolaroidRecap = defineAsyncComponent(() => import('./PolaroidRecap.vue'))
-const TapeRecap = defineAsyncComponent(() => import('./TapeRecap.vue'))
-const FlipBook = defineAsyncComponent(() => import('./FlipBook.vue'))
-const TableFlip = defineAsyncComponent(() => import('./TableFlip.vue'))
+// 点了才下载：网站更新以后旧页面取不到，要说一声，不能点了没反应
+const PolaroidRecap = lazyDesk('拍立得', () => import('./PolaroidRecap.vue'), () => { polaroid.value = false })
+const TapeRecap = lazyDesk('这一局的曲子', () => import('./TapeRecap.vue'), () => { tape.value = false })
+const FlipBook = lazyDesk('翻页书', () => import('./FlipBook.vue'), () => { album.value = false })
+const TableFlip = lazyDesk('掀桌', () => import('./TableFlip.vue'), () => { flipping.value = false })
 const HandsLayer = defineAsyncComponent(() => import('../../games/social/HandsLayer.vue'))
 const CinnabarStamp = defineAsyncComponent(() => import('../desk/CinnabarStamp.vue'))
 
 const props = defineProps<{ meta: GameMeta; module: GameModule; view: Component; session: LocalSession | OnlineSession; conn: RoomConnection | null; voice?: VoiceRoom | null }>()
-const emit = defineEmits<{ again: []; exit: []; dissolve: [sure?: boolean]; /** 离开面板里选好了，等页面真的换走时照办；没走成就收回 */ intend: [intent: { kind: 'away'; why: AwayWhy } | { kind: 'quit' } | null] }>()
+const emit = defineEmits<{ again: []; /** 回等待室，换人、换房规 */ lobby: []; exit: []; dissolve: [sure?: boolean]; /** 离开面板里选好了，等页面真的换走时照办；没走成就收回 */ intend: [intent: { kind: 'away'; why: AwayWhy } | { kind: 'quit' } | null] }>()
 const ui = useUiStore()
 const router = useRouter()
 const rules = ref(false)
@@ -177,9 +180,9 @@ watch(() => props.session.result, (result) => { if (!result) { clearTimeout(fina
 /** 破纪录：盖一枚朱砂印，带一声闷响和轻微震动 */
 watch(() => standing.value?.fresh && showResult.value, (now) => { if (now) { play('stamp'); vibrate([30, 40, 18]) } })
 const polaroid = ref(false)
-/** 一局一曲。联机的日志要登录才能取，游客不显示入口 */
+/** 一局一曲 */
 const tape = ref(false)
-/** 翻页书：最后十步做成小册子。取不到日志的游客也能开，只是只有终局一页 */
+/** 翻页书：最后十步做成小册子 */
 const album = ref(false)
 /** 掀桌：只有对局结束后、这台设备上有人输了才行。长按「再来一局」或点「掀桌」，短按照旧是再来一局 */
 const flipping = ref(false)
@@ -212,9 +215,11 @@ onBeforeUnmount(() => clearTimeout(tokenTimer))
 /** 这一局的完整日志，复盘和「听听这一局」共用 */
 async function gameLog(): Promise<ReplayData> {
   if (props.session instanceof LocalSession) return props.session.replay
-  const data = await getRoomLog(props.conn!.code)
+  const data = await getRoomLog(props.conn!.code, props.conn!.credential)
   const log = data.log.filter((e) => e.seat !== null).map((e) => ({ seat: e.seat!, action: e.action, rand: e.rand, now: e.now }))
-  return { players: props.session.players, seed: data.seed, options: data.options, startedAt: data.startedAt ?? log[0]?.now ?? 0, log }
+  // 有的游戏按座位是真人还是 AI 决定流程。中途请出过人的，得用开局时的座位才对得上
+  const players = data.start?.length === props.session.players.length ? props.session.players.map((p, i) => ({ ...p, kind: data.start![i]!.kind })) : props.session.players
+  return { players, seed: data.seed, options: data.options, startedAt: data.startedAt ?? log[0]?.now ?? 0, log }
 }
 async function startReplay() {
   try {
@@ -239,12 +244,20 @@ function changeSpeed() {
   if (playing.value) { clearInterval(timer); timer = setInterval(tickReplay, 700 / speed.value) }
 }
 function endReplay() { clearInterval(timer); playing.value = false; replay.value = null; showResult.value = true }
+/** 对局中有人想来看：发邀请。链接进来先观战，下一局坐下 */
+async function invite() {
+  const info = props.conn?.room.info
+  if (!info) return
+  const own = inviteOf(info, props.meta)
+  if (await sharePanel({ title: `来玩${props.meta.name}`, text: inviteLines(own), url: inviteLink(own) })) return
+  if (await copyText(inviteText(own))) { play('pop'); toast.success('邀请已复制，去发给朋友吧', { silent: true }) } else toast.error('复制失败，回等待室可以长按链接复制')
+}
 const nameOf = (seat: number) => props.session.players[seat]?.name ?? `玩家 ${seat + 1}`
 const fill = (text: string) => text.replace(/@(\d+)/g, (_, seat: string) => nameOf(Number(seat)))
 /** 解说只是锦上添花，任何异常都退回通用文案，不影响对局和复盘 */
-function explain(state: unknown, seat: number, action: unknown): Explained | null {
+function explain(state: unknown, seat: number, action: unknown, viewer?: number): Explained | null {
   try {
-    const e = props.module.explain?.(state, seat, action)
+    const e = props.module.explain?.(state, seat, action, viewer)
     return e ? { ...e, text: fill(e.text), why: e.why ? fill(e.why) : undefined } : null
   } catch (error) { console.warn('[explain]', error); return null }
 }
@@ -252,7 +265,9 @@ const narration = computed(() => {
   const r = replay.value
   if (!r) return ''
   if (!r.entry) return '开局'
-  const text = explain(r.states[r.index - 1], r.entry.seat, r.entry.action)?.text
+  const before = r.states[r.index - 1], { engine } = props.module, { seat } = r
+  // 选了某人的视角：别人走的那几步，只说他当时看得到的
+  const text = seat !== null && seat !== r.entry.seat && engine.view ? explain(engine.view(before, seat), r.entry.seat, r.entry.action, seat)?.text : explain(before, r.entry.seat, r.entry.action)?.text
   return `${nameOf(r.entry.seat)}：${text ?? `第 ${r.index} 步`}`
 })
 
@@ -377,7 +392,7 @@ const acting = computed(() => ({
 }))
 const roster = computed(() => ({
   players: current.value.players, active: current.value.active, me: props.session.mySeat, scores: scores.value, thinking: props.session.thinking, speaking: speaking.value, result: replay.value ? null : unveiled.value, said: replay.value ? null : said.value,
-  canPick: !!props.conn && !replay.value, clock: props.conn?.clockOffset ?? 0, canNudge: !!props.conn && !replay.value && !props.session.result, turnAt: turnAt.value,
+  canPick: !!props.conn && !replay.value, clock: props.conn?.clockOffset ?? 0, canNudge: !!props.conn && !replay.value && !props.session.result, turnAt: turnAt.value, busy: current.value.state ? props.module.busy?.(current.value.state) : undefined,
 }))
 /** 四季桌布：桌边绣一圈当季花边。手机上棋盘几乎贴边，绣了也只露出半截，就不画 */
 const cloth = shallowRef<Record<string, string>>()
@@ -442,7 +457,7 @@ onBeforeUnmount(() => { ui.immersive = false; clearInterval(timer); clearTimeout
     <TipLayer />
     <PalBubble v-if="said && !replay && !sidebar" :line="said" :player="session.players[said.seat]" :form="form" />
     <ChatPeek v-if="conn && !sidebar" :conn="conn" :form="form" :quiet="chat" @open="chat = true" />
-    <TableMore :open="more" :form="form" rules :board="hasBoard" :voice="talking" :keeps="canStay ? (conn ? 'seat' : 'pause') : ''" @close="more = false" @rules="rules = true" @board="board = true" @voice="tools?.voiceSettings()" />
+    <TableMore :open="more" :form="form" rules :board="hasBoard" :voice="talking" :keeps="canStay ? (conn ? 'seat' : 'pause') : ''" @close="more = false" @rules="rules = true" @board="board = true" :invite="!!conn && !conn.status.fatal" @voice="tools?.voiceSettings()" @invite="invite" />
     <BaseDialog :open="people" :title="`${current.players.length} 位玩家`" @close="people = false"><PlayerStrip v-bind="roster" @select="pick" @nudge="call" /></BaseDialog>
     <BaseDialog v-if="conn" :open="chat" title="聊天" @close="chat = false"><div class="sheet"><ChatPanel :conn="conn" /></div></BaseDialog>
     <BaseDialog :open="showResult" :title="headline" :wide="breakdown.length > 0" @close="showResult = false">
@@ -461,15 +476,15 @@ onBeforeUnmount(() => { ui.immersive = false; clearInterval(timer); clearTimeout
         <!-- 留个纪念：几样收成一行小方块，把地方让给「再来一局」 -->
         <div class="keepsakes" role="group" aria-label="留个纪念">
           <button type="button" @click="polaroid = true"><Camera :size="18" />拍立得</button>
-          <button v-if="!conn || auth.isLoggedIn" type="button" @click="tape = true"><Music :size="18" />听听这一局</button>
+          <button type="button" @click="tape = true"><Music :size="18" />听听这一局</button>
           <button type="button" @click="startReplay"><RotateCcw :size="18" />复盘</button>
           <button type="button" @click="album = true"><BookImage :size="18" />翻页书</button>
         </div>
-        <UiButton v-if="conn && acts && session.mySeat !== null" data-silent :disabled="acts.state.raised" @click="cheer"><HandIcon name="clink" :size="18" />{{ toastWord }}</UiButton><UiButton v-if="!conn || conn.isHost" class="encore" variant="primary" :class="{ holding }" v-on="hold" @click="tapped(() => emit('again'))($event)">再来一局</UiButton><span v-else class="hint">等房主再开一局</span><UiButton v-if="canFlip" variant="ghost" @click="flip">掀桌</UiButton><UiButton v-if="conn?.isHost" variant="ghost" aria-label="解散房间" @click="showResult = false; emit('dissolve')">解散</UiButton><UiButton variant="ghost" @click="emit('exit')">离开</UiButton></div></template>
+        <UiButton v-if="conn && acts && session.mySeat !== null" data-silent :disabled="acts.state.raised" @click="cheer"><HandIcon name="clink" :size="18" />{{ toastWord }}</UiButton><UiButton v-if="!conn || conn.isHost" class="encore" variant="primary" :class="{ holding }" v-on="hold" @click="tapped(() => emit('again'))($event)">再来一局</UiButton><span v-else class="hint">等房主再开一局</span><UiButton v-if="canFlip" variant="ghost" @click="flip">掀桌</UiButton><UiButton v-if="conn?.isHost" variant="ghost" @click="emit('lobby')">回等待室</UiButton><UiButton v-if="conn?.isHost" variant="ghost" aria-label="解散房间" @click="showResult = false; emit('dissolve')">解散</UiButton><UiButton variant="ghost" @click="emit('exit')">离开</UiButton></div></template>
     </BaseDialog>
     <PolaroidRecap v-if="polaroid" :meta="meta" :ranking="recap" :headline="headline" :record="standing?.fresh" @close="polaroid = false" />
     <TapeRecap v-if="tape" :meta="meta" :module="module" :code="conn?.code" :load="gameLog" @close="tape = false" />
-    <FlipBook v-if="album" :meta="meta" :module="module" :view="view" :session="session" :ranking="ranking" :load="!conn || auth.isLoggedIn ? gameLog : undefined" :say="(state, seat, action) => explain(state, seat, action)?.text" @close="album = false" />
+    <FlipBook v-if="album" :meta="meta" :module="module" :view="view" :session="session" :ranking="ranking" :load="gameLog" :say="(state, seat, action) => explain(state, seat, action)?.text" @close="album = false" />
     <TableFlip v-if="flipping" :wear="wearOf(meta.id)" @done="flipping = false" />
     <BaseDialog :open="!!manage" :title="manage?.name ?? ''" @close="manage = null">
       <div v-if="manage" class="manage">

@@ -8,7 +8,7 @@ export const guide: GameGuide = {
     { title: '愿赌服输', text: '不服？再转一次' },
   ],
   legend: { title: '小技巧', items: [
-    { label: '排顺序', text: '开局前打开「抽中就拿掉」，连续转就能排出先后' },
+    { label: '排顺序', text: '开局前打开「抽中就拿掉」，连续转就能排出先后，剩一个就结束' },
     { label: '加权重', text: '同一家店换个写法再写一次，中签机会更大' },
     { label: '拿掉选项', text: '点选项旁边的叉；房主可以拿掉任何人的' },
   ] },

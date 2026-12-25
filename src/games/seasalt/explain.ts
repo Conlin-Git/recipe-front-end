@@ -40,7 +40,7 @@ export function explain(s: SeaState, seat: Seat, a: SeaAction): Explained {
     case 'stop': return { text: '喊「立刻停」，所有人马上按牌面分结算', why: callWhy(s, seat, '见好就收，不给别人追分的机会'), targets: ['.sea [data-call="stop"]'] }
     case 'last': return { text: '喊「最后机会」，其他人各再走一个回合', why: callWhy(s, seat, '比过所有人就能多拿花色奖励'), targets: ['.sea [data-call="last"]'] }
     case 'end': {
-      if (s.call === 'last') return { text: '结束最后一个回合', targets: ['.sea [data-end]'] }
+      if (s.call === 'last') return { text: '结束最后一个回合，亮出手牌', targets: ['.sea [data-end]'] }
       if (!s.left) return { text: s.voids + 1 >= DRAIN_AT ? '结束回合，牌堆已空，按牌面分结算' : '结束回合，牌堆已空，本局作废', targets: ['.sea [data-end]'] }
       return { text: '结束回合', why: '没有更值得做的事，轮到下家', targets: ['.sea [data-end]'] }
     }

@@ -32,7 +32,7 @@ function useOf(s: RailState, seat: Seat, card: number): string | null {
   return null
 }
 
-export function explain(s: RailState, seat: Seat, a: RailAction): Explained {
+export function explain(s: RailState, seat: Seat, a: RailAction, viewer?: Seat): Explained {
   switch (a.type) {
     case 'take': {
       const card = s.market[a.slot] ?? LOCO
@@ -51,8 +51,12 @@ export function explain(s: RailState, seat: Seat, a: RailAction): Explained {
         targets: [`[data-track="${a.track}"]`],
       }
     }
-    case 'tickets': return { text: `抽 ${Math.min(3, s.pileLeft)} 张车票`, why: '手里的车票做得差不多了，车厢还够，再接一单。至少要留 1 张', targets: ['[data-pile]'] }
+    case 'tickets': return { text: `抽 ${Math.min(3, s.pileLeft)} 张车票`, why: viewer !== undefined ? '抽到哪几张只有他自己知道，至少要留 1 张' : '手里的车票做得差不多了，车厢还够，再接一单。至少要留 1 张', targets: ['[data-pile]'] }
     case 'keep': {
+      if (viewer !== undefined) {
+        const extra = (s.players[seat]?.offerCount ?? 0) - a.tickets.length
+        return { text: `留下 ${a.tickets.length} 张车票`, why: `${extra > 0 ? `退回 ${extra} 张。` : ''}留的是哪几张，终局翻开才知道`, targets: [`[data-seat="${seat}"]`] }
+      }
       const mine = s.players[seat]?.offer, back = mine ? mine.length - a.tickets.length : 0
       return {
         text: `留下 ${a.tickets.length} 张车票：${a.tickets.map((t) => `${ticketLabel(t)} ${TICKETS[t]!.points} 分`).join('、')}`,

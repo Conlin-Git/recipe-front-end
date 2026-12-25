@@ -169,7 +169,7 @@ export class VoiceRoom {
 
   private async connect(run: number) {
     // connection 里的凭证是私有的：登录用户和游客各有来源，这里要的正是进房用的那一份
-    const { url, token } = await getVoiceToken(this.conn.code, this.conn['token']())
+    const { url, token } = await getVoiceToken(this.conn.code, this.conn.credential)
     const lk = await import('livekit-client')
     if (run !== this.run) return
     lk.setLogLevel('warn')

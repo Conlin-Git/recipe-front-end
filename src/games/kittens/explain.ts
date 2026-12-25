@@ -21,7 +21,13 @@ const at = (seat: Seat) => ` @${seat} `
 const percent = (v: number) => `${Math.round(v * 100)}%`
 const cardAt = (id: number) => `.kit .mine [data-card="${id}"]`
 
-export function explain(s: KittensState, seat: Seat, a: KittensAction): Explained {
+/** viewer：复盘选了某人的视角，而这一步是别人走的。只说他当时看得到的 */
+export function explain(s: KittensState, seat: Seat, a: KittensAction, viewer?: Seat): Explained {
+  if (viewer !== undefined) {
+    // 不否决和慢了一步的否决都只有本人知道；说成两样，就等于告诉他谁手里有否决
+    if (a.type === 'pass' || (a.type === 'nope' && a.on < (s.pending?.nopes.length ?? 0))) return { text: '在想要不要否决' }
+    if (a.type === 'bury') return { text: '把炸弹猫偷偷塞回牌堆，没人知道塞在哪里' }
+  }
   switch (a.type) {
     case 'play': return explainPlay(s, seat, a.cards, a.target ?? null, a.want ?? null)
     case 'draw': {

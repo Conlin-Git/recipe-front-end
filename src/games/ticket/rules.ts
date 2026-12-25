@@ -36,6 +36,8 @@ export interface Tally {
   /** 负数或 0 */
   lost: number
   bonus: number
+  /** 环球旅客加的分；没开这条房规时没有这一项 */
+  globe?: number
   total: number
   /** 完成的车票编号 */
   made: number[]
@@ -68,8 +70,10 @@ export interface RailState {
   /** 已经走完的回合数 */
   turns: number
   tally: Tally[] | null
+  /** 环球旅客房规；更新前开的局没有这个字段 */
+  globe?: boolean
 }
-export interface RailOptions { trains: number }
+export interface RailOptions { trains: number; globe: boolean }
 export type RailAction =
   | { type: 'take'; slot: number }
   | { type: 'deck' }

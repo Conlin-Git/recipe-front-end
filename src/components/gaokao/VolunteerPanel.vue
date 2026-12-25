@@ -1,10 +1,10 @@
 <script setup lang="ts">
-/** 志愿表面板：结果页右侧抽屉与志愿表页共用。拖拽排序用 motion-v Reorder，触屏长按手柄即可拖动。 */
+/** 志愿表面板：结果页右侧抽屉与志愿表页共用。拖拽排序（motion-v）比这块面板还大，另外下载；没到之前是普通列表，用上下移按钮排。 */
 import { ChevronDown, ChevronUp, CloudAlert, CloudCheck, GripVertical, LoaderCircle, Trash2 } from 'lucide-vue-next'
-import { Reorder } from 'motion-v'
-import { computed, ref } from 'vue'
+import { computed, ref, shallowRef, watch } from 'vue'
 import type { VolunteerItem } from '../../api/gaokao'
 import { useInkTyping } from '../../composables/useInkTyping'
+import { toast } from '../../composables/useToast'
 import { play, vibrate } from '../../design-system/sound'
 import { useVolunteerStore } from '../../stores/volunteer'
 import { checkup, fmt } from '../../utils/gaokao'
@@ -15,7 +15,14 @@ defineProps<{ detailed?: boolean }>()
 const store = useVolunteerStore()
 const editing = ref<string | null>(null)
 const ink = useInkTyping()
-const values = computed({ get: () => store.items, set: (next: VolunteerItem[]) => store.reorder(next) })
+// ---- 拖动 ----
+type Drag = typeof import('./dragRows')
+const loaded = shallowRef<Drag | null>(null), drag = shallowRef<Drag | null>(null)
+import('./dragRows').then((m) => { loaded.value = m }, () => { /* 没下载成就一直用按钮排 */ })
+// 换成能拖的列表会把每一行重新画一遍：正在写备注就等写完
+watch([loaded, editing], () => { if (!editing.value) drag.value = loaded.value })
+const rows = computed(() => (drag.value ? { values: store.items, axis: 'y', as: 'ol', 'onUpdate:values': (next: VolunteerItem[]) => store.reorder(next) } : {}))
+const rowOf = (item: VolunteerItem) => (drag.value ? { value: item, as: 'li', whileDrag: { scale: 1.02, rotate: 2, zIndex: 5, boxShadow: '0 18px 30px -12px rgba(38,28,16,.45)' }, onDragEnd: land } : {})
 const report = computed(() => checkup(store.current?.profile ?? {}, store.items))
 const TIERS = ['冲', '稳', '保'] as const
 const verdict = computed(() => (report.value.score >= 80 ? { text: '结构均衡', color: 'var(--emerald)' } : report.value.score >= 55 ? { text: '可以再调', color: 'var(--amber)' } : { text: '风险偏高', color: 'var(--rose)' }))
@@ -23,6 +30,12 @@ const state = computed(() => ({ idle: '已保存', dirty: '待保存', saving: '
 
 /** 松手落位：木头轻敲一声 */
 function land() { play('wood'); vibrate(8) }
+/** 移除一条，几秒内能撤销 */
+function drop(item: VolunteerItem, index: number) {
+  const list = store.currentId!
+  store.remove(item.id)
+  toast.success(`移除了${item.university_name}`, { duration: 5000, action: { label: '撤销', run: () => void store.putBack(list, item, index) } })
+}
 function shift(index: number, step: number) {
   const next = [...store.items]
   const target = index + step
@@ -45,9 +58,9 @@ function shift(index: number, step: number) {
       <li v-for="issue in detailed ? report.issues : report.issues.slice(0, 2)" :key="issue.title" :class="issue.level"><b>{{ issue.title }}</b><span>{{ issue.detail }}</span></li>
     </ul>
 
-    <Reorder.Group v-if="store.items.length" v-model:values="values" axis="y" as="ol" class="rows">
-      <Reorder.Item v-for="(item, index) in store.items" :key="item.id" :value="item" as="li" class="row" :class="[`tier-${item.tier}`, { eared: detailed }]" :while-drag="{ scale: 1.02, rotate: 2, zIndex: 5, boxShadow: '0 18px 30px -12px rgba(38,28,16,.45)' }" @drag-end="land">
-        <GripVertical class="grip" :size="17" aria-hidden="true" />
+    <component :is="drag?.Group ?? 'ol'" v-if="store.items.length" v-bind="rows" class="rows">
+      <component :is="drag?.Item ?? 'li'" v-for="(item, index) in store.items" :key="item.id" v-bind="rowOf(item)" class="row" :class="[`tier-${item.tier}`, { eared: detailed }]">
+        <GripVertical v-if="drag" class="grip" :size="17" aria-hidden="true" />
         <span class="no num">{{ index + 1 }}</span>
         <div class="info" @click="editing = editing === item.id ? null : item.id">
           <strong><em>{{ item.tier }}</em><span>{{ item.university_name }}</span></strong>
@@ -59,13 +72,13 @@ function shift(index: number, step: number) {
           </div>
         </div>
         <div class="ops">
-          <button v-if="detailed" type="button" aria-label="上移" :disabled="index === 0" @click="shift(index, -1)"><ChevronUp :size="16" /></button>
-          <button v-if="detailed" type="button" aria-label="下移" :disabled="index === store.items.length - 1" @click="shift(index, 1)"><ChevronDown :size="16" /></button>
-          <button type="button" class="del" :aria-label="`移除 ${item.university_name}`" @click="store.remove(item.id)"><Trash2 :size="15" /></button>
+          <button v-if="detailed || !drag" type="button" aria-label="上移" :disabled="index === 0" @click="shift(index, -1)"><ChevronUp :size="16" /></button>
+          <button v-if="detailed || !drag" type="button" aria-label="下移" :disabled="index === store.items.length - 1" @click="shift(index, 1)"><ChevronDown :size="16" /></button>
+          <button type="button" class="del" :aria-label="`移除 ${item.university_name}`" @click="drop(item, index)"><Trash2 :size="15" /></button>
         </div>
         <DogEar v-if="detailed" kind="school" :id="item.id" :name="item.university_name" :size="24" behind="var(--surface)" what="折角，重点盯防" />
-      </Reorder.Item>
-    </Reorder.Group>
+      </component>
+    </component>
     <p v-else class="blank">还没有志愿。在查询结果里点「加入」，会自动按门槛高低排好序。</p>
   </div>
 </template>

@@ -69,9 +69,21 @@ describe('你画我猜', () => {
   it('其他人都托管时不会一直等', () => {
     let s = begin(start())
     s = step(draw, s, 1, { type: 'away' }, at(T0 + 2000))
-    expect(draw.active(s)).toEqual([2])
+    expect(draw.active(s)).toEqual([0, 2])
     s = step(draw, s, 2, { type: 'guess', text: s.word!.text }, at(T0 + 3000))
     expect(s.phase).toBe('reveal')
+  })
+  it('画手被托管：自动跳过这一幅，不让大家对着白纸等满整轮；猜题的人还是原来那样', () => {
+    const s = begin(start())
+    expect(draw.active(s)).toEqual([0, 1, 2])
+    const quit = draw.ai(draw.view!(s, 0), 0, 'normal', Math.random)
+    expect(quit).toEqual({ type: 'giveup' })
+    expect(step(draw, s, 0, quit, at(T0 + 3000)).phase).toBe('reveal')
+    for (const seat of [1, 2]) expect(draw.ai(draw.view!(s, seat), seat, 'normal', Math.random)).toEqual({ type: 'away' })
+    expect(draw.ai(draw.view!(start(), 0), 0, 'normal', Math.random)).toEqual({ type: 'choose', index: 0 })
+    // 猜中的、公布答案时都不用再动
+    expect(draw.active(step(draw, s, 1, { type: 'guess', text: s.word!.text }, at(T0 + 2000)))).toEqual([0, 2])
+    expect(draw.active(step(draw, s, 0, { type: 'giveup' }, at(T0 + 2000)))).toEqual([])
   })
 })
 
@@ -156,6 +168,30 @@ describe('海龟汤', () => {
     s = step(soup, s, 2, { type: 'reveal', answer: '汤底' }, at(T0))
     expect(soup.result(s)!.winners).toEqual([])
   })
+  it('走了的人不用等、也不替他点头：还在桌上的过半才揭晓', () => {
+    const ask = (n: number, gone: number[], yes: number[]) => {
+      let s = step(soup, soup.init(seats(n), 1, {}, T0), 0, { type: 'pick', puzzle }, at(T0))
+      for (const seat of yes) s = step(soup, s, seat, { type: 'giveup' }, at(T0))
+      return step(soup, s, yes[0]!, { type: 'gone', seats: gone }, at(T0))
+    }
+    const open = (s: ReturnType<typeof ask>) => soup.validate(s, 0, { type: 'reveal', answer: '汤底' }, at(T0)) === null
+    // 两人走一个：剩下的自己说了算。三人走一个、四人走两个：剩下两个人都要点头，一个人点一下不能揭晓
+    expect([open(ask(2, [1], [0])), open(ask(3, [2], [0])), open(ask(3, [2], [0, 1])), open(ask(4, [2, 3], [0])), open(ask(4, [2, 3], [0, 1]))]).toEqual([true, false, true, false, true])
+    // 走之前点过头的照样算；人回来了又要等他
+    expect([needed(ask(5, [4], [0])), needed(ask(5, [4], [0, 4])), needed(ask(5, [], [0]))]).toEqual([3, 3, 3])
+    expect(open(ask(5, [], [0, 1]))).toBe(false)
+    // 谁都不会因此被说成「轮到你」，也不会有人替他点头
+    expect(soup.active(ask(3, [2], [0]))).toEqual([])
+    expect(ask(3, [2], [0]).giveup).toEqual([0])
+  })
+  it('没点过「看汤底」的人不能报谁走了；乱报的挡住；旧房间没有这一项照样能玩', () => {
+    let s = step(soup, soup.init(seats(4), 1, {}, T0), 0, { type: 'pick', puzzle }, at(T0))
+    expect(soup.validate(s, 0, { type: 'gone', seats: [1] }, at(T0))).toMatch(/[一-龥]/)
+    s = step(soup, s, 0, { type: 'giveup' }, at(T0))
+    for (const list of [null, 'x', { length: 1 }, [4], [-1], [0.5], ['1'], [null], [1, 1], Array(3000).fill(0)]) expect(soup.validate(s, 0, { type: 'gone', seats: list } as never, at(T0)), JSON.stringify(list)?.slice(0, 30)).toMatch(/[一-龥]/)
+    const { gone: _gone, ...old } = s
+    expect([needed(old as never), soup.active(old as never)]).toEqual([3, []])
+  })
 })
 
 describe('聚餐转盘', () => {
@@ -169,6 +205,36 @@ describe('聚餐转盘', () => {
     expect(s.items.some((i) => i.id === first)).toBe(true)
     s = step(wheel, s, 0, { type: 'spin' }, at(T0, 456))
     expect(s.items.some((i) => i.id === first)).toBe(false)
+  })
+  it('抽中就拿掉：每个只会抽中一次，剩一个就不再转', () => {
+    for (let rand = 1; rand <= 40; rand++) {
+      let s = wheel.init(seats(1), 1, { per: 2, drop: true }, T0)
+      for (const text of ['甲', '乙', '丙']) s = step(wheel, s, 0, { type: 'add', text }, at(T0))
+      const got: string[] = []
+      for (let k = 0; k < 2; k++) { s = step(wheel, s, 0, { type: 'spin' }, at(T0, rand * 977 + k * 31)); got.push(s.items.find((i) => i.id === s.spin!.id)!.text) }
+      expect(s.items).toHaveLength(2)
+      s = step(wheel, s, 0, { type: 'spin' }, at(T0, rand))
+      expect([s.items.length, s.spin]).toEqual([1, null])
+      expect(new Set([...got, s.items[0]!.text]).size).toBe(3)
+      expect(s.history).toEqual([...got, s.items[0]!.text])
+      expect(wheel.validate(s, 0, { type: 'spin' }, at(T0))).toContain(`只剩「${s.items[0]!.text}」了`)
+      // 再加一个就又能转
+      s = step(wheel, s, 0, { type: 'add', text: '丁' }, at(T0))
+      expect(step(wheel, s, 0, { type: 'spin' }, at(T0, rand)).items).toHaveLength(2)
+    }
+    // 没开这条房规：两个选项可以一直转
+    let s = wheel.init(seats(1), 1, { per: 2, drop: false }, T0)
+    for (const text of ['甲', '乙']) s = step(wheel, s, 0, { type: 'add', text }, at(T0))
+    for (let k = 0; k < 5; k++) s = step(wheel, s, 0, { type: 'spin' }, at(T0, k * 7919))
+    expect(s.items).toHaveLength(2)
+  })
+  it('能拿掉别人选项的是房主坐的那个座位，不是一号座', () => {
+    const open = (hostSeat?: unknown) => { let s = wheel.init(seats(3), 1, { per: 2, drop: false, hostSeat } as never, T0); s = step(wheel, s, 1, { type: 'add', text: '火锅' }, at(T0)); return (seat: number) => wheel.validate(s, seat, { type: 'remove', id: 1 }, at(T0)) }
+    expect([0, 1, 2].map((seat) => open(2)(seat) === null)).toEqual([false, true, true])
+    for (const odd of [undefined, null, -1, 3, 1.5, '2', NaN, {}]) expect([0, 1, 2].map((seat) => open(odd)(seat) === null), String(odd)).toEqual([true, true, false])
+    // 开着的旧房间没记房主
+    const { host: _host, ...old } = step(wheel, wheel.init(seats(2), 1, { per: 2, drop: false }, T0), 1, { type: 'add', text: '火锅' }, at(T0))
+    expect([wheel.validate(old as never, 0, { type: 'remove', id: 1 }, at(T0))]).toEqual([null])
   })
   it('落点均匀', () => {
     let s = wheel.init(seats(1), 1, { per: 2, drop: false }, T0)

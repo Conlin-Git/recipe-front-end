@@ -6,6 +6,7 @@
  * 不支持的浏览器、减弱动效、直接打开链接、从搜索进来的都不登记，照旧跳转。
  */
 import { shallowRef } from 'vue'
+import { landing } from '../router/prefetch'
 import { reducedMotion } from './motion'
 
 type Flight = { id: string; name: 'card-out' | 'card-back' }
@@ -52,3 +53,4 @@ export function coverLanding(kind: unknown): Promise<void> | undefined {
     onSeat = done
   })
 }
+landing.wait = coverLanding

@@ -1,12 +1,14 @@
 /** 多米诺王国引擎：选地块、拼地块、结算。 */
-import { rngFrom, shuffle } from '../core/rng'
+import { randInt, rngFrom, shuffle } from '../core/rng'
 import type { GameEngine, GameEvent, Seat } from '../core/types'
 import { chooseAction } from './ai'
-import { DOMINOES, isDomino } from './data'
-import { canPlace, gridOf, inHand, kingsOf, seatOf, spotProblem, tallies, tally, tilesFor, withTile, type KdAction, type KdOptions, type KdState, type Slot } from './rules'
+import { DOMINOES, isDomino, TERRAINS, type Terrain } from './data'
+import { canPlace, gridOf, inHand, kingsOf, seatOf, spotProblem, QUEST_IDS, tallies, tally, tilesFor, withTile, type KdAction, type KdOptions, type KdState, type Quest, type Slot } from './rules'
 
 const sorted = (ids: number[]): Slot[] => [...ids].sort((a, b) => a - b).map((id) => ({ id, seat: null }))
 
+/** 抽两条不同的考题；近郊和四角再抽一种地形 */
+const drawQuests = (rng: () => number): Quest[] => shuffle(rng, QUEST_IDS).slice(0, 2).map((id) => ({ id, terrain: id === 'near' || id === 'corners' ? randInt(rng, TERRAINS.length) as Terrain : null }))
 /** 这一列走完了：选好的变成本轮，再翻一列新的；牌堆空了就只拼不选 */
 function turnOver(s: KdState, events: GameEvent[]): KdState {
   if (!s.next.length) { events.push({ type: 'over' }); return { ...s, step: s.row.length, stage: 'over' } }
@@ -21,14 +23,16 @@ function advance(s: KdState, events: GameEvent[]): KdState {
 }
 
 export const engine: GameEngine<KdState, KdAction, KdOptions> = {
-  defaultOptions: { middle: true, harmony: true, grand: false },
+  defaultOptions: { middle: true, harmony: true, grand: false, quests: false },
 
   init(players, seed, options) {
     const rng = rngFrom(seed), count = players.length, kings = kingsOf(count), grand = count === 2 && !!options.grand
     const deck = shuffle(rng, DOMINOES.map((d) => d.id)).slice(0, tilesFor(count, grand))
     const opening = shuffle(rng, Array.from({ length: kings }, (_, i) => i % count))
+    // 考题放在最后抽，开不开都是同一副牌序。居中和圆满自己就在题池里，开了考题不再单独算
+    const quests = options.quests ? drawQuests(rng) : []
     return {
-      size: grand ? 7 : 5, middle: !!options.middle, harmony: !!options.harmony,
+      size: grand ? 7 : 5, middle: !!options.middle && !quests.length, harmony: !!options.harmony && !quests.length, quests,
       deck: deck.slice(kings), deckLeft: deck.length - kings, rounds: deck.length / kings, round: 1,
       opening, row: [], next: sorted(deck.slice(0, kings)), step: 0, stage: 'pick',
       kingdoms: Array.from({ length: count }, () => ({ tiles: [], dropped: [] })),

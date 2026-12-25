@@ -267,9 +267,9 @@ export function decide(s: RailState, seat: Seat, level: Difficulty, rng: Rng): R
   if (s.phase === 'second') return draw(s, seat, goals, rng, smart) ?? fallback(s, seat)
 
   const can = claimable(s, seat), { danger, hurt } = smart ? threats(s, seat) : { danger: [], hurt: [] }
-  // 车票都做完了，还有时间就再抽
+  // 车票都做完了，还有时间就再抽；比谁完成得多时，小票也值得抽
   if (!plan.need.length && s.pileLeft && s.lastTurns === null) {
-    if (smart) { if (time > 3 && p.trains >= 5 && ticketGain(s, seat, plan.value, rng) > 6.5) return { type: 'tickets' } }
+    if (smart) { if (time > 3 && p.trains >= 5 && ticketGain(s, seat, plan.value, rng) > (s.globe ? 4.5 : 6.5)) return { type: 'tickets' } }
     else if (p.trains >= 12 && Math.min(...s.players.map((x) => x.trains)) > 9) return { type: 'tickets' }
   }
   let best: RailAction | null = null, top = -Infinity

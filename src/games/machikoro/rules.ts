@@ -26,6 +26,8 @@ export interface MachiState {
   deck: CardId[]
   deckLeft: number
   winner: Seat | null
+  /** 房规「高低点市场」，只在港口扩展里有。旧存档里没有这一项，当作没开 */
+  highlow?: boolean
 }
 export type MachiAction =
   | { type: 'roll'; dice: 1 | 2 }
@@ -37,7 +39,7 @@ export type MachiAction =
   | { type: 'buy'; card: CardId }
   | { type: 'build'; mark: MarkId }
   | { type: 'pass' }
-export interface MachiOptions { harbor: boolean }
+export interface MachiOptions { harbor: boolean; /** 高低点市场 */ highlow: boolean }
 
 export const count = (t: Town, id: CardId) => t.cards[id] ?? 0
 export const has = (t: Town, id: MarkId) => t.marks.includes(id)

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /** 等待室：座位、AI 补位、房规与邀请链接。 */
-import { Bot, Copy, Crown, DoorOpen, Eye, Image as Picture, Play, Share2, Trash2, UserPlus, X } from 'lucide-vue-next'
-import { computed, defineAsyncComponent, inject, reactive, ref, watch } from 'vue'
+import { Armchair, Bot, Copy, Crown, DoorOpen, Eye, Image as Picture, Play, Share2, Trash2, UserPlus, X } from 'lucide-vue-next'
+import { computed, inject, reactive, ref, watch } from 'vue'
 import { toast } from '../../composables/useToast'
 import { play } from '../../design-system/sound'
 import type { GameMeta } from '../../games/catalog'
@@ -12,7 +12,11 @@ import { hasHands } from '../../games/social/handZones'
 import { SOCIAL } from '../../games/social/social'
 import type { RoomConnection } from '../../games/core/connection'
 import { isCustom, type GameModule, type RoomModule } from '../../games/core/registry'
+import type { PlayerInfo } from '../../games/core/types'
 import { copyText, inviteLines, inviteLink, inviteOf, inviteText } from '../../utils/share'
+import BaseDialog from '../common/BaseDialog.vue'
+import { lazyDesk } from '../desk/lazy'
+import MascotFigure from '../mascot/MascotFigure.vue'
 import SegmentedControl from '../ui/SegmentedControl.vue'
 import UiButton from '../ui/UiButton.vue'
 import ChatPanel from './ChatPanel.vue'
@@ -23,7 +27,7 @@ import PlayerFace from './PlayerFace.vue'
 import VoiceControl from './VoiceControl.vue'
 
 /** 海报连同二维码点开才下载 */
-const InvitePoster = defineAsyncComponent(() => import('./InvitePoster.vue'))
+const InvitePoster = lazyDesk('海报', () => import('./InvitePoster.vue'), () => { poster.value = false })
 const props = defineProps<{ conn: RoomConnection; meta: GameMeta; module: RoomModule; starting: boolean; voice?: VoiceRoom | null }>()
 const emit = defineEmits<{ start: []; exit: []; dissolve: [] }>()
 const info = computed(() => props.conn.room.info!)
@@ -38,6 +42,16 @@ const enough = computed(() => filled.value >= least.value)
 const seated = computed(() => props.conn.mySeat !== null)
 const allowAi = computed(() => !!engine.value && props.meta.solo && engine.value.soloSeats?.[0] !== 1)
 const copied = ref(false)
+/** 断着线时点什么都送不到：横幅说一声，按钮先停用 */
+const cut = computed(() => props.conn.status.phase !== 'open')
+/** 座位开少了、上一局打完把空位收走了：房主随时能再添，人数不超过这款游戏的上限 */
+const roomy = computed(() => !!engine.value && info.value.seats.length < props.meta.players[1])
+const full = computed(() => info.value.seats.every((s) => s.kind !== 'empty'))
+const addSeat = () => props.conn.send({ t: 'seat', op: 'resize', size: info.value.seats.length + 1 })
+/** 掉线的朋友只是空出座位，回来自动坐下；人在线才是真的请出去，这个房间他就进不来了，先问一声 */
+const ousting = ref<PlayerInfo | null>(null)
+function clear(s: PlayerInfo) { if (s.kind === 'ai' || !s.connected) props.conn.send({ t: 'seat', op: 'clear', seat: s.seat }); else ousting.value = s }
+function oust() { if (ousting.value) props.conn.send({ t: 'kick', member: ousting.value.id }); ousting.value = null }
 const options = reactive<Record<string, unknown>>({ ...(engine.value?.engine.defaultOptions ?? {}), ...info.value.options })
 watch(() => info.value.options, (next) => Object.assign(options, next))
 watch(options, () => { if (props.conn.isHost && JSON.stringify(options) !== JSON.stringify(info.value.options)) props.conn.send({ t: 'options', options: { ...options } }) })
@@ -59,6 +73,7 @@ const share = () => navigator.share({ title: `来玩${props.meta.name}`, text: i
 
 <template>
   <div class="lobby">
+    <p v-if="cut" class="cut" role="status"><MascotFigure :size="30" mood="mend" plain />线断了，方糖正在重新系上…</p>
     <!-- 火漆邀请函：右上角贴着这款游戏的邮票 -->
     <section class="card invite">
       <div class="code"><small>邀请函 · 房间码</small><strong class="num">{{ conn.code }}</strong></div>
@@ -71,7 +86,7 @@ const share = () => navigator.share({ title: `来玩${props.meta.name}`, text: i
 
     <section class="card seats" aria-label="座位">
       <header><h2>座位 <span class="num">{{ filled }}/{{ info.seats.length }}</span></h2>
-        <div v-if="conn.isHost && allowAi" class="ai"><SegmentedControl v-model="level" small label="AI 水平" :options="[{ value: 'easy', label: '轻松' }, { value: 'normal', label: '普通' }, { value: 'hard', label: '大师' }]" /><UiButton size="sm" :disabled="filled === info.seats.length" @click="fillAi"><Bot :size="15" />补满 AI</UiButton></div></header>
+        <div v-if="conn.isHost && allowAi" class="ai"><SegmentedControl v-model="level" small label="AI 水平" :options="[{ value: 'easy', label: '轻松' }, { value: 'normal', label: '普通' }, { value: 'hard', label: '大师' }]" /><UiButton size="sm" :disabled="cut || full" @click="fillAi"><Bot :size="15" />补满 AI</UiButton></div></header>
       <TransitionGroup name="seat" tag="ul">
         <li v-for="s in info.seats" :key="`${s.seat}-${s.kind}-${s.id}`" :class="s.kind">
           <template v-if="s.kind !== 'empty'">
@@ -79,23 +94,29 @@ const share = () => navigator.share({ title: `来玩${props.meta.name}`, text: i
               <PlayerFace :player="s" :size="42" :class="{ puppet: s.kind === 'ai' }" /></component>
             <span class="name"><b>{{ s.name }}<Crown v-if="s.id === info.host" :size="14" aria-label="房主" /></b><small>{{ s.kind === 'ai' ? [{ easy: '轻松', normal: '普通', hard: '大师' }[s.difficulty], palOf(s.name)?.trait].filter(Boolean).join(' · ') : s.connected ? (s.id === conn.room.you ? '你' : '已就位') : '掉线' }}</small></span>
             <svg class="drink" viewBox="0 0 30 30" aria-hidden="true" stroke="#211b16" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"><template v-if="s.kind !== 'ai' && s.seat % 2"><path d="M9 10h12l-1.500 16h-9Z" fill="#ffd166" /><path d="M9.500 15h11" stroke="#d94a2b" /><path d="m16 10 3-7 3 1" fill="none" stroke="#2d7353" /></template><template v-else-if="s.kind !== 'ai'"><path class="steam" d="M11 9q-2-3 0-5M16 9q-2-3 0-5" stroke="#988c7d" fill="none" /><path d="M6 13h15v6q0 6-7.500 6T6 19Z" fill="#fffdf7" /><path d="M21 15h2.500a3 3 0 0 1 0 6H20" fill="none" /><path d="M7.500 15.500h12" stroke="#2d7353" stroke-width="2.200" /></template><template v-else><path d="M8 12h14v13H8Z" fill="#c4821a" /><path d="M10 12V8h10v4M15 15v6M12 18h6" fill="none" /></template></svg>
-            <button v-if="conn.isHost && s.id !== conn.room.you" class="icon-button" type="button" :aria-label="s.kind === 'ai' ? '移除 AI' : `请 ${s.name} 离开`" @click="conn.send(s.kind === 'ai' ? { t: 'seat', op: 'clear', seat: s.seat } : { t: 'kick', member: s.id })"><X :size="17" /></button>
-            <UiButton v-else-if="s.id === conn.room.you" size="sm" variant="ghost" @click="conn.send({ t: 'seat', op: 'leave' })">改为观战</UiButton>
+            <button v-if="conn.isHost && s.id !== conn.room.you" class="icon-button" type="button" :disabled="cut" :aria-label="s.kind === 'ai' ? '移除 AI' : s.connected ? `请 ${s.name} 离开` : `空出 ${s.name} 的座位`" @click="clear(s)"><X :size="17" /></button>
+            <UiButton v-else-if="s.id === conn.room.you" size="sm" variant="ghost" :disabled="cut" @click="conn.send({ t: 'seat', op: 'leave' })">改为观战</UiButton>
           </template>
           <template v-else>
             <svg class="chair" viewBox="0 0 42 46" aria-hidden="true"><path d="M9 4v38M33 4v38M9 8h24M9 15h24M5 25h32v6H5ZM12 31v11M30 31v11" /></svg><span class="name"><b class="faint">空位</b></span>
-            <UiButton v-if="!seated" size="sm" @click="conn.send({ t: 'seat', op: 'take', seat: s.seat })"><UserPlus :size="15" />坐下</UiButton>
-            <UiButton v-else-if="conn.isHost && allowAi" size="sm" variant="ghost" @click="addAi(s.seat)"><Bot :size="15" />AI</UiButton>
+            <UiButton v-if="!seated" size="sm" :disabled="cut" @click="conn.send({ t: 'seat', op: 'take', seat: s.seat })"><UserPlus :size="15" />坐下</UiButton>
+            <UiButton v-else-if="conn.isHost && allowAi" size="sm" variant="ghost" :disabled="cut" @click="addAi(s.seat)"><Bot :size="15" />AI</UiButton>
           </template>
         </li>
+        <li v-if="conn.isHost && roomy" key="more" class="add"><button type="button" :disabled="cut" @click="addSeat"><Armchair :size="19" />加一个座位</button></li>
       </TransitionGroup>
+      <p v-if="!seated && full" class="tip">座位满了，先看着。{{ roomy ? '房主加了座位，你就会坐下。' : `这款最多 ${meta.players[1]} 个人，有人让出座位才能坐。` }}</p>
       <p v-if="info.spectators.length" class="watchers"><Eye :size="14" />观战：{{ info.spectators.map((s) => s.name).join('、') }}</p>
-      <GameOptions v-if="engine?.options?.length || hasHands(meta.id)" v-model="options" :fields="engine?.options ?? []" :hands="hasHands(meta.id)" :disabled="!conn.isHost" class="opts" />
-      <UiButton v-if="conn.isHost" size="lg" variant="primary" block :loading="starting" :disabled="!enough" @click="emit('start')"><Play :size="18" />{{ enough ? '开始' : `还差 ${least - filled} 人` }}</UiButton>
+      <GameOptions v-if="engine?.options?.length || hasHands(meta.id)" v-model="options" :fields="engine?.options ?? []" :hands="hasHands(meta.id)" :disabled="!conn.isHost || cut" class="opts" />
+      <UiButton v-if="conn.isHost" size="lg" variant="primary" block :loading="starting" :disabled="!enough || cut" @click="emit('start')"><Play :size="18" />{{ enough ? '开始' : `还差 ${least - filled} 人` }}</UiButton>
       <p v-else class="tip wait">等房主 {{ info.seats.find((s) => s.id === info.host)?.name }} 开始</p>
       <div class="quit"><UiButton size="sm" variant="ghost" @click="emit('exit')"><DoorOpen :size="15" />离开房间</UiButton><UiButton v-if="conn.isHost" size="sm" variant="ghost" @click="emit('dissolve')"><Trash2 :size="15" />解散房间</UiButton></div>
     </section>
     <section class="card talk" aria-label="聊天"><ChatPanel :conn="conn" /></section>
+    <BaseDialog :open="!!ousting" :title="`请${ousting?.name ?? ''}离开？`" @close="ousting = null">
+      <p>请出去以后，这个房间他就不能再进来了。只是想让他先看着，可以让他自己点「改为观战」。</p>
+      <template #footer><div class="oust"><UiButton @click="ousting = null">算了</UiButton><UiButton variant="danger" @click="oust">请他离开</UiButton></div></template>
+    </BaseDialog>
   </div>
 </template>
 
@@ -116,6 +137,10 @@ ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr))
 /* 有人坐下：木椅从虚线变成实木 */
 li { position: relative; display: flex; align-items: center; gap: 11px; min-height: 68px; padding: 9px 10px 9px 13px; border: 1.5px solid var(--border-strong); border-radius: 15px; background: linear-gradient(180deg, transparent 72%, rgba(201, 143, 76, .2)), var(--surface-2); box-shadow: 0 2.5px 0 var(--edge-3d); }
 li.empty { border-style: dashed; background: none; box-shadow: none; }
+li.add { padding: 0; border-style: dashed; background: none; box-shadow: none; } .add button { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 64px; border: 0; border-radius: inherit; background: none; color: var(--accent); font-size: 14px; font-weight: 700; } .add button:disabled { opacity: .45; } .add button:active { transform: translateY(2px); }
+/* 浮在上面，不挤动下面的排版；往下翻了也看得见 */
+.cut { position: fixed; z-index: 30; top: 62px; left: 50%; display: flex; align-items: center; gap: 9px; margin: 0; transform: translateX(-50%); padding: 5px 17px 5px 10px; border-radius: 99px; background: var(--danger); color: #fff; font-size: 13px; white-space: nowrap; box-shadow: var(--shadow-2); }
+.oust { display: flex; justify-content: flex-end; gap: 10px; }
 .chair { flex: none; width: 42px; height: 46px; fill: none; stroke: var(--text-faint); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 4 3; }
 .drink { flex: none; width: 28px; height: 28px; animation: serve .5s var(--ease-spring) .2s backwards; } .steam { animation: steam 2.2s ease-in-out infinite; } @keyframes steam { 0%, 100% { opacity: .35; } 50% { opacity: .9; } } @keyframes serve { from { opacity: 0; transform: translateX(24px) rotate(20deg); } }
 .face { flex: none; display: grid; padding: 0; border: 0; border-radius: 50%; background: none; } button.face { transition: transform .24s var(--ease-spring); } button.face:active { transform: scale(.9); }

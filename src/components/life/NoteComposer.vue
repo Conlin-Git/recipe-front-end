@@ -3,7 +3,7 @@
  * 写手账便条：首页现场贴和亲友手账本共用。
  * 支持选纸色、手账纸材、胶带/回形针、主题手绘 SVG 贴纸，也可按住录 5 秒语音贴一盘小磁带。
  */
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { createNote, createVoiceNote, getNotePages, type NoteColor, type NoteDoodle, type NotePaper, type NoteTape } from '../../api/life'
 import { announceUnlocked, trackAct } from '../../composables/useAchievements'
 import { useInkTyping } from '../../composables/useInkTyping'
@@ -15,6 +15,7 @@ import BaseDialog from '../common/BaseDialog.vue'
 import HandIcon from '../ui/HandIcon.vue'
 import '../ui/handIconsMore'
 import UiButton from '../ui/UiButton.vue'
+import { openDraft } from './drafts'
 import { CLIP_SVG, DOODLE_MAP, JOURNAL_DOODLES, JOURNAL_PAPERS, JOURNAL_TAPES, TOTAL_JOURNAL_PAGES as TOTAL } from './journalAssets'
 import { NOTE_COLORS } from './noteColors'
 import { CROWDED, roomyFrom, spotOn, type PlacedNote } from './noteSpot'
@@ -46,6 +47,27 @@ const draft = reactive({
 })
 const saving = ref(false)
 const ink = useInkTyping()
+// ---- 写到一半关掉的先留着，录好的那段也算 ----
+type Draft = typeof draft & { voice: { blob: Blob; ms: number } | null }
+let slip: ReturnType<typeof openDraft<Draft>> | null = null
+/** 打开时把上次没写完的摆了回来 */
+const restored = ref(false)
+function takeOut() {
+  slip = openDraft<Draft>(props.quick ? 'note-quick' : 'note')
+  restored.value = !!slip.kept
+  if (!slip.kept) return
+  const { voice, ...words } = slip.kept
+  Object.assign(draft, words)
+  if (voice) clip.value = { ...voice, url: URL.createObjectURL(voice.blob) }
+}
+function putAway() {
+  const voice = clip.value && { blob: clip.value.blob, ms: clip.value.ms }
+  slip?.keep(draft.text.trim() || voice ? { ...draft, voice } : null)
+  slip = null
+}
+function wipe() { draft.text = draft.doodle = ''; drop(); restored.value = false }
+// 要登记在录音前面：离开时录音那边会把录好的一段丢掉
+onBeforeUnmount(putAway)
 const { state, elapsed, clip, failed, start, stop, drop } = useRecorder()
 watch(failed, (text) => { if (text) toast.error(text) })
 // ---- 首页现场贴：没有翻开的页，默认贴到最近有新留言的那页，贴满了就往后找；写明是第几页，也能改 ----
@@ -80,8 +102,8 @@ function typed(e: Event) {
 const crowded = computed(() => ((props.quick ? counts.value?.[targetPage.value] : props.held?.(targetPage.value)?.length) ?? 0) >= CROWDED)
 
 watch(() => props.open, (open, was) => {
-  if (open) { targetPage.value = props.page ?? props.pageChoices?.[0] ?? 1; if (props.quick) looking = suggest() }
-  else if (was) { stop(); drop() }
+  if (open) { targetPage.value = props.page ?? props.pageChoices?.[0] ?? 1; takeOut(); if (props.quick) looking = suggest() }
+  else if (was) { putAway(); stop(); drop() }
 }, { immediate: true })
 
 const dialogTitle = computed(() => (props.quick ? '贴一张新手账' : `贴在第 ${targetPage.value} 页`))
@@ -101,6 +123,7 @@ const ready = computed(() => (!!draft.text.trim() || !!clip.value) && state.valu
 async function post(e: Event) {
   if (!ready.value || saving.value) return
   saving.value = true
+  const own = slip
   const target = (e as SubmitEvent).submitter ?? (e.currentTarget as Element)
   // 手快、页码还没挑好就点了：等一下，别贴到没说过的页上
   if (finding.value && !chosen) await looking
@@ -126,6 +149,7 @@ async function post(e: Event) {
     draft.text = ''
     draft.doodle = ''
     drop()
+    own?.keep(null) // 没等贴完就关了弹窗的，那时先留了一份，贴上了就不用了
     emit('posted', id, page)
     emit('close')
     announceUnlocked(unlocked)
@@ -136,6 +160,7 @@ async function post(e: Event) {
 <template>
   <BaseDialog :open="open" icon="book" :title="dialogTitle" @close="emit('close')">
     <form class="compose" @submit.prevent="post">
+      <p v-if="restored" class="kept">上次没写完的还在<button type="button" @click="wipe">清空</button></p>
       <div v-if="pageChoices && pageChoices.length > 1" class="row">
         <small>贴在哪页</small>
         <div class="chips" role="radiogroup" aria-label="选择页码">
@@ -206,6 +231,7 @@ async function post(e: Event) {
 
 <style scoped>
 .compose { display: grid; gap: 12px; }
+.kept { display: flex; align-items: center; margin: -8px 0; font-size: 13px; } .kept button { min-height: 40px; padding: 0 10px; border: 0; background: none; color: var(--accent); font-size: 13px; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
 .paper { position: relative; padding: 18px 13px 12px; border: 1.5px solid rgba(43, 35, 22, .14); border-radius: 5px 5px 18px 5px; box-shadow: 0 2.5px 0 var(--edge-3d); transition: background-color .2s; }
 .paper-grid { background-image: linear-gradient(rgba(80, 62, 40, .06) 1px, transparent 1px), linear-gradient(90deg, rgba(80, 62, 40, .06) 1px, transparent 1px); background-size: 14px 14px; }
 .paper-kraft { border-top: 2px dashed rgba(120, 82, 42, .3); border-bottom: 2px dashed rgba(120, 82, 42, .3); border-radius: 3px; }

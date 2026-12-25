@@ -1,4 +1,7 @@
-/** 解说与终局明细。explain 会拿到完整局面，也会拿到脱敏局面：看不见的牌一律说成「一张鸟卡」。 */
+/**
+ * 解说与终局明细。explain 会拿到完整局面，也会拿到脱敏局面：看不见的牌一律说成「一张鸟卡」。
+ * viewer 有值时是在用别人的视角复盘：动作里带着他当时看不到的手牌和奖励卡，只说做了什么、几张。
+ */
 import type { Explained, Summary } from '../core/registry'
 import type { Seat } from '../core/types'
 import { ACTIONS, birdOf, BONUSES, FOODS, HABITATS, TRAY } from './data'
@@ -9,11 +12,17 @@ const UNIT = ['个食物', '颗蛋', '张鸟卡']
 const count = (slots: number[]) => [...new Set(slots)].map((slot) => ({ slot, n: slots.filter((x) => x === slot).length }))
 const slotTarget = (slot: number) => `[data-slot="${slot}"]`
 
-export function explain(s: WingState, seat: Seat, a: WingAction): Explained {
+export function explain(s: WingState, seat: Seat, a: WingAction, viewer?: Seat): Explained {
   const side = s.sides[seat]!, w = s.wait
   const birdAt = (slot: number) => { const p = perchAt(side, slot); return p ? nameOf(p.card) : '那只鸟' }
   /** 这一步是哪只鸟引出来的 */
   const by = w?.at ? `用${birdAt(w.at.row * 5 + w.at.col)}的技能` : ''
+  const under = w?.at ? birdAt(w.at.row * 5 + w.at.col) : '鸟'
+  if (viewer !== undefined) {
+    if (a.type === 'keep') return { text: '选好了开局要留的鸟卡、食物和奖励卡' }
+    if (a.type === 'bonus') return { text: '留下一张奖励卡' }
+    if (a.type === 'cards') return { text: w?.kind === 'drop' ? `${by}弃掉 ${a.cards.length} 张鸟卡` : `把 ${a.cards.length} 张鸟卡垫到${under}下面` }
+  }
   switch (a.type) {
     case 'keep': {
       const birds = a.birds.map(nameOf), foods = a.foods.map((f) => FOODS[f]!)
@@ -41,7 +50,7 @@ export function explain(s: WingState, seat: Seat, a: WingAction): Explained {
     }
     case 'cards': {
       const names = a.cards.map(nameOf).join('、'), targets = a.cards.map((c) => `[data-hand="${c}"]`)
-      return w?.kind === 'drop' ? { text: `${by}弃掉${names}`, why: '这张最难派上用场', targets } : { text: `把${names}垫到${w?.at ? birdAt(w.at.row * 5 + w.at.col) : '鸟'}下面`, why: '每张垫卡 1 分，还有附赠', targets }
+      return w?.kind === 'drop' ? { text: `${by}弃掉${names}`, why: '这张最难派上用场', targets } : { text: `把${names}垫到${under}下面`, why: '每张垫卡 1 分，还有附赠', targets }
     }
     case 'spend': return { text: `${by}弃掉${birdAt(a.at)}身上 1 颗蛋`, why: w?.kind === 'spend' ? `换 ${w.n} ${w.get === 'dice' ? '个食物' : '张鸟卡'}` : '', targets: [slotTarget(a.at)] }
     case 'use': return { text: w?.at ? `使用${birdAt(w.at.row * 5 + w.at.col)}的技能` : '使用技能', why: w?.kind !== 'use' ? '' : w.op.do === 'sweep' ? `先重掷骰塔，再${opShort(w.op)}` : opShort(w.op), targets: ['[data-use]'] }

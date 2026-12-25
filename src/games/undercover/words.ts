@@ -42,7 +42,7 @@ export const THEMES = Object.keys(PAIRS)
 
 /** 抽一对词：避开最近用过的，谁当平民词随机。主题不认识或留空时从整库抽。 */
 export function pickPair(rng: () => number, theme = '', used: string[] = []): Pair {
-  const pool = PAIRS[theme] ?? Object.values(PAIRS).flat()
+  const pool = Object.hasOwn(PAIRS, theme) ? PAIRS[theme]! : Object.values(PAIRS).flat()
   const fresh = pool.filter((pair) => !pair.some((w) => used.includes(w)))
   const [a, b] = pick(rng, fresh.length ? fresh : pool)
   return rng() < 0.5 ? [a, b] : [b, a]

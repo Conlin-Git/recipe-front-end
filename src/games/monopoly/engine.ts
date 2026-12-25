@@ -1,14 +1,14 @@
 import { randInt, rngFrom, rollDie, shuffle } from '../core/rng'
 import type { GameEngine, GameEvent, Seat } from '../core/types'
 import { decide } from './ai'
-import { BOARD, DECK_NAME, DECKS, GROUPS, isLot, JAIL, lotAt, SIZE, STATION, UTILITY } from './data'
+import { BOARD, DECK_NAME, DECKS, GROUPS, isLot, JAIL, lotAt, LOTS, SIZE, STATION, UTILITY } from './data'
 import {
   alive, BAIL, buildProblem, canManage, canOffer, canRaise, canRedeem, claimant, claimsOf, debtor, HARD_CAP, HOTEL, levelAfterSale, liquid, minBid, mortgageProblem, mortgageValue, netWorth, ownedBy,
   redeemCost, redeemProblem, rentOf, SALARY, sellProblem, START_CASH, takeoverFee, tradeProblem,
   type Bundle, type MonopolyAction, type MonopolyState, type PlayerState,
 } from './rules'
 
-export interface MonopolyOptions { rounds: number; auctions: boolean }
+export interface MonopolyOptions { rounds: number; auctions: boolean; /** 开局每人发两块地 */ deal: boolean }
 interface Game { s: MonopolyState; events: GameEvent[]; rng: () => number }
 
 const note = (g: Game, seat: Seat | null, text: string) => { g.s.log.push({ seat, text }); if (g.s.log.length > 40) g.s.log.shift() }
@@ -216,21 +216,30 @@ function finish(g: Game, winners: Seat[], reason: string) {
   g.events.push({ type: 'over', winners })
 }
 
+/** 开局发地：每人两块，按标价付钱。最贵的两块合计 750 元，不会付不起 */
+function dealLots(s: MonopolyState, rng: () => number) {
+  const deck = shuffle(rng, LOTS)
+  const got = s.players.map((p, seat) => deck.slice(seat * 2, seat * 2 + 2).map((at) => { s.owner[at] = seat; p.cash -= lotAt(at).price; return lotAt(at).name }))
+  s.log.push({ seat: null, text: `开局发地，按标价付钱：${got.map((names, seat) => `@${seat} ${names.join('、')}`).join('；')}` })
+}
+
 const PHASE_HINT: Record<string, string> = { buy: '先决定买不买这块地', auction: '正在拍卖', debt: '先付清欠款', trade: '等对方回应交易', claim: '先处理接手的抵押地', end: '本回合已经掷过骰子', roll: '先掷骰子' }
 
 export const engine: GameEngine<MonopolyState, MonopolyAction, MonopolyOptions> = {
-  defaultOptions: { rounds: 30, auctions: true },
+  defaultOptions: { rounds: 30, auctions: true, deal: false },
   init(players, seed, options) {
     const rng = rngFrom(seed)
     const rounds = Number(options.rounds)
     const start = randInt(rng, players.length)
     const blank = (): PlayerState => ({ cash: START_CASH, pos: 0, jail: 0, pardons: [], out: false, offers: 0, refused: [] })
-    return {
+    const s: MonopolyState = {
       players: players.map(blank), owner: Array<Seat | null>(SIZE).fill(null), houses: Array<number>(SIZE).fill(0), mortgaged: Array<boolean>(SIZE).fill(false),
       bank: { houses: 32, hotels: 12 }, start, turn: start, round: 1, cap: Number.isInteger(rounds) && rounds > 0 ? Math.min(rounds, HARD_CAP) : 0, auctions: options.auctions !== false,
       phase: 'roll', dice: null, doubles: 0, again: false, forSale: null, walk: 0, debts: [], auction: null, trade: null, claims: [], estate: [], back: null,
       piles: [shuffle(rng, DECKS[0].map((_, i) => i)), shuffle(rng, DECKS[1].map((_, i) => i))], left: [DECKS[0].length, DECKS[1].length], log: [], winners: null, reason: '',
     }
+    if (options.deal === true) dealLots(s, rng)
+    return s
   },
   active(s) {
     if (s.phase === 'over') return []

@@ -93,7 +93,7 @@ const other = computed(() => gameById(String(router.resolve(desk.wanted || '/').
 watch(kept, (on) => { askReload.value = on ? (reload) => toast.error('网站更新了，这一页要刷新才能打开，刷新会断开牌桌和语音', { duration: 8000, action: { label: '还是刷新', run: reload } }) : null }, { immediate: true })
 onBeforeUnmount(() => { askReload.value = null })
 // 退出登录：用账号坐下的那桌不能再留着
-watch(() => auth.token, (token, was) => { if (was && !token) { if (kept.value) leaveAway(); lostTable.value = null } })
+watch(() => auth.who, (_, was) => { if (was) { if (kept.value) leaveAway(); lostTable.value = null } })
 // 关页面、刷新会断开这一桌和语音
 const beforeUnload = (e: BeforeUnloadEvent) => { if (kept.value?.online && !over.value && desk.conn?.room.info?.status === 'playing' && desk.conn.mySeat !== null) e.preventDefault() }
 

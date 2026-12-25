@@ -224,8 +224,8 @@ export function play(s: LoveState, seat: Seat, a: Play, now: number, events: Eve
       // 旁人知道的牌跟着换了主人
       for (const row of s.known) [row[seat], row[target]] = [row[target]!, row[seat]!]
       s.known[seat]![seat] = s.known[target]![target] = null
-      s.shown[seat] = []
-      s.shown[target] = []
+      const third = (list: Seat[]) => list.filter((v) => v !== seat && v !== target)
+      ;[s.shown[seat], s.shown[target]] = [third(s.shown[target]!), third(s.shown[seat]!)]
       see(s, seat, target, gave)
       see(s, target, seat, got)
       events?.push({ type: 'swap', seat, target, gave, got })

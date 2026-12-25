@@ -8,31 +8,43 @@ import { canPlus, canReroll, count, goal, has, minor, settle, total, type MachiA
 const TURN_LIMIT = 100
 const STACKS = 10
 
+/** 高低点市场的三类：触发点数到 6 为止、7 点起、紫色，各自摆几摞 */
+const BANDS: Array<{ stacks: number; fits: (id: CardId) => boolean }> = [
+  { stacks: 5, fits: (id) => CARD[id].color !== 'purple' && CARD[id].hi <= 6 },
+  { stacks: 5, fits: (id) => CARD[id].color !== 'purple' && CARD[id].hi > 6 },
+  { stacks: 2, fits: (id) => CARD[id].color === 'purple' },
+]
+function put(piles: Pile[], card: CardId) {
+  const pile = piles.find((p) => p.card === card)
+  if (pile) pile.left++
+  else piles.push({ card, left: 1 })
+}
 /** 港口扩展：翻牌直到有 10 摞不同的建筑，重复的叠上去。 */
-function refill(piles: Pile[], deck: CardId[]) {
-  while (piles.length < STACKS && deck.length) {
-    const card = deck.pop()!
-    const pile = piles.find((p) => p.card === card)
-    if (pile) pile.left++
-    else piles.push({ card, left: 1 })
+function refill(piles: Pile[], deck: CardId[], highlow = false) {
+  if (!highlow) { while (piles.length < STACKS && deck.length) put(piles, deck.pop()!); return }
+  // 牌堆仍是洗好的一摞，按类挑着翻，和分成三副各洗各的一样；某一类翻完就不再补
+  for (const { stacks, fits } of BANDS) while (piles.filter((p) => fits(p.card)).length < stacks) {
+    const next = deck.findIndex(fits)
+    if (next === -1) break
+    put(piles, deck.splice(next, 1)[0]!)
   }
 }
 
 const owns = (t: Town, id: unknown): id is CardId => typeof id === 'string' && Object.hasOwn(CARD, id) && count(t, id as CardId) > 0
 
 export const engine: GameEngine<MachiState, MachiAction, MachiOptions> = {
-  defaultOptions: { harbor: false },
+  defaultOptions: { harbor: false, highlow: false },
   init(players, seed, options) {
-    const harbor = !!options.harbor
+    const harbor = !!options.harbor, highlow = harbor && options.highlow === true
     // 紫卡按人数放（每人限一张），其余每种 6 张；起始的麦田和面包店不占供应
     const supply = cardsFor(harbor).map((c) => ({ card: c.id, left: c.color === 'purple' ? players.length : 6 }))
     const piles: Pile[] = harbor ? [] : supply
     const rng = rngFrom(seed)
     const deck: CardId[] = harbor ? shuffle(rng, supply.flatMap((p) => Array<CardId>(p.left).fill(p.card))) : []
-    refill(piles, deck)
+    refill(piles, deck, highlow)
     return {
       harbor, towns: players.map(() => ({ coins: 3, cards: { wheat: 1, bakery: 1 }, marks: [] })),
-      turn: randInt(rng, players.length), turns: 0, phase: 'roll', dice: [], plus: 0, rerolled: false, again: false, piles, deck, deckLeft: deck.length, winner: null,
+      turn: randInt(rng, players.length), turns: 0, phase: 'roll', dice: [], plus: 0, rerolled: false, again: false, piles, deck, deckLeft: deck.length, winner: null, highlow,
     }
   },
   active: (s) => (s.phase === 'over' ? [] : [s.turn]),
@@ -130,7 +142,7 @@ export const engine: GameEngine<MachiState, MachiAction, MachiOptions> = {
         if (--pile.left === 0 && s.harbor) {
           s.piles = s.piles.filter((p) => p !== pile)
           const before = s.piles.map((p) => p.card)
-          refill(s.piles, s.deck)
+          refill(s.piles, s.deck, s.highlow)
           s.deckLeft = s.deck.length
           const fresh = s.piles.filter((p) => !before.includes(p.card)).map((p) => p.card)
           if (fresh.length) events.push({ type: 'restock', cards: fresh })

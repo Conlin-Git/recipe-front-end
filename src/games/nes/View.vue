@@ -21,7 +21,7 @@ import type { RoomConnection } from '../core/connection'
 import { rtcSupported, StreamHost, StreamViewer, type ViewerState } from '../core/rtc'
 import type { VoiceRoom } from '../core/voice'
 import { BUILTIN, CoreMissing, Emulator, importRom, localRoms, readGamepad, removeRom, slotKey, systemOf, type Cartridge, type SaveSlot } from './emulator'
-import { ACCEPT, maskOf, packInput, readInput, remoteKeys, SYSTEM_LIST, SYSTEMS, type PadButton, type System } from './systems'
+import { ACCEPT, isSystem, maskOf, packInput, readInput, remoteKeys, SYSTEM_LIST, SYSTEMS, type PadButton, type System } from './systems'
 import TouchPad from './TouchPad.vue'
 
 const props = defineProps<{ conn: RoomConnection | null; meta: GameMeta; voice?: VoiceRoom | null }>()
@@ -147,8 +147,8 @@ const keymap = computed(() => remoteKeys(system.value))
 const META = 'nes-meta'
 const tellSystem = (to?: string) => props.conn?.relay(META, { system: system.value }, to)
 const offMeta = props.conn?.onRelay(META, (data, from) => {
-  const m = data as { ask?: boolean; system?: System } | null
-  if (m?.ask) { if (isPlayer1.value && emulator.value) tellSystem(from) } else if (!isPlayer1.value && m?.system && m.system in SYSTEMS) { system.value = m.system; keyboard.clear() }
+  const m = data as { ask?: boolean; system?: unknown } | null
+  if (m?.ask) { if (isPlayer1.value && emulator.value) tellSystem(from) } else if (!isPlayer1.value && from === props.conn!.room.info?.host && isSystem(m?.system)) { system.value = m.system; keyboard.clear() }
 })
 function onKey(e: KeyboardEvent) {
   if (!isPlayer2.value || (e.target as HTMLElement).closest?.('input, textarea')) return

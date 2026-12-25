@@ -6,7 +6,7 @@ import { celebrate, reducedMotion } from '../../design-system/motion'
 import { play, vibrate } from '../../design-system/sound'
 import type { RoomConnection } from '../core/connection'
 import type { GameSession } from '../core/types'
-import { quota, type WheelAction, type WheelItem, type WheelState } from './engine'
+import { hostOf, lastOne, quota, type WheelAction, type WheelItem, type WheelState } from './engine'
 import { award } from '../../utils/trophies'
 
 const props = defineProps<{ session: GameSession<WheelState, WheelAction>; conn: RoomConnection | null }>()
@@ -15,6 +15,7 @@ const IDEAS = ['火锅', '烧烤', '日料', '湘菜', '披萨', '麻辣烫', '�
 const s = computed(() => props.session.state)
 const seated = computed(() => props.session.mySeat !== null && props.session.mode !== 'replay')
 const mine = computed(() => s.value.items.filter((i) => i.seat === props.session.mySeat))
+const lone = computed(() => lastOne(s.value))
 const full = computed(() => mine.value.length >= quota(s.value))
 const ideas = computed(() => IDEAS.filter((t) => !s.value.items.some((i) => i.text === t)).slice(0, 6))
 const text = ref('')
@@ -81,10 +82,13 @@ function settle() {
   const info = s.value.spin, index = s.value.items.findIndex((i) => i.id === winner.value?.id)
   if (info && index >= 0) angle.value = rest(index, info.offset)
 }
+/** 只剩一个，不再转：上一次还没播完的直接收掉 */
+function halt() { cancelAnimationFrame(raf); spinning.value = false; winner.value = frozen.value = null; flap.value = 0 }
 watch(() => s.value.items, () => { if (!spinning.value) settle() })
 props.session.onEvents((events, state) => {
   for (const e of events) {
     if (e.type === 'spin') spin(state)
+    if (e.type === 'last') { halt(); play('success'); vibrate(20) }
     if (e.type === 'add') play('pop')
     if (e.type === 'remove') play('slide')
   }
@@ -116,11 +120,11 @@ function add(value: string) { const v = value.trim(); if (!v || full.value) retu
     </div>
 
     <section class="panel">
-      <p class="verdict" aria-live="polite"><template v-if="winner"><small>就它了</small><strong>{{ winner.text }}</strong></template><template v-else-if="spinning"><small>转起来了</small><strong>…</strong></template><template v-else><small>{{ s.items.length < 2 ? '至少放两个选项才能转' : '准备好了就转' }}</small><strong>{{ s.items.length }} 个选项</strong></template></p>
+      <p class="verdict" aria-live="polite"><template v-if="winner"><small>就它了</small><strong>{{ winner.text }}</strong></template><template v-else-if="spinning"><small>转起来了</small><strong>…</strong></template><template v-else-if="lone"><small>抽完了</small><strong>只剩 {{ lone.text }} 了</strong></template><template v-else><small>{{ s.items.length < 2 ? '至少放两个选项才能转' : '准备好了就转' }}</small><strong>{{ s.items.length }} 个选项</strong></template></p>
       <form v-if="seated" data-tour="step-2" @submit.prevent="add(text)"><input v-model="text" class="input" maxlength="14" :disabled="full" :placeholder="full ? `你的 ${quota(s)} 个都投好了` : '餐厅、电影、想去的地方'" aria-label="新增选项" enterkeyhint="done" /><UiButton type="submit" variant="primary" :disabled="full || !text.trim()" aria-label="加入"><Plus :size="18" /></UiButton></form>
       <div v-if="seated && !full" class="ideas"><button v-for="t in ideas" :key="t" type="button" class="chip" data-silent @click="add(t)">{{ t }}</button></div>
       <TransitionGroup tag="ul" name="item">
-        <li v-for="p in list" :key="p.item.id" :class="{ win: winner?.id === p.item.id }"><i :style="{ background: p.color }" /><span>{{ p.item.text }}</span><small v-if="s.seats > 1">{{ session.players[p.item.seat]?.name }}</small><button v-if="seated && !spinning && (p.item.seat === session.mySeat || session.mySeat === 0)" class="icon-button" type="button" :aria-label="`拿掉 ${p.item.text}`" @click="session.dispatch({ type: 'remove', id: p.item.id })"><X :size="16" /></button></li>
+        <li v-for="p in list" :key="p.item.id" :class="{ win: winner?.id === p.item.id }"><i :style="{ background: p.color }" /><span>{{ p.item.text }}</span><small v-if="s.seats > 1">{{ session.players[p.item.seat]?.name }}</small><button v-if="seated && !spinning && (p.item.seat === session.mySeat || session.mySeat === hostOf(s))" class="icon-button" type="button" :aria-label="`拿掉 ${p.item.text}`" @click="session.dispatch({ type: 'remove', id: p.item.id })"><X :size="16" /></button></li>
       </TransitionGroup>
       <p v-if="s.history.length > 1" class="history">之前转到：{{ s.history.slice(0, -1).join('、') }}</p>
     </section>

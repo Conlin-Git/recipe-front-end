@@ -8,8 +8,8 @@ import type { Conversation } from '../../types/chat'
 import BaseDialog from '../common/BaseDialog.vue'
 import UiButton from '../ui/UiButton.vue'
 
-const props = defineProps<{ open: boolean; collapsed?: boolean; loading?: boolean; remove: (id: number) => Promise<void> }>()
-const emit = defineEmits<{ close: []; more: []; select: [id: number]; create: [] }>()
+const props = defineProps<{ open: boolean; collapsed?: boolean; loading?: boolean; remove: (id: number) => Promise<void>; more: () => Promise<void> }>()
+const emit = defineEmits<{ close: []; select: [id: number]; create: [] }>()
 const { conversations, currentConversationId, generatingIds, hasMoreConversations } = storeToRefs(useChatStore())
 const keyword = ref('')
 const target = ref<Conversation | null>(null)
@@ -33,6 +33,13 @@ const groups = computed(() => {
   }
   return buckets.filter((b) => b.items.length)
 })
+
+const fetching = ref(false), missed = ref(false)
+async function older() {
+  fetching.value = true
+  missed.value = false
+  try { await props.more() } catch { missed.value = true } finally { fetching.value = false }
+}
 
 async function confirmRemove() {
   if (!target.value || removing.value) return
@@ -73,7 +80,7 @@ async function confirmRemove() {
         </ul>
       </section>
       <p v-if="!loading && !groups.length" class="empty">{{ keyword ? '没有匹配的会话' : '还没有会话' }}</p>
-      <button v-if="hasMoreConversations" class="more" type="button" @click="emit('more')">加载更早的会话</button>
+      <button v-if="hasMoreConversations" class="more" type="button" :disabled="fetching" aria-live="polite" @click="older">{{ fetching ? '正在加载…' : missed ? '没有取到，点这里再试' : '加载更早的会话' }}</button>
     </div>
   </aside>
 

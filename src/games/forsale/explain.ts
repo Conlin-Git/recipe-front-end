@@ -6,9 +6,10 @@ import { chequesOf, type ForsaleAction, type ForsaleState, halfOf, lotsLeft, sea
 const label = (house: number) => `${house} 号「${nameOfHouse(house)}」`
 const BAR = '.forsale .bid-bar .acts button'
 
-/** 理由只引用公开信息和自己的硬币：场上房产的差距、弃权要付多少、支票的差价 */
-export function explain(s: ForsaleState, seat: Seat, a: ForsaleAction): Explained {
+/** 理由只引用公开信息和自己的硬币：场上房产的差距、弃权要付多少、支票的差价。viewer 有值时是在用别人的视角复盘，暗选了哪套不能说 */
+export function explain(s: ForsaleState, seat: Seat, a: ForsaleAction, viewer?: Seat): Explained {
   if (a.type === 'sell') {
+    if (viewer !== undefined) return { text: '暗中选好了要卖的房产' }
     const hand = s.houses[seat] ?? [], low = Math.min(...s.cheques), high = Math.max(...s.cheques), rank = hand.indexOf(a.house)
     const text = `卖出 ${label(a.house)}`, targets = [`.forsale [data-card="${a.house}"]`]
     if (!s.cheques.length || hand.length < 2) return { text, why: hand.length === 1 ? '手里只剩这一套了' : undefined, targets }

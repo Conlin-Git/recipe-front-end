@@ -20,6 +20,7 @@ const ROUNDS = 160
 export function decide(s: DdzState, seat: Seat, difficulty: Difficulty, rng: () => number, samples = ROUNDS): DdzAction {
   if (s.phase === 'rest' || s.phase === 'over') return { type: 'ready' }
   if (s.phase === 'bid') return { type: 'bid', value: callFor(s, seat, difficulty, rng, samples) }
+  if (s.phase === 'double') return { type: 'double', on: dares(s, seat, difficulty, rng, samples) }
   const group = choose(s, seat, difficulty, rng, samples)
   return group ? { type: 'play', cards: pickCards(s.hands[seat]!, useOf(group)) } : { type: 'pass' }
 }
@@ -63,6 +64,37 @@ function callFor(s: DdzState, seat: Seat, difficulty: Difficulty, rng: () => num
   // 抢一次翻一倍，前面有人叫过就要更有把握
   const rivals = s.bids.filter((b: Bid) => b.value > 0 && b.seat !== seat).length
   return grade >= (robbing(s) ? Math.min(3, 1 + rivals) : 1) ? 1 : 0
+}
+
+// ---------------- 加倍 ----------------
+
+/** 要不要加倍：输赢一起翻倍，所以只看赢面过不过半 */
+function dares(s: DdzState, seat: Seat, difficulty: Difficulty, rng: () => number, samples: number): boolean {
+  const lord = seat === s.landlord, count = tally(s.hands[seat]!)
+  if (difficulty === 'hard') return edge(s, seat, samples, rng) > (s.options.lazy ? 0.15 : 0.05)
+  // 自对弈统计的五五开：地主拿到底牌后 4 分，农民 7 分；不洗牌时大家的牌都好，门槛跟着抬
+  const need = (lord ? 5 : 7) + (s.options.lazy ? 2.5 : 0)
+  return power(count) + (difficulty === 'easy' ? (rng() - 0.35) * 9 : 0) > need
+}
+/** 敢叫到这个分的人，手里大概至少有多少牌力 */
+const CALLED = [0, 2, 3.2, 5]
+/** 我这边平均能赢多少：底牌一定在地主手里，其余没见过的随机分；和他叫的分对不上的分法不算 */
+function edge(s: DdzState, seat: Seat, samples: number, rng: () => number): number {
+  const landlord = s.landlord!, fixed = seat === landlord ? [] : s.bottom, memo: Memo = new Map(), until = clock() + BUDGET
+  const pool = outside(s, seat).filter((card) => !fixed.includes(card)).map(rankOf), mine = tally(s.hands[seat]!), first = nextOf(seat), second = nextOf(first)
+  const least = seat === landlord || s.forced ? -Infinity : s.options.rob ? CALLED[2]! : CALLED[s.bid]!
+  let sum = 0, played = 0
+  for (let tries = 0; tries < samples * 5 && played < samples && clock() < until; tries++) {
+    mix(pool, rng)
+    const c = [0, 1, 2].map(() => Array<number>(18).fill(0))
+    c[seat] = [...mine]
+    pool.forEach((r, i) => { c[i < 17 ? first : second]![r]!++ })
+    if (power(c[landlord]!) < least) continue
+    for (const card of fixed) c[landlord]![rankOf(card)]!++
+    sum += rollout({ c, n: [...s.counts], landlord, turn: landlord, last: null, by: landlord, passes: 0, bombs: 0, hands: [0, 0, 0] }, memo, steady)
+    played++
+  }
+  return ((seat === landlord ? 1 : -1) * sum) / Math.max(1, played)
 }
 
 // ---------------- 出牌 ----------------

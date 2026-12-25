@@ -149,7 +149,7 @@ describe('翻页书弹窗', () => {
 })
 
 describe('结算弹窗里的入口', () => {
-  it('纪念品收成一组：单机四样都有；没登录的联机游客没有「听听这一局」，翻页书照样给', async () => {
+  it('纪念品收成一组：单机和联机四样都有，没登录的游客也一样', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
     const GameTable = (await import('../../src/components/games/GameTable.vue')).default, { gameById } = await import('../../src/games/catalog'), g = await gomoku()
     for (const online of [false, true]) {
@@ -159,7 +159,7 @@ describe('结算弹窗里的入口', () => {
       app.use(createPinia()).mount(document.body.appendChild(document.createElement('div')))
       session.result = { winners: [1] }
       await nextTick(); vi.advanceTimersByTime(1000); await nextTick()
-      expect([...document.querySelectorAll('.keepsakes button')].map((b) => b.textContent)).toEqual(online ? ['拍立得', '复盘', '翻页书'] : ['拍立得', '听听这一局', '复盘', '翻页书'])
+      expect([...document.querySelectorAll('.keepsakes button')].map((b) => b.textContent)).toEqual(['拍立得', '听听这一局', '复盘', '翻页书'])
       app.unmount()
     }
     vi.useRealTimers()

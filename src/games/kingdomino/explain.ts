@@ -2,9 +2,11 @@
 import type { Explained, Summary } from '../core/registry'
 import type { Seat } from '../core/types'
 import { dominoName, TERRAINS } from './data'
-import { cellsOf, gridOf, spotsFor, tallies, tally, withTile, type KdAction, type KdState, type Kingdom, type Spot, type Tally } from './rules'
+import { cellsOf, gridOf, questName, questText, spotsFor, tallies, tally, withTile, type KdAction, type KdState, type Kingdom, type Quest, type Spot, type Tally } from './rules'
 
 export interface Gain { points: number; notes: string[] }
+/** 考题可能因为多了个皇冠而丢分，增减都要写符号 */
+export const signed = (n: number) => (n < 0 ? `−${-n}` : `+${n}`)
 /** 放上去能多几分，分别来自哪里 */
 export function gainOf(s: KdState, k: Kingdom, id: number, spot: Spot): Gain {
   const before = tally(k, s), next = tally(withTile(k, id, spot), s), notes: string[] = []
@@ -16,6 +18,7 @@ export function gainOf(s: KdState, k: Kingdom, id: number, spot: Spot): Gain {
   }
   if (next.middle > before.middle) notes.push(`城堡居中 +${next.middle}`)
   if (next.harmony > before.harmony) notes.push(`王国圆满 +${next.harmony}`)
+  s.quests?.forEach((q, i) => { const more = next.quests[i]!.points - before.quests[i]!.points; if (more) notes.push(`考题「${questName(q)}」${signed(more)}`) })
   return { points: next.total - before.total, notes }
 }
 /** 这块地现在放进王国，最多能多几分；放不下返回 null */
@@ -32,7 +35,7 @@ export function explain(s: KdState, seat: Seat, a: KdAction): Explained {
     const best = bestGain(s, k, a.id), rank = orderOf(s, a.id)
     return {
       text: `选 ${a.id} 号${dominoName(a.id)}`,
-      why: `${best === null ? '眼下放不进王国，但能不让别人拿到' : best ? `放进王国最多能多 ${best} 分` : '先占住地形，以后接上皇冠就能得分'}；下一轮第 ${rank} 个行动`,
+      why: `${best === null ? '眼下放不进王国，但能不让别人拿到' : best < 0 ? `放进王国至少要少 ${-best} 分` : best ? `放进王国最多能多 ${best} 分` : '先占住地形，以后接上皇冠就能得分'}；下一轮第 ${rank} 个行动`,
       targets: [`[data-next="${a.id}"]`],
     }
   }
@@ -40,18 +43,19 @@ export function explain(s: KdState, seat: Seat, a: KdAction): Explained {
   if (a.type === 'drop') return { text: `放不下 ${id} 号地块，只好弃掉`, why: '没有一处挨着同样的地形，或者会超出边界', targets: ['[data-hand]'] }
   const { points, notes } = gainOf(s, k, id, a)
   return {
-    text: `把 ${id} 号${dominoName(id)}拼进王国${points ? `，多得 ${points} 分` : ''}`,
+    text: `把 ${id} 号${dominoName(id)}拼进王国${points < 0 ? `，少 ${-points} 分` : points ? `，多得 ${points} 分` : ''}`,
     why: notes.length ? notes.join('，') : '眼前不得分，为后面的皇冠占好位置',
     targets: cellsOf(a).map(([r, c]) => `[data-board="${seat}"] [data-cell="${r},${c}"]`),
   }
 }
 
-/** 终局明细的行：六种地形，加上开了的房规 */
-export function ledger(s: Pick<KdState, 'middle' | 'harmony'>, t: Tally): Array<{ label: string; value: number }> {
+/** 终局明细的行：六种地形，加上开了的房规。slot 是清点演出里记在第几项，关掉「居中」时「圆满」仍在第 7 项；note 是悬停说明 */
+export function ledger(s: Pick<KdState, 'size' | 'middle' | 'harmony' | 'quests'>, t: Tally): Array<{ label: string; value: number; slot: number; note: string; quest: Quest | null }> {
   return [
-    ...TERRAINS.map((label, i) => ({ label, value: t.terrain[i]! })),
-    ...(s.middle ? [{ label: '居中', value: t.middle }] : []),
-    ...(s.harmony ? [{ label: '圆满', value: t.harmony }] : []),
+    ...TERRAINS.map((label, i) => ({ label, value: t.terrain[i]!, slot: i, note: `已得 ${t.terrain[i]!} 分`, quest: null })),
+    ...(s.middle ? [{ label: '居中', value: t.middle, slot: 6, note: '城堡正好在正中间，加 10 分', quest: null }] : []),
+    ...(s.harmony ? [{ label: '圆满', value: t.harmony, slot: 7, note: '格子全部填满，加 5 分', quest: null }] : []),
+    ...(s.quests ?? []).map((q, i) => ({ label: questName(q), value: t.quests[i]!.points, slot: 6 + i, note: `考题：${questText(q, s.size)}`, quest: q })),
   ]
 }
 export function summarize(s: KdState): Summary {

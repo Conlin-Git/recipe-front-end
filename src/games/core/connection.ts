@@ -70,6 +70,8 @@ export class RoomConnection {
     window.addEventListener('online', this.wake)
   }
 
+  /** 进房用的那份凭证：登录用户的、或者游客的。取语音、复盘日志时游客也要靠它 */
+  get credential() { return this.token() }
   get isHost() { return !!this.room.info && this.room.info.host === this.room.you }
   get mySeat(): Seat | null { return this.room.info?.seats.find((s) => s.id === this.room.you)?.seat ?? null }
   now() { return Date.now() + this.clockOffset }
@@ -99,7 +101,7 @@ export class RoomConnection {
     socket.onopen = () => {
       this.lastSeen = Date.now()
       // 凭证放在首条消息里而不是 URL，避免进入反代访问日志
-      socket.send(JSON.stringify({ t: 'hello', token: this.token(), password: this.password }))
+      socket.send(JSON.stringify({ t: 'hello', token: this.token(), password: this.password, features: ['probe'] }))
       clearInterval(this.heartbeat)
       this.heartbeat = setInterval(() => {
         // 两次心跳都没有任何回应，说明链路已经假死
@@ -179,6 +181,8 @@ export class RoomConnection {
         this.chat.splice(0, this.chat.length, ...message.chat)
         break
       case 'room': this.room.info = message.room; break
+      // 我是房主又切到了后台：服务端问页面还活着没有。应得上就接着由我算牌，手机被冻住应不上，就先换别人
+      case 'probe': this.send({ t: 'ping' }); break
       case 'chat': this.chat.push(message.entry); if (this.chat.length > 120) this.chat.shift(); break
       case 'chatcleared': this.chat.splice(0); break
       case 'replaced': this.fail('已在另一个窗口打开这个房间'); break

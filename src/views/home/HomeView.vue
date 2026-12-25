@@ -7,6 +7,7 @@ import { getToday, getWordle, type TodayInfo } from '../../api/life'
 import FilingLinks from '../../components/common/FilingLinks.vue'
 import DeskMascot from '../../components/home/DeskMascot.vue'
 import { fishOnLedge } from '../../components/desk/deskLife'
+import { lazyDesk } from '../../components/desk/lazy'
 import FridgeStrip from '../../components/home/FridgeStrip.vue'
 import TileScene from '../../components/home/TileScene.vue'
 import SeasonInputCap from '../../components/season/SeasonInputCap.vue'
@@ -26,7 +27,7 @@ import { lastGame } from '../../utils/lastGame'
 // 小木鱼不占位置，晚一拍出现也不会顶开别的，不算进首屏
 const LedgeFish = defineAsyncComponent(() => import('../../components/home/LedgeFish.vue'))
 // 彩蛋终端只有输对秘籍才会下载
-const RetroTerminal = defineAsyncComponent(() => import('../../components/home/RetroTerminal.vue'))
+const RetroTerminal = lazyDesk('终端', () => import('../../components/home/RetroTerminal.vue'), () => { terminal.value = false })
 
 const router = useRouter()
 const auth = useAuthStore()

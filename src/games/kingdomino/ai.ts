@@ -6,11 +6,11 @@
 import { pick as choose } from '../core/rng'
 import type { Difficulty, Seat } from '../core/types'
 import { CASTLE, DOMINOES, dominoOf } from './data'
-import { at, gridOf, HARMONY_BONUS, inHand, MIDDLE_BONUS, put, spotsFor, type Grid, type KdAction, type KdState, type Spot } from './rules'
+import { AROUND, at, BLEAK_SIZE, gridOf, HARMONY_BONUS, inHand, isWide, MIDDLE_BONUS, put, QUEST_POINTS, spotsFor, type Grid, type KdAction, type KdState, type Quest, type Spot } from './rules'
 import type { Cell } from '../shared/polyomino'
 
-/** 自对弈调出来的权重 */
-export const WEIGHTS = { grow: 0.6, seek: 0.55, reach: 1.7, hole: 2.2, order: 4, deny: 0.7, middle: 0.9, harmony: 0.75 }
+/** 自对弈调出来的权重。quest 是还没做成的考题按几成把握算 */
+export const WEIGHTS = { grow: 0.6, seek: 0.55, reach: 1.7, hole: 2.2, order: 4, deny: 0.7, middle: 0.9, harmony: 0.75, quest: 0.9 }
 export type Weights = typeof WEIGHTS
 
 /** 还没露面的地块里，每种地形占多少格、平均每格几个皇冠 */
@@ -33,14 +33,29 @@ const placed = (g: Grid, id: number, cells: readonly Cell[]) => { const next = c
 let marks = new Int32Array(0), stamp = 0
 const stack: number[] = []
 
-export interface Judge { rules: Pick<KdState, 'middle' | 'harmony'>; look: Outlook; w: Weights }
+export interface Judge { rules: Pick<KdState, 'middle' | 'harmony' | 'quests'>; look: Outlook; w: Weights }
+/** 一片没有皇冠的领地能不能算荒芜之王：已经够大就全算，不够大按还能等来几格折算 */
+const wild = (size: number, come: number, w: Weights) => QUEST_POINTS.bleak * (size >= BLEAK_SIZE ? 1 : w.quest * Math.min(0.6, (come / (BLEAK_SIZE - size)) * 0.4))
+/** 近郊、四角这类数格子的考题：已经铺对的全算，还空着的按这种地形有多常见折算 */
+function spotValue(g: Grid, cells: readonly Cell[], { terrain }: Quest, { look, w }: Judge): number {
+  let value = 0
+  for (const [r, c] of cells) { const k = g.kind[at(g, r, c)]; if (k === terrain) value++; else if (k === -1) value += w.quest * Math.min(0.6, look.share[terrain!]! * 2) }
+  return value * 5
+}
 /** 王国估值：已到手的分 + 领地的成长空间 + 居中与圆满的把握 − 填不上的空格。left 是之后还要拼几块 */
-export function evaluate(g: Grid, left: number, intact: boolean, { rules, look, w }: Judge): number {
-  const { n, size, kind } = g, reach = (size - 1) / 2
+export function evaluate(g: Grid, left: number, intact: boolean, judge: Judge): number {
+  const { rules, look, w } = judge, { n, size, kind } = g, reach = (size - 1) / 2
+  // 考题里的居中、圆满和同名开关是一回事，两边不会同时开
+  let central = rules.middle, whole = rules.harmony, corner = false, bleak = false
+  if (rules.quests) for (const q of rules.quests) { if (q.id === 'middle') central = true; else if (q.id === 'full') whole = true; else if (q.id === 'corner') corner = (!g.top || !g.bottom) && (!g.left || !g.right); else if (q.id === 'bleak') bleak = true }
   const centred = -g.top <= reach && g.bottom <= reach && -g.left <= reach && g.right <= reach
-  // 打算铺满的范围：还能居中就只盯着正中的方框，否则是边界允许的最大范围
-  const plan = rules.middle && centred
-  const top = plan ? -reach : g.bottom - size + 1, bottom = plan ? reach : g.top + size - 1, west = plan ? -reach : g.right - size + 1, east = plan ? reach : g.left + size - 1
+  // 打算铺满的范围：城堡还能留在角上就往那一边铺，还能居中就只盯着正中的方框，否则是边界允许的最大范围
+  const plan = central && centred && !corner
+  let top = plan ? -reach : g.bottom - size + 1, bottom = plan ? reach : g.top + size - 1, west = plan ? -reach : g.right - size + 1, east = plan ? reach : g.left + size - 1
+  if (corner) {
+    if (g.top) { top = 1 - size; bottom = 0 } else if (g.bottom) { top = 0; bottom = size - 1 }
+    if (g.left) { west = 1 - size; east = 0 } else if (g.right) { west = 0; east = size - 1 }
+  }
   if (marks.length < n * n) { marks = new Int32Array(n * n); stamp = 0 }
   const steps = [-n, 1, n, -1]
   const base = (stamp += 2)
@@ -64,6 +79,7 @@ export function evaluate(g: Grid, left: number, intact: boolean, { rules, look, 
       }
     }
     value += cells * crowns
+    if (bleak && !crowns && k < 4) value += wild(cells, Math.min(left * 2 * look.share[k]!, room * w.reach), w)
     if (room) { open.push({ kind: k, size: cells, crowns, room }); rivals[k]! += crowns + 0.4 }
   }
   for (const a of open) {
@@ -90,11 +106,17 @@ export function evaluate(g: Grid, left: number, intact: boolean, { rules, look, 
   }
   value -= w.hole * holes
   const span = (bottom - top + 1) * (east - west + 1), progress = 1 - left / Math.max(1, (size * size - 1) / 2)
-  if (rules.middle && centred) {
+  if (central && centred) {
     const missing = Number(-g.top < reach) + Number(g.bottom < reach) + Number(-g.left < reach) + Number(g.right < reach)
     value += MIDDLE_BONUS * (missing ? Math.min(w.middle, left / (missing * 1.1)) : 1)
   }
-  if (rules.harmony && intact && (span > size * size || !odd)) value += HARMONY_BONUS * w.harmony * (0.35 + 0.65 * progress)
+  if (rules.quests?.length) for (const q of rules.quests) {
+    if (q.id === 'near') value += spotValue(g, AROUND, q, judge)
+    // 四个角要等宽高都铺满才定得下来
+    else if (q.id === 'corners' && isWide(g)) value += spotValue(g, [[g.top, g.left], [g.top, g.right], [g.bottom, g.left], [g.bottom, g.right]], q, judge)
+    else if (q.id === 'corner' && corner) { const missing = Number(g.bottom - g.top < size - 1) + Number(g.right - g.left < size - 1); value += QUEST_POINTS.corner * (missing ? Math.min(w.quest, left / (missing * 1.6)) : 1) }
+  }
+  if (whole && intact && (span > size * size || !odd)) value += HARMONY_BONUS * w.harmony * (0.35 + 0.65 * progress)
   return value
 }
 
@@ -110,10 +132,12 @@ function settle(from: Omit<Seen, 'value'>, id: number, left: number, judge: Judg
 }
 
 /** 只算地形分与居中，轻松和普通用；与正式计分同一套口径 */
-const NAIVE: Weights = { grow: 0, seek: 0, reach: 0, hole: 0, order: 0, deny: 0, middle: 0, harmony: 0 }
+const NAIVE: Weights = { grow: 0, seek: 0, reach: 0, hole: 0, order: 0, deny: 0, middle: 0, harmony: 0, quest: 0 }
+/** 开了考题：普通也会惦记还没做成的题，只是没大师算得细 */
+const KEEN: Weights = { ...NAIVE, middle: 0.4, harmony: 0.4, quest: 0.4 }
 
 export function chooseAction(s: KdState, seat: Seat, difficulty: Difficulty, rng: () => number, w: Weights = WEIGHTS): KdAction {
-  const judge: Judge = { rules: s, look: outlook(s), w: difficulty === 'hard' ? w : NAIVE }
+  const judge: Judge = { rules: s, look: outlook(s), w: difficulty === 'hard' ? w : difficulty === 'normal' && s.quests?.length ? KEEN : NAIVE }
   return s.stage === 'place' ? placeTile(s, seat, difficulty, rng, judge) : pickTile(s, seat, difficulty, rng, judge)
 }
 /** 这个座位眼下的王国；left 是手里和以后一共还要拼几块（含已经选好的） */

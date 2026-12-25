@@ -11,6 +11,8 @@ function withKey(msg: Message): Message {
 interface ChatState {
   conversations: Conversation[]
   currentConversationId: number | null
+  /** 这次打开网站以来最近看的那条：从书房去别处再回来，接着它。自己点了「新对话」就不接了 */
+  recentId: number | null
   messages: Message[]
   /** 当前会话：已发送、点火请求进行中（首个 token 未回，机器人 typing 中） */
   pending: boolean
@@ -38,6 +40,7 @@ export const useChatStore = defineStore('chat', {
   state: (): ChatState => ({
     conversations: [],
     currentConversationId: null,
+    recentId: null,
     messages: [],
     pending: false,
     loadingHistory: false,
@@ -60,6 +63,7 @@ export const useChatStore = defineStore('chat', {
     },
     setCurrentConversation(id: number | null) {
       this.currentConversationId = id
+      if (id) this.recentId = id
     },
     setMessages(list: Message[], hasMore = false) {
       this.messages = list.map(withKey)
@@ -144,6 +148,7 @@ export const useChatStore = defineStore('chat', {
     removeConversation(id: number) {
       this.conversations = this.conversations.filter((c) => c.id !== id)
       this.removeGeneratingId(id)
+      if (this.recentId === id) this.recentId = null
       if (this.currentConversationId === id) {
         this.resetConversation()
       }

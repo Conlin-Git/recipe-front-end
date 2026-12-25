@@ -47,6 +47,7 @@ onMounted(() => nextTick(() => { if (box.value) box.value.scrollLeft = box.value
         </table>
       </div>
       <p class="key"><span><Crown class="crown" :size="13" />队长</span><span><i class="swatch" />在队伍里</span><span><i class="mark yes"><Check :size="12" :stroke-width="3" /></i>同意</span><span><i class="mark no"><X :size="12" :stroke-width="3" /></i>反对</span></p>
+      <p v-if="state.lady?.looks.length" class="looks"><span v-for="l in state.lady.looks" :key="l.after">第 {{ l.after }} 次任务后，{{ name(l.by) }}用湖中仙女查了{{ name(l.seat) }}</span></p>
     </template>
   </div>
 </template>
@@ -72,6 +73,7 @@ td .crown { position: absolute; top: 3px; right: 3px; } .crown { color: #8f5c0d;
 tfoot td, tfoot th { background: var(--surface-2); } tfoot tr:last-child > * { border-bottom: 0; } tfoot b { display: block; font-size: 12px; line-height: 16px; } tfoot small { color: var(--text); font-size: 11px; line-height: 14px; } tfoot .name { color: var(--text); font-size: 12px; font-weight: 600; }
 b.yes { color: var(--emerald); } b.no, b.lost { color: var(--accent); } b.won { color: var(--sky); }
 .key { display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 12.5px; } .key span { display: inline-flex; align-items: center; gap: 6px; } .key .mark { width: 18px; height: 18px; } .swatch { width: 18px; height: 18px; border-radius: 5px; background: color-mix(in srgb, var(--brass) 34%, var(--surface)); }
+.looks { display: grid; gap: 4px; font-size: 13px; line-height: 1.5; }
 /* 手机横屏：高度留给玩家行，结果跟着往下滚 */
 @media (max-height: 480px) { .vote-table { gap: 8px; } .scroll { max-height: calc(100dvh - 142px); } th, td { height: 32px; } thead th { height: 22px; } tfoot { position: static; } .mark { width: 22px; height: 22px; } }
 </style>

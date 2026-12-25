@@ -95,7 +95,10 @@ export function decide(s: UnoState, seat: Seat, difficulty: Difficulty, rng: () 
   }
   const fewest = [...others].sort((a, b) => s.counts[a]! - s.counts[b]!)[0]!
   if (difficulty === 'normal') {
-    const rank = (c: string) => (isWild(c) ? (hand.length === 1 ? 99 : -1) : pointsOf(c) + count(hand, colorOf(c) as Color)) + randInt(rng, 2)
+    // 7-0 房规：换完手牌会变多的 7、0 排到最后，别把快出完的牌送人
+    const gain: Partial<Record<string, Seat>> = s.options.swap && hand.length > 1 ? { 7: fewest, 0: nextSeat(s, seat, -1) } : {}
+    const gift = (c: string) => { const from = gain[faceOf(c)]; return from !== undefined && s.counts[from]! >= hand.length }
+    const rank = (c: string) => (gift(c) ? -1000 : 0) + (isWild(c) ? (hand.length === 1 ? 99 : -1) : pointsOf(c) + count(hand, colorOf(c) as Color)) + randInt(rng, 2)
     const card = cards.map((c) => ({ c, v: rank(c) })).sort((a, b) => b.v - a.v)[0]!.c
     return build(card, bestColor(hand.filter((c) => c !== card)), fewest)
   }

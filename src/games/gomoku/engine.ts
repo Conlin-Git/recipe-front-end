@@ -20,7 +20,8 @@ export interface GomokuState {
   hotseat?: boolean
 }
 export type GomokuAction = { type: 'place'; at: number } | { type: 'undo' } | { type: 'resign' }
-export interface GomokuOptions { first: 'random' | 'host' | 'guest'; undo: boolean; hotseat?: boolean }
+/** hostSeat：房主坐几号，开局时由服务端写上；单机没有，当成 0 号 */
+export interface GomokuOptions { first: 'random' | 'host' | 'guest'; undo: boolean; hotseat?: boolean; hostSeat?: number }
 
 const DIRS = [[1, 0], [0, 1], [1, 1], [1, -1]] as const
 const colorOf = (s: Pick<GomokuState, 'black'>, seat: Seat): 1 | 2 => (seat === s.black ? 1 : 2)
@@ -46,15 +47,16 @@ function lineAt(board: Cell[], at: number): number[] {
 export const engine: GameEngine<GomokuState, GomokuAction, GomokuOptions> = {
   defaultOptions: { first: 'random', undo: true },
   init(players, seed, options) {
-    const black = options.first === 'host' ? 0 : options.first === 'guest' ? 1 : randInt(rngFrom(seed), 2)
+    const host = options.hostSeat === 1 ? 1 : 0
+    const black = options.first === 'host' ? host : options.first === 'guest' ? 1 - host : randInt(rngFrom(seed), 2)
     const solo = players.filter((p) => p.kind === 'human').length < 2
     return { board: Array(SIZE * SIZE).fill(0) as Cell[], black, turn: black, moves: [], line: [], winner: null, draw: false, undo: options.undo, solo, hotseat: !!options.hotseat }
   },
   active: (s) => (s.winner !== null || s.draw ? [] : [s.turn]),
   validate(s, seat, action) {
     if (s.winner !== null || s.draw) return '对局已经结束'
-    if (action.type === 'resign') return null
-    if (action.type === 'undo') {
+    if (action?.type === 'resign') return null
+    if (action?.type === 'undo') {
       if (!s.undo) return '这局不允许悔棋'
       if (s.moves.length < (s.solo ? 2 : 1)) return '还没有可以悔的棋'
       if (s.solo) return seat === s.turn ? null : '等对手落子后再悔'
@@ -62,7 +64,7 @@ export const engine: GameEngine<GomokuState, GomokuAction, GomokuOptions> = {
       return s.hotseat || seat !== s.turn ? null : '对方已经应了，不能再悔'
     }
     if (seat !== s.turn) return '还没轮到你'
-    if (action.type !== 'place' || !Number.isInteger(action.at) || action.at < 0 || action.at >= SIZE * SIZE) return '位置不对'
+    if (action?.type !== 'place' || !Number.isInteger(action.at) || action.at < 0 || action.at >= SIZE * SIZE) return '位置不对'
     return s.board[action.at] ? '这里已经有子了' : null
   },
   reduce(s, seat, action) {

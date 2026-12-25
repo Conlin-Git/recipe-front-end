@@ -93,8 +93,8 @@ describe('房间关闭', () => {
     button('解散房间')!.click()
     expect(socket.sent).toEqual([{ t: 'dissolve' }])
     socket.push({ t: 'room', room: info({ host: 'g:2' }) })
-    await settle()
-    expect(button('解散房间')).toBeUndefined()
+    // 确认框收走有过场，机器忙时要等一等
+    await vi.waitFor(() => { if (button('解散房间')) throw new Error('还在') }, { timeout: 3000, interval: 10 })
     expect(button('离开房间')).toBeDefined()
   })
   it('结算弹窗里解散：先收起结算，确认框才不会被压在下面；取消后还能再看结果', async () => {

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { chooseAction } from '../../src/games/burgundy/ai'
-import { AREA, BLACK_COUNT, CENTER, DEPOT_SLOTS, FIRST, GRID, KINDS, LANDS, PHASE_BONUS, TILES, describe as explain, type Kind } from '../../src/games/burgundy/data'
+import module from '../../src/games/burgundy'
+import { AREA, BLACK_COUNT, CENTER, DEPOT_SLOTS, FIRST, GRID, KINDS, LANDS, PHASE_BONUS, SHIP_TWO, TILES, describe as explain, type Kind } from '../../src/games/burgundy/data'
+import { explain as narrate } from '../../src/games/burgundy/explain'
 import { adjustCost, cloisterScore, draft, engine, fitReason, legalActions, seatOf, type BurgundyAction, type BurgundyState, type Player } from '../../src/games/burgundy/engine'
 import { rngFrom } from '../../src/games/core/rng'
 import type { Difficulty } from '../../src/games/core/types'
@@ -164,6 +166,31 @@ describe('规则', () => {
     expect(over([20, 30, 5])).toMatchObject({ winners: [0], reason: expect.stringContaining('17 格空地') })
     expect(over([30, 20, 5]).winners).toEqual([1])
     expect(over([20, 20, 5]).winners).toEqual([1])
+  })
+  it('最后一轮放船也算先后：平局比的是放完以后的行动顺序', () => {
+    const { s } = ready(2, (st) => {
+      st.phase = 4; st.round = 4; st.turn = 1
+      st.players.forEach((p) => { p.used = [true, true]; p.goods = [0, 0, 0, 0, 0, 0]; p.silver = p.workers = 0; p.vp = 50 })
+      const [front, behind] = [st.players[st.order[0]!]!, st.players[st.order[1]!]!]
+      front.pos = 1; behind.pos = 2; front.stamp = 5; behind.stamp = 6  // 后手这一轮放了船，已经超过先手
+    })
+    const [front, behind] = s.order as [number, number]
+    const done = act(s, behind, { type: 'end' }).state
+    expect(done.step).toBe('over')
+    expect(done.order).toEqual([behind, front])
+    expect(engine.result(done)!.winners).toEqual([front])
+  })
+  it('船货说明：装不下先装数量多的；双桅写明是哪两个仓库', () => {
+    const ship = tile('ship'), text = module.rules.flatMap((r) => r.items).join('')
+    expect(explain(ship).text).toMatch(/3 种.*数量多/)
+    expect(text).toMatch(/最多存 3 种.*数量多/)
+    expect(explain(FIRST.cloister + SHIP_TWO).text).toMatch(/下一号/)
+    const { s, seat } = ready(2, (st, me) => { me.know = [SHIP_TWO]; st.pending = [{ type: 'ship' }]; st.depots.forEach((d) => { d.goods = [] }); st.depots[5]!.goods = [1]; st.depots[0]!.goods = [2, 2] })
+    expect(narrate(s, seat, { type: 'ship', depot: 5 }).text).toBe('从 6 号和 1 号仓库搬走 3 块货物')
+    const after = act(s, seat, { type: 'ship', depot: 5 }).state
+    expect(after.players[seat]!.goods.reduce((x, y) => x + y, 0)).toBe(3)
+    s.players[seat]!.know = []
+    expect(narrate(s, seat, { type: 'ship', depot: 5 }).text).toBe('从 6 号仓库搬走 1 块货物')
   })
   it('终局修道院按规则书计分：卖出过的货物每种 3 分、动物每种 4 分、每块货物 1 分、每枚颜色奖励 2 分', () => {
     const { p } = ready(2, (_, me) => { me.sold = [4, 3, 0, 1, 0, 0]; me.cells[0] = tile('pasture', 0); me.cells[1] = tile('pasture', 3); me.cells[2] = tile('pasture', 3, 1); me.bonus = [{ kind: 'mine', big: true }] })

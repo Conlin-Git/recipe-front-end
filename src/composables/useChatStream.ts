@@ -51,8 +51,9 @@ export function useChatStream() {
   }
   function currentView() {
     const version = viewVersion
-    const token = auth.token
-    return () => viewVersion === version && auth.token === token
+    // 认人不认凭证：登录过期又登回来的还是同一个人，看到一半的接着看
+    const who = auth.who
+    return () => viewVersion === version && auth.who === who
   }
   let queueTimer: ReturnType<typeof setTimeout> | undefined
   /** 前面还有几位；0 是轮到了或不再排队，立刻收起 */
@@ -66,10 +67,10 @@ export function useChatStream() {
 
   async function loadConversations() {
     // setConversations 会顺带同步 generatingIds（服务端生成中标记）
-    const token = auth.token
+    const who = auth.who
     const version = ++listVersion
     const list = await listConversations()
-    if (token !== auth.token || version !== listVersion) return
+    if (who !== auth.who || version !== listVersion) return
     chatStore.setConversations(list)
     rememberPage(list)
   }
@@ -78,11 +79,11 @@ export function useChatStream() {
     const before = pageCursor
     if (!before || !chatStore.hasMoreConversations || loadingNextPage) return
     const version = listVersion
-    const token = auth.token
+    const who = auth.who
     loadingNextPage = true
     try {
       const page = await listConversations(before)
-      if (version !== listVersion || token !== auth.token) return
+      if (version !== listVersion || who !== auth.who) return
       const seen = new Set(chatStore.conversations.map(c => c.id))
       const extra = page.filter(c => !seen.has(c.id))
       chatStore.conversations.push(...extra)
@@ -94,10 +95,10 @@ export function useChatStream() {
   }
 
   async function syncConversation(id: number) {
-    const token = auth.token
+    const who = auth.who
     const statuses = await getConversationStatuses([id])
     const status = statuses.find(c => c.id === id)
-    if (auth.token !== token || !status) return
+    if (auth.who !== who || !status) return
     const rows = chatStore.conversations.filter(row => row.id !== id)
     rows.push(status)
     rows.sort((a, b) => b.updated_at.localeCompare(a.updated_at) || b.id - a.id)
@@ -109,14 +110,14 @@ export function useChatStream() {
   async function refreshStatuses() {
     if (refreshingStatus || !chatStore.generatingIds.length) return
     refreshingStatus = true
-    const token = auth.token
+    const who = auth.who
     const version = listVersion
     const ids = [...chatStore.generatingIds]
     try {
       for (let i = 0; i < ids.length; i += 100) {
         const batch = ids.slice(i, i + 100)
         const statuses = await getConversationStatuses(batch)
-        if (auth.token !== token || version !== listVersion) return
+        if (auth.who !== who || version !== listVersion) return
         const running = new Set(statuses.filter(c => c.generating).map(c => c.id))
         for (const id of batch) if (!running.has(id)) chatStore.removeGeneratingId(id)
         for (const status of statuses) {
@@ -208,9 +209,9 @@ export function useChatStream() {
   }
 
   async function removeConversation(id: number) {
-    const token = auth.token
+    const who = auth.who
     await deleteConversation(id)
-    if (auth.token !== token) return
+    if (auth.who !== who) return
     if (chatStore.currentConversationId === id) stopWatching()
     chatStore.removeConversation(id)
   }
@@ -366,7 +367,7 @@ export function useChatStream() {
       return
 
     const active = currentView()
-    const token = auth.token
+    const who = auth.who
     const isNewConversation = chatStore.currentConversationId === null
     const clientTurnId = globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`
 
@@ -394,7 +395,7 @@ export function useChatStream() {
     }
 
     // 点火成功，进入流式观看（watchStream 会置 streaming），typing 态结束
-    if (token !== auth.token) return
+    if (who !== auth.who) return
     chatStore.addGeneratingId(cid)
     if (!active()) { await syncConversation(cid); return }
     chatStore.setCurrentConversation(cid)
@@ -470,5 +471,6 @@ export function useChatStream() {
     stopWatching,
     loadOlderMessages,
     loadMoreConversations,
+    syncConversation,
   }
 }

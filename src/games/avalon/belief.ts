@@ -5,7 +5,7 @@
  */
 import type { Seat } from '../core/types'
 import { evilOf, needOf, type Role, sizeOf } from './data'
-import { type AvalonState, isEvil, playersOf, type Proposal } from './rules'
+import { type AvalonState, checkedBy, isEvil, playersOf, type Proposal } from './rules'
 
 export const bits = (x: number) => { let n = 0; for (; x; x &= x - 1) n++; return n }
 export const maskOf = (seats: readonly Seat[]) => seats.reduce((m, seat) => m | (1 << seat), 0)
@@ -108,7 +108,9 @@ function possible(s: AvalonState, me: Private | null): number[] {
   const mine = isEvil(me.role), known = s.roles.map((role) => (role ? isEvil(role) : null))
   const evil = maskOf(s.marks.flatMap((m, i) => (m === 'evil' || m === 'ally' ? [i] : [])))
   const pair = maskOf(s.marks.flatMap((m, i) => (m === 'merlin' ? [i] : [])))
+  const checked = checkedBy(s, me.seat)
   return all.filter((set) => {
+    if (checked.some((camp, i) => camp !== null && !!has(set, i) !== (camp === 'evil'))) return false
     if (!!has(set, me.seat) !== mine || (set & evil) !== evil) return false
     if (known.some((k, i) => k !== null && !!has(set, i) !== k)) return false
     return !pair || bits(set & pair) === 1

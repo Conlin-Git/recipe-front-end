@@ -71,7 +71,7 @@ const cells = computed(() => ([
 
 // ---- 开合、焦点 ----
 const shown = ref(false)
-useCover(() => shown.value)
+useCover(() => shown.value, () => () => close())
 const sheet = ref<HTMLElement | null>(null)
 const view = ref<Cell | Nook | null>(null)
 let opener: HTMLElement | null = null

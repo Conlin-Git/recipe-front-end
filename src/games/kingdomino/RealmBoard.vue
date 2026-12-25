@@ -12,6 +12,7 @@ const SPARKS = ([[14, -56, 112, '#d94a2b', '#f6d365'], [104, -128, 138, '#e66487
 /** 一座王国。坐标以城堡为原点，画面按当前边界自动居中、缩放；小图固定显示上限大小的一块。 */
 import { computed } from 'vue'
 import { dominoOf, TERRAINS } from './data'
+import { signed } from './explain'
 import HalfArt from './HalfArt.vue'
 import { cellsOf, gridOf, realmsOf, type Kingdom } from './rules'
 import { ROYALS } from './theme'
@@ -114,7 +115,7 @@ function onFocus(e: FocusEvent) { const cell = props.hot && (e.target as Element
       <g v-if="ghostArt" class="ghost-tile" :class="{ bad: !ghostArt.ok }" pointer-events="none">
         <g v-for="([r, c], i) in ghostArt.cells" :key="i" :transform="`translate(${c * 100} ${r * 100})`" opacity=".82"><HalfArt :half="ghostArt.halves[i]!" /></g>
         <rect class="rim" v-bind="ghostArt.box" rx="9" />
-        <g :transform="`translate(${ghostArt.box.x + ghostArt.box.width / 2} ${ghostArt.box.y + ghostArt.box.height / 2 - 14})`"><template v-if="ghostArt.ok"><rect class="bubble" :x="ghostArt.gain > 9 ? -48 : -40" y="-27" :width="ghostArt.gain > 9 ? 96 : 80" height="54" rx="27" /><text y="14" text-anchor="middle" font-size="40">+{{ ghostArt.gain }}</text></template><path v-else class="cross" d="m-18-18 36 36m0-36-36 36" /></g>
+        <g :transform="`translate(${ghostArt.box.x + ghostArt.box.width / 2} ${ghostArt.box.y + ghostArt.box.height / 2 - 14})`"><template v-if="ghostArt.ok"><rect class="bubble" :class="{ minus: ghostArt.gain < 0 }" :x="Math.abs(ghostArt.gain) > 9 ? -48 : -40" y="-27" :width="Math.abs(ghostArt.gain) > 9 ? 96 : 80" height="54" rx="27" /><text y="14" text-anchor="middle" font-size="40">{{ signed(ghostArt.gain) }}</text></template><path v-else class="cross" d="m-18-18 36 36m0-36-36 36" /></g>
       </g>
       <g v-if="lit" pointer-events="none" class="lit">
         <rect v-for="[r, c] in lit.cells" :key="`${r},${c}`" :x="c * 100" :y="r * 100" width="100" height="100" fill="#fffdf7" fill-opacity=".24" />
@@ -141,7 +142,7 @@ function onFocus(e: FocusEvent) { const cell = props.hot && (e.target as Element
 .laid { transform-box: fill-box; transform-origin: center; }
 .rim { fill: none; stroke: var(--pine); stroke-width: 9; }
 .bad .rim { stroke: var(--danger); } .bad > g:first-of-type, .bad > g:nth-of-type(2) { opacity: .45; }
-.bubble { fill: #2d7353; stroke: #fffdf7; stroke-width: 4; }
+.bubble { fill: #2d7353; stroke: #fffdf7; stroke-width: 4; } .minus { fill: #a63218; }
 .ghost-tile text { fill: #fffdf7; font-weight: 800; }
 .cross { fill: none; stroke: var(--danger); stroke-width: 15; stroke-linecap: round; paint-order: stroke; }
 .sum { fill: #fdeeb4; font-weight: 850; stroke: #211b16; stroke-width: 15px; paint-order: stroke; stroke-linejoin: round; }

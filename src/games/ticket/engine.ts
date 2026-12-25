@@ -2,7 +2,7 @@
 import { randInt, rngFrom, shuffle } from '../core/rng'
 import type { GameEngine, GameEvent, GameResult, Seat } from '../core/types'
 import { decide } from './ai'
-import { COLORS, DECK, KINDS, LOCO, LONGEST_BONUS, POINTS, TICKETS, TRACKS } from './data'
+import { COLORS, DECK, GLOBE_BONUS, KINDS, LOCO, LONGEST_BONUS, POINTS, TICKETS, TRACKS } from './data'
 import { longest } from './graph'
 import {
   canDeck, canDraw, FLUSH, isMade, LOW, MARKET, minKeep, OFFER, ownedBy, passReason, payments, START_CARDS, spend, sum, takeReason, trackReason, TRAINS,
@@ -74,17 +74,20 @@ function endTurn(s: RailState, seat: Seat, events: GameEvent[]) {
 function settle(s: RailState, events: GameEvent[]) {
   const best = s.players.map((_, seat) => longest(ownedBy(s, seat)))
   const top = Math.max(...best.map((b) => b.length))
+  const done = s.players.map((p, seat) => p.tickets!.filter((t) => isMade(s, seat, t))), busiest = Math.max(...done.map((list) => list.length))
   s.phase = 'over'
   s.tally = s.players.map((p, seat) => {
-    const made = p.tickets!.filter((t) => isMade(s, seat, t))
+    const made = done[seat]!
     const worth = (list: number[]) => sum(list.map((t) => TICKETS[t]!.points))
     const gained = worth(made), lost = gained - worth(p.tickets!), bonus = top > 0 && best[seat]!.length === top ? LONGEST_BONUS : 0
-    return { rail: p.score, gained, lost: lost || 0, bonus, total: p.score + gained + lost + bonus, made, longest: best[seat]!.length, trail: best[seat]!.tracks }
+    // 并列都得；全场一张都没完成就不发
+    const globe = s.globe && busiest > 0 && made.length === busiest ? GLOBE_BONUS : 0
+    return { rail: p.score, gained, lost: lost || 0, bonus, ...(s.globe ? { globe } : {}), total: p.score + gained + lost + bonus + globe, made, longest: best[seat]!.length, trail: best[seat]!.tracks }
   })
   events.push({ type: 'over' })
 }
 
-const DEFAULTS: RailOptions = { trains: TRAINS }
+const DEFAULTS: RailOptions = { trains: TRAINS, globe: false }
 const isInt = (v: unknown, below: number): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 0 && v < below
 
 export const engine: GameEngine<RailState, RailAction, RailOptions> = {
@@ -98,7 +101,7 @@ export const engine: GameEngine<RailState, RailAction, RailOptions> = {
     const trains = isInt(options.trains, 61) && options.trains >= 10 ? options.trains : TRAINS
     const s: RailState = {
       phase: 'setup', turn: randInt(rng, n), owner: TRACKS.map(() => null), market: Array<null>(MARKET).fill(null), deck, deckLeft: 0, discard: Array<number>(KINDS).fill(0), pile, pileLeft: 0,
-      lastTurns: null, lastBy: null, passes: 0, turns: 0, tally: null,
+      lastTurns: null, lastBy: null, passes: 0, turns: 0, tally: null, globe: !!options.globe,
       players: players.map((): Player => {
         const hand = Array<number>(KINDS).fill(0)
         for (const card of deck.splice(-START_CARDS)) hand[card]!++

@@ -3,7 +3,9 @@ import type { Seat } from '../core/types'
 import { cardName, COLOR_NAMES, colorOf, faceOf, isWild, topOf, type UnoAction, type UnoState } from './model'
 
 const EFFECT: Record<string, string> = { S: '让下一位停一回合', R: '改变出牌方向', D: '让下一位摸 2 张', W: '换成你手里最多的颜色', F: '让下一位摸 4 张，并换成对你有利的颜色' }
-export function explain(s: UnoState, _seat: Seat, a: UnoAction): Explained {
+/** viewer：复盘选了某人的视角，而这一步是别人走的。动作都是公开的，理由却说到了他手里有什么，不能带上 */
+export function explain(s: UnoState, seat: Seat, a: UnoAction, viewer?: Seat): Explained {
+  if (viewer !== undefined) return { text: explain(s, seat, a).text }
   switch (a.type) {
     case 'play': {
       const effect = EFFECT[faceOf(a.card)], top = topOf(s)

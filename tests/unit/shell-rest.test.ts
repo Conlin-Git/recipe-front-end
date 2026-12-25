@@ -128,6 +128,35 @@ describe('季节粒子', () => {
   })
 })
 
+describe('季节粒子省着画', () => {
+  /** 按给定的刷新率走一秒，数真正画了几次 */
+  async function second(hz: number, cover = false) {
+    vi.resetModules()
+    vi.stubGlobal('matchMedia', media(false)); vi.stubGlobal('devicePixelRatio', 1)
+    localStorage.setItem('fz_season', 'winter')
+    let paints = 0
+    const paint = new Proxy({}, { get: (_, key) => (key === 'createRadialGradient' ? () => ({ addColorStop() {} }) : key === 'clearRect' ? () => { paints++ } : () => {}), set: () => true })
+    HTMLCanvasElement.prototype.getContext = (() => paint) as never
+    const { default: SeasonCanvas } = await import('../../src/components/season/SeasonCanvas.vue'), { useCover } = await import('../../src/design-system/rest')
+    const open = ref(false), Dialog = defineComponent({ setup() { useCover(() => open.value); return () => null } })
+    app = createApp({ render: () => [h(SeasonCanvas), h(Dialog)] }); app.mount(document.body.appendChild(document.createElement('div')))
+    await nextTick()
+    const begin = performance.now()
+    const run = async (from: number, frameCount: number) => { for (let i = 1; i <= frameCount; i++) { const now = [...frames.values()]; frames.clear(); now.forEach((f) => f(begin + from + (i * 1000) / hz)); await nextTick() } }
+    await run(0, hz)
+    const full = paints
+    if (!cover) return full
+    open.value = true; await nextTick(); await run(1000, 3)
+    const still = frames.size
+    window.dispatchEvent(new Event('resize')); paints = 0; await run(2000, 3)
+    const redrawn = paints
+    open.value = false; await nextTick(); await run(3000, 1)
+    return [still, redrawn, frames.size]
+  }
+  it.each([60, 90, 120, 144])('%i 赫兹的屏幕上每秒最多画 30 次', async (hz) => { const n = await second(hz) as number; expect(n).toBeGreaterThan(25); expect(n).toBeLessThanOrEqual(31) })
+  it('电脑上被弹窗盖住也停；停着时改窗口大小会补画一次，不留空白；露出来接着飘', async () => { expect(await second(60, true)).toEqual([0, 1, 1]) })
+})
+
 describe('微信里的顶栏', () => {
   it('收窄的样式只作用于顶栏自己：游戏里也有叫 .me 的元素，不能被压扁', () => {
     const { descriptor } = parse(readFileSync('src/components/shell/AppShell.vue', 'utf8'))

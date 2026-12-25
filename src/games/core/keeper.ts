@@ -42,6 +42,8 @@ export const desk = shallowReactive({
   /** 单机坐下的是哪一款，不玩了要清掉它的存档 */
   soloKind: null as RoomKind | null,
   starting: false,
+  /** 从结算直接又开了一局，新局面还在路上 */
+  redealing: false,
   /** 上一次见到的座位数和房规，再开一桌时照旧 */
   lastTable: null as { size: number; options: Record<string, unknown> } | null,
   lastSolo: null as SoloSetup | null,
@@ -115,7 +117,7 @@ export function clearDesk() {
   unattend()
   desk.session?.dispose()
   desk.conn?.dispose()
-  Object.assign(desk, { conn: null, session: null, customSolo: false, soloKind: null, starting: false, intent: null, noAsk: false, recap: null, wanted: '' })
+  Object.assign(desk, { conn: null, session: null, customSolo: false, soloKind: null, starting: false, redealing: false, intent: null, noAsk: false, recap: null, wanted: '' })
 }
 
 function endTrip() { tripOffs.forEach((off) => off()); tripOffs = []; awayTable.value = null; desk.wanted = '' }

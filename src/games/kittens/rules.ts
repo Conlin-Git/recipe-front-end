@@ -15,6 +15,10 @@ const HAND = 7
 const LOG = 40
 
 type Rng = () => number
+export interface KittensOptions {
+  /** 快速局：开局暗中移走三分之一的牌 */
+  quick: boolean
+}
 /** 一次可以被否决的行动 */
 export type Move = 'attack' | 'favor' | 'shuffle' | 'skip' | 'future' | 'pair' | 'triple' | 'five'
 export interface Pending {
@@ -52,8 +56,11 @@ export interface KittensState {
   left: number
   /** 弃牌堆，末尾最新 */
   pile: number[]
-  /** 移出游戏的牌：开局多出来的，和炸过的炸弹猫 */
+  /** 移出游戏的牌：开局多出来的，和炸过的炸弹猫。所有人都看得到，快速局暗中移走的不能放这里 */
   gone: number[]
+  /** 快速局开局暗中移走的牌，视图里始终为空数组，张数看 missing；没开就没有这两项 */
+  away?: number[]
+  missing?: number
   alive: boolean[]
   /** 出局顺序 */
   outs: Seat[]
@@ -94,7 +101,7 @@ export function nextAlive(s: KittensState, from: Seat): Seat {
   for (let i = 1; i <= n; i++) if (s.alive[(from + i) % n]) return (from + i) % n
   return from
 }
-/** 牌堆里还有几张炸弹猫：每炸掉一人少一张，所以总比存活人数少 1；正拿在手里等着塞回的不算 */
+/** 牌堆里还有几张炸弹猫：每炸掉一人少一张，所以总比存活人数少 1；正拿在手里等着塞回的不算。快速局移走的牌里没有炸弹，照样算得准 */
 export const bombsIn = (s: KittensState) => Math.max(0, aliveSeats(s).length - 1 - (s.phase === 'bury' ? 1 : 0))
 /** 牌堆里从上数第 depth + 1 张是炸弹猫的概率；seat 给了就算上他自己知道的 */
 export function bombOdds(s: KittensState, seat: Seat | null, depth = 0): number {
@@ -135,20 +142,22 @@ export const needsTarget = (what: Move) => what === 'favor' || what === 'pair' |
 
 // ---------------- 开局 ----------------
 
-export function newGame(kinds: Array<'human' | 'ai'>, rng: Rng): KittensState {
+export function newGame(kinds: Array<'human' | 'ai'>, rng: Rng, quick = false): KittensState {
   const n = kinds.length
   const bombs = idsOf('bomb'), defuses = idsOf('defuse')
   const rest = shuffle(rng, CARDS.map((_, id) => id).filter((id) => !bombs.includes(id) && !defuses.includes(id)))
   const hands = kinds.map((_, i) => [...rest.splice(-HAND), defuses[i]!])
   // 两人局只放回 2 张拆弹，其余人数全部放回
   const spare = defuses.slice(n), back = n === 2 ? spare.slice(0, 2) : spare
-  const deck = shuffle(rng, [...rest, ...bombs.slice(0, n - 1), ...back])
+  const pool = quick ? shuffle(rng, [...rest, ...back]) : [...rest, ...back], away = quick ? pool.splice(0, Math.floor(pool.length / 3)) : []
+  // 不开快速局时，洗牌前的顺序要和以前一样，旧对局才能照原样复盘
+  const deck = shuffle(rng, quick ? [...pool, ...bombs.slice(0, n - 1)] : [...rest, ...bombs.slice(0, n - 1), ...back])
   const zero = () => Array<number>(n).fill(0)
   return {
     hands, counts: hands.map((h) => h.length), deck, left: deck.length, pile: [], gone: [...bombs.slice(n - 1), ...spare.slice(back.length)],
     alive: Array<boolean>(n).fill(true), outs: [], turn: randInt(rng, n), turns: 1, attacked: false,
     phase: 'play', pending: null, ask: null, bomb: null, known: kinds.map(() => []), humans: kinds.filter((k) => k === 'human').length,
-    log: [], stats: { defused: zero(), noped: zero(), played: zero() },
+    log: [], stats: { defused: zero(), noped: zero(), played: zero() }, ...(quick ? { away, missing: away.length } : {}),
   }
 }
 

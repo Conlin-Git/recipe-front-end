@@ -4,7 +4,7 @@
  *   逐颗骰子推进，走到同一局面的分支立刻合并（同样几颗骰子以不同顺序掷出，多数落到同一局面），比逐条枚举少算一个数量级。
  * 整场比赛：掷完当前赛段后还要跑好几圈骰子，改用快速模拟。
  */
-import { BLACK, diceLeft, FINISH, LEG_ROLLS, RACERS, SIDES, type CamelState } from './rules'
+import { BLACK, diceLeft, encode, FINISH, LEG_ROLLS, mustMove, PALE, RACERS, SIDES, type CamelState } from './rules'
 
 type Board = Pick<CamelState, 'crazy' | 'track' | 'tiles' | 'dice'>
 export interface LegOdds {
@@ -21,7 +21,7 @@ export interface Branch extends LegOdds { p: number }
 
 const CAMELS = 7
 const RACING = RACERS.length
-/** 每只骆驼的位置压成 格号 × 8 + 层数，最大 16 × 8 + 6；7 只合起来仍在精确整数范围内 */
+/** 每只骆驼的位置见 encode，最大 16 × 8 + 6；7 只合起来仍在精确整数范围内 */
 const BASE = 136
 const POW = Array.from({ length: CAMELS }, (_, i) => BASE ** i)
 
@@ -48,12 +48,6 @@ export function hop(cell: Uint8Array | number[], c: number, value: number, tiles
 }
 /** 刚走完的骆驼 c 是否越过了终点线，比赛就此结束 */
 const ended = (cell: Uint8Array, c: number) => { const at = cell[c]! >> 3; return !at || at >= FINISH }
-/** 没参赛的疯狂骆驼停在 0 号格，不影响任何计算 */
-export function encode(track: number[][]): Uint8Array {
-  const cell = new Uint8Array(CAMELS)
-  track.forEach((stack, at) => stack.forEach((c, i) => { cell[c] = (at << 3) + i }))
-  return cell
-}
 const tilesOf = (tiles: CamelState['tiles']) => { const out = new Int8Array(FINISH + 1); for (const t of tiles) if (t) out[t.at] = t.kind; return out }
 
 const blank = (): LegOdds => ({ first: Array(RACING).fill(0), second: Array(RACING).fill(0), hits: Array(FINISH + 1).fill(0), finish: 0 })
@@ -89,8 +83,8 @@ function sweep(cell: Uint8Array, mask: number, dice: number, tiles: Int8Array, w
       now[0] = rest
       for (let d = 0; d < dice; d++) {
         if ((m >> d) & 1) continue
-        const grey = d === BLACK, q = p / (dice - used) / SIDES / (grey ? 2 : 1)
-        for (let c = d; c <= (grey ? d + 1 : d); c++) for (let value = 1; value <= SIDES; value++) {
+        const only = d === BLACK ? mustMove(now) : d, from = only ?? BLACK, to = only ?? PALE, q = p / (dice - used) / SIDES / (to - from + 1)
+        for (let c = from; c <= to; c++) for (let value = 1; value <= SIDES; value++) {
           next.set(now)
           const stop = hop(next, c, value, tiles, herd)
           out.hits[stop]! += q
@@ -125,15 +119,15 @@ export function legOdds(s: Board): LegOdds {
 }
 /** 下一颗骰子的每种结果各自的概率分布；加权相加就是 legOdds */
 export function legBranches(s: Board): Branch[] {
-  const tiles = tilesOf(s.tiles), start = encode(s.track), mask = maskOf(s), left = diceLeft(s), out: Branch[] = []
-  for (const d of left) for (const c of d === BLACK ? [BLACK, BLACK + 1] : [d]) for (let value = 1; value <= SIDES; value++) {
+  const tiles = tilesOf(s.tiles), start = encode(s.track), mask = maskOf(s), left = diceLeft(s), only = mustMove(start), out: Branch[] = []
+  for (const d of left) for (const c of d !== BLACK ? [d] : only === null ? [BLACK, PALE] : [only]) for (let value = 1; value <= SIDES; value++) {
     const cell = start.slice(), branch = blank(), stop = hop(cell, c, value, tiles)
     branch.hits[stop]! += 1
     if (ended(cell, c)) { branch.finish = 1; tally(cell, 1, branch) }
     else if (s.dice.length + 1 >= LEG_ROLLS) tally(cell, 1, branch)
     else sweep(cell, mask | (1 << d), s.crazy ? 6 : 5, tiles, 1, branch)
     branch.hits[0] = 0
-    out.push({ ...branch, p: 1 / left.length / SIDES / (d === BLACK ? 2 : 1) })
+    out.push({ ...branch, p: 1 / left.length / SIDES / (d === BLACK && only === null ? 2 : 1) })
   }
   return out
 }
@@ -152,7 +146,7 @@ export function raceOdds(s: Board, rounds: number, rng: () => number): RaceOdds 
       const i = Math.floor(rng() * size), d = bag[i]!
       bag[i] = bag[--size]!
       rolls--
-      const c = d === BLACK && rng() < 0.5 ? BLACK + 1 : d
+      const c = d === BLACK ? mustMove(cell) ?? (rng() < 0.5 ? PALE : BLACK) : d
       hop(cell, c, 1 + Math.floor(rng() * SIDES), tiles, herd)
       if (ended(cell, c)) break
     }

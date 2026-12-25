@@ -4,6 +4,7 @@ import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue
 import UiButton from '../../components/ui/UiButton.vue'
 import { flyTo } from '../../design-system/motion'
 import { play, vibrate } from '../../design-system/sound'
+import { tableNow } from '../core/clock'
 import type { RoomConnection } from '../core/connection'
 import type { GameEvent, GameSession, Seat } from '../core/types'
 import { paint, signed } from './art'
@@ -223,7 +224,7 @@ const folded = ref(false)
 watch(() => shown.value.round, () => { folded.value = false })
 const canGo = computed(() => live.value && shown.value.phase === 'rest')
 const waiting = computed(() => { const list = waitingFor(shown.value).map(nameOf).join('、'); return seated.value && shown.value.ready[me.value] ? `已准备好，等${list}` : `等${list}继续` })
-const clock = () => props.conn?.now() ?? Date.now()
+const clock = () => tableNow(props.session, props.conn)
 </script>
 
 <template>

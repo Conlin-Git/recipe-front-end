@@ -75,7 +75,7 @@ function fakeConn() {
   const handlers = new Map<string, Array<(m: unknown) => void>>()
   const on = (t: string, fn: (m: never) => void) => { handlers.set(t, [...(handlers.get(t) ?? []), fn as never]); return () => handlers.set(t, (handlers.get(t) ?? []).filter((f) => f !== (fn as never))) }
   const conn = {
-    code: 'ABCDEF', token: () => 'room-token', room: { you: 'me', info: null as unknown }, isHost: false, mySeat: 0 as number | null, told: [] as Array<{ k: string; to?: string }>, sent: [] as unknown[],
+    code: 'ABCDEF', credential: 'room-token', room: { you: 'me', info: null as unknown }, isHost: false, mySeat: 0 as number | null, told: [] as Array<{ k: string; to?: string }>, sent: [] as unknown[],
     on, onRelay: (ch: string, fn: (d: unknown, from: string, name: string) => void) => on('relay', ((x: { data: unknown; from: string }) => { if (ch === 'voice') fn(x.data, x.from, `名字${x.from}`) }) as never),
     relay: (_: string, data: { k: string }, to?: string) => { conn.told.push({ k: data.k, ...(to ? { to } : {}) }); return true },
     send: (x: unknown) => { conn.sent.push(x); return true },

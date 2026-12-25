@@ -4,6 +4,7 @@ import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue
 import UiButton from '../../components/ui/UiButton.vue'
 import { flyTo } from '../../design-system/motion'
 import { play, vibrate } from '../../design-system/sound'
+import { tableNow } from '../core/clock'
 import type { RoomConnection } from '../core/connection'
 import type { GameEvent, GameSession, Seat } from '../core/types'
 import { useWin } from '../shared/moments'
@@ -323,7 +324,7 @@ const cellTip = (c: number) => { const held = seated.value ? seen.value.filter((
 const feed = computed(() => [...shown.value.log].map((m, i) => ({ key: `${shown.value.round}-${i}`, m, text: outcome(m, nameOf) })).reverse())
 const waiting = computed(() => { const list = waitingFor(shown.value); return seated.value && shown.value.ready[me.value] ? `已准备好，等${list.map(nameOf).join('、')}` : `等${list.map(nameOf).join('、')}继续` })
 const canGo = computed(() => ready.value && shown.value.phase === 'rest')
-const clock = () => props.conn?.now() ?? Date.now()
+const clock = () => tableNow(props.session, props.conn)
 </script>
 
 <template>

@@ -43,7 +43,7 @@ function worth(bag: Bag, pool: readonly number[], horizon: number, skip = -1): n
 /** 多一张牌，长远看值多少 */
 function appeal(bag: Bag, id: number, pool: readonly number[], horizon: number, base = worth(bag, pool, horizon)) { put(bag, id); const v = worth(bag, pool, horizon, id) - base; pull(bag, id); return v }
 
-/** 对手手里看得到的部分：打出的对子、喊牌后亮出的手牌、我确知的牌 */
+/** 对手手里看得到的部分：打出的对子、最后机会里亮出的手牌、我确知的牌 */
 const visible = (s: SeaState, seat: Seat, foe: Seat) => (s.hands[foe]!.length ? cardsOf(s, foe) : [...s.table[foe]!.flat(), ...s.known[seat]![foe]!])
 const hiddenIn = (s: SeaState, seat: Seat, foe: Seat) => (s.hands[foe]!.length ? 0 : Math.max(0, s.counts[foe]! - s.known[seat]![foe]!.length))
 /**

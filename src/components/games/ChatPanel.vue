@@ -28,7 +28,7 @@ const list = ref<HTMLElement | null>(null)
 function send(value: string, emote = false) {
   const clean = value.trim()
   if (!clean) return
-  if (props.conn.send({ t: 'chat', text: clean, emote })) { if (!emote && value === text.value) text.value = ''; play('pop') }
+  if (props.conn.send({ t: 'chat', text: clean, emote })) { if (!emote && value === text.value) text.value = ''; play('pop') } else toast.error('网络断了，正在重连，等一下再发')
 }
 /** 快捷话术：用我选的方言喊出来，文字也会记进聊天 */
 function speak(id: string) { if (!social?.value?.send('phrase', id, null, voicePref.pack)) toast.error('歇一下再来') }

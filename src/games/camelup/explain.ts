@@ -8,7 +8,7 @@ import { nameOfCamel, nextTicket, type CamelAction, type CamelState } from './ru
 const percent = (p: number) => `${Math.round(p * 100)}%`
 const coins = (v: number) => (Math.abs(v) < 0.05 ? '不赚不亏' : `${v > 0 ? '赚' : '亏'} ${Math.abs(v).toFixed(1)} 枚`)
 
-export function explain(s: CamelState, seat: Seat, a: CamelAction): Explained {
+export function explain(s: CamelState, seat: Seat, a: CamelAction, viewer?: Seat): Explained {
   switch (a.type) {
     case 'roll': return { text: '摇金字塔', why: '稳拿 1 枚金币，眼下没有明显更划算的选择', targets: ['[data-pyramid]'] }
     case 'bet': {
@@ -29,6 +29,7 @@ export function explain(s: CamelState, seat: Seat, a: CamelAction): Explained {
       }
     }
     case 'final': {
+      if (viewer !== undefined) return { text: `往${a.pile === 'win' ? '冠军' : '垫底'}堆悄悄押了一张`, why: '押的是哪只骆驼，翻牌前只有他自己知道', targets: ['[data-tab="final"]'] }
       const chance = raceOdds(s, 400, rngFrom(1))[a.pile][a.camel]!, ahead = s.finals[a.pile].length, what = a.pile === 'win' ? '夺冠' : '垫底'
       return {
         text: `押${nameOfCamel(a.camel)}${what}`,

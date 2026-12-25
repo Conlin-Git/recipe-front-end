@@ -3,6 +3,7 @@
 import { nextTick, ref, watch } from 'vue'
 import { useAuthForm } from '../../composables/useAuthForm'
 import { play } from '../../design-system/sound'
+import { useAuthStore } from '../../stores/auth'
 import { useUiStore } from '../../stores/ui'
 import BaseDialog from '../common/BaseDialog.vue'
 import SegmentedControl from '../ui/SegmentedControl.vue'
@@ -11,6 +12,7 @@ import UiButton from '../ui/UiButton.vue'
 const props = defineProps<{ open: boolean }>()
 const emit = defineEmits<{ close: []; success: [] }>()
 const ui = useUiStore()
+const auth = useAuthStore()
 
 const { mode, username, password, confirmPassword, inviteCode, inviteRequired, error, loading, needsProfile, switchMode, reset, handleSubmit } = useAuthForm(() => {
   play('success')
@@ -34,6 +36,7 @@ watch(() => props.open, (open) => { if (!open) reset() })
 <template>
   <BaseDialog :open="open" :title="mode === 'login' ? '欢迎回来' : '创建账号'" @close="emit('close')">
     <form ref="form" class="auth" @submit.prevent="handleSubmit">
+      <p v-if="auth.expired" class="why">登录到期了。登回来接着写，刚才的内容还在。</p>
       <SegmentedControl
         v-if="!needsProfile" :model-value="mode" block label="登录或注册"
         :options="[{ value: 'login', label: '登录' }, { value: 'register', label: '注册' }]" @update:model-value="switchMode"
@@ -63,6 +66,7 @@ watch(() => props.open, (open) => { if (!open) reset() })
 
 <style scoped>
 .auth { display: grid; gap: 20px; }
+.why { margin-bottom: -6px; font-size: 14px; line-height: 1.6; }
 .error { color: var(--danger); font-size: 14px; }
 .more { justify-self: center; margin: -8px 0 -4px; padding: 8px; border: 0; background: none; color: var(--text); font-size: 13px; text-decoration: underline; text-underline-offset: 3px; }
 </style>

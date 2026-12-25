@@ -8,9 +8,16 @@ import { canBeat } from './sim'
 const card = (id: string) => `.ddz .hand [data-card="${id}"]`
 const button = (name: string) => `.ddz [data-act="${name}"]`
 
-export function explain(s: DdzState, seat: Seat, a: DdzAction): Explained {
+/** viewer：复盘选了某人的视角，而这一步是别人走的。加不加倍翻开之前不能说，其余动作本来就是公开的 */
+export function explain(s: DdzState, seat: Seat, a: DdzAction, viewer?: Seat): Explained {
   if (a.type === 'ready') return { text: '准备好了，开始下一局' }
   if (a.type === 'next') return { text: '时间到，自动开始下一局' }
+  if (a.type === 'double') {
+    if (viewer !== undefined) return { text: '选好了加不加倍' }
+    const lord = seat === s.landlord, reach = lord ? '和两个农民的输赢都翻一倍' : '只翻你和地主之间的输赢'
+    return { text: a.on ? '加倍' : '不加倍', why: a.on ? `赢面过半，${reach}` : `没有把握，加倍输得也多；${reach}`, targets: [button(`double-${a.on ? 1 : 0}`)] }
+  }
+  if (a.type === 'timeout' && s.phase === 'double') return { text: '时间到，没选的算不加倍' }
   if (a.type === 'timeout') return { text: s.phase === 'bid' ? '超时，算不叫' : s.last ? '超时，自动不出' : '超时，自动出最小的单张' }
   if (a.type === 'bid') return bidding(s, a.value)
   const last = s.last, friend = !!last && allied(s, seat, last.seat)
@@ -52,8 +59,9 @@ function bidding(s: DdzState, value: number): Explained {
 export function summarize(s: DdzState): Summary {
   const count = (of: (r: DdzState['records'][number], seat: Seat) => number) => [0, 1, 2].map((seat) => s.records.reduce((sum, r) => sum + of(r, seat), 0))
   return { breakdown: [
-    ...s.records.map((r, i) => ({ label: `第 ${i + 1} 局（${r.times} 倍）`, values: r.gains })),
+    ...s.records.map((r, i) => ({ label: `第 ${i + 1} 局（${r.times} 倍${r.doubled?.some(Boolean) ? '，有加倍' : ''}）`, values: r.gains })),
     { label: '当地主次数', values: count((r, seat) => (r.landlord === seat ? 1 : 0)), plain: true },
     { label: '打出的炸弹', values: count((r, seat) => r.bombs[seat]!), plain: true },
+    ...(s.options.double ? [{ label: '加倍次数', values: count((r, seat) => (r.doubled?.[seat] ? 1 : 0)), plain: true }] : []),
   ] }
 }

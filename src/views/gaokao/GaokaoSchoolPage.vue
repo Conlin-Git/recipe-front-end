@@ -9,6 +9,7 @@ import TrendChart from '../../components/gaokao/TrendChart.vue'
 import EmptyState from '../../components/ui/EmptyState.vue'
 import SegmentedControl from '../../components/ui/SegmentedControl.vue'
 import UiButton from '../../components/ui/UiButton.vue'
+import { toast } from '../../composables/useToast'
 import { useFeatureResults } from '../../stores/featureResults'
 import { useUiStore } from '../../stores/ui'
 import { fmt, tagsOf } from '../../utils/gaokao'
@@ -47,6 +48,14 @@ async function load() {
 }
 watch(() => [route.params.code, province.value, track.value], () => { if (route.name === 'gaokao-school') void load() }, { immediate: true })
 const change = (patch: Record<string, string>) => router.replace({ query: { ...route.query, ...patch } })
+/** 之前选的留着，一起去比；满 3 所就换下最早选的，说一声 */
+function compare() {
+  const { code, name } = detail.value!.profile
+  const list = [...reports.picked.filter((s) => s.code !== code), { code, name }], out = list.length > 3 ? list.shift() : null
+  if (out) toast.success(`最多比 3 所，换下了最早选的${out.name || '那所'}`, { duration: 4000 })
+  reports.picked = list
+  void router.push(`/gaokao/compare?codes=${list.map((s) => s.code).join(',')}&province=${province.value}&track=${detail.value!.track}`)
+}
 function ask() {
   ui.draft = `我是${province.value}${years.value[0] ?? 2026}年${detail.value!.track}考生${rank.value ? `，位次 ${rank.value}` : ''}，介绍一下${detail.value!.profile.name}在本省的投档情况和报考风险。`
   void router.push('/chat')
@@ -67,7 +76,7 @@ function ask() {
         </div>
         <div class="acts">
           <UiButton size="sm" @click="ask"><Sparkles :size="14" />问方糖</UiButton>
-          <UiButton size="sm" @click="router.push(`/gaokao/compare?codes=${detail.profile.code}&province=${province}&track=${detail.track}`)"><ArrowLeftRight :size="14" />加入对比</UiButton>
+          <UiButton size="sm" @click="compare"><ArrowLeftRight :size="14" />加入对比</UiButton>
           <a class="chip" :href="safeUrl(detail.official_url)" target="_blank" rel="noopener noreferrer">阳光高考官方页<ExternalLink :size="14" /></a>
         </div>
       </section>

@@ -85,6 +85,7 @@ const SealedInvite = defineAsyncComponent({ loader: () => import('../../componen
 function unseal() { rememberLetter(code.value); sealed.value = false }
 const creating = ref(false)
 const starting = toRef(desk, 'starting')
+const redealing = toRef(desk, 'redealing')
 const rules = ref(false)
 const engine = computed(() => (module.value && !isCustom(module.value) ? (module.value as GameModule) : null))
 
@@ -133,7 +134,7 @@ watch([kind, code], async ([k, room]) => {
     else if (room && auth.isLoggedIn) connect(room) // 有密码但可能已是成员：先直连，失败再问密码
   } catch (e) {
     if (own !== version) return
-    const message = e instanceof Error ? e.message : '加载失败，请重试'
+    const message = e instanceof ApiError || !brokenGames.has(meta.value!.id) ? (e instanceof Error ? e.message : '加载失败，请重试') : '游戏没有下载下来，检查一下网络再试'
     // 在大厅手输的房间码不带游戏类型，多半是输错了，不能当成「散了」去开一桌别的游戏
     if (room && e instanceof ApiError && e.status === 404 && router.options.history.state.back !== '/games') gone.value = message
     else error.value = message
@@ -182,8 +183,15 @@ function connect(room: string, guest = '', password = '') {
     session.value = online
     attend(next, online)
   } else attend(next, null)
-  next.on('welcome', (m) => note(m.room))
-  next.on('room', (m) => { starting.value = false; note(m.room) })
+  // 点「开始」时线正好断了：那条没送到，重新连上只会收到 welcome，要在这里把按钮放开
+  let status = ''
+  const seen = (now: string, moved: boolean) => {
+    starting.value = false
+    // 从结算直接又开一局：新局面还没到的这一下别闪回等待室
+    if (now !== status) { if (moved) desk.redealing = status === 'finished' && now === 'playing'; status = now }
+  }
+  next.on('welcome', (m) => { seen(m.room.status, false); note(m.room) })
+  next.on('room', (m) => { seen(m.room.status, true); note(m.room) })
   // 房主解散，或太久没人用：说明原因并回大厅，不再重连
   next.on('closed', (m) => {
     try { localStorage.removeItem(guestKey(room)) } catch { /* 忽略 */ }
@@ -193,7 +201,12 @@ function connect(room: string, guest = '', password = '') {
     if (!away) goHome() // 人在别的页面，不打断他
   })
   next.on('error', (m) => {
-    if (!next.status.fatal) { toast.error(m.message); starting.value = false; return }
+    if (!next.status.fatal) {
+      starting.value = false
+      // 刚交出房主、座位刚换人时，路上那条替 AI 发的才会被挡下，不是谁点的；对局里自己点的由会话去说
+      if (m.code !== 'not_host' && m.code !== 'not_your_seat') toast.error(m.message)
+      return
+    }
     voice.value?.leave()
     // 人不在这一页，没有地方重新填密码：收桌，说一声
     if (awayTable.value) { cleanup(); toast.error(m.message, { duration: 5000 }); return }
@@ -300,20 +313,31 @@ function resume() {
 function discard() { if (saved.value) dropSolo(saved.value.kind); saved.value = null }
 // 从小牌点回来的，不用再点一次「接着玩」
 watch(saved, (save) => { if (save && rejoin) { rejoin = false; resume() } }, { immediate: true, flush: 'post' })
-async function start() {
+/** size：结算时直接再来一局，跟服务端对一下人数，正好有人走了就不开 */
+async function start(size?: number) {
   const c = conn.value
-  if (!c) return
+  if (!c || starting.value) return
   starting.value = true
   try {
     const options = { ...engine.value?.engine.defaultOptions, ...c.room.info?.options }
     const ready = engine.value?.prepare ? await engine.value.prepare(options, { room: c.code }) : options
-    c.send({ t: 'start', options: ready })
+    if (!c.send({ t: 'start', options: ready, size })) throw new Error('网络断了，正在重连，连上后再点一次')
   } catch (e) { starting.value = false; toast.error(e instanceof Error ? e.message : '开局失败，请重试') }
 }
+function toLobby() { if (!conn.value?.send({ t: 'lobby' })) toast.error('网络断了，正在重连，连上后再点一次') }
+/** 原班人马都在就直接开，不用先回等待室再点一次开始；有人不在，回等待室等他或者换人 */
 function again() {
-  if (conn.value) conn.value.send({ t: 'lobby' })
-  else if (desk.lastSolo) void solo(desk.lastSolo)
+  const c = conn.value, seats = c?.room.info?.seats
+  if (!c) { if (desk.lastSolo) void solo(desk.lastSolo) } else if (seats?.length && seats.every((s) => s.kind === 'ai' || (s.kind === 'human' && s.connected))) void start(seats.length)
+  else toLobby()
 }
+/** 等新局面的这一下，顶栏底栏接着藏着，不闪出来；是这里藏的，没等到也要由这里放回来 */
+let hid = false
+watch([redealing, () => !!session.value?.state], ([on, dealt]) => {
+  if (dealt) { redealing.value = hid = false } else if (on) ui.immersive = hid = true
+  else if (hid) ui.immersive = hid = false
+}, { flush: 'post' })
+onBeforeUnmount(() => { if (hid) ui.immersive = false })
 const goHome = () => void router.push(auth.isLoggedIn ? '/games' : '/')
 function exit() {
   custom.value?.beforeExit?.()
@@ -368,7 +392,7 @@ const waiting = computed(() => conn.value?.room.info?.status === 'waiting')
 
 <template>
   <div class="game">
-    <div v-if="error" class="center"><EmptyState :icon="Gamepad2" title="进不去这个房间" mood="search" :description="error"><UiButton variant="primary" @click="goHome">返回</UiButton></EmptyState></div>
+    <div v-if="error" class="center"><EmptyState :icon="Gamepad2" :title="code ? '进不去这个房间' : '这款游戏没有打开'" mood="search" :description="error"><UiButton v-if="meta" variant="primary" @click="router.go(0)">再试一次</UiButton><UiButton :variant="meta ? 'secondary' : 'primary'" @click="goHome">返回</UiButton></EmptyState></div>
     <div v-else-if="scattered && meta" class="center"><EmptyState mood="sleepy" title="这桌已经散了" :description="`${scattered}。没人在的桌子过一阵会自己收起来，旧链接和海报就进不去了。`"><UiButton variant="primary" :loading="creating" @click="reopen">{{ auth.isLoggedIn ? '再开一桌同样的' : '登录后再开一桌同样的' }}</UiButton><UiButton @click="goHome">{{ auth.isLoggedIn ? '回大厅' : '去方桌看看' }}</UiButton></EmptyState></div>
     <div v-else-if="conn?.status.fatal" class="center"><EmptyState :icon="Gamepad2" title="已离开房间" mood="sleepy" :description="conn.status.error"><UiButton variant="primary" @click="router.go(0)">重新进入</UiButton><UiButton @click="exit">回大厅</UiButton></EmptyState></div>
     <!-- 拆信的工夫，游戏在后面下载 -->
@@ -376,8 +400,9 @@ const waiting = computed(() => conn.value?.room.info?.status === 'waiting')
     <div v-else-if="!module || !view || !meta" class="center"><div class="skeleton load" /></div>
     <GuestJoin v-else-if="preview && !conn" :preview="preview" :meta="meta" @guest="onGuest" @member="connect(code, '', $event)" />
     <component :is="view" v-else-if="isCustom(module) && (customSolo || conn?.room.info)" ref="custom" :conn="conn" :meta="meta" :rules="module.rules" :guide="module.guide" :voice="voice" @exit="tryPart" />
-    <GameTable v-else-if="session?.state && !waiting" :meta="meta" :module="engine!" :view="view" :session="session" :conn="conn" :voice="voice" @again="again" @exit="exit" @dissolve="dissolve" @intend="desk.intent = $event" />
-    <RoomLobby v-else-if="conn?.room.info" :conn="conn" :meta="meta" :module="module" :starting="starting" :voice="voice" @start="start" @exit="exit" @dissolve="dissolve" />
+    <GameTable v-else-if="session?.state && !waiting" :meta="meta" :module="engine!" :view="view" :session="session" :conn="conn" :voice="voice" @again="again" @lobby="toLobby" @exit="exit" @dissolve="dissolve" @intend="desk.intent = $event" />
+    <div v-else-if="redealing && conn?.room.info && !waiting" class="center"><EmptyState :mood="conn.status.phase === 'open' ? 'happy' : 'mend'" :title="conn.status.phase === 'open' ? '重新发牌…' : '线断了，方糖正在重新系上'"><UiButton size="sm" variant="ghost" @click="exit">离开房间</UiButton></EmptyState></div>
+    <RoomLobby v-else-if="conn?.room.info" :conn="conn" :meta="meta" :module="module" :starting="starting" :voice="voice" @start="start()" @exit="exit" @dissolve="dissolve" />
     <div v-else-if="conn" class="center"><EmptyState :mood="conn.status.phase === 'reconnecting' ? 'mend' : 'happy'" :title="conn.status.phase === 'reconnecting' ? '线断了，方糖正在重新系上' : '正在进入房间…'" /></div>
     <div v-else-if="kind === 'typing'" class="setup-scroll"><TypingArena><GameSetup :meta="meta" :module="module" :creating="creating" @solo="solo" @create="create" @rules="rules = true" /></TypingArena></div>
     <div v-else class="setup-scroll"><GameSetup :key="kind" :meta="meta" :module="module" :creating="creating" :saved="saved" @resume="resume" @discard="discard" @solo="solo" @create="create" @rules="rules = true" /></div>

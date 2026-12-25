@@ -230,7 +230,7 @@ describe('谁是卧底发词', () => {
     const state = undercoverEngine.init(players, 1, { blank: false, seconds: 60, theme: '动物', llm }, Date.now())
     const dispatch = vi.fn()
     const session = { mode: 'online', state: undercoverEngine.view!(state, 0), players, mySeat: 0, active: [0], isMyTurn: true, busy: false, result: null, dispatch, onEvents: () => () => {} }
-    const host = mount(UndercoverView, { session, conn: { clockOffset: 0, room: { info: { host: 'u0' } } } })
+    const host = mount(UndercoverView, { session, conn: { clockOffset: 0, now: () => Date.now(), room: { info: { host: 'u0' } } } })
     return { dispatch, hint: () => host.querySelector('.status strong')!.textContent }
   }
   const animals = PAIRS['动物']!.flat()

@@ -10,7 +10,7 @@ import type { PalMood } from '../../games/pals'
 import { vAnchor } from '../../games/social/anchor'
 import PlayerFace from './PlayerFace.vue'
 
-const props = defineProps<{ players: PlayerInfo[]; active: Seat[]; me: Seat | null; scores?: Record<Seat, number | string>; canPick?: boolean; thinking?: Seat | null; speaking?: Set<string>; result?: GameResult | null; said?: PalLine | null; /** 服务端时钟和本机差多少 */ clock?: number; /** 可以喊人：联机、还没打完 */ canNudge?: boolean; /** 这一手从什么时候开始想的（本机时间） */ turnAt: number }>()
+const props = defineProps<{ players: PlayerInfo[]; active: Seat[]; me: Seat | null; scores?: Record<Seat, number | string>; canPick?: boolean; thinking?: Seat | null; speaking?: Set<string>; result?: GameResult | null; said?: PalLine | null; /** 服务端时钟和本机差多少 */ clock?: number; /** 可以喊人：联机、还没打完 */ canNudge?: boolean; /** 这一手从什么时候开始想的（本机时间） */ turnAt: number; /** 正忙着、不该催的人，和他在做什么 */ busy?: Record<Seat, string> }>()
 const emit = defineEmits<{ select: [player: PlayerInfo, el: HTMLElement]; nudge: [player: PlayerInfo] }>()
 const moodOf = (p: PlayerInfo): PalMood => (props.result ? (props.result.winners.includes(p.seat) ? 'win' : 'lose') : props.said?.seat === p.seat ? (props.said.glad ? 'win' : 'lose') : props.active.includes(p.seat) ? 'think' : 'calm')
 
@@ -26,11 +26,12 @@ function status(p: PlayerInfo) {
   if (p.autopilot) return away ? `${awayText(p.away!)}，AI 替打` : 'AI 托管中'
   if (away) return away
   if (!p.connected) return '掉线'
+  if (props.busy?.[p.seat]) return props.busy[p.seat]!
   if (props.active.includes(p.seat)) return props.thinking === p.seat ? `思考中…${pondered.value}` : p.seat === props.me ? '轮到你' : `想了${pondered.value || '一会儿'}`
   return props.active.length ? '等待' : ''
 }
 /** 该喊的才给按钮：人不在，或者轮到他想了有一阵了 */
-const slow = (p: PlayerInfo) => props.canNudge && p.kind === 'human' && p.seat !== props.me && !p.autopilot && p.connected && (gone(p) || (props.active.includes(p.seat) && thought.value > 20_000))
+const slow = (p: PlayerInfo) => props.canNudge && p.kind === 'human' && p.seat !== props.me && !p.autopilot && p.connected && (gone(p) || (props.active.includes(p.seat) && !props.busy?.[p.seat] && thought.value > 20_000))
 </script>
 
 <template>

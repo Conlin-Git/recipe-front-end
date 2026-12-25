@@ -3,6 +3,7 @@
  *
  * 只下载代码，不走路由守卫，没登录也不会弹登录框。失败了不出声，跳转时由 router/index.ts 换新页面兜底。
  */
+import { ref } from 'vue'
 import type { RouteLocationNormalized, RouteRecordRaw, Router } from 'vue-router'
 
 type Load<T = unknown> = () => Promise<T>
@@ -50,6 +51,12 @@ export function prefetchLink(target: EventTarget | null) {
   const link = (target as Element | null)?.closest?.<HTMLAnchorElement>('a[href]')
   if (link && link.origin === location.origin && !link.target && !link.hasAttribute('download')) void prefetch(link.pathname + link.search)
 }
+
+/** 打开网站的第一页就没取到，正文里还什么都没有 */
+export const stranded = ref(false)
+
+/** 封面正飞向开局页时，转场要等它的落点画出来。由 design-system/coverFlight.ts 登记：没进过开桌页就没有封面在飞，首屏不带那段代码 */
+export const landing: { wait?: (kind: unknown) => Promise<void> | undefined } = {}
 
 const START_MS = 1500
 const idle = (run: () => void) => { if (typeof requestIdleCallback === 'function') requestIdleCallback(run); else setTimeout(run, 300) }

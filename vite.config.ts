@@ -4,7 +4,7 @@ import { defineConfig } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
 import { gameAssets } from './vite.game-assets.ts'
 import { iconGroups } from './vite.icons.ts'
-import { brotli, shellPrecache, sitePreview } from './vite.site.ts'
+import { precompress, shellPrecache, sitePreview } from './vite.site.ts'
 
 const shell = shellPrecache()
 const backend = process.env.VITE_BACKEND ?? 'http://127.0.0.1:8000'
@@ -19,6 +19,8 @@ export default defineConfig({
     shell.plugin,
     VitePWA({
       registerType: 'autoUpdate',
+      // 应用图标只有装到桌面时才用，系统那会儿自己去取，不用每个来访的人都先下 148KB
+      includeManifestIcons: false,
       manifest: {
         name: '方桌',
         short_name: '方桌',
@@ -37,7 +39,7 @@ export default defineConfig({
       workbox: {
         // 只预缓存首屏骨架；游戏、图表、模拟器等大块按需进运行时缓存
         globPatterns: ['index.html', 'assets/*.{js,css}', '*.{svg,png}'],
-        globIgnores: ['share-cover.png'], // 只给聊天软件抓取用
+        globIgnores: ['share-cover.png', 'icon-*.png', 'apple-touch-icon.png'], // 前一张只给聊天软件抓取用
         manifestTransforms: [shell.transform],
         navigateFallbackDenylist: [/^\/api\//, /^\/uploads\//],
         runtimeCaching: [
@@ -45,7 +47,7 @@ export default defineConfig({
         ],
       },
     }),
-    brotli(),
+    precompress(),
   ],
   build: {
     chunkSizeWarningLimit: 900,

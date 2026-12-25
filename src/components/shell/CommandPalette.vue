@@ -88,7 +88,7 @@ const exit = ref<HTMLButtonElement | null>(null)
 /** 面板里只有输入框和关闭按钮能获得焦点，Tab 在两者之间循环，不跑到背后的页面 */
 function cycle() { (document.activeElement === input.value ? exit.value : input.value)?.focus() }
 let opener: HTMLElement | null = null
-useCover(() => true)
+useCover(() => true, () => () => emit('close'))
 onMounted(() => { opener = document.activeElement as HTMLElement | null; input.value?.focus() })
 onBeforeUnmount(() => opener?.focus?.({ preventScroll: true }))
 </script>

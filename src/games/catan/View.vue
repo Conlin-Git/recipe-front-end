@@ -10,7 +10,7 @@ import type { GameSession } from '../core/types'
 import { useAlive } from '../shared/moments'
 import Board, { type Pick } from './Board.vue'
 import { BUILD_NAME, CARDS, COST, KNIGHT, LAND_NAME, LIMIT, MAX_OFFERS, MONOPOLY, PLENTY, POINT, RES_NAME, ROADS, type Build } from './data'
-import { buildReason, buildSpots, built, covers, playReason, rate, sum, waiting, type CatanAction, type CatanState } from './engine'
+import { buildReason, buildSpots, built, covers, playReason, rate, robberSpots, sum, waiting, type CatanAction, type CatanState } from './engine'
 import { SEAT_COLOR, SEAT_INK } from './palette'
 import ResIcon from './ResIcon.vue'
 
@@ -50,7 +50,7 @@ const mode = computed<Pick>(() => {
 })
 const spots = computed(() => {
   if (!mode.value || me.value === null) return []
-  return mode.value === 'robber' ? s.value.lands.flatMap((_, h) => (h === s.value.robber ? [] : [h])) : buildSpots(s.value, me.value, mode.value)
+  return mode.value === 'robber' ? robberSpots(s.value) : buildSpots(s.value, me.value, mode.value)
 })
 watch(mode, () => { armed.value = null })
 function choose(at: number, touch: boolean) {
@@ -162,7 +162,10 @@ const prompt = computed(() => {
     case 'setup-town': return st.step < st.hands.length ? '放第一个村庄，选点数多的路口' : '放第二个村庄，会立刻得到周围的资源'
     case 'setup-road': return '在村庄旁边铺一条路'
     case 'roll': return devs.value?.[KNIGHT] && !playReason(st, me.value!, KNIGHT) ? '掷骰，或者先打出骑士' : '轮到你，掷骰'
-    case 'robber': return '把强盗移到另一块地'
+    case 'robber': {
+      if (!st.friendly) return '把强盗移到另一块地'
+      return spots.value.includes(st.robber) ? '别处都挨着只有 2 分的人，点沙漠让强盗留下' : '把强盗移到亮起的地块，不碰只有 2 分的人'
+    }
     case 'steal': return '选一位抢一张牌'
     case 'roads': return `免费铺路，还剩 ${st.freeRoads} 条`
     default: return building.value ? `点亮起的位置建${BUILD_NAME[building.value]}` : '可以交易、建造，或者结束回合'
@@ -198,7 +201,7 @@ props.session.onEvents((events) => {
       case 'town': play('stamp'); vibrate(10); feed.value = `${who}建了村庄`; break
       case 'city': play('stamp'); later(() => play('combo', 4), 140); feed.value = `${who}升级了城市`; break
       case 'card': play('card'); feed.value = `${who}买了一张发展卡`; if (e.kind !== null && e.seat === me.value) tell(`买到：${CARDS[e.kind]!.name}`); break
-      case 'robber': play('slide'); later(() => play('step', 0), 320); feed.value = `${who}移动了强盗`; break
+      case 'robber': play('slide'); later(() => play('step', 0), 320); feed.value = e.from === e.to ? '强盗留在沙漠' : `${who}移动了强盗`; break
       case 'steal':
         void flyTo(find(`[data-seat="${e.from}"] .deck`), home(e.to, e.res), { duration: 560 })
         play('card')

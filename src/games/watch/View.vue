@@ -137,7 +137,9 @@ sync.onChange = async (next, from) => {
   syncViewer()
 }
 const position = () => video.value?.currentTime ?? 0
-function toggle() { if (!source.value || !canControl.value) return; sound('tap'); sync.update({ paused: !state.value.paused, position: position() }) }
+/** 已经播完了：再点播放就从头来 */
+const finished = () => { const v = video.value; return !!v && Number.isFinite(v.duration) && (v.ended || v.currentTime >= v.duration - 0.3) }
+function toggle() { if (!source.value || !canControl.value) return; sound('tap'); const { paused } = state.value; sync.update({ paused: !paused, position: paused && finished() ? 0 : position() }) }
 function seek(value: number) { sync.update({ position: value }) }
 function onEnded() { if (isHost.value && !state.value.paused) sync.update({ paused: true, position: duration.value }) }
 /** 系统媒体键、画中画等外部操作也要同步出去 */
@@ -170,15 +172,25 @@ const close = () => { if (sharing.value) stopShare(true); else sync.update({ sou
 
 // ---------------- 共享标签页 ----------------
 let shareHost: StreamHost | null = null
+/** 页面还在不在 */
+let here = true
 let shareStream: MediaStream | null = null
 let viewer: StreamViewer | null = null
 const viewerState = ref<ViewerState>('waiting')
 const viewerCount = ref(0)
 async function share() {
   if (!props.conn) return
+  let stream: MediaStream
   try {
-    shareStream = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 30 }, audio: true })
+    stream = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 30 }, audio: true })
   } catch { return /* 用户取消选择 */ }
+  // 挑窗口要好一会儿：这期间离开了、或者房主收回了控制权，就不能再共享，采集也要停掉
+  if (!here || !canControl.value) {
+    stream.getTracks().forEach((t) => t.stop())
+    if (here) toast.error('现在只有房主能选片，没有开始共享')
+    return
+  }
+  shareStream = stream
   if (!shareStream.getAudioTracks().length) toast.error('没有共享声音。选择标签页时勾上「同时分享标签页音频」')
   shareStream.getVideoTracks()[0]!.addEventListener('ended', () => stopShare(true))
   shareHost = new StreamHost(props.conn, 'share', shareStream)
@@ -244,6 +256,7 @@ onMounted(() => {
 })
 const onVisible = () => { if (!document.hidden) align() }
 onBeforeUnmount(() => {
+  here = false
   ui.immersive = false
   clearInterval(timer)
   removeEventListener('keydown', onKey)

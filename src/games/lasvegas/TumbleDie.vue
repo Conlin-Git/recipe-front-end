@@ -7,7 +7,7 @@ import { onMounted, ref } from 'vue'
 import { reducedMotion } from '../../design-system/motion'
 import { PIPS } from './pips'
 
-const props = defineProps<{ value: number; index: number; spin: number }>()
+const props = defineProps<{ value: number; index: number; spin: number; /** 大骰子：大一圈，镶一道金边 */ big?: boolean }>()
 /** 让某一面朝前需要的旋转 */
 const FACE: Record<number, [number, number]> = { 1: [0, 0], 2: [-90, 0], 3: [0, -90], 4: [0, 90], 5: [90, 0], 6: [0, 180] }
 const [x, y] = FACE[props.value] ?? [0, 0]
@@ -47,11 +47,13 @@ onMounted(() => {
 </script>
 
 <template>
-  <span class="tumble"><span ref="shade" class="shade" /><span ref="box" class="hop"><span class="lean"><span ref="cube" class="cube" :style="{ transform: rest }"><i v-for="f in 6" :key="f" :class="`s${f}`" :style="{ backgroundImage: dots(f) }" /></span></span></span></span>
+  <span class="tumble" :class="{ big }"><span ref="shade" class="shade" /><span ref="box" class="hop"><span class="lean"><span ref="cube" class="cube" :style="{ transform: rest }"><i v-for="f in 6" :key="f" :class="`s${f}`" :style="{ backgroundImage: dots(f) }" /></span></span></span></span>
 </template>
 
 <style scoped>
 .tumble { position: relative; display: inline-block; flex: none; width: 1em; height: 1em; }
+.big { margin-block: -.13em; font-size: 1.32em; }
+.big i { box-shadow: inset 0 0 0 .05em #211b16, inset 0 0 0 .13em #f6c945, inset 0 0 0 .155em #211b1699; }
 .shade { position: absolute; left: -.02em; right: -.1em; bottom: -.16em; height: .42em; border-radius: 50%; background: radial-gradient(closest-side, #1a120a80, #1a120a40 60%, transparent); }
 .hop { display: block; width: 100%; height: 100%; perspective: 9em; }
 .lean, .cube { display: block; width: 100%; height: 100%; transform-style: preserve-3d; }

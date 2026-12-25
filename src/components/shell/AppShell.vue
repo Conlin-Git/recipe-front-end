@@ -5,7 +5,6 @@ import { getMe } from '../../api/user'
 import { syncFound, trackAct } from '../../composables/useAchievements'
 import { listenShake, ringBell, ringing, useShake } from '../../composables/useDinnerBell'
 import { flipSound, flipTheme, nextSeason } from '../../composables/useShellTools'
-import { toast } from '../../composables/useToast'
 import { reducedMotion } from '../../design-system/motion'
 import { ambient, lively as mood } from '../../design-system/lively'
 import { festival, night, season, SEASON_META } from '../../design-system/season'
@@ -14,37 +13,39 @@ import { awayTable } from '../../games/core/away'
 import { play, soundOn, vibrate } from '../../design-system/sound'
 import { theme } from '../../design-system/theme'
 import { heldPicture, inWeChat } from '../../design-system/wechat'
-import { prefetch, prefetchLink, shareLoad, warmUp } from '../../router/prefetch'
+import { prefetch, prefetchLink, shareLoad, stranded, warmUp } from '../../router/prefetch'
 import { useAuthStore } from '../../stores/auth'
 import { useChatStore } from '../../stores/chat'
 import { useFeatureResults } from '../../stores/featureResults'
 import { useUiStore } from '../../stores/ui'
 import { mothCall, mothLuck, ornament } from '../desk/deskLife'
+import { lazyDesk } from '../desk/lazy'
 import MascotFigure from '../mascot/MascotFigure.vue'
-import SeasonCanvas from '../season/SeasonCanvas.vue'
+import EmptyState from '../ui/EmptyState.vue'
 import HandIcon from '../ui/HandIcon.vue'
 import SlideThumb from '../ui/SlideThumb.vue'
+import UiButton from '../ui/UiButton.vue'
 import BrandMark from './BrandMark.vue'
 import LampPullCord from './LampPullCord.vue'
 import { SPACES, spaceOf } from './spaces'
 
-const AuthDialog = defineAsyncComponent(() => import('../auth/AuthDialog.vue'))
-/** 弹窗的代码没下载成功：收回打开状态并说一声，不然点了一直没反应。浏览器会记住这次失败，要刷新才能重来 */
-const lost = (reset: () => void) => (_error: Error, _retry: () => void, fail: () => void) => { reset(); toast.error('没有加载出来，刷新一下再试', { duration: 6000, action: { label: '刷新', run: () => location.reload() } }); fail() }
-const loadSettings = shareLoad(() => import('../settings/SettingsDialog.vue')), SettingsDialog = defineAsyncComponent({ loader: loadSettings, onError: lost(() => { ui.settingsOpen = usedSettings.value = false }) })
-const loadAbout = shareLoad(() => import('../common/AboutDialog.vue')), AboutDialog = defineAsyncComponent({ loader: loadAbout, onError: lost(() => { ui.aboutOpen = usedAbout.value = false }) })
-const CommandPalette = defineAsyncComponent(() => import('./CommandPalette.vue'))
-const TableHourglass = defineAsyncComponent(() => import('../table/TableHourglass.vue'))
-const DailyOmikuji = defineAsyncComponent(() => import('../table/DailyOmikuji.vue'))
-const QuickDecider = defineAsyncComponent(() => import('../table/QuickDecider.vue'))
+// 点了才出来的：没下载成就收回打开状态并说一声。自己出现的那几层（旧桌面、窗影、摆件这些）没下载成就不出现，不打扰
+const AuthDialog = lazyDesk('登录框', () => import('../auth/AuthDialog.vue'), () => { ui.authOpen = false })
+const loadSettings = shareLoad(() => import('../settings/SettingsDialog.vue')), SettingsDialog = lazyDesk('设置', loadSettings, () => { ui.settingsOpen = usedSettings.value = false })
+const loadAbout = shareLoad(() => import('../common/AboutDialog.vue')), AboutDialog = lazyDesk('关于', loadAbout, () => { ui.aboutOpen = usedAbout.value = false })
+const CommandPalette = lazyDesk('快速跳转', () => import('./CommandPalette.vue'), () => { ui.commandOpen = false })
+const TableHourglass = lazyDesk('沙漏', () => import('../table/TableHourglass.vue'), () => { ui.hourglassOpen = false })
+const DailyOmikuji = lazyDesk('御神签', () => import('../table/DailyOmikuji.vue'), () => { ui.omikujiOpen = false })
+const QuickDecider = lazyDesk('骰子', () => import('../table/QuickDecider.vue'), () => { ui.deciderOpen = false })
+const HoldToSave = lazyDesk('图片', () => import('../common/HoldToSave.vue'), () => { heldPicture.value = null })
 const VinylPlayer = defineAsyncComponent(() => import('../table/VinylPlayer.vue'))
-const HoldToSave = defineAsyncComponent(() => import('../common/HoldToSave.vue'))
 const AgedTable = defineAsyncComponent(() => import('./AgedTable.vue'))
 const WindowLight = defineAsyncComponent(() => import('./WindowLight.vue'))
 /** 暂时离开的那桌、刷新后还没打完的那桌，都由它带回去 */
 const ReturnToken = defineAsyncComponent(() => import('../games/ReturnToken.vue'))
 const DrawerPull = defineAsyncComponent(() => import('../table/DrawerPull.vue'))
-// 桌面上的小动静：茶印、摆件、飞蛾、敲桌子。都等页面闲下来才下载，首屏不等它们
+// 桌面上的小动静：四季粒子、茶印、摆件、飞蛾、敲桌子。都等页面闲下来才下载，首屏不等它们
+const SeasonCanvas = defineAsyncComponent(() => import('../season/SeasonCanvas.vue'))
 const TeaRingLayer = defineAsyncComponent(() => import('../desk/TeaRingLayer.vue'))
 const TableOrnament = defineAsyncComponent(() => import('../desk/TableOrnament.vue'))
 const NightMoth = defineAsyncComponent(() => import('../desk/NightMoth.vue'))
@@ -84,13 +85,23 @@ let makeUp: ReturnType<typeof setTimeout> | undefined
 onMounted(() => { makeUp = setTimeout(makeUpScores, 2500); addEventListener('online', makeUpScores) })
 onBeforeUnmount(() => { clearTimeout(makeUp); removeEventListener('online', makeUpScores) })
 
-// 换账号或退出时清空上一位用户的数据，避免串号
-watch(() => auth.token, (token) => {
+// 换账号或退出时清空上一位用户的数据，避免串号；他正待着的页面里也是上一位的东西，回首页
+watch(() => auth.who, (who, was) => {
   chat.$reset()
   reports.clear()
-  if (!token) ui.draft = ''
-  if (!token && route.meta.auth === true) void router.replace('/')
-  if (token) makeUpScores()
+  if (!who) ui.draft = ''
+  if (was && route.meta.auth === true) void router.replace('/')
+}, { flush: 'sync' })
+watch(() => auth.token, (token) => {
+  if (!token) return
+  makeUpScores()
+  if (!ui.authOpen) void restoreUser() // 换上了别的标签页里另一个人的凭证
+}, { flush: 'sync' })
+// 登录过期：留在原页弹登录框，写到一半的东西还在。对局里不打扰，公开页面没有什么可留的，都和从前一样当作退出
+watch(() => auth.expired, (on) => {
+  if (!on) return
+  if (route.meta.auth !== true && route.name !== 'home') auth.giveUp()
+  else if (!ui.authOpen) ui.requireLogin()
 }, { flush: 'sync' })
 
 /** 刷新页面时 token 还在但资料为空：补拉一次。401 时 request 会清理登录态。 */
@@ -110,11 +121,15 @@ function onLoggedIn() {
   ui.authOpen = false
   if (target) void router.push(target)
 }
+const onStore = () => { if (auth.catchUp()) { onLoggedIn(); void restoreUser() } }
+onMounted(() => addEventListener('storage', onStore))
+onBeforeUnmount(() => removeEventListener('storage', onStore))
 function closeAuth() {
   if (!ui.authOpen) return // 登录成功时弹窗也会通知关闭，那时问题正等着对话页取走，不能清
   ui.authOpen = false
   ui.redirect = ''
   ui.draft = ''
+  if (auth.expired) auth.giveUp()
 }
 
 // ---- 顶栏小工具 ----
@@ -149,8 +164,10 @@ function onTap(event: PointerEvent) {
 // ---- 桌面小生态 ----
 const lively = ref(false)
 let cancelIdle = () => {}
+/** 这一页是哪一版离线脚本给的：一进来就要记下，等闲下来再看，可能已经换成新的了 */
+const keeper = navigator.serviceWorker?.controller
 onMounted(() => {
-  const wake = () => { lively.value = true }
+  const wake = () => { lively.value = true; import('./freshness').then((m) => m.watchVersion(router, keeper), () => {}) }
   if (typeof requestIdleCallback === 'function') { const id = requestIdleCallback(wake, { timeout: 6000 }); cancelIdle = () => cancelIdleCallback(id) } else { const id = setTimeout(wake, 1500); cancelIdle = () => clearTimeout(id) }
 })
 onBeforeUnmount(() => cancelIdle())
@@ -158,7 +175,9 @@ onBeforeUnmount(() => cancelIdle())
 const mothOut = computed(() => lively.value && !ui.immersive && (mothCall.value === 'on' ? !reducedMotion() : mothCall.value === 'auto' && ambient() && (mothLuck || mood.value === 'lively') && night.value && theme.value === 'dark'))
 /** 断网：方糖在系断开的红毛线，网络回来自己消失 */
 const offline = ref(!navigator.onLine)
-const onNet = () => { offline.value = !navigator.onLine }
+const onNet = () => { offline.value = !navigator.onLine; if (!offline.value && blank.value) reload() }
+/** 第一页就没取到，正文还空着。没取到的代码浏览器会记着，原地再试没有用，只能整页重来 */
+const blank = computed(() => stranded.value && !route.matched.length), reload = () => location.reload()
 watch(() => ui.hourglassOpen, (open) => { if (open) trackAct('hourglass') })
 onMounted(() => { void restoreUser(); addEventListener('keydown', onKeydown); addEventListener('pointerdown', onTap, { passive: true }); addEventListener('online', onNet); addEventListener('offline', onNet) })
 onBeforeUnmount(() => { drop(); removeEventListener('keydown', onKeydown); removeEventListener('pointerdown', onTap); removeEventListener('online', onNet); removeEventListener('offline', onNet) })
@@ -168,7 +187,7 @@ onBeforeUnmount(() => { drop(); removeEventListener('keydown', onKeydown); remov
   <div class="shell" :class="{ immersive: ui.immersive, snug }" :data-covered="covered || undefined">
     <a class="skip" href="#main">跳到正文</a>
     <div class="grain" aria-hidden="true" />
-    <SeasonCanvas :paused="ui.immersive || mood === 'quiet'" />
+    <SeasonCanvas v-if="lively" :paused="ui.immersive || mood === 'quiet'" />
     <!-- 对局中不画顶栏，高度全给牌桌；上面的东西都收在牌桌的「更多」里 -->
     <header v-if="!ui.immersive" class="topbar">
       <!-- 深色下的一窗夜空 -->
@@ -204,6 +223,7 @@ onBeforeUnmount(() => { drop(); removeEventListener('keydown', onKeydown); remov
           <component :is="Component" />
         </KeepAlive>
       </RouterView>
+      <div v-if="blank" class="page"><EmptyState mood="mend" title="这一页没有加载出来" :description="offline ? '网络断着，这一页以前没打开过，没存在这台设备上。连上网会自己再试。' : '可能是网络不稳，再试一次通常就好了。'"><UiButton variant="primary" @click="reload">重试</UiButton></EmptyState></div>
     </main>
 
     <nav v-if="!ui.immersive" class="tabbar" aria-label="主导航">

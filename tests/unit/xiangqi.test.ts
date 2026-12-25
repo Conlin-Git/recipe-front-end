@@ -273,6 +273,9 @@ describe('提和、认输与畸形动作', () => {
     const red = (options: Partial<XiangqiOptions>, seed = 1) => start(engine, 2, options, seed).state.red
     expect([red({}), red({ red: 'host' }), red({ red: 'guest' })]).toEqual([0, 0, 1])
     expect(new Set(Array.from({ length: 20 }, (_, i) => red({ red: 'random' }, i)))).toEqual(new Set([0, 1]))
+    // 房主不一定坐一号座；单机和旧房间没记，当成一号座
+    expect([red({ red: 'host', hostSeat: 1 }), red({ red: 'guest', hostSeat: 1 })]).toEqual([1, 0])
+    for (const odd of [undefined, null, 2, -1, 0.5, '1', NaN]) expect([red({ hostSeat: odd as never }), red({ red: 'guest', hostSeat: odd as never })], String(odd)).toEqual([0, 1])
     const s = start(engine, 2, { red: 'guest' }).state
     expect([engine.active(s), engine.score!(s, 0), engine.score!(s, 1)]).toEqual([[1], '黑方', '红方'])
   })

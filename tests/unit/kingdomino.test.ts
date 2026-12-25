@@ -283,6 +283,9 @@ describe('多米诺王国：健壮性与隐藏信息', () => {
       expect([gain, events[0]!.gain]).toEqual([engine.score!(after, seat) as number - (engine.score!(before, seat) as number), gain])
     }
   })
+  it('复盘选了别人的视角：选哪块、拼哪里都是公开的，说法和全明牌一样，不会提到牌堆', () => {
+    for (const { before, seat, action } of record(3, 5).steps) for (const viewer of [0, 1, 2]) expect(explain(engine.view!(before, viewer), seat, action)).toEqual(explain(before, seat, action))
+  })
   it('得分明细：六种地形 + 居中 + 圆满，相加等于总分；关掉房规就不列', () => {
     for (const [players, options] of [[2, {}], [3, {}], [4, { middle: false }], [2, { grand: true, harmony: false }]] as Array<[number, Partial<KdOptions>]>) {
       const s = record(players, 17, options, 'normal').final, rows = summarize(s).breakdown!, counted = rows.filter((r) => !r.plain)

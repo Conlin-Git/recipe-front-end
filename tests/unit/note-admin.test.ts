@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 /** 手账本批量管理：选择规则、普通用户无感、批量揭掉与撤销、框选、键盘、带按钮的提示。 */
+import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp, h, nextTick, type App } from 'vue'
 import * as api from '../../src/api/life'
@@ -9,6 +10,8 @@ import { boxOf, groupByAuthor, hasAll, hitNotes, invertPick, matchNotes, putBack
 import { runToastAction, toast, toastState } from '../../src/composables/useToast'
 import WallPage from '../../src/views/life/WallPage.vue'
 
+// 写便条的面板要知道是谁在写
+setActivePinia(createPinia())
 vi.mock('../../src/api/life', () => ({
   listNotes: vi.fn(), createNote: vi.fn(), deleteNote: vi.fn(), likeNote: vi.fn(), moveNote: vi.fn(),
   batchDeleteNotes: vi.fn(), batchRestoreNotes: vi.fn(), getNoteTrash: vi.fn(), getNotePages: vi.fn(),

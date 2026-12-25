@@ -81,7 +81,8 @@ export const engine: GameEngine<State, Action> = {
     const fate = [...s.fate], reports = [...s.reports]
     const foe = fate.length === 2 ? 1 - seat : null, other = foe === null ? null : fate[foe]!
     let { over, settleAt } = s
-    if ('me' in a) {
+    // 离开和到点结算不带成绩：别人夹带进来的没有查过，不能收
+    if (a.type === 'dead' || a.type === 'alive' || a.type === 'claim') {
       reports[seat] = a.me
       // 顶死的人已经自己报过成绩，其余情况用我最后看到的
       if (foe !== null && other !== 'dead') reports[foe] = a.foe ?? reports[foe]!

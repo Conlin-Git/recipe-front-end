@@ -8,6 +8,7 @@ import { compressPhoto } from '../../utils/photo'
 import BaseDialog from '../common/BaseDialog.vue'
 import { leaveCooked } from '../mascot/crumb'
 import UiButton from '../ui/UiButton.vue'
+import { openDraft } from './drafts'
 import StarRating from './StarRating.vue'
 
 const props = defineProps<{ open: boolean; recipe?: { id: number; title: string } | null }>()
@@ -28,8 +29,32 @@ function stamped() { sealed.value = true; leaving = setTimeout(() => emit('close
 function clearPhoto() { if (preview.value) URL.revokeObjectURL(preview.value); preview.value = ''; photo.value = null }
 /** 连着换图、关掉再打开、离开页面时，之前还没压好的那张都作废 */
 let version = 0
-watch(() => props.open, (open) => { clearTimeout(leaving); if (open) { version++; posted.value = null; sealed.value = false; working.value = false; Object.assign(form, { name: '', rating: 0, note: '' }); clearPhoto() } })
-onBeforeUnmount(() => { version++; clearTimeout(leaving); clearPhoto() })
+// ---- 写到一半关掉的先留着；每道菜各留各的 ----
+type Draft = typeof form & { photo: Blob | null }
+let draft: ReturnType<typeof openDraft<Draft>> | null = null
+/** 打开时把上次没写完的摆了回来 */
+const restored = ref(false)
+function fill(from: Draft | null) {
+  Object.assign(form, { name: from?.name ?? '', rating: from?.rating ?? 0, note: from?.note ?? '' })
+  clearPhoto()
+  if (from?.photo) { photo.value = from.photo; preview.value = URL.createObjectURL(from.photo) }
+  restored.value = !!from
+}
+function putAway() {
+  const empty = !form.name.trim() && !form.rating && !form.note.trim() && !photo.value
+  draft?.keep(posted.value || empty ? null : { ...form, photo: photo.value })
+  draft = null
+}
+watch(() => props.open, (open, was) => {
+  clearTimeout(leaving)
+  if (!open) { if (was) { version++; putAway() } return }
+  version++
+  posted.value = null
+  sealed.value = working.value = false
+  draft = openDraft<Draft>(`checkin:${props.recipe?.id ?? ''}`)
+  fill(draft.kept)
+}, { immediate: true })
+onBeforeUnmount(() => { version++; clearTimeout(leaving); if (draft) putAway(); clearPhoto() })
 
 async function pick(files: FileList | null) {
   const file = files?.[0]
@@ -47,12 +72,14 @@ async function pick(files: FileList | null) {
 async function submit() {
   if (saving.value || working.value || !form.rating) return
   saving.value = true
+  const own = draft
   try {
     const item = await createCheckin({ recipeId: props.recipe?.id, recipeName: props.recipe?.title ?? form.name.trim(), rating: form.rating, note: form.note.trim(), photo: photo.value })
     toast.success('打卡成功')
     leaveCooked(item.recipe_name)
     emit('done', item)
     posted.value = item
+    own?.keep(null) // 还没交完就关了弹窗的，那时先留了一份，打上了就不用了
     // 提交按钮没了，焦点留在弹窗里，Esc 和 Tab 才接着管用
     await nextTick()
     thanks.value?.focus({ preventScroll: true })
@@ -70,6 +97,7 @@ async function submit() {
       <UiButton size="lg" block :variant="sealed ? 'primary' : 'secondary'" @click="emit('close')">收好</UiButton>
     </div>
     <form v-else class="form" @submit.prevent="submit">
+      <p v-if="restored" class="kept">上次没写完的还在<button type="button" @click="version++; working = false; fill(null)">清空</button></p>
       <div class="photo" :class="{ filled: preview }">
         <template v-if="preview"><img :src="preview" alt="打卡照片预览" /><button type="button" class="drop" aria-label="去掉照片" @click="clearPhoto"><X :size="17" /></button></template>
         <label v-else><ImagePlus :size="26" /><b>{{ working ? '正在处理…' : '放一张成品照' }}</b><small>可以不放。会先在你的设备上压缩，定位信息不会上传。</small><input type="file" accept="image/jpeg,image/png,image/webp" hidden :disabled="working" @change="pick(($event.target as HTMLInputElement).files); ($event.target as HTMLInputElement).value = ''" /></label>
@@ -84,6 +112,7 @@ async function submit() {
 
 <style scoped>
 .form { display: grid; gap: 22px; }
+.kept { display: flex; align-items: center; margin: -10px 0 -14px; font-size: 13px; } .kept button { min-height: 40px; padding: 0 10px; border: 0; background: none; color: var(--accent); font-size: 13px; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
 .photo { position: relative; overflow: hidden; border: 1.5px dashed var(--border-strong); border-radius: 16px; background: var(--surface-2); } .filled { border-style: solid; }
 .photo label { display: grid; justify-items: center; gap: 7px; padding: 30px 20px; color: var(--text); text-align: center; cursor: pointer; } .photo b { color: var(--text-h); font-size: 15px; font-weight: 600; } .photo small { font-size: 12.5px; line-height: 1.6; }
 .photo img { width: 100%; max-height: 300px; object-fit: contain; background: var(--surface-3); }

@@ -342,6 +342,66 @@ describe('换手、出局与结束', () => {
     expect([s.button, s.sb, s.bb]).toEqual([0, 2, 3])
     expect(engine.validate(s, 1, { type: 'fold' }, ctx())).toBe('你已经出局')
   })
+  /** 让指定的人在这一手结束时输光，其余照旧，再发下一手 */
+  const without = (s: HoldemState, gone: Seat[]) => {
+    const done = JSON.parse(JSON.stringify(fold(s))) as HoldemState
+    for (const i of gone) Object.assign(done.players[i]!, { stack: 0, out: true })
+    return next(done)
+  }
+  const marks = (s: HoldemState) => [s.button, s.sb, s.bb]
+  it('有人出局时大盲照样轮到下一位还在场的人，小盲和按钮从大盲往回数', () => {
+    // 五人桌：0 庄、1 小、2 大，下一手大盲该是 3
+    const five = () => table({ stacks: [1000, 1000, 1000, 1000, 1000], button: 0 })
+    expect(marks(five())).toEqual([0, 1, 2])
+    expect(marks(without(five(), []))).toEqual([1, 2, 3])
+    expect(marks(without(five(), [0]))).toEqual([1, 2, 3])
+    // 小盲或大盲出局：3 号还是大盲，不会被跳过去
+    expect(marks(without(five(), [1]))).toEqual([0, 2, 3])
+    expect(marks(without(five(), [2]))).toEqual([0, 1, 3])
+    expect(marks(without(five(), [1, 2]))).toEqual([4, 0, 3])
+    // 该当大盲的人自己出局了，轮到再下一位
+    expect(marks(without(five(), [3]))).toEqual([1, 2, 4])
+  })
+  it('三人变两人：谁也不会连着下两次大盲，按钮就是小盲', () => {
+    const three = () => table({ stacks: [1000, 1000, 1000], button: 0 })
+    expect(marks(three())).toEqual([0, 1, 2])
+    for (const [gone, want] of [[0, [2, 2, 1]], [1, [2, 2, 0]], [2, [1, 1, 0]]] as const) {
+      const s = without(three(), [gone])
+      expect(marks(s), `${gone} 号出局`).toEqual(want)
+      // 两人局翻牌前按钮先行动
+      expect(s.turn).toBe(s.button)
+      expect(marks(next(fold(s)))).toEqual([want[2], want[2], want[1]])
+    }
+  })
+  it('没人出局时每个位置照旧顺移一位', () => {
+    for (const n of [2, 3, 4, 6, 8]) {
+      let s = table({ stacks: Array<number>(n).fill(1000), button: n - 1, options: { hands: 20 } })
+      for (let k = 0; k < 12; k++) {
+        const old = s
+        s = next(fold(s))
+        expect(s.button, `${n} 人`).toBe((old.button + 1) % n)
+        expect([s.sb, s.bb]).toEqual(n === 2 ? [s.button, old.button] : [(s.button + 1) % n, (s.button + 2) % n])
+      }
+    }
+  })
+  it('整场打下来大盲按座位依次轮，谁也躲不过；旧局面里没有上一手的大盲也能接着发', () => {
+    for (let seed = 1; seed <= 12; seed++) for (const n of [3, 6]) {
+      const rng = rngFrom(seed * 31 + n)
+      let s = start(engine, n, { hands: 20, stack: 500 }, seed).state, last = { hand: s.hand, bb: s.bb }
+      while (!engine.result(s)) {
+        const seat = engine.active(s)[0]!
+        s = engine.reduce(s, seat, engine.ai(engine.view!(s, seat), seat, 'easy', rng), ctx(0, randInt(rng, 2 ** 32))).state
+        if (s.hand === last.hand) continue
+        const due = Array.from({ length: n }, (_, i) => (last.bb + 1 + i) % n).find((i) => s.players[i]!.dealt)
+        expect(s.bb, `种子 ${seed}，${n} 人，第 ${s.hand} 手`).toBe(due)
+        last = { hand: s.hand, bb: s.bb }
+      }
+    }
+    for (const bb of [-1, undefined, null]) {
+      const old = { ...fold(table({ stacks: [1000, 1000, 1000, 1000], button: 0 })), bb } as unknown as HoldemState
+      expect(marks(next(old))).toEqual([1, 2, 3])
+    }
+  })
   it('只剩两人后改用两人局规则', () => {
     const s = table({ stacks: [0, 1000, 0, 1000], button: 1 })
     expect([s.button, s.sb, s.bb, s.turn]).toEqual([1, 1, 3, 1])

@@ -63,7 +63,7 @@ export const CLOISTERS: ReadonlyArray<{ name: string; text: string }> = [
   { name: '矿工会', text: '每个阶段结束时，每座矿场另给 1 个工人。' },
   { name: '银秤', text: '每次卖货得 2 银，而不是 1 银。' },
   { name: '脚夫', text: '每次卖货另得 1 个工人。' },
-  { name: '双桅', text: '放船时，可以搬相邻两个仓库的货物。' },
+  { name: '双桅', text: '放船时，点一个仓库，连下一号仓库的货物一起搬（6 号的下一号是 1 号）。' },
   { name: '通行证', text: '花 2 银买板块时，六个编号仓库也能买。' },
   { name: '牧人', text: '牧场计分时，每块参与计分的牧场多 1 分。' },
   { name: '巧匠', text: '每个工人最多可以把骰点调整 2 点。' },
@@ -84,7 +84,7 @@ export function describe(id: number): { name: string; text: string } {
   if (t.kind === 'building') return BUILDINGS[t.sub]!
   if (t.kind === 'cloister') return { name: `修道院 · ${CLOISTERS[t.sub]!.name}`, text: CLOISTERS[t.sub]!.text }
   if (t.kind === 'pasture') return { name: `${ANIMAL_NAME[t.sub]} × ${t.n}`, text: `马上得 ${t.n} 分；同一片牧场里已有的${ANIMAL_NAME[t.sub]}全部再计一次分。` }
-  if (t.kind === 'ship') return { name: '船', text: '搬走一个仓库的全部货物（最多存 3 种），并在航线上前进一格，下轮更早行动。' }
+  if (t.kind === 'ship') return { name: '船', text: '搬走一个仓库的货物（最多存 3 种，超过时先装数量多的），并在航线上前进一格，下轮更早行动。' }
   if (t.kind === 'castle') return { name: '城堡', text: '马上再执行一个动作，骰点随你定。' }
   return { name: '矿场', text: '每个阶段结束时得 1 银。' }
 }

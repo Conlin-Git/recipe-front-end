@@ -2,16 +2,16 @@ import { pick, rngFrom } from '../core/rng'
 import type { GameEngine, GameEvent, Seat } from '../core/types'
 import { decide } from './ai'
 import { CARDS, kindOf, WANTED } from './data'
-import { bury, drawCard, give, type KittensAction, type KittensState, LATE, lastActor, moveOf, needsTarget, newGame, aliveSeats, pileKinds, playCards, playNope, settle, SLACK, waiting, WINDOW } from './rules'
+import { bury, drawCard, give, type KittensAction, type KittensOptions, type KittensState, LATE, lastActor, moveOf, needsTarget, newGame, aliveSeats, pileKinds, playCards, playNope, settle, SLACK, waiting, WINDOW } from './rules'
 
 const clone = (s: KittensState): KittensState => JSON.parse(JSON.stringify(s)) as KittensState
 const isCard = (v: unknown): v is number => Number.isInteger(v) && (v as number) >= 0 && (v as number) < CARDS.length
 /** 按下否决的同时有人抢先一步：这次操作不算数，牌还在手里 */
 const stale = (s: KittensState, on: number) => on < s.pending!.nopes.length
 
-export const engine: GameEngine<KittensState, KittensAction> = {
-  defaultOptions: {},
-  init: (players, seed) => newGame(players.map((p) => p.kind), rngFrom(seed)),
+export const engine: GameEngine<KittensState, KittensAction, KittensOptions> = {
+  defaultOptions: { quick: false },
+  init: (players, seed, options) => newGame(players.map((p) => p.kind), rngFrom(seed), options?.quick === true),
   active: (s) => (s.phase === 'over' ? [] : s.phase === 'nope' ? waiting(s) : s.phase === 'give' ? [s.ask!.target] : [s.turn]),
   validate(s, seat, action, ctx) {
     if (s.phase === 'over') return '对局已经结束'
@@ -104,6 +104,7 @@ export const engine: GameEngine<KittensState, KittensAction> = {
     hands: s.hands.map((h, i) => (i === seat ? h : [])),
     known: s.known.map((row, i) => (i === seat ? row : [])),
     pending: s.pending && { ...s.pending, passed: s.pending.passed.map((p, i) => i === seat && p) },
+    ...(s.away ? { away: [] } : {}),
   }),
   viewEvents: (events, seat) => events.flatMap((e) => mask(e, seat)),
   score: (s, seat) => (s.phase === 'over' ? (s.alive[seat] ? '获胜' : '出局') : s.alive[seat] ? `${s.counts[seat]}张` : '出局'),

@@ -8,7 +8,7 @@ import AssetImage from '../../components/games/AssetImage.vue'
 import BankNote from './BankNote.vue'
 import CasinoArt from './CasinoArt.vue'
 import FlatDie from './FlatDie.vue'
-import { standing, type CasinoState, type Hand } from './rules'
+import { force, standing, type CasinoState, type Hand } from './rules'
 import { casinoName, CASINO_THEMES, diceVars } from './theme'
 
 const props = defineProps<{
@@ -35,20 +35,24 @@ const props = defineProps<{
 const emit = defineEmits<{ choose: [] }>()
 
 const theme = computed(() => CASINO_THEMES[props.face - 1]!)
-const counts = computed(() => props.casino.dice.map((d, i) => d + (props.pending ? (i === props.pending.seat ? props.pending.own : 0) + (i === props.n ? props.pending.neutral : 0) : 0)))
+const counts = computed(() => props.casino.dice.map((d, i) => d + (props.pending ? (i === props.pending.seat ? force(props.pending) : 0) + (i === props.n ? props.pending.neutral : 0) : 0)))
 const now = computed(() => standing(counts.value, props.casino.bills))
 /** 拿钱的按名次排在前面，抵消的按数量成组排在后面 */
 const ties = computed(() => [...new Set(now.value.tied.map((i) => counts.value[i]!))].sort((a, b) => b - a).map((count) => ({ count, parties: now.value.tied.filter((i) => counts.value[i] === count) })))
 /** 骰子行要占多宽（按大卡片的字号估算）：放不下就每方只画一颗，人多或抵消多时再缩小一档 */
 const crowd = computed(() => { const parties = now.value.order.length + now.value.tied.length; return parties > 4 || (parties === 4 && ties.value.length > 0) })
 const width = computed(() => { const inside = [...now.value.order, ...now.value.tied]; return inside.reduce((w, i) => w + 28 + counts.value[i]! * 17, 0) + (inside.length - 1) * 10 + ties.value.length * 44 })
+/** 大骰子押在这里的人，包括正准备押的 */
+const huge = computed(() => new Set([...(props.casino.big ?? []), ...(props.pending?.big ? [props.pending.seat] : [])]))
+/** 逐颗画出来：大骰子顶两颗，排在最前面 */
+const diceOf = (party: number) => { const n = counts.value[party]!, big = n > 1 && huge.value.has(party); return Array.from({ length: big ? n - 1 : n }, (_, i) => big && !i) }
 const isPending = (party: number) => !!props.pending && ((party === props.pending.seat && props.pending.own > 0) || (party === props.n && props.pending.neutral > 0))
 const push = (i: number, total: number) => (i === 0 ? '9px' : i === total - 1 ? '-9px' : '0px')
 const summary = computed(() => {
   const { order, takes } = now.value
   const money = props.casino.bills.map((b, k) => `${b} 万${takes[k] === null ? '还没人拿' : `归${props.nameOf(takes[k]!)}`}`)
-  const inside = order.map((i) => `${props.nameOf(i)} ${counts.value[i]} 颗`)
-  const off = ties.value.map((t) => `${t.parties.map((i) => props.nameOf(i)).join('、')}同为 ${t.count} 颗，抵消`)
+  const inside = order.map((i) => `${props.nameOf(i)} ${counts.value[i]} 颗${huge.value.has(i) ? '（大骰子算 2 颗）' : ''}`)
+  const off = ties.value.map((t) => `${t.parties.map((i) => props.nameOf(i)).join('、')}${props.casino.big ? '都算' : '同为'} ${t.count} 颗，抵消`)
   return [money.join('，'), [...inside, ...off].join('；') || '还没有人押骰子'].filter(Boolean).join('。')
 })
 const title = computed(() => `${props.face} 号 · ${casinoName(props.face)}`)
@@ -71,9 +75,9 @@ const title = computed(() => `${props.face} 号 · ${casinoName(props.face)}`)
       </span>
     </span>
     <span class="pit" :class="{ crowd, long: crowd || width > 205, longer: crowd || width > 262 }" data-pit>
-      <span v-for="party in now.order" :key="party" class="party win" :class="{ mine: party === me, pending: isPending(party) }" :style="diceVars(party, n)"><FlatDie v-for="i in counts[party]" :key="i" :value="face" /><b class="num">{{ counts[party] }}</b></span>
+      <span v-for="party in now.order" :key="party" class="party win" :class="{ mine: party === me, pending: isPending(party) }" :style="diceVars(party, n)"><FlatDie v-for="(big, i) in diceOf(party)" :key="i" :value="face" :big="big" /><b class="num">{{ counts[party] }}</b></span>
       <span v-for="t in ties" :key="`t${t.count}`" class="tie">
-        <span v-for="(party, i) in t.parties" :key="party" class="party" :class="{ mine: party === me, pending: isPending(party) }" :style="{ ...diceVars(party, n), '--push': push(i, t.parties.length) }"><FlatDie v-for="d in counts[party]" :key="d" :value="face" /><b class="num">{{ counts[party] }}</b></span>
+        <span v-for="(party, i) in t.parties" :key="party" class="party" :class="{ mine: party === me, pending: isPending(party) }" :style="{ ...diceVars(party, n), '--push': push(i, t.parties.length) }"><FlatDie v-for="(big, d) in diceOf(party)" :key="d" :value="face" :big="big" /><b class="num">{{ counts[party] }}</b></span>
         <em>抵消</em>
       </span>
       <small v-if="!now.order.length && !ties.length && casino.bills.length" class="vacant">还没人押</small>

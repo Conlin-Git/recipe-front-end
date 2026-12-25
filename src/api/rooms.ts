@@ -10,7 +10,8 @@ export const previewRoom = (code: string) => request<RoomPreview>(`/rooms/${enco
 export const joinAsGuest = (code: string, nickname: string, password = '') => request<{ token: string; name: string; code: string }>(`/rooms/${encodeURIComponent(code)}/guest`, { method: 'POST', body: JSON.stringify({ nickname, password }) })
 /** 房内语音凭证。游客没有登录态，所以由调用方把进房用的那份凭证传进来 */
 export const getVoiceToken = (code: string, token: string) => request<{ url: string; token: string }>(`/rooms/${encodeURIComponent(code)}/voice-token`, { method: 'POST', headers: { Authorization: `Bearer ${token}` } })
-export const getRoomLog = (code: string) => request<{ seed: number; options: object; startedAt?: number; seats: never[]; log: Array<{ version: number; seat: number | null; action: unknown; rand: number; now: number }> }>(`/rooms/${code}/log`)
+/** 游客没有登录态，把进房用的那份凭证传进来。start：开局那一刻每个座位是真人还是 AI，旧后端不给 */
+export const getRoomLog = (code: string, token = '') => request<{ seed: number; options: object; startedAt?: number; seats: never[]; start?: Array<{ kind: 'human' | 'ai' }>; log: Array<{ version: number; seat: number | null; action: unknown; rand: number; now: number }> }>(`/rooms/${code}/log`, token ? { headers: { Authorization: `Bearer ${token}` } } : {})
 
 /** id 是这一局的编号，交几次都只记一次。平时走 utils/scoreBox，没交成会自动补交 */
 export const submitScore = (game: string, score: number, detail?: object, won = false, id?: string) => request<{ best: number; record: boolean; unlocked: Unlocked[] }>('/games/scores', { method: 'POST', body: JSON.stringify({ game, score, won, detail, id }) })

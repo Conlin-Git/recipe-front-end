@@ -7,7 +7,7 @@
  * 便条顶上的和纸胶带能撕起来重贴，贴歪的角度只留在这次打开期间。
  */
 import { Pause, Play, Plus } from 'lucide-vue-next'
-import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { getFeaturedNotes, likeNote, type FeaturedNote } from '../../api/life'
 import { inkIn } from '../../composables/useInkTyping'
@@ -20,6 +20,7 @@ import { prefetch } from '../../router/prefetch'
 import { useAuthStore } from '../../stores/auth'
 import { useUiStore } from '../../stores/ui'
 import { weighted } from '../desk/deskLife'
+import { lazyDesk } from '../desk/lazy'
 import { DOODLE_MAP, formatNoteDate, sealMeta } from '../life/journalAssets'
 import { NOTE_COLORS } from '../life/noteColors'
 import { artUrl } from '../life/pixelNote'
@@ -27,7 +28,7 @@ import TapeNote from '../life/TapeNote.vue'
 import HandIcon from '../ui/HandIcon.vue'
 
 // 点了「贴一张」才下载编辑器
-const NoteComposer = defineAsyncComponent(() => import('../life/NoteComposer.vue'))
+const NoteComposer = lazyDesk('便条', () => import('../life/NoteComposer.vue'), () => { writing.value = false })
 
 const router = useRouter()
 const auth = useAuthStore()
@@ -50,7 +51,9 @@ async function load(token: string) {
     if (auth.token === token) { notes.value = data.notes; total.value = data.total }
   } catch { /* 取不到就只留「来贴一张」，不影响首页其他内容 */ } finally { if (auth.token === token) loading.value = false }
 }
-watch(() => auth.token, (token) => {
+watch(() => [auth.token, auth.who] as const, ([token, who], old) => {
+  if (old && old[1] !== who) writing.value = false // 换了人，上一位正写着的不能留在他面前
+  if (auth.expired) return // 等他登回来，先不动
   notes.value = token ? [] : SAMPLES
   total.value = 0
   loading.value = !!token

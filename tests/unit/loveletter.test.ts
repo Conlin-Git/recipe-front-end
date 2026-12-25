@@ -184,6 +184,26 @@ describe('出牌效果', () => {
     expect(engine.viewEvents!(events, 2, state).find((e) => e.type === 'swap')).toMatchObject({ gave: null, got: null })
     expect(engine.viewEvents!(events, 1, state).find((e) => e.type === 'swap')).toMatchObject({ gave: 2, got: 7 })
   })
+  it('国王换牌后，看过那张牌的第三人也跟过去：新主人知道谁知道他的牌', () => {
+    // 2 号看过 0 号的男爵，3 号看过 1 号的女伯爵；0 号和 1 号交换
+    const s = setup([[6, 3], [7], [2], [1]])
+    s.known[2]![0] = 3
+    s.shown[0] = [2]
+    s.known[3]![1] = 7
+    s.shown[1] = [3]
+    const { state } = act(s, 0, { type: 'play', card: 6, target: 1 })
+    expect(state.shown[0]!.sort()).toEqual([1, 3])
+    expect(state.shown[1]!.sort()).toEqual([0, 2])
+    const zero = engine.view!(state, 0), one = engine.view!(state, 1)
+    expect([zero.known[1]![0], zero.known[3]![0], zero.known[2]![0]]).toEqual([7, 7, null])
+    expect([one.known[0]![1], one.known[2]![1], one.known[3]![1]]).toEqual([3, 3, null])
+    // 只有本人看得到谁看过自己的牌
+    for (const who of [2, 3, null]) expect(engine.view!(state, who).shown).toEqual([[], [], [], []])
+    // 换牌的两个人不会算成看过自己
+    const both = setup([[6, 3], [7], [2]])
+    both.known[0]![1] = 7; both.shown[1] = [0]; both.known[1]![0] = 3; both.shown[0] = [1]
+    expect(act(both, 0, { type: 'play', card: 6, target: 1 }).state.shown).toEqual([[1], [0], []])
+  })
   it('女伯爵：和国王或王子同手时必须打出，否则可打可不打', () => {
     for (const other of [5, 6]) {
       const s = setup([[other, 7], [2], [4]])

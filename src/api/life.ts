@@ -34,7 +34,8 @@ export interface WordleState {
   unlocked?: Unlocked[]
 }
 export const getWordle = () => request<WordleState>('/life/wordle')
-export const guessWordle = (guess: string) => request<WordleState>('/life/wordle', { method: 'POST', body: JSON.stringify({ guess }) })
+/** 带上是哪天的题：过了零点还拿着昨天的来猜，服务端回 409，不算次数 */
+export const guessWordle = (guess: string, date: string) => request<WordleState>('/life/wordle', { method: 'POST', body: JSON.stringify({ guess, date }) })
 
 export type NoteColor = 'yellow' | 'pink' | 'blue' | 'green' | 'purple' | 'orange'
 export type NotePaper = 'grid' | 'kraft' | 'stamp' | 'ticket' | 'polaroid'

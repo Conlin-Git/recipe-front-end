@@ -6,17 +6,18 @@ import UiButton from '../../components/ui/UiButton.vue'
 import { useNow } from '../../composables/useCountdown'
 import { flyTo } from '../../design-system/motion'
 import { play, vibrate } from '../../design-system/sound'
+import { tableNow } from '../core/clock'
 import type { RoomConnection } from '../core/connection'
 import type { GameEvent, GameSession, Seat } from '../core/types'
 import { vAnchor } from '../social/anchor'
-import { CAMP_NAME, campOf, MAX_REJECTS, needOf, type Role, ROLES, sizeOf } from './data'
+import { type Camp, CAMP_NAME, campOf, MAX_REJECTS, needOf, type Role, ROLES, sizeOf } from './data'
 import IdCard from './IdCard.vue'
 import IdPanel from './IdPanel.vue'
 import QuestHand from './QuestHand.vue'
 import QuestTrack from './QuestTrack.vue'
 import RoleCard from './RoleCard.vue'
 import SealedLetter from './SealedLetter.vue'
-import { assassinOf, type AvalonAction, type AvalonState, isEvil, type Mark, playersOf, questsOf, tallyOf } from './rules'
+import { assassinOf, type AvalonAction, type AvalonState, checkedBy, isEvil, ladyOf, lookable, type Mark, playersOf, questsOf, tallyOf } from './rules'
 import SeatTile, { type SeatInfoView } from './SeatTile.vue'
 import VoteTable from './VoteTable.vue'
 
@@ -136,6 +137,17 @@ async function perform(e: GameEvent, final: AvalonState) {
       await wait(300)
       break
     }
+    case 'look': {
+      const mine = e.seat === me.value && !replaying.value, to = nameOf(e.target)
+      news.value = mine ? '查好了，按住身份卡看结果' : `${nameOf(e.seat)}查了${to}，湖中仙女归${to}了`
+      if (mine) unread.value = true
+      play(mine ? 'gem' : 'slide')
+      void flyTo(find('[data-lady]'), find(`[data-seat="${e.target}"] [data-face]`), { duration: 520 })
+      await wait(480)
+      edit((s) => { s.lady = final.lady })
+      await wait(1200)
+      break
+    }
     case 'stab':
       strike.value = { key: ++serial, seat: e.seat, target: e.target, role: null, hit: e.hit, open: false }
       news.value = `${nameOf(e.seat)}指认${nameOf(e.target)}是梅林`
@@ -172,6 +184,12 @@ const peeking = ref(false)
 const marksOn = ref(false)
 const LABEL: Record<Mark, { text: string; tone: 'evil' | 'maybe' }> = { evil: { text: '坏人', tone: 'evil' }, merlin: { text: '梅林？', tone: 'maybe' }, ally: { text: '同伙', tone: 'evil' } }
 const seen = computed(() => live.value.marks.flatMap((mark, seat) => (mark ? [{ seat, name: plainName(seat), mark }] : [])))
+const LOOK: Record<Camp, { text: string; tone: Camp }> = { good: { text: '好人', tone: 'good' }, evil: { text: '坏人', tone: 'evil' } }
+/** 我用湖中仙女查到的；一局里每人最多查一次 */
+const myLook = computed(() => { const l = live.value.lady?.looks.find((x) => x.by === me.value); return l?.camp ? { seat: l.seat, name: plainName(l.seat), camp: l.camp } : null })
+/** 查完还没翻开身份卡看过 */
+const unread = ref(false)
+watch(peeking, (on) => { if (on) unread.value = false })
 /** 互相认识的坏人；奥伯伦不算，刺杀时也不和他们相认 */
 const inGang = computed(() => isEvil(myRole.value) && myRole.value !== 'oberon')
 /** 刺杀时把认识的同伙直接标出来，免得指到自己人 */
@@ -184,6 +202,7 @@ const need = computed(() => needOf(count.value, shown.value.round))
 const building = computed(() => ready.value && shown.value.phase === 'team')
 const voting = computed(() => ready.value && shown.value.phase === 'vote')
 const questing = computed(() => ready.value && shown.value.phase === 'quest')
+const looking = computed(() => ready.value && shown.value.phase === 'lady')
 const stabbing = computed(() => ready.value && shown.value.phase === 'stab')
 const picked = ref<Seat[]>([])
 const target = ref<Seat | null>(null)
@@ -193,7 +212,7 @@ function remind(text: string) { nudge.value = text; clearTimeout(nudging); nudgi
 watch(() => [live.value.phase, live.value.log.length, live.value.leader].join(), () => { picked.value = []; target.value = null; nudge.value = '' })
 
 function tap(seat: Seat) {
-  if (stabbing.value) { target.value = target.value === seat ? null : seat; play('tick'); return }
+  if (stabbing.value || looking.value) { target.value = target.value === seat ? null : seat; play('tick'); return }
   if (!building.value) return
   if (picked.value.includes(seat)) picked.value = picked.value.filter((x) => x !== seat)
   else if (picked.value.length < size.value) picked.value = [...picked.value, seat]
@@ -206,7 +225,7 @@ function hand(ok: boolean, el: Element | null) {
   send({ type: 'card', ok })
 }
 
-const now = useNow(() => props.conn?.clockOffset ?? 0, 500)
+const now = useNow(() => tableNow(props.session, props.conn) - Date.now(), 500)
 const left = computed(() => (shown.value.phase === 'team' && shown.value.options.seconds && !replaying.value && !animating.value ? Math.max(0, Math.ceil((shown.value.endsAt - now.value) / 1000)) : null))
 const list = (seats: Seat[]) => (seats.length > 3 ? `还差 ${seats.length} 个人` : `等${seats.map(nameOf).join('、')}`)
 const prompt = computed(() => {
@@ -227,6 +246,7 @@ const prompt = computed(() => {
     const rest = s.cards.who.filter((x) => !s.cards.done[x])
     return rest.length ? `${list(rest)}交任务牌` : '马上翻牌'
   }
+  if (s.phase === 'lady') return !mine ? `等${nameOf(ladyOf(s)!)}用湖中仙女查一个人` : target.value === null ? '用湖中仙女查一个人，结果只有你看得到' : `查${plainName(target.value)}是好人还是坏人？`
   if (mine) return target.value === null ? '好人完成了任务。谁是梅林？点一个人' : `确定指认${plainName(target.value)}吗？只有一次机会`
   return inGang.value && !replaying.value ? `和${nameOf(assassinOf(s))}商量，谁是梅林` : `好人完成了任务，${nameOf(assassinOf(s))}正在找梅林`
 })
@@ -235,7 +255,7 @@ const prompt = computed(() => {
 const quests = computed(() => questsOf(shown.value))
 const tally = computed(() => tallyOf(shown.value))
 const seats = computed<SeatInfoView[]>(() => {
-  const s = shown.value, last = s.log.at(-1), over = s.phase === 'over'
+  const s = shown.value, last = s.log.at(-1), over = s.phase === 'over', holder = over ? null : ladyOf(s), checked = me.value === null ? [] : checkedBy(s, me.value)
   return s.roles.map((role, seat) => {
     const self = seat === me.value
     // 自己的身份平时不能直接摆在座位上；终局翻到他、复盘、刺客亮明时才显示
@@ -246,15 +266,16 @@ const seats = computed<SeatInfoView[]>(() => {
     const inTeam = s.team.includes(seat), cards = s.phase === 'quest' && inTeam
     // 自己出了什么也不摆出来，旁边可能有人；只有复盘全明牌才显示正反
     const card = !cards ? '' : !s.cards.done[seat] ? 'wait' : replaying.value && s.cards.value[seat] !== null ? (s.cards.value[seat] ? 'ok' : 'fail') : 'back'
-    const status = over ? (s.stab?.target === seat ? '被指认' : '') : s.phase === 'team' ? (s.leader === seat ? '正在组队' : '') : s.phase === 'vote' ? (s.votes.done[seat] ? '已投' : '未投') : cards ? (s.cards.done[seat] ? '已出' : '未出') : s.phase === 'stab' && role === 'assassin' ? '正在指认' : ''
-    const tag = open ? { text: ROLES[open].name, tone: campOf(open) } : mark ? LABEL[mark] : null
+    const status = over ? (s.stab?.target === seat ? '被指认' : '') : s.phase === 'team' ? (s.leader === seat ? '正在组队' : '') : s.phase === 'vote' ? (s.votes.done[seat] ? '已投' : '未投') : cards ? (s.cards.done[seat] ? '已出' : '未出') : s.phase === 'stab' && role === 'assassin' ? '正在指认' : s.phase === 'lady' && holder === seat ? '正在查人' : ''
+    const found = showMarks.value ? checked[seat] ?? null : null
+    const tag = open ? { text: ROLES[open].name, tone: campOf(open) } : found ? LOOK[found] : mark ? LABEL[mark] : null
     const went = quests.value.filter((q) => q.team.includes(seat)), bad = went.filter((q) => !q.ok).length
     return {
       seat, name: plainName(seat), self, leader: s.leader === seat && !over && s.phase !== 'stab', team: inTeam && !over, status, card,
-      chosen: building.value && picked.value.includes(seat) ? 'team' : stabbing.value && target.value === seat ? 'stab' : '',
-      can: building.value || (stabbing.value && !self && s.marks[seat] !== 'ally'), token: voted, role: open, tag,
-      struck: over && s.stab?.target === seat && !veiled.value.size, won: over && !!open && campOf(open) === s.winner,
-      tip: `${seat + 1} 号 ${plainName(seat)}|${tag ? `${tag.text}。` : ''}${s.leader === seat && !over ? '现在的队长。' : ''}${went.length ? `参加过 ${went.length} 次任务${bad ? `，${bad} 次失败` : '，都成功了'}。` : '还没参加过任务。'}${last ? `上一次表决投了${last.votes[seat] ? '同意' : '反对'}。` : ''}${status ? `${status}。` : ''}`,
+      chosen: building.value && picked.value.includes(seat) ? 'team' : target.value !== seat ? '' : looking.value ? 'look' : stabbing.value ? 'stab' : '',
+      can: building.value || (looking.value && lookable(s).includes(seat)) || (stabbing.value && !self && s.marks[seat] !== 'ally'), token: voted, role: open, tag,
+      lady: holder === seat, struck: over && s.stab?.target === seat && !veiled.value.size, won: over && !!open && campOf(open) === s.winner,
+      tip: `${seat + 1} 号 ${plainName(seat)}|${tag ? `${tag.text}。` : ''}${s.leader === seat && !over ? '现在的队长。' : ''}${holder === seat ? '湖中仙女在他手里。' : !over && s.lady?.held.includes(seat) ? '拿过湖中仙女，不能再查他。' : ''}${went.length ? `参加过 ${went.length} 次任务${bad ? `，${bad} 次失败` : '，都成功了'}。` : '还没参加过任务。'}${last ? `上一次表决投了${last.votes[seat] ? '同意' : '反对'}。` : ''}${status ? `${status}。` : ''}`,
     }
   })
 })
@@ -272,6 +293,8 @@ const note = computed(() => {
   if (me.value === null) return replaying.value ? '' : '你在观战，只看得到公开的信息'
   // 结束后外壳会在这里浮出「查看结果」，留空给它
   if (s.phase === 'over') return ''
+  if (unread.value) return '按住身份卡，看湖中仙女查到了什么'
+  if (s.phase === 'lady') return ladyOf(s) === me.value ? '' : '查出来是好是坏，只有他自己知道'
   if (s.phase === 'vote' && s.votes.done[me.value]) return s.votes.value[me.value] === null ? '你投好了' : `你投了${s.votes.value[me.value] ? '同意' : '反对'}`
   if (s.phase === 'quest') return s.team.includes(me.value) ? (s.cards.done[me.value] ? '你的任务牌已经交了' : '') : '你不在这支队伍里，等结果'
   if (s.phase === 'team' && s.leader !== me.value) return need.value > 1 ? '这一轮要两张失败才算失败' : '可以和队长说说你信得过谁'
@@ -305,7 +328,7 @@ const note = computed(() => {
 
       <!-- 复盘没有操作，把地方让给局面 -->
       <footer v-if="!replaying" class="dock">
-        <IdCard v-if="myRole" v-model="peeking" class="mine" data-tour="step-1" @early="remind('按住别松手，才会翻开身份')" />
+        <IdCard v-if="myRole" v-model="peeking" class="mine" :class="{ unread }" data-tour="step-1" @early="remind('按住别松手，才会翻开身份')" />
         <div class="acts">
           <template v-if="building">
             <p class="aside">已选 <b class="num">{{ picked.length }}/{{ size }}</b>{{ need > 1 ? '，这一轮要两张失败才算失败' : '' }}</p>
@@ -316,6 +339,7 @@ const note = computed(() => {
             <button type="button" class="vote no press" data-vote="no" @click="send({ type: 'vote', ok: false })"><X :size="22" :stroke-width="3" />反对</button>
           </div>
           <QuestHand v-else-if="questing" :key="shown.log.length" :can-fail="isEvil(myRole)" :busy="session.busy" @submit="hand" @blocked="remind('好人只能出成功')" />
+          <UiButton v-else-if="looking" variant="primary" data-act="look" :disabled="target === null" @click="target !== null && send({ type: 'look', seat: target })">{{ target === null ? '先点一个人' : `查${plainName(target)}` }}</UiButton>
           <UiButton v-else-if="stabbing" variant="primary" class="knife" data-act="stab" :disabled="target === null" @click="target !== null && send({ type: 'stab', seat: target })">{{ target === null ? '先点一个人' : `指认${plainName(target)}是梅林` }}</UiButton>
           <p v-else class="aside">{{ note }}</p>
         </div>
@@ -340,7 +364,7 @@ const note = computed(() => {
       </div>
     </Transition>
     <i v-if="alarm" :key="alarm" class="red" aria-hidden="true" />
-    <IdPanel v-if="peeking && myRole" :role="myRole" :seen="seen" />
+    <IdPanel v-if="peeking && myRole" :role="myRole" :seen="seen" :look="myLook" />
 
     <BaseDialog :open="dialog === 'votes'" title="投票记录" wide @close="dialog = ''"><VoteTable :state="shown" :me="me" :name="plainName" /></BaseDialog>
     <BaseDialog :open="dialog === 'cast'" title="这一局的身份" wide @close="dialog = ''">
@@ -348,6 +372,7 @@ const note = computed(() => {
         <p v-if="cutText" class="cut">{{ cutText }}</p>
         <section v-for="camp in (['good', 'evil'] as const)" :key="camp" :class="camp"><h3>{{ CAMP_NAME[camp] }} {{ cast[camp].reduce((sum, x) => sum + x.n, 0) }} 人</h3>
           <ul><li v-for="x in cast[camp]" :key="x.role"><span class="thumb"><RoleCard :role="x.role" /></span><div><b>{{ ROLES[x.role].name }}<em v-if="x.n > 1" class="num">×{{ x.n }}</em></b><p>{{ ROLES[x.role].about }}</p></div></li></ul></section>
+        <p v-if="live.lady" class="foot">这一局有湖中仙女：第 2、3、4 次任务后，拿着它的人悄悄查一个人是好是坏，再把它交给对方。</p>
         <p class="foot">谁拿到哪个身份，对局结束才公开。</p>
       </div>
     </BaseDialog>
@@ -378,6 +403,7 @@ i { font-style: normal; }
 /* ---- 底部 ---- */
 .dock { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; min-height: 104px; }
 .mine { --id: 58px; margin-left: 8px; }
+.unread { position: relative; } .unread::after { content: ''; position: absolute; z-index: 2; top: -5px; right: -5px; width: 13px; height: 13px; border: 2px solid var(--surface); border-radius: 50%; background: #4a9a94; pointer-events: none; }
 .acts { grid-column: 2; display: grid; justify-items: center; gap: 8px; min-width: 0; } .aside { font-size: 13px; line-height: 1.5; text-align: center; text-wrap: balance; } .aside b { color: var(--text-h); }
 .tools { grid-column: 3; display: grid; gap: 6px; }
 .ballot { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; width: 100%; max-width: 320px; }

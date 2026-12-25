@@ -3,7 +3,9 @@ import { Bookmark, Infinity as InfinityIcon, Minus, Plus, Send, Skull } from 'lu
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import AssetImage from '../../components/games/AssetImage.vue'
 import UiButton from '../../components/ui/UiButton.vue'
+import { useNow } from '../../composables/useCountdown'
 import { play, vibrate } from '../../design-system/sound'
+import { tableNow } from '../core/clock'
 import type { RoomConnection } from '../core/connection'
 import type { GameSession } from '../core/types'
 import { ASSASSIN, clueGiver, clueProblem, currentClue, remaining, TEAM_NAME, UNLIMITED, type CodenamesAction, type CodenamesState, type Team } from './engine'
@@ -62,6 +64,13 @@ function send() {
 }
 watch(canClue, (on) => { if (on) { word.value = ''; count.value = 2 } })
 
+// ---------------- 限时 ----------------
+const now = useNow(() => tableNow(props.session, props.conn ?? null) - Date.now(), 500)
+const seconds = computed(() => (s.value.seconds && !over.value && props.session.mode !== 'replay' ? Math.max(0, Math.ceil((s.value.endsAt! - now.value) / 1000)) : null))
+watch(seconds, (n, old) => { if ((canClue.value || canFlip.value) && n !== null && old !== null && n < old && n <= 10 && n > 0) play('tick') })
+/** 刚刚超时：说一声发生了什么，过一会儿收起来 */
+const late = ref('')
+
 // ---------------- 动效与音效 ----------------
 const doom = ref(false)
 const timers = new Set<ReturnType<typeof setTimeout>>()
@@ -71,6 +80,11 @@ props.session.onEvents((events) => {
   for (const e of events) {
     if (e.type === 'clue') play('stamp')
     if (e.type === 'mark') play('pop')
+    if (e.type === 'late') {
+      play('alarm')
+      const text = (late.value = e.phase === 'clue' ? `时间到，系统替${TEAM_NAME[e.team as Team]}给了线索` : `时间到，换${TEAM_NAME[(1 - e.team) as Team]}`)
+      later(3200, () => { if (late.value === text) late.value = '' })
+    }
     if (e.type === 'flip') {
       play('card')
       vibrate(10)
@@ -86,6 +100,7 @@ const guesses = computed(() => (s.value.left === UNLIMITED ? '不限次数' : `�
 const hint = computed(() => {
   const team = TEAM_NAME[s.value.turn]
   if (over.value) return s.value.reason
+  if (late.value) return late.value
   if (s.value.phase === 'clue') {
     if (canClue.value) return gagged.value ? '轮到你出线索：词会写成「禁言中」，选好相关的张数' : '轮到你出线索：一个词，加上相关的张数'
     const seat = clueGiver(s.value)
@@ -110,9 +125,9 @@ const agentOf = (color: number, at: number) => `codenames/agents/${color === 0 ?
           <span class="who"><strong>{{ TEAM_NAME[t.team] }}</strong><small>队长 {{ t.master }}</small><small v-if="t.agents" class="agents">队员 {{ t.agents }}</small></span>
         </div>
         <div class="clue" data-tour="step-2" :class="over ? '' : `c${s.turn}`" aria-live="polite">
-          <template v-if="clue"><strong :key="s.history.length" class="word">{{ clue.word }}<i class="num">{{ countText(clue.count) }}</i></strong><small>{{ guesses }}</small></template>
+          <template v-if="clue"><strong :key="s.history.length" class="word">{{ clue.word }}<i class="num">{{ countText(clue.count) }}</i></strong><small>{{ guesses }}<b v-if="seconds !== null" class="num left-time" :class="{ hurry: seconds <= 10 }">{{ seconds }} 秒</b></small></template>
           <template v-else-if="over"><strong class="word">{{ TEAM_NAME[s.winner!] }}获胜</strong></template>
-          <template v-else><span class="dots" aria-hidden="true"><i /><i /><i /></span><small>{{ TEAM_NAME[s.turn] }}出线索</small></template>
+          <template v-else><span class="dots" aria-hidden="true"><i /><i /><i /></span><small>{{ TEAM_NAME[s.turn] }}出线索<b v-if="seconds !== null" class="num left-time" :class="{ hurry: seconds <= 10 }">{{ seconds }} 秒</b></small></template>
         </div>
       </header>
 
@@ -202,6 +217,7 @@ const agentOf = (color: number, at: number) => `codenames/agents/${color === 0 ?
 .word { display: flex; align-items: center; gap: 10px; max-width: 100%; color: var(--on, var(--text-h)); font-size: clamp(19px, 3.4cqw, 28px); font-weight: 750; line-height: 1.25; overflow-wrap: anywhere; animation: pop .34s var(--ease-spring); }
 .word i { flex: none; display: grid; place-items: center; min-width: 1.4em; height: 1.4em; border-radius: 9px; background: var(--ivory); box-shadow: inset 0 0 0 1.5px var(--ink); color: var(--ink); font-size: .82em; font-style: normal; }
 .clue small { font-size: 12.5px; color: var(--on, var(--text)); }
+.left-time { margin-left: 7px; font-weight: 700; white-space: nowrap; } .left-time.hurry { padding: 0 6px; border-radius: 6px; background: var(--ivory); color: #a63218; }
 @keyframes pop { from { transform: scale(.6); opacity: 0; } }
 .dots { display: flex; gap: 6px; height: 26px; align-items: center; }
 .dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--on, var(--text)); animation: blink 1s infinite alternate; }

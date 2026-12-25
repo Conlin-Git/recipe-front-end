@@ -53,6 +53,8 @@ export interface CatanState {
   target: number
   winner: Seat | null
   limit: boolean
+  /** 房规「友善强盗」。旧存档里没有这一项，当作没开 */
+  friendly?: boolean
 }
 export type CatanAction =
   | { type: 'town'; at: number } | { type: 'road'; at: number } | { type: 'city'; at: number } | { type: 'card' }
@@ -61,7 +63,7 @@ export type CatanAction =
   | { type: 'bank'; give: number; want: number }
   | { type: 'offer'; give: number[]; want: number[] } | { type: 'reply'; yes: boolean } | { type: 'deal'; with: Seat } | { type: 'cancel' }
   | { type: 'stop' } | { type: 'end' }
-export interface CatanOptions { target: number }
+export interface CatanOptions { target: number; /** 友善强盗 */ friendly: boolean }
 
 /** 兜底：到第 200 轮仍无人达标时按分数结算 */
 export const MAX_ROUNDS = 200
@@ -71,7 +73,7 @@ const zero = () => [0, 0, 0, 0, 0]
 export const covers = (hand: readonly number[], cost: readonly number[]) => cost.every((n, i) => hand[i]! >= n)
 
 export const engine: GameEngine<CatanState, CatanAction, CatanOptions> = {
-  defaultOptions: { target: 10 },
+  defaultOptions: { target: 10, friendly: false },
   init(players, seed, options) {
     const rng = rngFrom(seed), n = players.length
     const { lands, numbers } = island(rng)
@@ -88,7 +90,7 @@ export const engine: GameEngine<CatanState, CatanAction, CatanOptions> = {
       bank: Array<number>(5).fill(BANK_EACH), hands: players.map(zero), count: players.map(() => 0), devs: players.map(zero), cards: players.map(() => 0), fresh: zero(),
       deck, deckLeft: deck.length, knights: players.map(() => 0), roadLen: players.map(() => 0), longest: null, army: null,
       phase: 'setup-town', turn: first, first, step: 0, lastTown: -1, turns: 0, dice: null, owe: players.map(() => 0), played: false, freeRoads: 0, offers: 0,
-      trade: null, rolled: false, victims: [], target, winner: null, limit: false,
+      trade: null, rolled: false, victims: [], target, winner: null, limit: false, friendly: options.friendly === true,
     }
   },
   active(s) {
@@ -158,6 +160,17 @@ export function points(s: CatanState, seat: Seat): number {
   let n = s.devs[seat]?.[POINT] ?? 0
   s.owner.forEach((o, v) => { if (o === seat) n += s.level[v]! })
   return n + (s.longest === seat ? 2 : 0) + (s.army === seat ? 2 : 0)
+}
+/** 桌上人人都看得到的分，不含胜利点卡 */
+export function openPoints(s: CatanState, seat: Seat): number {
+  return points(s, seat) - (s.devs[seat]?.[POINT] ?? 0)
+}
+/** 友善强盗：公开只有 2 分的人，房子旁边不能放强盗，也不能抢他 */
+const spared = (s: CatanState, seat: Seat) => !!s.friendly && openPoints(s, seat) <= 2
+/** 强盗能放的地块，规则、界面和 AI 都问这里。友善强盗下哪儿都放不了时只剩沙漠，已经在沙漠就留在原地 */
+export function robberSpots(s: CatanState): number[] {
+  const spots = s.lands.flatMap((_, h) => (h !== s.robber && GRID.hexVertices[h]!.every((v) => s.owner[v] === -1 || !spared(s, s.owner[v]!)) ? [h] : []))
+  return spots.length ? spots : [s.lands.indexOf(-1)]
 }
 export const built = (s: CatanState, seat: Seat, kind: 'road' | 'town' | 'city') =>
   kind === 'road' ? s.roads.filter((o) => o === seat).length : s.owner.filter((o, v) => o === seat && s.level[v] === (kind === 'town' ? 1 : 2)).length
@@ -267,10 +280,14 @@ function validate(s: CatanState, seat: Seat, action: CatanAction): string | null
       return buildReason(s, seat, 'city')
     case 'card': return s.phase !== 'main' ? '现在不能买卡' : buildReason(s, seat, 'card')
     case 'roll': return s.phase === 'roll' ? null : '现在不能掷骰'
-    case 'robber':
+    case 'robber': {
       if (s.phase !== 'robber') return '现在不能移动强盗'
       if (!within(action.at, 19)) return '位置不对'
-      return action.at === s.robber ? '强盗必须换一块地' : null
+      const spots = robberSpots(s)
+      if (spots.includes(action.at)) return null
+      if (action.at === s.robber) return '强盗必须换一块地'
+      return spots.length === 1 && s.lands[spots[0]!] === -1 ? '别的地块都挨着只有 2 分的人，强盗只能放在沙漠' : '友善强盗：不能放到只有 2 分的人的房子旁边'
+    }
     case 'steal': return s.phase !== 'steal' ? '现在不能抢牌' : s.victims.includes(action.from) ? null : '不能抢这位玩家'
     case 'knight': return playReason(s, seat, KNIGHT)
     case 'roads': return playReason(s, seat, ROADS)
@@ -380,7 +397,7 @@ export function apply(s: CatanState, seat: Seat, action: CatanAction, rng: () =>
     case 'robber': {
       const from = s.robber
       s.robber = action.at
-      s.victims = [...new Set(GRID.hexVertices[action.at]!.map((v) => s.owner[v]!).filter((o) => o !== -1 && o !== seat && s.count[o]))]
+      s.victims = [...new Set(GRID.hexVertices[action.at]!.map((v) => s.owner[v]!).filter((o) => o !== -1 && o !== seat && s.count[o] && !spared(s, o)))]
       events.push({ type: 'robber', seat, from, to: action.at })
       if (s.victims.length > 1) s.phase = 'steal'
       else { if (s.victims.length) steal(s, seat, s.victims[0]!, rng, events); s.victims = []; s.phase = s.rolled ? 'main' : 'roll' }

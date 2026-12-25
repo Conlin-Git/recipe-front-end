@@ -2,7 +2,7 @@
 /**
  * 全屏四季粒子：一块画布、最多 24 颗，永远不挡点击。
  * 切到后台、进入对局、弹出软键盘、系统减弱动态效果时停掉渲染循环，不只是跳过绘制。
- * 手机上还会省着画：按 1 倍分辨率；页面滚动、被弹窗盖住时粒子原地停住，过后接着飘。
+ * 飘得慢，每秒 30 帧就够；被弹窗盖住时原地停住，过后接着飘。手机上还会省着画：按 1 倍分辨率，页面滚动时也停住。
  */
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { covered } from '../../design-system/rest'
@@ -19,9 +19,11 @@ const calm = ref(media.matches)
 const active = computed(() => !!season.value && !props.paused && !hidden.value && !calm.value)
 const phone = matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 768
 const SETTLE_MS = 150
+/** 比三十分之一秒略小：60、90、120 赫兹的屏幕都正好隔几帧画一次 */
+const FRAME_MS = 30
 const scrolling = ref(false)
 /** 按着黄铜镇纸时也停住 */
-const held = computed(() => weighted.value || (phone && (scrolling.value || covered.value)))
+const held = computed(() => weighted.value || covered.value || (phone && scrolling.value))
 
 interface Speck { x: number; y: number; r: number; vx: number; vy: number; phase: number; rot: number; spin: number; alpha: number }
 let specks: Speck[] = []
@@ -77,8 +79,9 @@ function paint(p: Speck) {
 function tick(now: number) {
   // 停住时也画完这一帧，画面留着不清
   frame = held.value ? 0 : requestAnimationFrame(tick)
-  if (!g) return
-  // 高刷屏上按时间推进，不会越刷越快
+  // 停住前的最后一帧一定要画：改过尺寸的画布是空的
+  if (!g || (!held.value && now - last < FRAME_MS)) return
+  // 按时间推进，刷得快慢飘得都一样
   const step = Math.min(3, (now - last) / 16.7)
   last = now
   g.clearRect(0, 0, w, h)

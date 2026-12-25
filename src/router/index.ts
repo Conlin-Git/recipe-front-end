@@ -1,11 +1,13 @@
 import { nextTick } from 'vue'
 import { createRouter, createWebHistory, START_LOCATION, type RouteRecordRaw } from 'vue-router'
-import { coverLanding } from '../design-system/coverFlight'
 import { reducedMotion } from '../design-system/motion'
 import { useAuthStore } from '../stores/auth'
+import { isTokenUnexpired } from '../utils/jwt'
 import { askReload } from '../games/core/away'
 import { stashDraft, useUiStore } from '../stores/ui'
-import { prefetchFailed, shareRoutes, usePrefetch } from './prefetch'
+import { closeOnBack, letPass } from './back'
+import { landing, prefetchFailed, shareRoutes, stranded, usePrefetch } from './prefetch'
+import { renewWorker } from './renew'
 
 declare module 'vue-router' {
   interface RouteMeta {
@@ -53,12 +55,19 @@ const routes: RouteRecordRaw[] = shareRoutes([
   { path: '/:pathMatch(.*)*', name: 'not-found', component: () => import('../views/NotFound.vue'), meta: { title: '页面不存在' } },
 ])
 
+closeOnBack(() => router)
 export const router = createRouter({ history: createWebHistory(), routes })
+// 按「前进」被拦下时，路由会自己悄悄退回原处：那不是人按的返回，刚弹出来的询问不能跟着被关掉
+const trail = router.options.history, go = trail.go
+trail.go = (delta, trigger) => { if (trigger === false) letPass(true); go(delta, trigger) }
 usePrefetch(router)
 
 router.beforeEach((to, from) => {
   const auth = useAuthStore()
-  if (!to.meta.auth || auth.isLoggedIn) return
+  if (!to.meta.auth) return
+  // 放了一夜已经到期的，进门之前就先登录：放进去的话第一批数据全取不到，登回来页面还是空的
+  if (auth.token && auth.timely && !isTokenUnexpired(auth.token)) auth.expire(auth.token, auth.sessionVersion)
+  if (auth.isLoggedIn) return
   // 朋友发来的邀请链接：允许先看到邀请页，再选择登录或填昵称加入
   if (to.meta.auth === 'room' && typeof to.query.room === 'string' && to.query.room) return
   useUiStore().requireLogin(to.fullPath)
@@ -77,7 +86,7 @@ router.beforeResolve((to, from) => {
       resolve()
       await settled
       await nextTick()
-      await coverLanding(to.params.kind) // 封面正飞向开局页时，等它的落点画出来
+      await landing.wait?.(to.params.kind)
     })
     // 快速连点会跳过上一段转场，这不是错误
     transition.ready.catch(() => {})
@@ -111,11 +120,12 @@ router.afterEach((to, from, failure) => {
 
 /** 发版后旧页面引用的 chunk 已不存在：整页刷新一次拿新版本，避免白屏。 */
 const RELOAD_KEY = 'afu_chunk_reload'
-router.onError((error, to) => {
+router.onError((error, to, from) => {
   finishTransition?.()
   finishTransition = null
   const stale = /dynamically imported module|Importing a module script failed|error loading dynamically|Failed to fetch/i.test(String(error))
-  if (stale) reopen(to.fullPath)
+  // 打开网站的第一页就没取到，重开也试过了：留一页说明，不然是一片空白
+  if (!(stale && reopen(to.fullPath)) && from === START_LOCATION) stranded.value = true
 })
 /** 返回是否真的会重新打开；有一桌还留着时先问，也算处理过了 */
 function reopen(path: string, asked = false): boolean {
@@ -129,12 +139,5 @@ function reopen(path: string, asked = false): boolean {
   // 离线缓存里的首页可能还是旧版：先换上新版再刷新，否则刷完还是引用不存在的代码块
   void Promise.race([renewWorker().catch(() => {}), new Promise((r) => setTimeout(r, 4000))]).then(() => location.assign(path))
   return true
-}
-async function renewWorker() {
-  const registration = await navigator.serviceWorker?.getRegistration()
-  if (!registration) return
-  const taken = new Promise((r) => navigator.serviceWorker.addEventListener('controllerchange', r, { once: true }))
-  await registration.update()
-  if (registration.installing || registration.waiting) await taken
 }
 router.isReady().then(() => sessionStorage.removeItem(RELOAD_KEY)).catch(() => {})

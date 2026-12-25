@@ -6,6 +6,7 @@ import RollingNumber from '../../components/ui/RollingNumber.vue'
 import UiButton from '../../components/ui/UiButton.vue'
 import { flyTo } from '../../design-system/motion'
 import { play, vibrate } from '../../design-system/sound'
+import { tableNow } from '../core/clock'
 import type { RoomConnection } from '../core/connection'
 import type { GameSession, Seat } from '../core/types'
 import { vAnchor } from '../social/anchor'
@@ -365,7 +366,7 @@ const skipLabel = computed(() => { const base = s.value.left ? '摸一张' : '�
 const blocked = computed(() => (!canAct.value ? '还没轮到你' : problem.value ?? undefined))
 
 // ---------------- 限时 ----------------
-const clock = () => props.conn?.now() ?? Date.now()
+const clock = () => tableNow(props.session, props.conn)
 const now = ref(clock())
 const beat = props.session.mode !== 'replay' ? setInterval(() => { now.value = clock() }, 250) : undefined
 onBeforeUnmount(() => clearInterval(beat))

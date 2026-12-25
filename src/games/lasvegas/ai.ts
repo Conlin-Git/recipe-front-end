@@ -7,7 +7,7 @@
  */
 import { randInt } from '../core/rng'
 import type { Difficulty, Seat } from '../core/types'
-import { CASINOS, cash, CHIP_VALUE, handLeft, passBlock, rolled, ROUNDS, sum, type LvAction, type LvState } from './rules'
+import { BIG_WORTH, CASINOS, cash, CHIP_VALUE, force, handLeft, passBlock, rolled, ROUNDS, sum, type LvAction, type LvState } from './rules'
 
 type Rng = () => number
 
@@ -44,7 +44,7 @@ const COST = 0.75
 
 /** 普通档：在收益变化上再考虑还没出手的骰子会不会追上来 */
 function estimate(s: LvState, seat: Seat, face: number): number {
-  const { own, neutral } = rolled(s, face)
+  const put = rolled(s, face), own = force(put), { neutral } = put
   const { dice, bills } = s.casinos[face - 1]!
   const gain = swing([...dice], bills, s.n, seat, own, neutral, 0.8)
   const mine = dice[seat]! + own
@@ -52,7 +52,7 @@ function estimate(s: LvState, seat: Seat, face: number): number {
   let risk = 0
   for (let i = 0; i <= s.n; i++) {
     if (i === seat) continue
-    const coming = (i === s.n ? sum(s.hands.map((h) => h.neutral)) - neutral : s.hands[i]!.own) / 6
+    const coming = (i === s.n ? sum(s.hands.map((h) => h.neutral)) - neutral : force(s.hands[i]!)) / 6
     const gap = mine - dice[i]! - (i === s.n ? neutral : 0)
     if (gap >= 0 && coming > 0) risk += Math.min(0.5, coming / (2 + 2 * gap))
   }
@@ -61,11 +61,11 @@ function estimate(s: LvState, seat: Seat, face: number): number {
 
 // ---------------- 大师：把这一轮模拟到底 ----------------
 
-interface Table { n: number; dice: number[][]; bills: number[][]; own: number[]; neutral: number[] }
+interface Table { n: number; dice: number[][]; bills: number[][]; own: number[]; neutral: number[]; /** 大骰子还在手上 */ big: boolean[] }
 
 /** 模拟里每个人都用同一套简单打法：看眼前的收益变化，省着用骰子 */
 function playOut(t: Table, from: Seat, rng: Rng) {
-  const { n, own, neutral, dice, bills } = t
+  const { n, own, neutral, dice, bills, big } = t
   const mine = [0, 0, 0, 0, 0, 0], white = [0, 0, 0, 0, 0, 0]
   for (let seat = from, idle = 0; idle < n; seat = (seat + 1) % n) {
     if (!(own[seat]! + neutral[seat]!)) { idle++; continue }
@@ -74,13 +74,18 @@ function playOut(t: Table, from: Seat, rng: Rng) {
     white.fill(0)
     for (let i = own[seat]!; i > 0; i--) mine[Math.floor(rng() * 6)]!++
     for (let i = neutral[seat]!; i > 0; i--) white[Math.floor(rng() * 6)]!++
+    // 大骰子的点数要单独知道：从已经掷好的里面挑一颗，每一面的机会和它的颗数成正比
+    let huge = -1
+    if (big[seat]) for (let k = Math.floor(rng() * own[seat]!), f = 0; huge < 0; f++) { if (k < mine[f]!) huge = f; else k -= mine[f]! }
     let best = -1, top = -Infinity
     for (let f = 0; f < CASINOS; f++) {
       if (!mine[f] && !white[f]) continue
-      const v = swing(dice[f]!, bills[f]!, n, seat, mine[f]!, white[f]!, 0.6) - COST * mine[f]! + rng() * 0.8
+      const put = f === huge ? mine[f]! + BIG_WORTH - 1 : mine[f]!
+      const v = swing(dice[f]!, bills[f]!, n, seat, put, white[f]!, 0.6) - COST * put + rng() * 0.8
       if (v > top) { top = v; best = f }
     }
-    dice[best]![seat]! += mine[best]!
+    dice[best]![seat]! += best === huge ? mine[best]! + BIG_WORTH - 1 : mine[best]!
+    if (best === huge) big[seat] = false
     dice[best]![n]! += white[best]!
     own[seat]! -= mine[best]!
     neutral[seat]! -= white[best]!
@@ -102,10 +107,11 @@ function simulate(s: LvState, seat: Seat, faces: number[], rng: Rng): number {
   for (let run = RUNS[n] ?? 240; run > 0; run--) {
     const seed = Math.floor(rng() * 2 ** 32)
     faces.forEach((face, k) => {
-      const t: Table = { n, dice: s.casinos.map((c) => [...c.dice]), bills: s.casinos.map((c) => c.bills), own: s.hands.map((h) => h.own), neutral: s.hands.map((h) => h.neutral) }
+      const t: Table = { n, dice: s.casinos.map((c) => [...c.dice]), bills: s.casinos.map((c) => c.bills), own: s.hands.map((h) => h.own), neutral: s.hands.map((h) => h.neutral), big: s.hands.map((h) => !!h.big) }
       if (face) {
         const put = rolled(s, face)
-        t.dice[face - 1]![seat]! += put.own
+        t.dice[face - 1]![seat]! += force(put)
+        if (put.big) t.big[seat] = false
         t.dice[face - 1]![n]! += put.neutral
         t.own[seat]! -= put.own
         t.neutral[seat]! -= put.neutral
@@ -131,7 +137,7 @@ export function chooseAction(s: LvState, seat: Seat, difficulty: Difficulty, rng
   const best = (value: (face: number) => number) => faces.reduce((a, b) => (value(b) > value(a) ? b : a))
   const canPass = difficulty !== 'easy' && !passBlock(s, seat)
   if (faces.length === 1 && !canPass) return { type: 'place', face: faces[0]! }
-  if (difficulty === 'easy') return { type: 'place', face: rng() < 0.6 ? faces[randInt(rng, faces.length)]! : best((f) => rolled(s, f).own) }
+  if (difficulty === 'easy') return { type: 'place', face: rng() < 0.6 ? faces[randInt(rng, faces.length)]! : best((f) => force(rolled(s, f))) }
   if (difficulty === 'normal') {
     const noise = faces.map(() => rng() * 0.6), value = (f: number) => estimate(s, seat, f) + noise[faces.indexOf(f)]!, face = best(value)
     // 最好的一手也比白扔一枚筹码还亏，就跳过

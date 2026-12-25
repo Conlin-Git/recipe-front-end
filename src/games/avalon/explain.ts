@@ -49,6 +49,11 @@ export function explain(s: AvalonState, seat: Seat, a: AvalonAction): Explained 
       if (a.ok) return { text: '出成功', why: '这次先藏着，或者把动手的机会留给同伙，免得一起暴露', targets }
       return { text: '出失败', why: evil === GOAL - 1 ? '再失败一次坏人就赢了' : good === GOAL - 1 ? '好人再成功一次就完成任务了，不能再藏' : '让这次任务失败，先拿下一分', targets }
     }
+    case 'look': {
+      const text = `用湖中仙女查 @${a.seat}，查完归他拿着`, targets = [seatOn(a.seat), '.av [data-act="look"]']
+      if (!own) return { text, targets }
+      return { text, why: bad ? (s.marks[a.seat] === 'ally' ? '他是自己人，交给他，好人就少查一次' : '大家都拿不准他，查他看着像好人在找坏人') : wise ? '旁人都拿不准他，查他不会显得你早就知道' : '你最拿不准他是好是坏，查清楚最有用', targets }
+    }
     case 'stab': return { text: `指认 @${a.seat} 是梅林`, why: own ? '他的投票和组队最像早就知道谁是坏人' : undefined, targets: [seatOn(a.seat), '.av [data-act="stab"]'] }
     default: return { text: `组队超时，随机派出 ${sizeOf(playersOf(s), s.round)} 个人` }
   }
@@ -63,5 +68,6 @@ export function summarize(s: AvalonState): Summary {
     row('当队长', (i) => s.log.filter((p) => p.leader === i).length),
     row('投同意', (i) => s.log.filter((p) => p.votes[i]).length),
     row('投反对', (i) => s.log.filter((p) => !p.votes[i]).length),
+    ...(s.lady ? [row('用湖中仙女查人', (i) => s.lady!.looks.filter((l) => l.by === i).length)] : []),
   ] }
 }

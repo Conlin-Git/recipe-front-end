@@ -264,6 +264,30 @@ describe('欠款与破产', () => {
   })
 })
 
+describe('钱不够还的时候', () => {
+  const acts = async (s: MonopolyState) => (await renderToString(h(Console as Component, { s, me: 0, names: ['甲', '乙', '丙'], can: true, busy: false, playable: true, roomy: false, dice: null, rolling: false, drawn: null }))).replace(/<!--.*?-->/g, '')
+  /** 0 号欠 1 号 1700 元，抵押、拆房都不够 */
+  const broke = (patch: Patch = () => {}) => setup(3, (d) => { d.players[0]!.cash = 100; own(d, 0, 1, 5); own(d, 1, 39); d.phase = 'debt'; d.debts = [{ from: 0, to: 1, amount: 1700, why: '北京租金' }]; patch(d) })
+  it('还能卖地给别人：交易按钮留着，提示也说一声', async () => {
+    const s = broke()
+    expect(why(s, 0, { type: 'bankrupt' })).toBeNull()
+    const text = await acts(s)
+    expect(text).toContain('宣布破产')
+    expect(text).toMatch(/<button(?![^>]*disabled)[^>]*>(?:(?!<\/button>).)*交易/s)
+    expect(text).toContain('可以试试把地卖给别人')
+    // 真的谈成了，钱够了就自动付清
+    const { state } = act(act(s, 0, { type: 'offer', to: 2, give: bundle({ lots: [1, 5] }), want: bundle({ cash: 1500 }) }).state, 2, { type: 'reject' })
+    expect(state.phase).toBe('debt')
+    const rich = broke((d) => { d.players[2]!.cash = 3000 })
+    const sold = act(act(rich, 0, { type: 'offer', to: 2, give: bundle({ lots: [1, 5] }), want: bundle({ cash: 1600 }) }).state, 2, { type: 'accept' }).state
+    expect([sold.debts.length, sold.players[0]!.cash, sold.players[0]!.out]).toEqual([0, 0, false])
+  })
+  it('没有地可卖、次数用完了，就不劝了', async () => {
+    expect(await acts(broke((d) => { d.owner[1] = d.owner[5] = null }))).not.toContain('卖给别人')
+    expect(await acts(broke((d) => { d.players[0]!.offers = 3 }))).not.toContain('卖给别人')
+  })
+})
+
 describe('欠银行破产：地产逐块拍卖', () => {
   /** 座位 0 走 4 步踩到所得税 200 元，付不起，宣布破产 */
   const bust = (players: number, patch: Patch, options: Partial<MonopolyOptions> = {}) => {

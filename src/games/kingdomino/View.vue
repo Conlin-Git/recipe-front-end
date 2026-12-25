@@ -15,11 +15,12 @@ import TilePreview from '../shared/TilePreview.vue'
 import { vAnchor } from '../social/anchor'
 import ArtDefs from './ArtDefs.vue'
 import { dominoName, dominoOf } from './data'
-import { bestGain, gainOf, ledger, orderOf } from './explain'
+import { bestGain, gainOf, ledger, orderOf, signed } from './explain'
 import HalfArt from './HalfArt.vue'
 import Lane, { type Stand } from './Lane.vue'
+import QuestMark from './QuestMark.vue'
 import RealmBoard, { type Lit } from './RealmBoard.vue'
-import { cellsOf, gridOf, HARMONY_BONUS, inHand, MIDDLE_BONUS, seatOf, SHAPE, spotProblem, spotsFor, tallies, type KdAction, type KdState, type Spot } from './rules'
+import { cellsOf, gridOf, HARMONY_BONUS, inHand, MIDDLE_BONUS, questName, seatOf, SHAPE, spotProblem, spotsFor, tallies, type KdAction, type KdState, type Spot } from './rules'
 import Scenery from './Scenery.vue'
 import { FINALE, PALETTE } from './theme'
 
@@ -113,7 +114,7 @@ async function perform(e: GameEvent, state: KdState) {
     fresh.value = e.id
     shown.value = { ...shown.value, kingdoms: state.kingdoms }
     delta(e.seat, e.gain)
-    if (e.gain > 5) play('combo', Math.min(8, e.gain - 4)); else play('ceramic', e.gain)
+    if (e.gain > 5) play('combo', Math.min(8, e.gain - 4)); else play('ceramic', Math.max(0, e.gain))
     if (mine) vibrate(8)
     await wait(300 * pace())
   }
@@ -135,6 +136,7 @@ async function settleUp(state: KdState) {
     ...[...t.realms].filter((r) => r.points).sort((a, b) => a.kind - b.kind || a.points - b.points).map((r) => ({ index: r.kind as number, points: r.points, cells: r.cells, text: `${r.cells.length}×${r.crowns}=${r.points}` })),
     ...(t.middle ? [{ index: 6, points: MIDDLE_BONUS, cells: [[0, 0]] as Cell[], text: `居中 +${MIDDLE_BONUS}` }] : []),
     ...(t.harmony ? [{ index: 7, points: HARMONY_BONUS, cells: [[0, 0] as Cell, ...state.kingdoms[seat]!.tiles.flatMap((x) => cellsOf(x))], text: `圆满 +${HARMONY_BONUS}` }] : []),
+    ...t.quests.flatMap((q, i) => (q.points ? [{ index: 6 + i, points: q.points, cells: q.cells, text: `${questName(state.quests![i]!)} +${q.points}` }] : [])),
   ])
   const rows = all.map(() => Array<number>(8).fill(0)), steps = Math.max(...plans.map((p) => p.length))
   shown.value = state
@@ -169,10 +171,11 @@ const spaced = (name: string) => name.replace(/^(?=\w)/, ' ').replace(/(\w)$/, '
 const totals = computed(() => tallies(shown.value))
 const scoreOf = (seat: Seat) => (count.value ? count.value.rows[seat]!.reduce((a, b) => a + b, 0) : totals.value[seat]!.total)
 const book = computed(() => {
-  const rows = ledger(shown.value, totals.value[main.value]!), counted = count.value?.rows[main.value]
-  // 关掉「居中」时，「圆满」仍固定记在第 8 项
-  return rows.map((r, i) => ({ ...r, color: PALETTE[i], value: counted ? counted[r.label === '圆满' ? 7 : i]! : r.value }))
+  const counted = count.value?.rows[main.value]
+  return ledger(shown.value, totals.value[main.value]!).map((r) => ({ ...r, color: PALETTE[r.slot], value: counted?.[r.slot] ?? r.value }))
 })
+/** 开局时在提示里报一遍题目，之后点得分明细里的图示就能看 */
+const exam = computed(() => (shown.value.quests?.length ? `考题：${shown.value.quests.map(questName).join('、')}，点上面的图示看说明` : ''))
 const deltasOf = (seat: Seat) => deltas.value.filter((d) => d.seat === seat)
 
 // ---------------- 选地块 ----------------
@@ -296,15 +299,15 @@ const tip = computed<{ head: string; note: string }>(() => {
   }
   if (!ready.value) return { head: '正在确认…', note: '' }
   if (s.stage === 'pick') {
-    if (look.value === null) return { head: `轮到${who}选地块`, note: '点没人占的一块，编号小的下轮先行动' }
+    if (look.value === null) return { head: `轮到${who}选地块`, note: s.round === 1 && exam.value ? exam.value : '点没人占的一块，编号小的下轮先行动' }
     const best = bestGain(s, kingdom.value, look.value)
-    return { head: `${look.value} 号 ${dominoName(look.value)}`, note: `${best === null ? '眼下放不进王国' : `放进王国最多 +${best} 分`}，下一轮第 ${orderOf(s, look.value)} 个行动` }
+    return { head: `${look.value} 号 ${dominoName(look.value)}`, note: `${best === null ? '眼下放不进王国' : `放进王国最多 ${signed(best)} 分`}，下一轮第 ${orderOf(s, look.value)} 个行动` }
   }
   if (!spots.value.length) return { head: `${hand.value} 号地块没有地方放`, note: '只能弃掉，这块不计分' }
   if (main.value !== me.value) return { head: '先回到自己的王国再拼', note: '' }
   if (!spot.value) return { head: `轮到${who}拼 ${hand.value} 号`, note: keyboard ? '点亮起的格子，按 R 旋转' : '点亮起的格子，先看能得几分' }
   if (problem.value) return { head: '这里放不了', note: problem.value }
-  return { head: `这块放这里 +${gain.value!.points} 分`, note: gain.value!.notes.join('，') || '眼前不得分，先占好位置' }
+  return { head: `这块放这里 ${signed(gain.value!.points)} 分`, note: gain.value!.notes.join('，') || '眼前不得分，先占好位置' }
 })
 
 // ---------------- 尺寸 ----------------
@@ -342,7 +345,7 @@ onBeforeUnmount(() => { alive = false; timers.forEach(clearTimeout); observer?.d
 
       <header class="head">
         <p><b>{{ nameOf(main) }}<template v-if="nameOf(main) === '我'">的王国</template></b><button v-if="main !== me && !animating" type="button" class="back" @click="main = me"><Undo2 :size="14" />{{ session.mySeat === null ? '第一位' : '回到我的' }}</button><span v-else class="round">{{ round }}</span><em class="num"><RollingNumber :key="main" :value="scoreOf(main)" /><small>分</small><FloatingDelta :items="deltasOf(main)" /></em></p>
-        <ul class="book" aria-label="得分构成"><li v-for="(r, i) in book" :key="r.label" :class="{ zero: !r.value }" :data-tip="i < 6 ? `${r.label}|已得 ${r.value} 分` : r.label === '居中' ? '居中|城堡正好在正中间，加 10 分' : '圆满|格子全部填满，加 5 分'"><i :style="{ background: r.color ?? 'var(--amber)' }" /><span>{{ r.label }}</span><b class="num">{{ r.value }}</b></li></ul>
+        <ul class="book" aria-label="得分构成"><li v-for="r in book" :key="r.label" :class="{ zero: !r.value, exam: r.quest }" :data-tip="`${r.label}|${r.note}${r.quest && r.value ? `。已得 ${r.value} 分` : ''}`" :data-tip-tap="r.quest ? '' : undefined"><QuestMark v-if="r.quest" :quest="r.quest" /><i v-else :style="{ background: r.color ?? 'var(--amber)' }" /><span>{{ r.label }}</span><b class="num">{{ r.value }}</b></li></ul>
       </header>
 
       <section :key="main" v-anchor.main="session.players[main]?.id" class="field" data-tour="step-2">
@@ -391,7 +394,9 @@ onBeforeUnmount(() => { alive = false; timers.forEach(clearTimeout); observer?.d
 .book li { display: flex; align-items: center; justify-content: center; gap: 4px; min-width: 0; height: 22px; border-radius: 7px; background: var(--surface-2); font-size: 12px; color: var(--text-h); transition: opacity .2s; }
 .book i { flex: none; width: 9px; height: 9px; border-radius: 3px; box-shadow: 0 0 0 1.2px var(--ink); }
 .book span { display: none; }
-.zero { opacity: .55; }
+.zero { opacity: .55; } .exam { position: relative; opacity: 1; } .book .exam { background: var(--brass-soft); } .exam .quest-mark { align-self: center; }
+/* 点图示看题目：看着小巧，点击区仍有 40px 高 */
+.exam::after { content: ''; position: absolute; inset: -9px -1px; }
 
 .field { grid-area: field; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); min-width: 0; min-height: 0; }
 .canvas { min-width: 0; min-height: 0; }

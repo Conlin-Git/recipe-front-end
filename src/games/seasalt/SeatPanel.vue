@@ -9,7 +9,7 @@ import SeaMini from './SeaMini.vue'
 
 const props = defineProps<{
   seat: number; name: string; total: number; goal: number; count: number
-  /** 看得见的手牌：喊了最后机会亮出来的，或复盘全明牌 */
+  /** 看得见的手牌：最后机会里亮出来的，或复盘全明牌 */
   hand: number[]
   pairs: number[][]
   /** 我确切知道在他手里的牌，写进悬停说明 */

@@ -1,12 +1,12 @@
 import { randInt, rngFrom } from '../core/rng'
 import type { GameEngine, GameEvent, Seat } from '../core/types'
 import { decide } from './ai'
-import { check, deal, newMatch, ROUND_CAP, type SeaAction, type SeaOptions, type SeaState, step, waitingFor } from './rules'
+import { check, deal, isSafe, newMatch, ROUND_CAP, type SeaAction, type SeaOptions, type SeaState, step, waitingFor } from './rules'
 
 const clone = (s: SeaState): SeaState => JSON.parse(JSON.stringify(s)) as SeaState
-/** 手牌对所有人公开：喊了最后机会的人；正常比过分之后的所有人；集齐美人鱼的人。作废的一局不亮牌 */
+/** 手牌对所有人公开：最后机会里喊的人和走完最后一个回合的人；正常比过分之后的所有人；集齐美人鱼的人。作废的一局不亮牌 */
 export function isOpen(s: SeaState, seat: Seat): boolean {
-  if (s.call === 'last' && s.caller === seat) return true
+  if (isSafe(s, seat)) return true
   if (!s.recap || s.recap.how === 'void') return false
   return s.recap.how === 'mermaid' ? s.winners.includes(seat) : true
 }

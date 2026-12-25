@@ -7,12 +7,12 @@ import { COLOR_NAME } from './data'
 import { SEAT_COLOR, SEAT_MARK } from './palette'
 import { LOW, type Player } from './rules'
 
-const props = defineProps<{ player: Player; seat: number; name: string; turn: boolean; me: boolean; tight?: boolean; /** 复盘拖进度时不飘增减 */ still?: boolean }>()
+const props = defineProps<{ player: Player; seat: number; name: string; turn: boolean; me: boolean; tight?: boolean; /** 复盘拖进度时不飘增减 */ still?: boolean; /** 开了环球旅客房规 */ globe?: boolean }>()
 const seen = () => props.player.seen.flatMap((n, c) => (n ? [`${COLOR_NAME[c]} ${n}`] : [])).join('、') || '没有'
 </script>
 
 <template>
-  <div class="panel" :class="{ turn, me, tight }" :style="{ '--seat': SEAT_COLOR[seat] }" :data-seat="seat" :data-tip="`${name}|车厢剩 ${player.trains} 节，手牌 ${player.cards} 张，车票 ${player.ticketCount} 张。大家看见拿走、还没打出的牌：${seen()}`" data-tip-tap>
+  <div class="panel" :class="{ turn, me, tight }" :style="{ '--seat': SEAT_COLOR[seat] }" :data-seat="seat" :data-tip="`${name}|车厢剩 ${player.trains} 节，手牌 ${player.cards} 张，车票 ${player.ticketCount} 张${globe ? '（终局完成最多的加 15 分）' : ''}。大家看见拿走、还没打出的牌：${seen()}`" data-tip-tap>
     <p class="who"><svg viewBox="-9 -9 18 18" aria-hidden="true"><rect x="-9" y="-9" width="18" height="18" rx="5" :fill="SEAT_COLOR[seat]" /><path :d="SEAT_MARK[seat]" fill="#fffdf7" /></svg><b>{{ name }}</b></p>
     <p class="score num" :aria-label="`${player.score} 分`"><RollingNumber :value="player.score" /><small>分</small><FloatingDelta v-if="!still" class="rise" :value="player.score" /></p>
     <p class="bits num">

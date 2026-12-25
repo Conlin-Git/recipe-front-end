@@ -19,15 +19,17 @@ export const useVolunteerStore = defineStore('volunteer', () => {
   let timer: ReturnType<typeof setTimeout> | undefined
   let creating: Promise<VolunteerList> | null = null
 
-  watch(() => auth.token, () => { clearTimeout(timer); lists.value = []; currentId.value = null; loaded.value = false; status.value = 'idle' }, { flush: 'sync' })
+  watch(() => auth.who, () => { clearTimeout(timer); lists.value = []; currentId.value = null; loaded.value = false; status.value = 'idle' }, { flush: 'sync' })
+  // 登录过期那会儿没存上的，他登回来就接着存
+  watch(() => auth.token, (token) => { if (token && status.value === 'error') void flush() })
 
   let loading: Promise<void> | null = null
   /** 并发调用合并成一次请求：否则后返回的旧列表会覆盖刚刚新建、加入的志愿。 */
   function load(force = false): Promise<void> {
     if (loaded.value && !force) return Promise.resolve()
-    const token = auth.token
+    const who = auth.who
     return (loading ??= listVolunteers().then((next) => {
-      if (token !== auth.token) return
+      if (who !== auth.who) return
       lists.value = next
       loaded.value = true
       if (!current.value) currentId.value = next[0]?.id ?? null
@@ -62,16 +64,16 @@ export const useVolunteerStore = defineStore('volunteer', () => {
     return (saving = save(list).finally(() => { saving = null }))
   }
   async function save(list: VolunteerList) {
-    const token = auth.token
+    const who = auth.who
     status.value = 'saving'
     try {
       const saved = await saveVolunteer(list.id, { title: list.title, profile: list.profile, items: list.items, revision: list.revision })
       list.revision = saved.revision
       list.updated_at = saved.updated_at
       // 保存期间又有新修改时 status 已回到 dirty，由新的定时器接力
-      if (token === auth.token && (status.value as string) === 'saving') status.value = 'idle'
+      if (who === auth.who && (status.value as string) === 'saving') status.value = 'idle'
     } catch (e) {
-      if (token !== auth.token) return // 已经换了账号，旧账号的失败与现在无关
+      if (who !== auth.who) return // 已经换了账号，旧账号的失败与现在无关
       status.value = 'error'
       // 409 在别处改过，404 在别处删了：都以云端为准，否则会一直卡在存不上的这张表
       if (e instanceof ApiError && (e.status === 409 || e.status === 404)) {
@@ -102,6 +104,19 @@ export const useVolunteerStore = defineStore('volunteer', () => {
     list.items = list.items.filter((i) => i.id !== id)
     touch()
   }
+  /** 撤销刚才的移除：放回原来那张表的原来位置。这期间换到别的表了，就先换回去 */
+  async function putBack(listId: number, item: VolunteerItem, index: number) {
+    if (currentId.value !== listId) {
+      await flush()
+      if (status.value === 'error' || !lists.value.some((l) => l.id === listId)) return
+      currentId.value = listId
+    }
+    const list = current.value
+    if (!list || ids.value.has(item.id)) return
+    if (list.items.length >= 120) return toast.error('一张志愿表最多 120 个志愿')
+    list.items.splice(Math.min(index, list.items.length), 0, item)
+    touch()
+  }
   function reorder(next: VolunteerItem[]) {
     if (!current.value) return
     current.value.items = next
@@ -117,5 +132,5 @@ export const useVolunteerStore = defineStore('volunteer', () => {
     lists.value = lists.value.filter((l) => l.id !== id)
     if (currentId.value === id) { currentId.value = lists.value[0]?.id ?? null; status.value = 'idle' }
   }
-  return { lists, currentId, current, items, ids, loaded, status, load, create, add, remove, reorder, rename, touch, flush, destroy }
+  return { lists, currentId, current, items, ids, loaded, status, load, create, add, remove, putBack, reorder, rename, touch, flush, destroy }
 })

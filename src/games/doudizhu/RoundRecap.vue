@@ -5,7 +5,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import UiButton from '../../components/ui/UiButton.vue'
 import MiniCards from './MiniCards.vue'
 import RoleIcon from './RoleIcon.vue'
-import { type DdzState, totalsOf } from './rules'
+import { type DdzState, stakeOf, totalsOf } from './rules'
 
 const props = defineProps<{ s: DdzState; nameOf: (seat: number) => string; me: number | null; canGo: boolean; clock: () => number; waiting: string }>()
 const emit = defineEmits<{ go: []; fold: [] }>()
@@ -18,7 +18,14 @@ const factors = computed(() => {
   const { bid, robs, bombs, spring } = r.value, blown = bombs.reduce((a, b) => a + b, 0)
   return [props.s.options.rob ? '叫地主 1' : `叫 ${bid} 分`, robs ? `抢 ${robs} 次 ×${2 ** robs}` : '', blown ? `炸弹 ${blown} 个 ×${2 ** blown}` : '', spring ? `${spring === 'anti' ? '反春天' : '春天'} ×2` : ''].filter(Boolean)
 })
-const rows = computed(() => [0, 1, 2].map((seat) => ({ seat, gain: r.value.gains[seat]!, total: totals.value[seat]!, lord: seat === r.value.landlord, hand: props.s.hands[seat]! })).sort((a, b) => b.gain - a.gain))
+/** 有人加倍时每个人按几倍算：农民是他和地主之间的倍数，地主是两份 */
+function shareOf(seat: number): string {
+  const { landlord, doubled, times } = r.value
+  if (!doubled?.some(Boolean)) return ''
+  const own = doubled[seat] ? '加倍 · ' : ''
+  return seat === landlord ? `${own}${[0, 1, 2].filter((i) => i !== landlord).map((i) => times * stakeOf(landlord, i, doubled)).join(' 加 ')} 倍` : `${own}和地主 ${times * stakeOf(landlord, seat, doubled)} 倍`
+}
+const rows = computed(() => [0, 1, 2].map((seat) => ({ seat, share: shareOf(seat), gain: r.value.gains[seat]!, total: totals.value[seat]!, lord: seat === r.value.landlord, hand: props.s.hands[seat]! })).sort((a, b) => b.gain - a.gain))
 const signed = (n: number) => (n > 0 ? `+${n}` : String(n))
 
 const left = ref(0)
@@ -39,7 +46,7 @@ onBeforeUnmount(() => clearInterval(timer))
       <ul>
         <li v-for="row in rows" :key="row.seat" :class="{ win: row.gain > 0, self: row.seat === me }">
           <RoleIcon class="face" :landlord="row.lord" /><b class="name">{{ nameOf(row.seat) }}</b><strong class="num" :class="{ minus: row.gain < 0 }">{{ signed(row.gain) }}</strong><small class="num">共 {{ signed(row.total) }}</small>
-          <span class="rest"><template v-if="row.hand.length"><em>剩 {{ row.hand.length }} 张</em><MiniCards :cards="row.hand" /></template><em v-else>出完了</em></span>
+          <span class="rest"><em v-if="row.share" class="share num">{{ row.share }}</em><template v-if="row.hand.length"><em>剩 {{ row.hand.length }} 张</em><MiniCards :cards="row.hand" /></template><em v-else>出完了</em></span>
         </li>
       </ul>
       <footer v-if="!over">
@@ -67,7 +74,7 @@ li { display: grid; grid-template: 'face name gain total' auto 'face rest rest r
 .face { grid-area: face; align-self: start; font-size: 28px; }
 .name { grid-area: name; overflow: hidden; color: var(--text-h); font-size: 14.5px; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
 strong { grid-area: gain; color: var(--emerald); font-size: 18px; font-weight: 800; } .minus { color: var(--rose); } li small { grid-area: total; min-width: 46px; color: var(--text); font-size: 12.5px; text-align: right; }
-.rest { grid-area: rest; display: flex; flex-wrap: wrap; align-items: center; gap: 3px 8px; min-height: 22px; } .rest em { color: var(--text); font-size: 12px; font-style: normal; }
+.rest { grid-area: rest; display: flex; flex-wrap: wrap; align-items: center; gap: 3px 8px; min-height: 22px; } .rest em { color: var(--text); font-size: 12px; font-style: normal; } .rest .share { color: var(--amber); font-weight: 650; }
 footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 16px; min-height: 44px; } footer p { color: var(--text-h); font-size: 14px; } footer small { font-size: 12.5px; }
 /* 手机横屏：三个人并排 */
 @container ddz (min-width: 540px) and (max-height: 479.98px) {
