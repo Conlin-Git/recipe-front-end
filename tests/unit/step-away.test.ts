@@ -344,6 +344,88 @@ describe('刷新以后找回那一桌', () => {
   })
 })
 
+describe('等待室：关掉网页去发邀请，再打开网站', () => {
+  const read = () => JSON.parse(localStorage.getItem('fz_table') ?? 'null')
+  const waiting = (over: object = {}) => info({ status: 'waiting', round: 0, host: 'g:1', seats: [seat(1), seat(2, { kind: 'empty', id: 'ai:1', name: '' })], ...over })
+  /** 开好桌、在等待室里 */
+  async function lobby(room = waiting()) {
+    localStorage.setItem('afu_guest_ABCDEF', 'guest'); net.room = { status: 'waiting' }
+    await site('/games/gomoku?room=ABCDEF', true)
+    await vi.waitFor(() => { if (!Socket.all.length) throw new Error('还没有连接') }, { timeout: 8000, interval: 5 })
+    const socket = Socket.all[0]!
+    socket.onopen?.(); socket.push({ t: 'welcome', you: 'g:1', room, version: 0, view: null, result: null, chat: [], now: Date.now(), features: ['away'] })
+    await vi.waitFor(() => one('button', '离开房间'), { timeout: 8000, interval: 5 })
+    return socket
+  }
+  /** 关掉网页，过一会儿重新打开首页。模拟关网页：页面说完再见就没了，不会走站内离开那一套 */
+  async function reopen(later: number) {
+    dispatchEvent(new Event('pagehide'))
+    const kept = localStorage.getItem('fz_table')
+    await site('/')
+    if (kept) localStorage.setItem('fz_table', kept); else localStorage.removeItem('fz_table')
+    lostTable.value = null; Socket.all.length = 0
+    vi.setSystemTime(Date.now() + later)
+    await site('/', true); await settle(50)
+  }
+  it('首页弹出小牌，写着还留几分钟；点一下回到原来的房间', async () => {
+    await lobby(); await reopen(3 * 60_000)
+    expect(token()).toContain('五子棋的房间还开着'); expect(token()).toContain('还留 7 分钟')
+    await tap('.token button', '回房间')
+    await vi.waitFor(() => { if (!Socket.all.length) throw new Error('还没有连接') }, { timeout: 8000, interval: 5 })
+    expect(router.currentRoute.value.fullPath).toBe('/games/gomoku?room=ABCDEF')
+    expect(lostTable.value).toBeNull()
+  })
+  it('房间已经关了：不提示，记录也擦掉', async () => {
+    await lobby(); net.room = null; await reopen(11 * 60_000)
+    expect([lostTable.value, read()]).toEqual([null, null])
+  })
+  it('房主自己改成观战也算；只是来看的人不提示', async () => {
+    const watching = { seats: [seat(2)], spectators: [{ id: 'g:1', name: '我', avatar: null }] }
+    const socket = await lobby(waiting(watching))
+    expect(read()).toMatchObject({ code: 'ABCDEF' })
+    socket.push({ t: 'room', room: waiting({ ...watching, host: 'g:2' }) }); await settle()
+    expect(read()).toBeNull()
+  })
+  it('没关网页，只是去了别的页面：一样给小牌', async () => {
+    await lobby(); await router.push('/kitchen'); await settle(50)
+    expect(token()).toContain('五子棋的房间还开着')
+  })
+  it('自己点了离开、房间解散、被请出去：都不再提', async () => {
+    await lobby(); await tap('button', '离开房间'); await settle(50)
+    expect([read(), lostTable.value]).toEqual([null, null])
+    for (const last of [{ t: 'closed', reason: 'dissolved', message: '房主解散了房间' }, { t: 'kicked' }]) {
+      Socket.all.length = 0
+      const socket = await lobby()
+      expect(read()).not.toBeNull()
+      socket.push(last); await settle(50)
+      dispatchEvent(new Event('pagehide'))
+      expect(read()).toBeNull()
+    }
+  })
+  it('小牌一直没点：到点房间关了就收掉；朋友在里面就留着，他们开局了换个说法', async () => {
+    const coin = () => document.querySelector('.coin')?.getAttribute('aria-label') ?? '' // 手机上过几秒就贴边，只剩圆牌
+    await lobby(); await reopen(9.5 * 60_000)
+    expect(token()).toContain('还留 1 分钟')
+    await settle(35_000); expect(coin()).toContain('五子棋的房间还开着') // 有朋友在，过了十分钟也没关
+    net.room = { status: 'playing' }; await settle(60_000); expect(coin()).toContain('五子棋还在等你')
+    lostTable.value = null; Socket.all.length = 0
+    await lobby(); await reopen(0)
+    net.room = null; await settle(9 * 60_000); expect(coin()).toContain('五子棋的房间还开着')
+    await settle(65_000); expect([coin(), read()]).toEqual(['', null])
+  })
+  it('过了十分钟才打开，朋友还在里面：照样能回去，不再报分钟数', async () => {
+    await lobby(); await reopen(25 * 60_000)
+    expect(token()).toContain('回去接着等朋友')
+  })
+  it('点「不玩了」：说清楚房间不会马上关，之后不再提', async () => {
+    await lobby(); await reopen(0)
+    await tap('.token button', '不玩了')
+    expect(document.body.textContent).toContain('没人在的话过一阵自己收起来')
+    await tap('.sure button', '不玩了')
+    expect([read(), lostTable.value]).toEqual([null, null])
+  })
+})
+
 const token24h = `x.${btoa(JSON.stringify({ sub: '7', exp: 4102444800 }))}.x`
 describe('单机', () => {
   async function solo() {

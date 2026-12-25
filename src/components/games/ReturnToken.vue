@@ -8,7 +8,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { toast } from '../../composables/useToast'
 import { audioContext, play, vibrate } from '../../design-system/sound'
 import { askReload, awayTable } from '../../games/core/away'
-import { forget, lookBack, lostTable } from '../../games/core/comeback'
+import { checkLost, forget, lookBack, lostTable } from '../../games/core/comeback'
 import { desk, leaveAway, trip } from '../../games/core/keeper'
 import { gameById } from '../../games/catalog'
 import { useAuthStore } from '../../stores/auth'
@@ -26,7 +26,7 @@ const now = ref(Date.now())
 let clock: ReturnType<typeof setInterval> | undefined
 watch(visible, (on) => { clearInterval(clock); if (on) { now.value = Date.now(); clock = setInterval(() => { now.value = Date.now() }, 500) } }, { immediate: true })
 // 没有留着的桌还被叫出来：是外壳看到本机有记录，去问问那一桌还在不在。离开对局页、登录以后也重新看一眼
-watch(() => [route.name === 'game', auth.token], () => { if (!awayTable.value && route.name !== 'game') void lookBack(router) }, { immediate: true })
+watch(() => [route.name === 'game', auth.token], () => { if (!awayTable.value && route.name !== 'game') void lookBack(router) }, { immediate: true, flush: 'post' }) // 等对局页收完：它走的时候才记下这一桌还留着
 const session = computed(() => (kept.value ? desk.session : null)), presence = computed(() => (kept.value ? desk.presence?.state ?? null : null))
 const over = computed(() => !!session.value?.result)
 const mine = computed(() => !!kept.value?.online && !!session.value?.isMyTurn && !over.value)
@@ -36,7 +36,18 @@ const left = computed(() => { const due = presence.value?.due ?? 0; return due ?
 const span = computed(() => { const s = Math.max(0, Math.floor((now.value - (kept.value?.at ?? now.value)) / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` })
 const thinker = computed(() => { const s = session.value; return s?.players.find((p) => s.active.includes(p.seat) && p.seat !== s.mySeat)?.name ?? '' })
 
+/** 找回来的是还没开局的房间：没人在的话还留几分钟 */
+const lasts = computed(() => (lost.value?.until ? Math.max(0, Math.ceil((lost.value.until - now.value) / 60_000)) : 0))
+// 到点去问一声还在不在；朋友在里面等着的不会关，隔一分钟再看
+watch(lost, (on, _, stop) => {
+  if (!on?.until) return
+  const ask = () => { void checkLost(); again = setTimeout(ask, 60_000) }
+  let again = setTimeout(ask, Math.max(0, on.until - Date.now()) + 3000)
+  stop(() => clearTimeout(again))
+}, { immediate: true })
+
 const said = computed<{ title: string; text: string }>(() => {
+  if (lost.value?.until) return { title: `${lost.value.name}的房间还开着`, text: lasts.value ? `没人在的话，还留 ${lasts.value} 分钟。` : '回去接着等朋友。' }
   if (lost.value) return lost.value.online ? { title: `${lost.value.name}还在等你`, text: '页面关过一次，座位还留着。' } : { title: `${lost.value.name}没打完`, text: `停在第 ${lost.value.steps} 手，回来接着打。` }
   const status = desk.conn?.room.info?.status
   if (presence.value?.asking) return { title: '还回来吗？', text: '再过一分钟没动静，就当你离开这桌了。' }
@@ -146,11 +157,11 @@ onBeforeUnmount(() => { clearInterval(clock); timers.forEach(clearTimeout); offT
     <div v-if="open && !drag" class="card say">
       <!-- 读屏只报标题：下面那行的计时每秒在变 -->
       <p><b role="status">{{ said.title }}</b><small>{{ said.text }}</small></p>
-      <div class="acts"><UiButton size="sm" variant="primary" @click="back">{{ lost && !lost.online ? '接着打' : '回桌' }}</UiButton><UiButton v-if="presence?.asking" size="sm" @click="desk.presence?.stay()">再等我会儿</UiButton><UiButton v-else-if="!calling && !nudging" size="sm" variant="ghost" @click="parting = true">不玩了</UiButton></div>
+      <div class="acts"><UiButton size="sm" variant="primary" @click="back">{{ lost?.until ? '回房间' : lost && !lost.online ? '接着打' : '回桌' }}</UiButton><UiButton v-if="presence?.asking" size="sm" @click="desk.presence?.stay()">再等我会儿</UiButton><UiButton v-else-if="!calling && !nudging" size="sm" variant="ghost" @click="parting = true">不玩了</UiButton></div>
     </div>
   </div>
   <BaseDialog :open="parting || !!desk.wanted" :title="desk.wanted ? '你还有一桌没打完' : '离开那一桌？'" @close="parting = false; desk.wanted = ''">
-    <p>{{ desk.wanted ? `${table?.name}还给你留着。同一时间只能留一桌，去${other}就要先离开它。` : table?.online ? '座位会交给 AI 接着打，语音挂断。用原来的链接还能坐回来。' : '收桌以后进度不留，这一局不计成绩。' }}</p>
+    <p>{{ desk.wanted ? `${table?.name}还给你留着。同一时间只能留一桌，去${other}就要先离开它。` : lost?.until ? '房间不会马上关，没人在的话过一阵自己收起来。用原来的链接还能进去。' : table?.online ? '座位会交给 AI 接着打，语音挂断。用原来的链接还能坐回来。' : '收桌以后进度不留，这一局不计成绩。' }}</p>
     <div class="sure"><UiButton variant="danger" @click="part">{{ desk.wanted ? `离开那桌，去${other}` : '不玩了' }}</UiButton><UiButton variant="primary" @click="parting = false; desk.wanted = ''; back()">回到{{ table?.name }}</UiButton></div>
   </BaseDialog>
 </template>

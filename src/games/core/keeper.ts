@@ -89,7 +89,7 @@ export function attend(conn: RoomConnection, session: OnlineSession | null) {
   const heard = new Map<string, number>()
   offs.push(
     () => presence.dispose(),
-    keepTrack(conn, () => desk.voice?.state.phase === 'on'),
+    keepTrack(conn, () => desk.voice?.state.phase === 'on', () => desk.intent?.kind === 'quit'),
     conn.onRelay(NUDGE, (_data, from, name) => {
       const now = performance.now(), id = String(from)
       // 别人发来的一律当外来数据：屏蔽了的不听，喊得太密的不理

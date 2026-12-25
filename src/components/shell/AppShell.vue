@@ -81,6 +81,8 @@ const seek = ref(false)
 function makeUpScores() {
   try { if (auth.token && localStorage.getItem('fz_scores')) void import('../../utils/scoreBox').then((m) => m.flushScores()).catch(() => {}); seek.value ||= !!(localStorage.getItem('fz_table') || localStorage.getItem('fz_solo')) } catch { /* 读不了本机存储，也就没有存下的 */ }
 }
+// 从等待室去了别的页面：房间还留着，把小牌挂上，好回去
+watch(() => route.name === 'game', (on) => { try { if (!on && localStorage.getItem('fz_table')) seek.value = true } catch { /* 同上 */ } })
 let makeUp: ReturnType<typeof setTimeout> | undefined
 onMounted(() => { makeUp = setTimeout(makeUpScores, 2500); addEventListener('online', makeUpScores) })
 onBeforeUnmount(() => { clearTimeout(makeUp); removeEventListener('online', makeUpScores) })
