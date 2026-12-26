@@ -227,11 +227,19 @@ async function gameLog(): Promise<ReplayData> {
   const players = data.start?.length === props.session.players.length ? props.session.players.map((p, i) => ({ ...p, kind: data.start![i]!.kind })) : props.session.players
   return { players, seed: data.seed, options: data.options, startedAt: data.startedAt ?? log[0]?.now ?? 0, log }
 }
+// 日志下载期间可能已经关掉结算、离桌或者开了下一局。
+let replayRequest = 0
+watch(showResult, (open) => { if (!open) replayRequest++ }, { flush: 'sync' })
 async function startReplay() {
+  if (!showResult.value) return
+  const request = ++replayRequest, session = props.session, round = props.conn?.room.info?.round
+  const current = () => request === replayRequest && session === props.session && !!session.result && round === props.conn?.room.info?.round
   try {
-    replay.value = new ReplaySession(props.module, await gameLog())
+    const log = await gameLog()
+    if (!current()) return
+    replay.value = new ReplaySession(props.module, log)
     showResult.value = false
-  } catch (e) { toast.error(e instanceof Error ? e.message : '复盘加载失败') }
+  } catch (e) { if (current()) toast.error(e instanceof Error ? e.message : '复盘加载失败') }
 }
 let timer: ReturnType<typeof setInterval> | undefined
 const playing = ref(false)
@@ -250,6 +258,20 @@ function changeSpeed() {
   if (playing.value) { clearInterval(timer); timer = setInterval(tickReplay, 700 / speed.value) }
 }
 function endReplay() { clearInterval(timer); playing.value = false; replay.value = null; showResult.value = true }
+// 切后台停在当前步，回来按原速接着看。开新局也会直接清掉 replay。
+watch(replay, (active, _, onCleanup) => {
+  if (!active) return
+  function resume() {
+    clearInterval(timer)
+    if (!document.hidden && playing.value) timer = setInterval(tickReplay, 700 / speed.value)
+  }
+  document.addEventListener('visibilitychange', resume)
+  onCleanup(() => {
+    document.removeEventListener('visibilitychange', resume)
+    clearInterval(timer)
+    playing.value = false
+  })
+})
 /** 对局中有人想来看：发邀请。链接进来先观战，下一局坐下 */
 async function invite() {
   const info = props.conn?.room.info
@@ -337,11 +359,14 @@ const talking = computed(() => props.voice?.state.phase === 'on')
 // 返回手势、快速跳转、「更多」里去别处都会离开这一页，先问一句；选好了再去他原来想去的地方
 // 历史里的位置：按返回时浏览器已经先退过去了，和坐下时的差几步就是退了几步
 let bound = '', steps = 0, sureToLeave = false
+let departure: ReturnType<typeof setTimeout> | undefined
+onBeforeUnmount(() => clearTimeout(departure))
 const position = () => Number(history.state?.position ?? NaN)
 const here = position()
 /** 想去的地方叫什么；去的是另一桌时两桌不能都留着 */
 const heading = ref(''), entangled = ref(false), hinted = ref<AwayWhy>('')
 const guard = (to: RouteLocationNormalized) => {
+  clearTimeout(departure)
   // 刚收完桌、正要回大厅时，这里还拿着旧的连接：不拦
   if (sureToLeave || !attached.value || (props.conn && desk.conn !== props.conn)) return
   bound = to.fullPath
@@ -350,7 +375,7 @@ const guard = (to: RouteLocationNormalized) => {
   heading.value = to.path === '/me' ? '我的' : to.path === '/' ? '' : SPACES.find((s) => s.to === to.path)?.label ?? ''
   hinted.value = to.path === '/kitchen' || to.path.startsWith('/recipe/') ? 'recipe' : ''
   // 等这一次被拦下的跳转收完尾再走；按返回的，浏览器还要先退回原处
-  if (desk.noAsk && canStay.value && !entangled.value) { setTimeout(() => goAway({ kind: 'away', why: hinted.value }), steps ? 60 : 0); return false }
+  if (desk.noAsk && canStay.value && !entangled.value) { departure = setTimeout(() => goAway({ kind: 'away', why: hinted.value }), steps ? 60 : 0); return false }
   leaving.value = true
   return false
 }
@@ -408,7 +433,7 @@ watch([season, feast], spread, { immediate: true })
 roomy.addEventListener('change', spread)
 onBeforeUnmount(() => roomy.removeEventListener('change', spread))
 onMounted(() => { ui.immersive = true })
-onBeforeUnmount(() => { ui.immersive = false; clearInterval(timer); clearTimeout(finale); clearTimeout(reveal) })
+onBeforeUnmount(() => { replayRequest++; ui.immersive = false; clearInterval(timer); clearTimeout(finale); clearTimeout(reveal) })
 </script>
 
 <template>
@@ -506,6 +531,27 @@ onBeforeUnmount(() => { ui.immersive = false; clearInterval(timer); clearTimeout
 
 <style scoped>
 .table { display: flex; flex-direction: column; height: 100%; min-height: 0; background: var(--table-felt); } .table.at-rail, .table.at-side { flex-direction: row; }
+/* AppShell 已经避开顶部。底部一次性留给整张桌，复盘、桌沿和棋盘共用同一安全矩形。 */
+.fit {
+  --board-safe-bottom: 0px;
+  padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
+  padding-bottom: var(--safe-b, 0px);
+}
+.fit :deep(.edge.at-rail) { margin-left: 0; padding-left: 0; }
+.fit :deep(.edge.at-rail.slim .deck) { left: 0; }
+/* 收薄的桌沿只接收边内点击，不拦截紧挨着它的手牌或座位。 */
+.fit :deep(.edge .thin::before) { inset: 0; }
+.fit.at-side { --roster-width: 0px; }
+.fit.at-side.sidebar { --roster-width: 300px; }
+.fit.at-side .body {
+  height: 100%;
+  max-height: 1000px;
+  max-width: calc(min(1440px, max(960px, 180dvh)) + var(--roster-width));
+  margin: auto;
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .fit :deep(.edge .icon-button:enabled:hover), .fit .tools :deep(.icon-button:enabled:hover) { transform: translateY(-2px) rotate(-2deg); }
+}
 .rotate { display: none; }
 .body { flex: 1; min-width: 0; min-height: 0; display: flex; }
 .stage { position: relative; flex: 1; min-width: 0; min-height: 0; }
@@ -531,27 +577,6 @@ onBeforeUnmount(() => { ui.immersive = false; clearInterval(timer); clearTimeout
 .bill { position: relative; padding: 13px 14px 20px; border: 1.5px solid var(--border-strong); border-bottom: 0; border-radius: 12px 12px 0 0; background: repeating-linear-gradient(0deg, transparent 0 25px, var(--border) 25px 26px) 0 8px, var(--surface-2); --teeth: radial-gradient(circle at 7px 100%, transparent 5px, #000 5.5px) 0 100% / 14px 100%; -webkit-mask: var(--teeth); mask: var(--teeth); }
 .shaken { animation: thud .34s .25s; } @keyframes thud { 30% { transform: translate(2px, 3px); } 60% { transform: translate(-2px, -1px); } }
 .bill header { display: flex; align-items: center; gap: 12px; margin-bottom: 11px; } .bill header > div { flex: 1; min-width: 0; } .bill header small { color: var(--accent); font-size: 11.5px; font-weight: 700; } .reason { color: var(--text-h); font-size: 13.5px; font-weight: 600; line-height: 1.5; }
-/* AppShell 已经避开顶部。底部一次性留给整张桌，复盘、桌沿和棋盘共用同一安全矩形。 */
-.fit {
-  --board-safe-bottom: 0px;
-  padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
-  padding-bottom: var(--safe-b, 0px);
-}
-.fit :deep(.edge.at-rail) { margin-left: 0; padding-left: 0; }
-.fit :deep(.edge.at-rail.slim .deck) { left: 0; }
-/* 收薄的桌沿只接收边内点击，不拦截紧挨着它的手牌或座位。 */
-.fit :deep(.edge .thin::before) { inset: 0; }
-.fit.at-side { --roster-width: 0px; }
-.fit.at-side.sidebar { --roster-width: 300px; }
-.fit.at-side .body {
-  height: 100%;
-  max-height: 1000px;
-  max-width: calc(min(1440px, max(960px, 180dvh)) + var(--roster-width));
-  margin: auto;
-}
-@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
-  .fit :deep(.edge .icon-button:enabled:hover), .fit .tools :deep(.icon-button:enabled:hover) { transform: translateY(-2px) rotate(-2deg); }
-}
 .standing { display: flex; align-items: center; gap: 8px; margin-bottom: 9px; padding: 8px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--text-h); font-size: 13px; font-weight: 600; } .standing svg { flex: none; color: var(--amber); } .fresh { border-color: var(--brass); background: linear-gradient(var(--brass-soft), var(--brass-soft)), var(--surface); color: var(--amber); font-weight: 800; }
 .rank { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .rank li { display: flex; align-items: center; gap: 10px; padding: 6px 13px 6px 8px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }

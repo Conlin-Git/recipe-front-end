@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /** 房间快要自动关闭时，最后一分钟在顶部提醒一声。时间由服务端给，按房间时钟对齐。 */
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { RoomConnection } from '../../games/core/connection'
 
 const props = defineProps<{ conn: RoomConnection }>()
@@ -10,13 +10,15 @@ const finished = computed(() => props.conn.room.info?.status === 'finished')
 let timer: ReturnType<typeof setTimeout> | undefined
 function tick() {
   clearTimeout(timer)
+  if (document.hidden) return
   const at = props.conn.room.info?.closesAt
   left.value = at ? at - props.conn.now() : Infinity
   // 离提醒还早就一直睡到那时；进入最后一分钟后对齐整秒
   if (left.value > WARN_MS) { if (at) timer = setTimeout(tick, left.value - WARN_MS) } else if (left.value > 0) timer = setTimeout(tick, left.value % 1000 || 1000)
 }
 watch(() => props.conn.room.info?.closesAt, tick, { immediate: true })
-onBeforeUnmount(() => clearTimeout(timer))
+onMounted(() => document.addEventListener('visibilitychange', tick))
+onBeforeUnmount(() => { clearTimeout(timer); document.removeEventListener('visibilitychange', tick) })
 const seconds = computed(() => Math.max(0, Math.ceil(left.value / 1000)))
 </script>
 

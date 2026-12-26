@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /** 等待室：座位、AI 补位、房规与邀请链接。 */
 import { Armchair, Bot, Copy, Crown, DoorOpen, Eye, Image as Picture, Play, Share2, Trash2, UserPlus, X } from 'lucide-vue-next'
-import { computed, inject, reactive, ref, watch } from 'vue'
+import { computed, inject, onBeforeUnmount, ref, watch } from 'vue'
 import { tableBell, toggleTableBell } from '../../composables/useDinnerBell'
 import { toast } from '../../composables/useToast'
 import { play } from '../../design-system/sound'
@@ -53,20 +53,30 @@ const addSeat = () => props.conn.send({ t: 'seat', op: 'resize', size: info.valu
 /** 掉线的朋友只是空出座位，回来自动坐下；人在线才是真的请出去，这个房间他就进不来了，先问一声 */
 const ousting = ref<PlayerInfo | null>(null)
 function clear(s: PlayerInfo) { if (s.kind === 'ai' || !s.connected) props.conn.send({ t: 'seat', op: 'clear', seat: s.seat }); else ousting.value = s }
-function oust() { if (ousting.value) props.conn.send({ t: 'kick', member: ousting.value.id }); ousting.value = null }
-const options = reactive<Record<string, unknown>>({ ...(engine.value?.engine.defaultOptions ?? {}), ...info.value.options })
-watch(() => info.value.options, (next) => Object.assign(options, next))
-watch(options, () => { if (props.conn.isHost && JSON.stringify(options) !== JSON.stringify(info.value.options)) props.conn.send({ t: 'options', options: { ...options } }) })
+function oust() { if (ousting.value && props.conn.isHost && !cut.value) props.conn.send({ t: 'kick', member: ousting.value.id }); ousting.value = null }
+watch(() => props.conn.isHost, (host) => { if (!host) ousting.value = null })
+// 房规随房间快照整体替换。省略的字段用规则默认值，不能把上一张快照的旧值当成房主修改发回去。
+const roomOptions = () => ({ ...engine.value?.engine.defaultOptions, ...info.value.options })
+const options = ref<Record<string, unknown>>(roomOptions())
+watch(() => info.value.options, () => { options.value = roomOptions() })
+watch(options, (next) => {
+  if (props.conn.isHost && !cut.value && JSON.stringify(next) !== JSON.stringify(roomOptions())) props.conn.send({ t: 'options', options: { ...next } })
+}, { deep: true })
 watch(filled, (n, old) => { if (n > old) play('notify') })
 
 const addAi = (seat: number) => props.conn.send({ t: 'seat', op: 'ai', seat, difficulty: level.value, name: palName(seat) })
 function fillAi() { info.value.seats.filter((s) => s.kind === 'empty').forEach((s) => addAi(s.seat)) }
+let copiedTimer: ReturnType<typeof setTimeout> | undefined, disposed = false
+onBeforeUnmount(() => { disposed = true; clearTimeout(copiedTimer) })
 async function copy(e: Event) {
-  if (!(await copyText(inviteText(invite.value)))) { toast.error('复制失败，请长按链接手动复制'); return }
+  const ok = await copyText(inviteText(invite.value))
+  if (disposed) return
+  if (!ok) { toast.error('复制失败，请长按链接手动复制'); return }
   copied.value = true
   play('pop')
   echoAt(e, '已复制✨', TINTS.pine)
-  setTimeout(() => { copied.value = false }, 1600)
+  clearTimeout(copiedTimer)
+  copiedTimer = setTimeout(() => { copied.value = false }, 1600)
 }
 const poster = ref(false)
 const canShare = 'share' in navigator

@@ -53,10 +53,25 @@ const seals = computed(() => {
     ...Object.fromEntries(Object.entries(live).map(([id, n]) => [id, { icon: 'flame' as const, text: `${n} 人热玩中` }])),
   }
 })
-async function refresh() { try { rooms.value = await listRooms() } catch { /* 列表取不到时只是不显示，不影响开局 */ } }
-let timer: ReturnType<typeof setInterval> | undefined
-onMounted(() => { getBoardOverview().then((data) => { champions.value = data }, () => {}); void refresh(); timer = setInterval(() => { if (!document.hidden) void refresh() }, 12_000) })
-onBeforeUnmount(() => clearInterval(timer))
+// 慢请求完成后再排下一次。切到后台或离开大厅时，让在途回包也一并失效。
+let timer: ReturnType<typeof setTimeout> | undefined, generation = 0
+function stopRefresh() { clearTimeout(timer); generation++ }
+async function refresh() {
+  stopRefresh()
+  if (document.hidden) return
+  const own = generation
+  try {
+    const next = await listRooms()
+    if (own === generation) rooms.value = next
+  } catch { /* 保留上一次列表，不影响开局 */ }
+  if (own === generation) timer = setTimeout(refresh, 12_000)
+}
+onMounted(() => {
+  getBoardOverview().then((data) => { champions.value = data }, () => {})
+  document.addEventListener('visibilitychange', refresh)
+  void refresh()
+})
+onBeforeUnmount(() => { stopRefresh(); document.removeEventListener('visibilitychange', refresh) })
 
 const code = ref('')
 function join() {
@@ -85,7 +100,7 @@ const thrifty = () => !navigator.onLine || !!net?.saveData || /2g/.test(net?.eff
 /** iPhone 不告诉网页是不是在用流量：手机上来回翻牌，最多替他先下三款 */
 const touch = matchMedia('(pointer: coarse)').matches
 let dwelt = 0
-watch([cards, at], () => { clearTimeout(settle); settle = setTimeout(() => { if (!thrifty() && (!touch || ++dwelt <= 3)) warmNow() }, 600) }, { immediate: true })
+watch([cards, at], () => { clearTimeout(settle); settle = setTimeout(() => { if (!document.hidden && !thrifty() && (!touch || ++dwelt <= 3)) warmNow() }, 600) }, { immediate: true })
 const pressed = () => { if (!thrifty()) warmNow() }
 onBeforeUnmount(() => clearTimeout(settle))
 function launch(card: DeckCard) {

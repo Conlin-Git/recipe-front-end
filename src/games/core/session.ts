@@ -194,7 +194,7 @@ export class LocalSession extends BaseSession {
   }
   dispatch(action: unknown) {
     // 收桌以后才到的（海龟汤的答复）不能再走，也不能把丢掉的进度又存回来
-    if (this.disposed || this.data.mySeat === null || this.data.result) return
+    if (this.disposed || this.pausedAt || this.data.mySeat === null || this.data.result) return
     const before = { state: this.full, log: this.replay.log.length }
     const reason = this.apply(this.data.mySeat, action)
     if (reason) { this.onError(reason); return }
@@ -204,7 +204,7 @@ export class LocalSession extends BaseSession {
   get canUndo() { return this.data.undoable > 0 && !this.data.result }
   /** 回到上一次真人动作之前；之后 AI 走的几步一并撤销。 */
   undo() {
-    if (!this.canUndo) return
+    if (this.disposed || this.pausedAt || !this.canUndo) return
     const { state, log } = this.past.pop()!
     this.data.lag = Date.now() - this.replay.log[log]!.now
     this.fate = [...this.replay.log.slice(log).map((entry) => entry.rand), ...this.fate]
@@ -266,6 +266,7 @@ export class OnlineSession extends BaseSession {
     this.offs.push(
       conn.on('welcome', (m) => {
         // 出手时连的服务端还不会记编号（正好赶上它升级重启）：分不清走没走过，不能重发
+        this.clearHost()
         const known = this.dedupe
         this.dedupe = Array.isArray(m.features) && m.features.includes('dedupe')
         this.sync()
@@ -278,7 +279,9 @@ export class OnlineSession extends BaseSession {
         if (flight) this.launch(flight)
       }),
       conn.on('room', () => { this.sync(); this.drive() }),
+      conn.on('ack', (m) => { if (m.ack === this.flight?.cid) this.land() }),
       conn.on('state', (m) => {
+        if (m.round !== this.round) return
         this.data.result = m.result
         if (m.result || (m.ack && m.ack === this.flight?.cid)) this.land()
         this.withdraw()
@@ -287,7 +290,8 @@ export class OnlineSession extends BaseSession {
       conn.on('reject', (m) => {
         // 不带编号的是房主的浏览器替 AI、到点动作发的，和自己手头的事无关：不提示，按最新局面重新安排
         if (typeof m.cid !== 'string') { this.refused(); return }
-        if (m.cid === this.flight?.cid) this.land()
+        if (m.cid !== this.flight?.cid) return
+        this.land()
         this.onError(m.message)
       }),
       conn.on('error', (m) => {
@@ -307,26 +311,30 @@ export class OnlineSession extends BaseSession {
   private sync() {
     const info = this.conn.room.info
     if (!info) return
+    const nextRound = info.round !== this.round
+    const seat = this.conn.mySeat
+    if (nextRound || info.status !== 'playing' || !this.conn.isHost) this.clearHost()
+    // 先撤回预览再清局面，避免上一局的预览底稿在换局或换座后被还原、重发。
+    if (this.flight && (info.status !== 'playing' || nextRound || this.flight.seat !== seat)) this.land()
+    if (nextRound || info.status === 'waiting' || seat !== this.data.mySeat) {
+      this.data.state = null
+      this.data.result = null
+    }
+    this.round = info.round
     this.data.players = info.seats
-    this.data.mySeat = this.conn.mySeat
+    this.data.mySeat = seat
     // 转盘管理权跟随当前房主，不能沿用开局时的房主位。观战房主没有可操作座位。
     if (this.kind === 'wheel' && info.status === 'playing') {
       const host = info.seats.find(p => p.id === info.host)?.seat ?? -1
       if (this.data.state && this.data.state.host !== host) this.data.state = { ...this.data.state, host }
       if (this.full && this.full.host !== host) this.full = { ...this.full, host }
     }
-    // 没回等待室、直接又开了一局：上一局的局面和结果先收走，等新的发来
-    if (this.round && info.round !== this.round && info.status === 'playing') { this.data.state = null; this.data.result = null; this.full = null; this.clearTimers() }
-    this.round = info.round
-    // 这一局已经过去，没等到回音的动作也跟着作废
-    if (this.flight && (info.status !== 'playing' || info.round !== this.flight.round)) this.land()
-    if (info.status === 'waiting') { this.data.state = null; this.data.result = null; this.full = null; this.clearTimers() }
   }
 
   // ---- 玩家 ----
   dispatch(action: unknown) {
     const seat = this.data.mySeat
-    if (seat === null || this.data.busy || this.data.result) return
+    if (!this.data.state || this.conn.room.info?.status !== 'playing' || seat === null || this.data.busy || this.data.result) return
     const ahead = this.foresee(seat, action)
     if (typeof ahead === 'string') { this.onError(ahead); return }
     const flight = { cid: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`, seat, action, round: this.conn.room.info!.round, tries: 0 }
@@ -429,11 +437,12 @@ export class OnlineSession extends BaseSession {
   }
   /** 替别人发的那一步没走成：缓一缓按最新局面再来。同一个局面连着几次都不行就放慢，是 AI 的座位就说一声 */
   private refused() {
+    if (!this.full || !this.conn.isHost) return
     // 几个 AI 同时行动时，一轮里会有好几条一起被退回：已经在等重排了，只算一次
     if (this.replan && this.refusedAt === this.full) return
     this.refusals = this.refusedAt === this.full ? this.refusals + 1 : 1
     this.refusedAt = this.full
-    const active = this.full ? this.module.engine.active(this.full) : []
+    const active = this.module.engine.active(this.full)
     if (this.refusals === 3 && this.data.players.some((p) => active.includes(p.seat) && (p.kind === 'ai' || p.autopilot))) this.onError(AI_STUCK)
     clearTimeout(this.replan)
     this.replan = setTimeout(() => { this.replan = undefined; this.drive() }, this.refusals < 3 ? REPLAN_MS : AI_RETRY)
@@ -480,7 +489,7 @@ export class OnlineSession extends BaseSession {
   }
   /** 真人掉线超过 45 秒且轮到他行动：自动交给 AI 托管，回来后自动收回。切出去之后才断的（去回微信了）多等一会儿，和暂时离开一样。 */
   private watchOffline() {
-    if (!this.conn.isHost || !this.full) return
+    if (!this.conn.isHost || !this.full || this.conn.status.phase !== 'open' || this.conn.room.info?.status !== 'playing') return
     const active = this.module.engine.active(this.full)
     for (const p of this.data.players) {
       if (p.kind !== 'human' || p.connected || p.autopilot) { this.offlineSince.delete(p.seat); continue }
@@ -496,7 +505,20 @@ export class OnlineSession extends BaseSession {
     clearTimeout(this.replan)
     this.replan = undefined
   }
-  dispose() { this.clearTimers(); clearTimeout(this.flightTimer); clearInterval(this.offlineTimer); this.offs.forEach((off) => off()) }
+  private clearHost() {
+    this.clearTimers()
+    this.full = null
+    this.refusedAt = null
+    this.refusals = 0
+    this.offlineSince.clear()
+  }
+  dispose() {
+    this.clearHost()
+    this.land()
+    this.data.state = null
+    clearInterval(this.offlineTimer)
+    this.offs.forEach((off) => off())
+  }
 }
 
 // ---------------- 复盘 ----------------

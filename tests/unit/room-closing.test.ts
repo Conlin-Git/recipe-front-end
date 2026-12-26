@@ -85,9 +85,14 @@ describe('房间关闭', () => {
     await settle()
     expect(document.querySelector('[role="dialog"]')?.textContent).toContain('还有 1 个人')
     expect(socket.sent.some((m) => m.t === 'dissolve')).toBe(false)
-    button('解散房间')!.click()
+    const confirmed = button('解散房间')!
+    confirmed.click()
     expect(socket.sent.at(-1)).toEqual({ t: 'dissolve' })
     socket.sent.length = 0
+    // 退场中的旧确认按钮仍在 DOM 里，连点不重复发；等它退完再点等待室里的按钮。
+    confirmed.click()
+    expect(socket.sent).toEqual([])
+    await vi.waitFor(() => expect(document.querySelector('[role="dialog"]')).toBeNull())
     socket.push({ t: 'room', room: info({ seats: [seat(1), seat(2, false)] }) })
     await settle()
     button('解散房间')!.click()
@@ -108,6 +113,32 @@ describe('房间关闭', () => {
     button('再等等')!.click(); await settle()
     expect(socket.sent.some((m) => m.t === 'dissolve')).toBe(false)
     expect(button('查看结果')).toBeDefined()
+  })
+  it('解散确认期间房主换人，旧确认不能继续发送', async () => {
+    const socket = await enter()
+    button('解散房间')!.click(); await settle()
+    const confirm = button('解散房间')!
+    socket.push({ t: 'room', room: info({ host: 'g:2' }) })
+    await settle()
+    confirm.click(); await settle()
+    expect(socket.sent.some((m) => m.t === 'dissolve')).toBe(false)
+    await vi.advanceTimersByTimeAsync(500)
+    expect(document.querySelector('[role="dialog"]')).toBeNull()
+  })
+  it('后台不唤醒关闭倒计时，返回后按房间时钟重新计算', async () => {
+    await enter(info({ closesAt: Date.now() + 45_000 }))
+    const banner = () => document.querySelector('.closing b')?.textContent
+    const start = Number(banner())
+    const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true)
+    try {
+      document.dispatchEvent(new Event('visibilitychange'))
+      await vi.advanceTimersByTimeAsync(15_000)
+      expect(Number(banner())).toBe(start)
+      hidden.mockReturnValue(false)
+      document.dispatchEvent(new Event('visibilitychange'))
+      await nextTick()
+      expect(Number(banner())).toBeCloseTo(start - 15, -1)
+    } finally { hidden.mockRestore() }
   })
   it('最后一分钟出现倒计时，再来一局后消失', async () => {
     const socket = await enter(info({ closesAt: Date.now() + 90_000 }))

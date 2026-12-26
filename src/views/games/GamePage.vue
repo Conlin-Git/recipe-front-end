@@ -92,12 +92,14 @@ const creating = ref(false)
 const starting = toRef(desk, 'starting')
 const redealing = toRef(desk, 'redealing')
 const rules = ref(false)
+const dissolving = ref(false)
 const engine = computed(() => (module.value && !isCustom(module.value) ? (module.value as GameModule) : null))
 
 const guestKey = (room: string) => `afu_guest_${room}`
 const readGuest = (room: string) => { try { return localStorage.getItem(guestKey(room)) ?? '' } catch { return '' } }
 
 function cleanup() {
+  rules.value = dissolving.value = false
   clearDesk()
   preview.value = null
 }
@@ -115,7 +117,13 @@ let version = 0
 watch([kind, code], async ([k, room]) => {
   if (route.name !== 'game') return
   const own = ++version
-  if (conn.value && conn.value.code === room) { if (returned) settleIn(); return } // 刚建好房间，地址栏同步而已
+  if (conn.value && conn.value.code === room) {
+    // 同一个房间码只对应一款游戏，不能把另一款的桌面和规则套到旧连接上。
+    const actual = conn.value.room.info?.kind
+    if (actual && actual !== k) return void router.replace({ path: `/games/${actual}`, query: { room } })
+    if (returned) settleIn()
+    return
+  }
   if (returned && own === 1) { settleIn(); return }
   cleanup()
   error.value = gone.value = ''
@@ -177,7 +185,7 @@ function connect(room: string, guest = '', password = '') {
   endSocial()
   unattend()
   const wasTalking = voiceWasOn(room)
-  if (wasTalking && !rejoin) offerVoice = true
+  offerVoice = wasTalking && !rejoin
   social.value = new SocialRoom(next)
   social.value.onMute = (id, on) => voice.value?.setBlocked(id, on)
   const own = (acts.value = new TableActs(next, social.value.muted))
@@ -222,7 +230,10 @@ function connect(room: string, guest = '', password = '') {
       if (conn.value === next) { hangUp(); endSocial(); unattend(); session.value?.dispose(); session.value = null; conn.value = null }
       if (password || guest) toast.error(m.message)
       // 从别的页面回桌的，这一页没有问过房间的样子：补问一次，才有地方重新加入
-      if (!preview.value) previewRoom(room).then((info) => { if (!conn.value) preview.value = info }, () => {})
+      const own = version
+      if (!preview.value) previewRoom(room).then((info) => {
+        if (own === version && code.value === room && !conn.value) preview.value = info
+      }, () => {})
     }
   })
 }
@@ -236,7 +247,7 @@ watch(() => conn.value?.room.info?.voice?.enabled === true, (enabled) => {
   social.value?.muted.forEach((id) => talk.setBlocked(id, true))
   lendMic.value = () => talk.lend()
   // 刷新前人在语音里：从小牌点回来的直接接上（先只听），刷新这一页的问一声，浏览器要点一下才让出声
-  if (rejoin) { rejoin = false; void talk.join() } else if (offerVoice) toast.success('刚才的语音断开了', { silent: true, duration: 8000, action: { label: '接上', run: () => void talk.join() } })
+  if (rejoin) { rejoin = false; void talk.join() } else if (offerVoice) toast.success('刚才的语音断开了', { silent: true, duration: 8000, action: { label: '接上', run: () => { if (voice.value === talk) void talk.join() } } })
   offerVoice = false
 }, { immediate: true })
 function onGuest(token: string) {
@@ -382,12 +393,13 @@ onBeforeUnmount(() => removeEventListener('beforeunload', beforeUnload))
 // 等别人想的时候手机自己锁屏，就掉线了
 useWakeLock(() => ui.immersive && !session.value?.result)
 /** 房主解散房间：还有别人在时先确认一次；真正退出等服务端的 closed 消息 */
-const dissolving = ref(false)
+watch(() => conn.value?.isHost, (host) => { if (!host) dissolving.value = false })
 const company = computed(() => {
   const info = conn.value?.room.info
   return info ? info.seats.filter((s) => s.kind === 'human' && s.connected && s.id !== conn.value!.room.you).length + info.spectators.filter((s) => s.id !== conn.value!.room.you).length : 0
 })
 function dissolve(sure = false) {
+  if (!conn.value?.isHost || (sure && !dissolving.value)) return
   if (!sure && company.value) { dissolving.value = true; return }
   dissolving.value = false
   if (!conn.value?.send({ t: 'dissolve' })) toast.error('网络已断开，正在重连')

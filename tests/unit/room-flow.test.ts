@@ -6,11 +6,11 @@ import { createApp, h, nextTick } from 'vue'
 import { createMemoryHistory, createRouter, RouterView } from 'vue-router'
 import { toastState } from '../../src/composables/useToast'
 
-const log = vi.hoisted(() => ({ asked: [] as unknown[][] }))
+const log = vi.hoisted(() => ({ asked: [] as unknown[][], load: vi.fn<() => Promise<unknown>>() }))
 vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} }))
 vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} })
 vi.mock('../../src/design-system/sound', async (load) => ({ ...(await load<object>()), play: () => {}, vibrate: () => {} }))
-vi.mock('../../src/api/rooms', () => ({ previewRoom: async (code: string) => ({ code, kind: 'gomoku', hasPassword: false }), createRoom: vi.fn(), getVoiceToken: vi.fn(), getRoomLog: async (...args: unknown[]) => { log.asked.push(args); throw new Error('没有日志') } }))
+vi.mock('../../src/api/rooms', () => ({ previewRoom: async (code: string) => ({ code, kind: 'gomoku', hasPassword: false }), createRoom: vi.fn(), getVoiceToken: vi.fn(), getRoomLog: async (...args: unknown[]) => { log.asked.push(args); return log.load() } }))
 vi.mock('../../src/games/social/InteractionStage.vue', () => ({ __esModule: true, default: { render: () => null } }))
 vi.mock('../../src/games/social/RoomSocialDock.vue', () => ({ __esModule: true, default: { render: () => null } }))
 
@@ -52,10 +52,22 @@ async function enter(room: object = info(), kind = 'uno', over: object = {}) {
   await settle()
   return socket
 }
-beforeEach(() => { vi.useFakeTimers({ shouldAdvanceTime: true }); Element.prototype.scrollTo ??= () => {}; log.asked.length = 0 })
+beforeEach(() => { vi.useFakeTimers({ shouldAdvanceTime: true }); Element.prototype.scrollTo ??= () => {}; log.asked.length = 0; log.load.mockReset().mockRejectedValue(new Error('没有日志')) })
 afterEach(() => { app?.unmount(); app = null; document.body.replaceChildren(); localStorage.clear(); Socket.all.length = 0; toastState.list.length = 0; vi.useRealTimers() })
 
 describe('等待室', () => {
+  it('服务端房规快照不触发回写，省略的字段恢复默认值，房主操作只发一次', async () => {
+    const socket = await enter(info({ options: { stack: false, swap: true } }))
+    const swap = () => [...document.querySelectorAll<HTMLButtonElement>('[role="switch"]')].find((b) => b.textContent?.startsWith('7-0 换牌'))!
+    expect(swap().getAttribute('aria-checked')).toBe('true')
+    socket.push({ t: 'room', room: info({ options: { stack: true } }) }); await settle()
+    expect(swap().getAttribute('aria-checked')).toBe('false')
+    expect(socket.of('options')).toEqual([])
+    swap().click(); await settle()
+    expect(socket.of('options')).toMatchObject([{ t: 'options', options: { stack: true, swap: true } }])
+    socket.push({ t: 'room', room: info({ options: { stack: true, swap: true } }) }); await settle()
+    expect(socket.of('options')).toHaveLength(1)
+  })
   it('屏蔽本桌提示立即生效，恢复后仍按桌限频，已屏蔽的玩家不能摇铃打扰我', async () => {
     const socket = await enter()
     const { desk } = await import('../../src/games/core/keeper')
@@ -221,6 +233,37 @@ describe('再来一局', () => {
     socket.push({ t: 'room', room: info({ kind: 'gomoku', status: 'playing', round: 2 }) }); await settle()
     expect(text()).toContain('重新发牌')
     expect(text()).not.toContain('邀请函')
+  })
+  const record = { options: { first: 'host' }, seed: 1, log: [{ seat: 0, action: { type: 'place', at: 112 }, rand: 0, now: 1000 }] }
+  it('新一局发牌后，上一局迟到的日志不会再打开复盘', async () => {
+    const socket = await finished()
+    let ready!: (value: object) => void
+    log.load.mockImplementationOnce(() => new Promise((resolve) => { ready = resolve }))
+    button('复盘')!.click(); await settle()
+    socket.push({ t: 'room', room: info({ kind: 'gomoku', status: 'playing', round: 2 }) }); await settle()
+    socket.push({ t: 'state', version: 1, view: { state: board(), events: [] }, result: null, round: 2, ack: null })
+    await settle()
+    ready(record); await settle()
+    expect(document.querySelector('.stage')).toBeTruthy()
+    expect(document.querySelector('.replay')).toBeNull()
+    expect(toastState.list.map((t) => t.text)).not.toContain('复盘加载失败')
+  })
+  it('自动复盘切后台停在原步，回前台继续', async () => {
+    await finished()
+    log.load.mockResolvedValueOnce(record)
+    button('复盘')!.click(); await settle()
+    button('自动播放')!.click(); await settle()
+    const step = () => document.querySelector<HTMLInputElement>('[aria-label="复盘进度"]')?.value
+    const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true)
+    try {
+      document.dispatchEvent(new Event('visibilitychange'))
+      await vi.advanceTimersByTimeAsync(2100)
+      expect(step()).toBe('0')
+      hidden.mockReturnValue(false)
+      document.dispatchEvent(new Event('visibilitychange'))
+      await vi.advanceTimersByTimeAsync(750)
+      expect(step()).toBe('1')
+    } finally { hidden.mockRestore() }
   })
   it('游客看复盘：带上自己进房用的凭证', async () => {
     await finished()
