@@ -1,9 +1,10 @@
 /** 房间类项目的静态元数据：大厅、首页、命令面板与邀请页共用，不引入任何游戏代码。 */
 export type RoomKind =
+  | 'tidebag' | 'relay' | 'lanterns' | 'werewolf' | 'guandan' | 'ridge' | 'tinfort' | 'valley' | 'burrow' | 'nightfair'
   | 'jump' | 'gomoku' | 'nes' | 'azul' | 'machikoro' | 'splendor' | 'uno' | 'codenames' | 'monopoly' | 'burgundy' | 'catan'
   | 'lasvegas' | 'camelup' | 'nimmt' | 'incan' | 'loveletter' | 'davinci' | 'kittens'
   | 'seasalt' | 'kingdomino' | 'forsale' | 'carcassonne' | 'rummikub' | 'ticket' | 'wingspan'
-  | 'duel' | 'patchwork' | 'lostcities' | 'xiangqi' | 'tetris' | 'doudizhu' | 'holdem' | 'avalon'
+  | 'duel' | 'patchwork' | 'lostcities' | 'xiangqi' | 'tetris' | 'mahjong' | 'doudizhu' | 'holdem' | 'avalon'
   | 'draw' | 'watch' | 'undercover' | 'soup' | 'wheel' | 'typing'
 
 export type GameCategory = 'casual' | 'board' | 'strategy' | 'party'
@@ -54,6 +55,7 @@ export const GAMES: GameMeta[] = [
   { id: 'kingdomino', name: '多米诺王国', tagline: '拼地块连领地，皇冠让分数翻倍', category: 'board', players: [2, 4], minutes: '15', solo: true, online: true, wide: true, hue: '#2d7353' },
   { id: 'forsale', name: '房产拍卖', tagline: '先抢房子，再暗标换支票', category: 'board', players: [3, 6], minutes: '15', solo: true, online: true, hue: '#c4821a' },
   { id: 'rummikub', name: '拉密', tagline: '拆开桌面重新组合，先出完的赢', category: 'board', players: [2, 4], minutes: '20', solo: true, online: true, wide: true, hue: '#2d6699' },
+  { id: 'mahjong', name: '麻将', tagline: '川麻血战、广东鸡平胡，自选玩法和倍数', category: 'board', players: [4, 4], minutes: '10', solo: true, online: true, board: 'wins', hue: '#237560' },
   { id: 'doudizhu', name: '斗地主', tagline: '叫分抢地主，两个农民一条心', category: 'board', players: [3, 3], minutes: '10', solo: true, online: true, hue: '#d94a2b' },
   { id: 'holdem', name: '德州扑克', tagline: '纯积分筹码局，比的是胆量和算牌', category: 'board', players: [2, 8], minutes: '20', solo: true, online: true, board: 'wins', hue: '#2d7353' },
   { id: 'patchwork', name: '拼布艺术', tagline: '花纽扣和时间，拼满一床被子', category: 'board', players: [2, 2], minutes: '15', solo: true, online: true, wide: true, hue: '#e66487' },
@@ -66,6 +68,16 @@ export const GAMES: GameMeta[] = [
   { id: 'monopoly', name: '经典大富翁', tagline: '买地盖楼、谈判交易、拍卖竞价', category: 'strategy', players: [2, 6], minutes: '60', solo: true, online: true, wide: true, hue: '#2d7353' },
   { id: 'burgundy', name: '勃艮第城堡', tagline: '两颗骰子，一整片领地的连锁', category: 'strategy', players: [2, 4], minutes: '60', solo: true, online: true, wide: true, hue: '#8a5a7c' },
   { id: 'catan', name: '卡坦岛', tagline: '修路建村，和朋友换资源', category: 'strategy', players: [3, 4], minutes: '60', solo: true, online: true, wide: true, hue: '#b57c1c' },
+  { id: 'tidebag', name: '潮汐寻宝', tagline: '捞贝壳还是抢先回港，带着浮标去深潜', category: 'board', players: [3, 10], minutes: '12', solo: true, online: true, board: 'wins', hue: '#297c83' },
+  { id: 'relay', name: '星港排险', tagline: '交换线路情报，合力解除四道危险电路', category: 'board', players: [2, 5], minutes: '15', solo: true, online: true, board: 'wins', hue: '#c25b32' },
+  { id: 'lanterns', name: '灯会密语', tagline: '帮别人认灯，把看不见的花灯送上天', category: 'board', players: [2, 5], minutes: '15', solo: true, online: true, board: 'wins', hue: '#aa4050' },
+  { id: 'werewolf', name: '狼人杀', tagline: '月下查验、守护，白天发言找出狼人', category: 'party', players: [6, 10], minutes: '25', solo: true, online: true, board: 'wins', hue: '#65578b' },
+  { id: 'guandan', name: '掼蛋', tagline: '双副牌四人对家，红心配牌抢头游', category: 'board', players: [4, 4], minutes: '20', solo: true, online: true, board: 'wins', hue: '#237560' },
+  { id: 'ridge', name: '云巅小径', tagline: '掷骰找路，赶在风暴前钉下营桩', category: 'board', players: [2, 4], minutes: '12', solo: true, online: true, board: 'wins', hue: '#32729a' },
+  { id: 'tinfort', name: '铁皮前线', tagline: '两军抢据点，开炮击退铁皮兵', category: 'strategy', players: [2, 2], minutes: '15', solo: true, online: true, board: 'wins', hue: '#b74730' },
+  { id: 'valley', name: '溪谷栖居', tagline: '在溪流旁种树，拼出小动物的家', category: 'board', players: [1, 4], minutes: '20', solo: true, online: true, board: 'wins', hue: '#43805d' },
+  { id: 'burrow', name: '萝卜接力', tagline: '攒力、借风、冲刺，小动物弯道超车', category: 'board', players: [3, 6], minutes: '12', solo: true, online: true, board: 'wins', hue: '#c3821e' },
+  { id: 'nightfair', name: '夜市九格', tagline: '安排摊位，点亮通往夜市的灯串', category: 'board', players: [2, 5], minutes: '15', solo: true, online: true, board: 'wins', hue: '#91496b' },
   { id: 'draw', name: '你画我猜', tagline: '一人画，其他人抢答', category: 'party', players: [2, 8], minutes: '15', solo: false, online: true, hue: '#e66487' },
   { id: 'undercover', name: '谁是卧底', tagline: '每局换新词，描述、投票、揪出卧底', category: 'party', players: [3, 8], minutes: '15', solo: false, online: true, board: 'wins', hue: '#6b4e38' },
   { id: 'avalon', name: '阿瓦隆', tagline: '组队、表决、出任务，开着语音找内鬼', category: 'party', players: [5, 10], minutes: '30', solo: true, online: true, board: 'wins', hue: '#e66487' },

@@ -9,6 +9,8 @@ export interface SoupState {
   phase: 'pick' | 'ask' | 'over'
   puzzle: SoupPuzzle | null
   lines: SoupLine[]
+  /** 最近 200 条之外的历史条数，按座位累计。旧房间、短局可省略。 */
+  dropped?: number[]
   /** 同意看汤底的人 */
   giveup: Seat[]
   /** 有人想看汤底时已经不在桌上的人：不用等他们点头。以前开的房间没有这一项 */
@@ -27,8 +29,10 @@ export type SoupAction =
 
 const VERDICTS: SoupVerdict[] = ['yes', 'no', 'both', 'irrelevant', 'close', 'solved', 'invalid']
 const str = (v: unknown, max: number) => typeof v === 'string' && v.length > 0 && v.length <= max
-/** 还在桌上的人过半同意才揭晓；一个人玩时点一次即可。走了又没表过态的不算在内，但也不替他点头 */
-export const needed = (s: SoupState) => Math.floor((s.seats - (s.gone ?? []).filter((seat) => !s.giveup.includes(seat)).length) / 2) + 1
+/** 只统计留在桌上的人。旧局面可能仍保留已经离席的同意票。 */
+export const voters = (s: SoupState) => s.giveup.filter((seat) => !s.gone?.includes(seat))
+export const needed = (s: SoupState) => Math.floor((s.seats - (s.gone?.length ?? 0)) / 2) + 1
+export const lineCount = (s: SoupState) => s.lines.length + (s.dropped?.reduce((sum, n) => sum + n, 0) ?? 0)
 
 export const engine: GameEngine<SoupState, SoupAction, object> = {
   defaultOptions: {},
@@ -43,22 +47,38 @@ export const engine: GameEngine<SoupState, SoupAction, object> = {
       if (!s.giveup.includes(seat)) return '先点「看汤底」'
       return Array.isArray(a.seats) && a.seats.length <= s.seats && a.seats.every((x, i, all) => Number.isInteger(x) && x >= 0 && x < s.seats && all.indexOf(x) === i) ? null : '座位不对'
     }
-    if (a?.type === 'reveal') return s.giveup.length < needed(s) ? '还需要更多人同意' : str(a.answer, 1000) ? null : '汤底没有取到'
+    if (a?.type === 'reveal') return voters(s).length < needed(s) ? '还需要更多人同意' : str(a.answer, 1000) ? null : '汤底没有取到'
     return '无法识别的操作'
   },
   reduce(s, seat, a) {
     if (a.type === 'pick') return { state: { ...s, phase: 'ask', puzzle: { id: a.puzzle.id, title: a.puzzle.title, surface: a.puzzle.surface, level: a.puzzle.level } }, events: [{ type: 'serve' }] }
     if (a.type === 'line') {
       const { question, guess, verdict, label, note } = a.line
-      const lines = [...s.lines, { seat, question, guess: !!guess, verdict, label, note }].slice(-200)
+      const lines = [...s.lines, { seat, question, guess: !!guess, verdict, label, note }]
+      const state = { ...s, lines }
+      if (lines.length > 200) {
+        const first = lines.shift()!.seat
+        const dropped = s.dropped?.slice() ?? Array<number>(s.seats).fill(0)
+        dropped[first] = (dropped[first] ?? 0) + 1
+        state.dropped = dropped
+      }
       const solved = verdict === 'solved'
-      return { state: { ...s, lines, ...(solved ? { phase: 'over' as const, winner: seat, answer: a.answer! } : {}) }, events: [{ type: 'line', verdict, seat }] }
+      return { state: { ...state, ...(solved ? { phase: 'over' as const, winner: seat, answer: a.answer! } : {}) }, events: [{ type: 'line', verdict, seat }] }
     }
-    if (a.type === 'giveup') return { state: { ...s, giveup: s.giveup.includes(seat) ? s.giveup.filter((x) => x !== seat) : [...s.giveup, seat] }, events: [{ type: 'giveup' }] }
-    if (a.type === 'gone') return { state: { ...s, gone: [...a.seats].sort((x, y) => x - y) }, events: [] }
+    if (a.type === 'giveup') {
+      // 玩家刚重连就主动投票时，广播的离席名单可能还没更新。
+      const yes = voters(s)
+      const giveup = yes.includes(seat) ? yes.filter((x) => x !== seat) : [...yes, seat]
+      const gone = s.gone?.filter((x) => x !== seat) ?? []
+      return { state: { ...s, giveup, gone }, events: [{ type: 'giveup' }] }
+    }
+    if (a.type === 'gone') {
+      const gone = [...a.seats].sort((x, y) => x - y)
+      return { state: { ...s, gone, giveup: voters(s).filter((x) => !gone.includes(x)) }, events: [] }
+    }
     return { state: { ...s, phase: 'over', answer: a.answer }, events: [{ type: 'reveal' }] }
   },
-  result: (s) => (s.phase !== 'over' ? null : { winners: s.winner === null ? [] : [s.winner], reason: s.winner === null ? '大家一起看了汤底' : `问了 ${s.lines.length} 次，猜中了真相` }),
-  score: (s, seat) => s.lines.filter((l) => l.seat === seat).length,
+  result: (s) => (s.phase !== 'over' ? null : { winners: s.winner === null ? [] : [s.winner], reason: s.winner === null ? '大家一起看了汤底' : `问了 ${lineCount(s)} 次，猜中了真相` }),
+  score: (s, seat) => (s.dropped?.[seat] ?? 0) + s.lines.filter((l) => l.seat === seat).length,
   ai: () => ({ type: 'giveup' }),
 }

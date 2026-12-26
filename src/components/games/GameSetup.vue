@@ -10,7 +10,7 @@ import { play } from '../../design-system/sound'
 import type { GameMeta } from '../../games/catalog'
 import { isCustom, type GameModule, type RoomModule } from '../../games/core/registry'
 import type { Save } from '../../games/core/saves'
-import type { Difficulty } from '../../games/core/types'
+import { visibleOptions, type Difficulty } from '../../games/core/types'
 import { hasHands } from '../../games/social/handZones'
 import { useAuthStore } from '../../stores/auth'
 import { assetUrl } from '../../utils/gameAssets'
@@ -73,10 +73,17 @@ const auth = useAuthStore()
 const board = ref(false), house = ref(false)
 const hands = computed(() => mode.value === 'online' && hasHands(props.meta.id))
 const fields = computed(() => engine.value?.options ?? [])
-const tucked = computed(() => phone.value && fields.value.length + Number(hands.value) > 1)
+const tucked = computed(() => fields.value.length > 10 || (phone.value && fields.value.length + Number(hands.value) > 1))
+const houseSummary = computed(() => {
+  const settings = options as Record<string, unknown>
+  if (props.meta.id !== 'mahjong') return ''
+  return visibleOptions(fields.value, settings)
+    .filter(f => ['mode', 'style', 'ghost', 'multiplier'].includes(f.key) && settings[f.key] !== 'none')
+    .map(f => f.choices?.find(c => c.value === settings[f.key])?.label).join(' · ')
+})
 const changed = computed(() => {
   const plain = (engine.value?.engine.defaultOptions ?? {}) as Record<string, unknown>, now = options as Record<string, unknown>
-  return fields.value.filter((f) => now[f.key] !== plain[f.key]).length + Number(hands.value && now.hands === false)
+  return visibleOptions(fields.value, now).filter((f) => now[f.key] !== plain[f.key]).length + Number(hands.value && now.hands === false)
 })
 
 function start() {
@@ -106,7 +113,7 @@ function start() {
       <SegmentedControl v-if="modes.length > 1" v-model="mode" block label="游戏方式" :options="modes" />
       <div v-if="engine && seatChoices.length > 1" class="row seats"><span>{{ mode === 'online' ? '座位数' : '总人数' }}</span><SegmentedControl v-model="seats" small label="人数" :options="seatChoices.map((n) => ({ value: n, label: `${n}` }))" /></div>
       <div v-if="engine && !alone && mode === 'solo'" class="row"><span>AI 水平</span><SegmentedControl v-model="difficulty" small label="AI 水平" :options="[{ value: 'easy', label: '轻松' }, { value: 'normal', label: '普通' }, { value: 'hard', label: '大师' }]" /></div>
-      <button v-if="tucked" type="button" class="row house" aria-haspopup="dialog" @click="house = true"><span>房规</span><em>{{ changed ? `改了 ${changed} 条` : '都按默认的' }}<ChevronRight :size="17" /></em></button>
+      <button v-if="tucked" type="button" class="row house" aria-haspopup="dialog" @click="house = true"><span>房规</span><em>{{ houseSummary || (changed ? `改了 ${changed} 条` : '都按默认的') }}<ChevronRight :size="17" /></em></button>
       <GameOptions v-else-if="fields.length || hands" v-model="options" :fields="fields" :hands="hands" />
       <label v-if="mode === 'online'" class="row"><span>房间密码<small>可不填</small></span><input v-model="password" class="input pw" maxlength="20" autocomplete="off" /></label>
       <UiButton type="submit" size="lg" variant="primary" block :loading="creating"><Link2 v-if="mode === 'online'" :size="18" /><Monitor v-else-if="mode === 'hotseat'" :size="18" /><Play v-else :size="18" />{{ mode === 'online' ? '创建房间' : '开始' }}</UiButton>

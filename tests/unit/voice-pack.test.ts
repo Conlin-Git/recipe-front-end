@@ -267,3 +267,53 @@ describe('台词与音频', () => {
     }
   })
 })
+
+describe('牌桌与快捷语音共用播放器', () => {
+  it('连对先播再报剩牌，不抢话，离桌时保留排队中的普通话术', async () => {
+    const { playCalls, stopCalls, playPhrase } = await setup()
+    const { default: cards } = await import('../../src/games/doudizhu/calls.json')
+    playCalls([{ id: 'pairs', pan: 1 }, { id: 'left2', pan: 1 }])
+    await settle()
+    expect(sources).toHaveLength(1)
+    expect(sources[0]!.start.mock.calls[0]![1]).toBe(cards.phrases.pairs[0])
+    const hello = playPhrase(say('hello'))
+    sources[0]!.onended!()
+    await settle()
+    expect(sources[1]!.start.mock.calls[0]![1]).toBe(cards.phrases.left2[0])
+    expect(pans).toEqual([0.6, 0.6])
+    stopCalls()
+    expect(sources[1]!.stop).toHaveBeenCalled()
+    await expect(hello).resolves.toBe(true)
+    expect(fetched).toEqual([cards.webm, packs.sichuan.webm])
+  })
+
+  it('报牌开关独立记忆；后台、静音、离桌和加载取消都不补播', async () => {
+    const { playCalls, stopCalls, preloadCalls, cardVoiceOn, soundOn, voicePref, playPhrase } = await setup()
+    const call = () => playCalls([{ id: 'rob', pan: -1 }])
+    cardVoiceOn.value = false
+    preloadCalls(); call()
+    expect(localStorage.getItem('afu_card_voice')).toBe('off')
+    cardVoiceOn.value = true
+    voicePref.mode = 'off'; call()
+    voicePref.mode = 'mine'; soundOn.value = false; call()
+    soundOn.value = true; setHidden(true); call()
+    expect(fetched).toEqual([])
+    setHidden(false); call(); stopCalls(); await settle()
+    expect(sources).toHaveLength(0)
+    call(); await settle(); cardVoiceOn.value = false
+    expect(sources[0]!.stop).toHaveBeenCalled()
+    await expect(playPhrase(say('hello'))).resolves.toBe(true)
+  })
+
+  it('快捷语音播完不再补报过期的牌，重复报牌不受聊天冷却影响', async () => {
+    const { playCalls, playPhrase } = await setup()
+    const call = () => playCalls([{ id: 'pass', pan: 0 }])
+    await playPhrase(say('laugh'))
+    call(); await vi.advanceTimersByTimeAsync(1800)
+    sources[0]!.onended!(); await settle()
+    expect(sources).toHaveLength(1)
+    call(); call(); await settle()
+    sources[1]!.onended!(); await settle()
+    expect(sources).toHaveLength(3)
+  })
+})

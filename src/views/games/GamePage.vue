@@ -17,7 +17,7 @@ import { wearOf } from '../../components/mascot/wear'
 import EmptyState from '../../components/ui/EmptyState.vue'
 import UiButton from '../../components/ui/UiButton.vue'
 import { knockRelay } from '../../components/desk/deskLife'
-import { bellRoom } from '../../composables/useDinnerBell'
+import { tableBell } from '../../composables/useDinnerBell'
 import { toast } from '../../composables/useToast'
 import { useWakeLock } from '../../composables/useWakeLock'
 import { gameById } from '../../games/catalog'
@@ -71,8 +71,12 @@ const customSolo = toRef(desk, 'customSolo')
 watch(() => (!!session.value && conn.value?.room.info?.status !== 'waiting') || customSolo.value || (!!module.value && isCustom(module.value) && !!conn.value?.room.info), (on) => { if (on && meta.value) playedGame(meta.value.id) })
 // 单人练习原来在「生活」里，和联机对战合成一个入口
 const TypingArena = defineAsyncComponent(() => import('../life/TypingPage.vue'))
-// 顶栏的铜铃摇给当前这一桌听
-watch(conn, (now) => { bellRoom.value = now }, { immediate: true })
+// 保留座位不等于正在看牌桌。路由切走的那一刻就停止收发，不等退场动画结束。
+watch(() => {
+  const c = conn.value
+  return route.name === 'game' && !awayTable.value && c && !c.status.fatal &&
+    c.code === code.value && c.room.info?.kind === kind.value ? social.value?.bell ?? null : null
+}, (bell) => { tableBell.value = bell }, { immediate: true, flush: 'sync' })
 const preview = ref<RoomPreview | null>(null)
 const error = ref('')
 /** 房间不在了（没人用自动关闭、过期）：说明原因，可以再开一桌同样的 */
@@ -158,7 +162,7 @@ onBeforeUnmount(() => {
   const { intent } = desk
   if (intent?.kind === 'away' && here.meta && (conn.value || session.value)) park(router, here.path, here.meta, intent.why)
   else cleanup()
-  bellRoom.value = null
+  tableBell.value = null
 })
 
 function connect(room: string, guest = '', password = '') {
@@ -408,7 +412,7 @@ const waiting = computed(() => conn.value?.room.info?.status === 'waiting')
     <div v-else class="setup-scroll"><GameSetup :key="kind" :meta="meta" :module="module" :creating="creating" :saved="saved" @resume="resume" @discard="discard" @solo="solo" @create="create" @rules="rules = true" /></div>
     <template v-if="social && conn?.room.info && !conn.status.fatal"><InteractionStage :key="conn.code" :social="social" /><RoomSocialDock :social="social" :acts="acts" :home="kind === 'nes' ? 0.3 : undefined" /><RoomMicroActs v-if="acts" :key="`acts-${conn.code}`" :acts="acts" /></template>
     <TicketTear v-if="waiting && conn && meta && conn.mySeat !== null && !conn.status.fatal" :key="`tear-${conn.code}`" :kind="meta.id" :code="conn.code" />
-    <BellPulse v-if="conn?.room.info && !conn.status.fatal" :key="`bell-${conn.code}`" :conn="conn" />
+    <BellPulse v-if="conn && tableBell" :key="`bell-${conn.code}`" :conn="conn" />
     <RoomClosing v-if="conn?.room.info && !conn.status.fatal" :conn="conn" />
     <BaseDialog :open="dissolving && !!conn" title="解散房间？" @close="dissolving = false">
       <p>房间里还有 {{ company }} 个人，解散后所有人都会离开，这个房间码也不能再用。<template v-if="conn?.room.info?.status === 'playing'">这一局没打完，谁都不计成绩。</template></p>

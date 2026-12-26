@@ -1,6 +1,7 @@
 /** 房间互动总线：发道具、动态表情、快捷语音，收全房间的互动。挂在房间连接上，等待室、对局、放映室共用。 */
 import { reactive, shallowReactive, type InjectionKey, type ShallowRef } from 'vue'
 import type { ChatEntry, RoomConnection } from '../core/connection'
+import { createTableBell, type TableBell } from './dinnerBell'
 import { phraseText, type PackId, type PhraseId } from './phrases'
 
 export type InteractKind = 'prop' | 'emote' | 'phrase'
@@ -16,6 +17,7 @@ export class SocialRoom {
   readonly state = shallowReactive({ open: false, target: null as string | null, tab: 'prop' as DockTab, resting: false, ring: null as { id: string; box: DOMRect } | null, managing: null as string | null })
   /** 我不想看到谁的互动：只影响自己，不通知对方 */
   readonly muted = reactive(new Set<string>())
+  readonly bell: TableBell
   /** 屏蔽时连他的语音一起不听；由房间页接到语音上 */
   onMute: (id: string, on: boolean) => void = () => {}
   private readonly conn: RoomConnection
@@ -30,6 +32,7 @@ export class SocialRoom {
 
   constructor(conn: RoomConnection) {
     this.conn = conn
+    this.bell = createTableBell(conn, this.muted)
     this.offs = [conn.on('interact', (m) => {
       const e = m as unknown as Interaction
       // 快捷语音同时记一条文字，听不到声音的人和放映室的弹幕也能看见

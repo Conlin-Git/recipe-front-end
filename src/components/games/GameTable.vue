@@ -132,7 +132,7 @@ const speaking = computed(() => {
   return v ? new Set([...[...v.peers.values()].filter((p) => p.speaking).map((p) => p.id), ...(v.state.speaking ? [props.conn?.room.you ?? ''] : [])]) : undefined
 })
 const winners = computed(() => props.session.result?.winners ?? [])
-const tied = computed(() => props.session.players.length > 1 && winners.value.length === props.session.players.length)
+const tied = computed(() => !props.session.result?.cooperative && props.session.players.length > 1 && winners.value.length === props.session.players.length)
 const won = computed(() => !tied.value && props.session.mySeat !== null && winners.value.includes(props.session.mySeat))
 const ranking = computed(() => {
   const result = props.session.result
@@ -141,6 +141,7 @@ const ranking = computed(() => {
     .sort((a, b) => Number(b.win) - Number(a.win) || (b.score ?? 0) - (a.score ?? 0))
 })
 const headline = computed(() => {
+  if (props.session.result?.cooperative) return winners.value.length ? '合作成功' : '挑战失败'
   if (!winners.value.length) return '这一局结束了'
   if (tied.value) return '平局'
   if (won.value) return '你赢了'
@@ -149,7 +150,7 @@ const headline = computed(() => {
 /** 坐下来开了一局：桌底记着最晚一次是几点。回来看结果、复盘都不算 */
 watch(() => props.session, (session) => { if (!session.result) satDown() }, { immediate: true })
 /** 联机赢下来的一局，盖一枚印；打平时引擎把全桌都算赢家，不算。同一局只留一枚，刷新回来还是那枚 */
-const winRef = computed(() => (props.conn && won.value && winners.value.length < props.session.players.length ? `${props.conn.code}:${props.conn.room.info?.round ?? 0}` : ''))
+const winRef = computed(() => (props.conn && won.value && (props.session.result?.cooperative || winners.value.length < props.session.players.length) ? `${props.conn.code}:${props.conn.room.info?.round ?? 0}` : ''))
 const winStamp = shallowRef<Stamped | null>(null)
 watch(winRef, async (own) => {
   winStamp.value = null
@@ -170,7 +171,7 @@ let finale: ReturnType<typeof setTimeout> | undefined, reveal: ReturnType<typeof
 watch(() => props.session.result, (result, old) => {
   if (!result || old) return
   // 平局时引擎把全桌都算赢家，不算赢；同屏多人分不清是谁赢的，也不算
-  if (won.value && (props.session.players.length === 1 || winners.value.length < props.session.players.length) && (props.conn || props.session.players.filter((p) => p.kind === 'human').length === 1)) award(props.meta.id, props.module.outro ?? 900)
+  if (won.value && (props.session.result?.cooperative || props.session.players.length === 1 || winners.value.length < props.session.players.length) && (props.conn || props.session.players.filter((p) => p.kind === 'human').length === 1)) award(props.meta.id, props.module.outro ?? 900)
   const outro = props.module.outro ?? 900
   if (outro <= 1500) unveiled.value = result; else reveal = setTimeout(() => { unveiled.value = result }, outro - 600)
   finale = setTimeout(() => {

@@ -38,7 +38,9 @@ export interface ActionContext {
 export interface GameEvent { type: string; [key: string]: any }
 
 export interface GameResult {
-  /** 获胜座位，平局可为多个；合作或无胜者为空数组 */
+  /** 全员获胜时，区分共同通关与并列平局 */
+  cooperative?: boolean
+  /** 获胜座位，平局可为多个。共同获胜包含全员，无胜者为空数组。 */
   winners: Seat[]
   /** 按座位顺序的最终得分 */
   scores?: number[]
@@ -71,7 +73,14 @@ export interface OptionField {
   label: string
   hint?: string
   type: 'switch' | 'select'
+  /** 仅在关联选项匹配时展示。隐藏时保留选择，切回来可继续调整。 */
+  when?: Record<string, string | number | boolean | string[]>
   choices?: Array<{ value: string | number; label: string }>
+}
+
+export function visibleOptions(fields: OptionField[], settings: Record<string, unknown>) {
+  return fields.filter(({ when }) => !when || Object.entries(when).every(([key, value]) =>
+    Array.isArray(value) ? value.includes(String(settings[key])) : settings[key] === value))
 }
 
 /** 传给游戏界面组件的统一会话对象，本地与联机实现相同。 */

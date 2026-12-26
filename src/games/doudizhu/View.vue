@@ -10,6 +10,8 @@ import FloatingDelta from '../../components/ui/FloatingDelta.vue'
 import RollingNumber from '../../components/ui/RollingNumber.vue'
 import UiButton from '../../components/ui/UiButton.vue'
 import { flyTo, reducedMotion } from '../../design-system/motion'
+import { playCalls, preloadCalls, stopCalls } from '../../design-system/voicePack'
+import { tableCalls } from './calls'
 import { play, vibrate } from '../../design-system/sound'
 import { tableNow } from '../core/clock'
 import type { RoomConnection } from '../core/connection'
@@ -63,7 +65,7 @@ function wait(ms: number) {
 }
 const wake = () => { if (document.hidden) [...sleeping].forEach((finish) => finish()) }
 document.addEventListener('visibilitychange', wake)
-onBeforeUnmount(() => { alive = false; document.removeEventListener('visibilitychange', wake); [...sleeping].forEach((finish) => finish()); timers.forEach(clearTimeout) })
+onBeforeUnmount(() => { alive = false; stopCalls(); document.removeEventListener('visibilitychange', wake); [...sleeping].forEach((finish) => finish()); timers.forEach(clearTimeout) })
 const timers = new Set<ReturnType<typeof setTimeout>>()
 const later = (fn: () => void, ms: number) => { const t = setTimeout(() => { timers.delete(t); fn() }, ms); timers.add(t) }
 
@@ -105,6 +107,7 @@ async function run() {
 }
 /** 开局的那次发牌没有事件：第一次打开这一局、还没人叫牌时补演一次；悔棋重建界面时不再演 */
 onMounted(() => {
+  if (!replaying.value) preloadCalls()
   const st = props.session.state, key = props.conn?.room.info?.round ?? 0
   if (replaying.value || dealt.get(props.session) === key) return
   dealt.set(props.session, key)
@@ -117,6 +120,10 @@ const zoneOf = (seat: Seat) => find(`[data-zone="${seat}"]`)
 
 async function perform(e: GameEvent, final: DdzState) {
   const mine = e.seat === props.session.mySeat && !replaying.value
+  if (!replaying.value && !document.hidden) {
+    if (e.type === 'deal') stopCalls()
+    else if (queue.length < 2) playCalls(tableCalls(e, final, me.value))
+  }
   switch (e.type) {
     case 'deal': {
       folded.value = false

@@ -120,6 +120,29 @@ describe('谁是卧底', () => {
 describe('海龟汤', () => {
   const ctx = { rand: 1, now: 0 }, puzzle = { id: 'a', title: '汤', surface: '有人死了', level: '简单' }
   const bowl = (n: number, yes: number[]) => yes.reduce((s, seat) => soup.reduce(s, seat, { type: 'giveup' }, ctx).state, soup.reduce(soup.init(seats(n), 1, {}, 0), 0, { type: 'pick', puzzle }, ctx).state)
+  it('曾经投过票的玩家被托管，旧票数过半也必须先同步，再重新判断', async () => {
+    const asked = bowl(5, [0, 1, 2])
+    const { sent, turn } = await sit(SoupView, asked, 1, { n: 5, players: [{ autopilot: true }] })
+    expect(sent).toEqual([[{ type: 'gone', seats: [0] }]])
+    expect(button('揭晓汤底')).toBeUndefined()
+    await turn(soup.reduce(asked, 1, { type: 'gone', seats: [0] }, ctx).state)
+    expect(button('再想想')?.textContent).toContain('2/3')
+  })
+  it('之前掉线的玩家已回桌，不能按旧人数提前揭晓', async () => {
+    const old = { ...bowl(4, [0, 1]), gone: [3] }
+    const { sent, turn } = await sit(SoupView, old, 0)
+    expect(sent).toEqual([[{ type: 'gone', seats: [] }]])
+    expect(button('揭晓汤底')).toBeUndefined()
+    await turn({ ...old, gone: [] })
+    expect(button('再想想')?.textContent).toContain('2/3')
+  })
+  it('上一条消息还在等待确认时玩家回座，不再发送过时的离席名单', async () => {
+    vi.useFakeTimers()
+    const { sent, session } = await sit(SoupView, bowl(4, [0]), 0, { players: [{}, { autopilot: true }], over: { busy: true } })
+    session.players = session.players.map((p: any) => ({ ...p, autopilot: false })); session.busy = false
+    await vi.advanceTimersByTimeAsync(200)
+    expect(sent).toEqual([])
+  })
   it('有人走了：第一个同意的人报一声，人回来就撤掉；没人走、还没人同意都不报', async () => {
     const { sent, session, turn } = await sit(SoupView, bowl(4, []), 0, { n: 4, players: [{}, { autopilot: true }, {}, {}] })
     expect(sent).toEqual([])

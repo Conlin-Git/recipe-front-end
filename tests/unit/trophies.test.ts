@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-/** 战利品架：只认第一次、按账号分开、存坏了和存不下都不出错、把以前赢过的补上；三十九件都有画；架子上点了有话说，再点去开桌。 */
+/** 战利品架：只认第一次、按账号分开、存坏了和存不下都不出错、把以前赢过的补上；五十件都有画；架子上点了有话说，再点去开桌。 */
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp, h, nextTick, reactive, type App, type Component } from 'vue'
@@ -117,11 +117,11 @@ describe('把以前赢过的补上', () => {
   it('跳一跳没到三十分不补', () => expect(mergeWins([row('jump', 0, 29)])).toEqual({}))
 })
 
-describe('三十九件', () => {
+describe('五十件', () => {
   const ids = GAMES.map((g) => g.id)
   it('每款都有名字和画，谁和谁都不一样', () => {
     expect([Object.keys(TROPHIES).sort(), Object.keys(TROPHY_ART).sort()]).toEqual([[...ids].sort(), [...ids].sort()])
-    expect([ids.length, new Set(Object.values(TROPHIES)).size, new Set(Object.values(TROPHY_ART)).size]).toEqual([39, 39, 39])
+    expect([ids.length, new Set(Object.values(TROPHIES)).size, new Set(Object.values(TROPHY_ART)).size]).toEqual([50, 50, 50])
   })
   it.each(ids)('%s：画得小、画得完整，带一道高光，没有外链、脚本和 Emoji', (id) => {
     const art = TROPHY_ART[id]
@@ -144,7 +144,7 @@ describe('架子', () => {
   it('顶上写着几件；没拿到的说怎么拿，再点就去开那一桌；拿到的跳一下，说名字和哪天', async () => {
     award('camelup')
     await open()
-    expect([$('.tally')!.textContent, $$('.slot').length, $$('.slot.got').length]).toEqual(['1 / 39', 39, 1])
+    expect([$('.tally')!.textContent, $$('.slot').length, $$('.slot.got').length]).toEqual(['1 / 50', 50, 1])
     expect([slot('camelup').textContent!.trim(), slot('catan').textContent!.trim(), $('.bunting')]).toEqual(['小骆驼', '卡坦岛', null])
     await tap('catan')
     expect(talk()).toBe('赢一局《卡坦岛》就有。再点一下去开桌')
@@ -173,14 +173,14 @@ describe('架子', () => {
   it('以前赢过的一打开就补上，不编日子；问不到就只摆本机的', async () => {
     api.getStats.mockResolvedValue([row('gomoku', 2)])
     await open()
-    expect($('.tally')!.textContent).toBe('1 / 39')
+    expect($('.tally')!.textContent).toBe('1 / 50')
     await tap('gomoku')
     expect(talk()).toBe('黑白子，早就赢下《五子棋》，哪天没记下来')
     app!.unmount(); document.body.replaceChildren()
     localStorage.clear(); award('uno')
     api.getStats.mockRejectedValue(new Error('断网'))
     await open()
-    expect([$('.tally')!.textContent, toastState.list.length]).toEqual(['1 / 39', 0])
+    expect([$('.tally')!.textContent, toastState.list.length]).toEqual(['1 / 50', 0])
   })
   it('没登录不去问战绩；问的工夫换了人，战绩不落到后来的人头上', async () => {
     login(null)
@@ -199,7 +199,7 @@ describe('架子', () => {
   it('集齐了挂上小彩旗', async () => {
     localStorage.setItem(KEY, JSON.stringify({ 7: Object.fromEntries(GAMES.map((g) => [g.id, 1])) }))
     await open()
-    expect([$('.tally')!.textContent, $('.bunting') !== null, $$('.slot:not(.got)').length, talk()]).toEqual(['39 / 39', true, 0, '一件不差，都在这儿了'])
+    expect([$('.tally')!.textContent, $('.bunting') !== null, $$('.slot:not(.got)').length, talk()]).toEqual(['50 / 50', true, 0, '一件不差，都在这儿了'])
   })
   it('减弱动效时不跳，话照说', async () => {
     vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: () => {}, removeEventListener: () => {} }))
@@ -216,7 +216,7 @@ describe('接进抽屉', () => {
     await mount((await import('../../src/components/table/DeskDrawer.vue')).default, { onClose: closed })
     expect($$('[data-nook]').map((b) => b.dataset.nook)).toEqual(['plates', 'toys', 'trophies'])
     $('[data-nook="trophies"]')!.click(); await settle()
-    expect([$('.drawer h2')!.textContent, $$('.slot').length, document.activeElement!.className.includes('back')]).toEqual(['战利品架', 39, true])
+    expect([$('.drawer h2')!.textContent, $$('.slot').length, document.activeElement!.className.includes('back')]).toEqual(['战利品架', 50, true])
     $('.back')!.click(); await settle()
     expect([$('.slot'), document.activeElement]).toEqual([null, $('[data-nook="trophies"]')])
     $('[data-nook="trophies"]')!.click(); await settle()

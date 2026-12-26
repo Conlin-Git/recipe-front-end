@@ -56,6 +56,35 @@ beforeEach(() => { vi.useFakeTimers({ shouldAdvanceTime: true }); Element.protot
 afterEach(() => { app?.unmount(); app = null; document.body.replaceChildren(); localStorage.clear(); Socket.all.length = 0; toastState.list.length = 0; vi.useRealTimers() })
 
 describe('等待室', () => {
+  it('屏蔽本桌提示立即生效，恢复后仍按桌限频，已屏蔽的玩家不能摇铃打扰我', async () => {
+    const socket = await enter()
+    const { desk } = await import('../../src/games/core/keeper')
+    const pulse = () => document.querySelector('.bell-pulse')?.textContent
+    const ring = async (from = 'g:2') => {
+      socket.push({ t: 'relay', ch: 'bell', from, name: '同桌' })
+      await settle()
+    }
+    await ring('g:1')
+    expect(pulse()).toBeUndefined()
+    await ring()
+    expect(pulse()).toContain('同桌')
+    button('屏蔽桌铃')!.click()
+    await settle()
+    expect(pulse()).toBeUndefined()
+    await vi.advanceTimersByTimeAsync(10_000)
+    await ring()
+    expect(pulse()).toBeUndefined()
+    button('恢复桌铃')!.click()
+    desk.social!.toggleMute('g:2')
+    await ring()
+    expect(pulse()).toBeUndefined()
+    desk.social!.toggleMute('g:2')
+    await ring()
+    expect(pulse()).toContain('同桌')
+    await vi.advanceTimersByTimeAsync(2100)
+    await ring()
+    expect(pulse()).toBeUndefined()
+  })
   it('房主能加座位，加到这款游戏的上限为止；不是房主看不到', async () => {
     const socket = await enter()
     button('加一个座位')!.click()

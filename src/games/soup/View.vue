@@ -10,7 +10,7 @@ import { celebrate } from '../../design-system/motion'
 import { play } from '../../design-system/sound'
 import type { RoomConnection } from '../core/connection'
 import type { GameSession } from '../core/types'
-import { needed, type SoupAction, type SoupState } from './engine'
+import { lineCount, needed, voters, type SoupAction, type SoupState } from './engine'
 
 const props = defineProps<{ session: GameSession<SoupState, SoupAction>; conn: RoomConnection | null }>()
 const s = computed(() => props.session.state)
@@ -28,12 +28,13 @@ const log = ref<HTMLElement | null>(null)
 
 onMounted(async () => { if (s.value.phase === 'pick') try { menu.value = await listSoups() } catch (e) { toast.error(e instanceof Error ? e.message : '汤单加载失败') } })
 const bottom = () => nextTick(() => log.value?.scrollTo({ top: log.value.scrollHeight, behavior: 'smooth' }))
-watch(() => s.value.lines.length, bottom)
+watch(() => lineCount(s.value), bottom)
 
 /** 判定返回时可能正好有别的动作在途，等它确认后再提交 */
-async function send(action: SoupAction) {
-  for (let i = 0; i < 40 && props.session.busy; i++) await new Promise((r) => setTimeout(r, 100))
-  props.session.dispatch(action)
+let live = true
+async function send(action: SoupAction, current = () => true) {
+  for (let i = 0; i < 40 && live && props.session.busy && current(); i++) await new Promise((r) => setTimeout(r, 100))
+  if (live && current()) props.session.dispatch(action)
 }
 const pick = (puzzle: SoupPuzzle) => { play('stamp'); void send({ type: 'pick', puzzle }) }
 async function cook() {
@@ -52,28 +53,37 @@ async function ask() {
     text.value = ''
   } catch (e) { toast.error(e instanceof Error ? e.message : '主持人走神了，再问一次') } finally { asking.value = false }
 }
-const agreed = computed(() => s.value.giveup.length >= needed(s.value))
+const yes = computed(() => voters(s.value))
 async function giveup() {
   await send({ type: 'giveup' })
 }
-async function reveal() { try { await send({ type: 'reveal', answer: (await revealSoup(s.value.puzzle!.id)).answer }) } catch (e) { toast.error(e instanceof Error ? e.message : '汤底没有取到') } }
+async function reveal() {
+  const puzzle = s.value.puzzle
+  if (!puzzle || !agreed.value) return
+  try {
+    const { answer } = await revealSoup(puzzle.id)
+    await send({ type: 'reveal', answer }, () => s.value.phase === 'ask' && s.value.puzzle?.id === puzzle.id && agreed.value)
+  } catch (e) { toast.error(e instanceof Error ? e.message : '汤底没有取到') }
+}
 // 有人想看汤底，桌上却有人已经走了：由第一个同意的人报一声，就不用等他点头。断线的多等一会儿，去回个微信的不算走了
 const OFFLINE_MS = 45_000
 const lostAt = new Map<number, number>(), clock = useNow(() => 0, 5000)
 watch(() => props.session.players.map((p) => p.connected), (now) => now.forEach((on, seat) => { if (on) lostAt.delete(seat); else if (!lostAt.has(seat)) lostAt.set(seat, Date.now()) }), { immediate: true })
 const absent = computed(() => { const now = clock.value; return props.session.players.filter((p) => p.kind === 'ai' || p.autopilot || (!p.connected && now - (lostAt.get(p.seat) ?? now) > OFFLINE_MS)).map((p) => p.seat) })
+// 满票也要先同步离席名单，否则同意者离席、未投票者回桌时会按旧人数提前揭晓。
+const updating = computed(() => props.session.mode === 'online' && absent.value.join() !== (s.value.gone ?? []).join())
+const agreed = computed(() => !updating.value && yes.value.length >= needed(s.value))
 const missing = computed(() => {
-  const { phase, giveup: said, gone = [] } = s.value
-  if (phase !== 'ask' || agreed.value || props.session.mode !== 'online' || said.find((seat) => !absent.value.includes(seat)) !== props.session.mySeat) return ''
-  const of = (list: number[]) => list.filter((seat) => !said.includes(seat)).join()
-  return of(absent.value) === of(gone) ? '' : `${said.length}:${of(absent.value)}`
+  if (s.value.phase !== 'ask' || !updating.value) return ''
+  const reporter = yes.value.find((seat) => !absent.value.includes(seat) && props.session.players.some((p) => p.seat === seat && p.connected))
+  return reporter === props.session.mySeat ? `${reporter}:${absent.value.join()}:${s.value.gone?.join()}` : ''
 })
-watch(missing, (list) => { if (list) void send({ type: 'gone', seats: absent.value }) }, { immediate: true })
+watch(missing, (list) => { if (list) void send({ type: 'gone', seats: absent.value }, () => missing.value === list) }, { immediate: true })
 // 达到人数后，由最后同意的人负责取汤底；他掉线时由房主代劳，房主也不在就轮到第一个在线的玩家
 const revealer = computed(() => {
   if (!agreed.value || s.value.phase !== 'ask') return null
   const online = props.session.players.filter((p) => p.kind === 'human' && p.connected && !p.autopilot)
-  const last = online.find((p) => p.seat === s.value.giveup.at(-1))
+  const last = online.find((p) => p.seat === yes.value.at(-1))
   return (last ?? online.find((p) => p.id === props.conn?.room.info?.host) ?? online[0])?.seat ?? null
 })
 let revealTimer: ReturnType<typeof setTimeout> | undefined
@@ -82,8 +92,8 @@ watch(revealer, (seat, old) => {
   if (seat === null || seat !== props.session.mySeat || props.session.mode === 'replay') return
   // 接替掉线的人时稍等一下：他可能已经提交，只是结果还在路上
   revealTimer = setTimeout(() => { if (revealer.value === props.session.mySeat) void reveal() }, old === null ? 0 : 1500)
-})
-onBeforeUnmount(() => clearTimeout(revealTimer))
+}, { immediate: true })
+onBeforeUnmount(() => { live = false; clearTimeout(revealTimer) })
 
 props.session.onEvents((events) => {
   for (const e of events) {
@@ -116,7 +126,7 @@ props.session.onEvents((events) => {
       </ol>
       <form v-if="s.phase === 'ask' && seated" class="dock" data-tour="step-3" @submit.prevent="ask">
         <div class="row"><SegmentedControl v-model="mode" small label="提问方式" :options="[{ value: 'ask', label: '提问' }, { value: 'guess', label: '说出真相' }]" />
-          <UiButton v-if="!agreed" size="sm" variant="ghost" @click="giveup">{{ s.giveup.includes(session.mySeat!) ? '再想想' : '看汤底' }}<template v-if="s.seats > 1"> {{ s.giveup.length }}/{{ needed(s) }}</template></UiButton>
+          <UiButton v-if="!agreed" size="sm" variant="ghost" @click="giveup">{{ yes.includes(session.mySeat!) ? '再想想' : '看汤底' }}<template v-if="s.seats > 1"> {{ yes.length }}/{{ needed(s) }}</template></UiButton>
           <UiButton v-else size="sm" @click="reveal">揭晓汤底</UiButton></div>
         <p v-if="gagged" class="hush">禁言中，不能打字。可以看大家问，也能投票看汤底</p>
         <div v-else class="row"><textarea v-if="mode === 'guess'" v-model="text" class="input" rows="2" maxlength="300" placeholder="把整件事的来龙去脉讲清楚" aria-label="你的推理" />

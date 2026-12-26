@@ -4,7 +4,9 @@
  * 同一时间只放一句，正在放时最多再排一句，后来的顶掉先排的；同一个人 2.5 秒内连点同一句只算一次。
  * 声音直接接到扬声器，不经过音效总线，所以压低音效时语音不受影响。
  */
-import { reactive, watch } from 'vue'
+import { reactive, ref, watch } from 'vue'
+import cards from '../games/doudizhu/calls.json'
+import { type Bank, type Line, type Playing, voiceQueue } from './voiceQueue'
 import manifest from '../games/social/voice-manifest.json'
 import { PACKS, type PackId, type PhraseId } from '../games/social/phrases'
 import { audioContext, duck, soundOn } from './sound'
@@ -16,12 +18,10 @@ export interface PhraseRequest { pack: PackId; id: PhraseId; /** 谁说的，用
 const STORAGE_KEY = 'afu_voice_pack'
 const MODES: VoiceMode[] = ['original', 'mine', 'off']
 const COOLDOWN_MS = 2500
-/** 从收到到能放超过这么久（网太慢）就算了，迟到的起哄只会让人莫名其妙 */
-const STALE_MS = 8000
 const VOLUME = 0.9
 
 type Entry = { webm: string; mp3: string; phrases: Record<string, number[]> }
-const files = manifest.packs as unknown as Record<string, Entry | undefined>
+const files: Record<Bank, Entry> = { ...manifest.packs, doudizhu: cards }
 
 function readPref(): { mode: VoiceMode; pack: PackId } {
   const pref: { mode: VoiceMode; pack: PackId } = { mode: 'original', pack: 'mandarin' }
@@ -40,7 +40,7 @@ watch(voicePref, (pref) => {
 
 /** 解码后一套约 8MB：只留最近用过的几套，排在前面的最久没用 */
 const MAX_PACKS = 3
-const buffers = new Map<PackId, Promise<AudioBuffer | null>>()
+const buffers = new Map<Bank, Promise<AudioBuffer | null>>()
 /** 这台设备解不了 webm，后面的方言直接用 mp3，不再白下载一次 */
 let mp3Only = false
 
@@ -64,7 +64,7 @@ async function fetchPack(entry: Entry): Promise<AudioBuffer | null> {
   return decode(await download(entry.mp3))
 }
 
-function load(pack: PackId): Promise<AudioBuffer | null> {
+function load(pack: Bank): Promise<AudioBuffer | null> {
   const entry = files[pack]
   if (!entry) return Promise.resolve(null)
   let task = buffers.get(pack)
@@ -89,47 +89,34 @@ export async function preloadPack(pack: PackId): Promise<boolean> {
   return !!(await load(pack))
 }
 
-interface Job { req: PhraseRequest; pack: PackId; at: number; done: (played: boolean) => void }
-interface Voice { stop: () => void }
-let active: Job | null = null
-let voice: Voice | null = null
-let waiting: Job | null = null
+export const cardVoiceOn = ref(true)
+try { cardVoiceOn.value = localStorage.getItem('afu_card_voice') !== 'off' } catch { /* 存储不可用 */ }
 const lastSaid = new Map<string, number>()
-
-function allowed() {
-  return soundOn.value && voicePref.mode !== 'off' && !document.hidden
+function allowed(pack: Bank) {
+  return soundOn.value && voicePref.mode !== 'off' && !document.hidden && (pack !== 'doudizhu' || cardVoiceOn.value)
 }
 
-/**
- * 播一句。返回 true 表示真的放出来了（排队的等轮到它时才有结果）；
- * 静音、冷却中、被后来的顶掉、加载失败、浏览器还没解锁声音都返回 false，不会抛错。
- */
-export function playPhrase(req: PhraseRequest): Promise<boolean> {
+const queue = voiceQueue(allowed, async ({ pack }) => {
+  const buffer = await load(pack)
+  const ac = buffer && allowed(pack) ? await running() : null
+  return ac && buffer ? { ac, buffer } : null
+}, ({ ac, buffer }, line, done) => start(ac, buffer, line, done))
+export const playCalls = queue.calls
+export const stopCalls = queue.stopCalls
+export const stopPhrases = queue.stop
+export function preloadCalls() { if (allowed('doudizhu')) void load('doudizhu') }
+
+/** 快捷语音有冷却。牌桌报牌独立入队，同点数和连续不出都能正常播。 */
+export async function playPhrase(req: PhraseRequest): Promise<boolean> {
   const pack = voicePref.mode === 'mine' ? voicePref.pack : req.pack
-  if (!allowed() || !files[pack]?.phrases[req.id]) return Promise.resolve(false)
+  if (!allowed(pack) || !Object.hasOwn(manifest.packs, pack) || !Object.hasOwn(files[pack].phrases, req.id)) return false
   const now = Date.now(), key = `${req.from}\n${req.id}`
-  if (now - (lastSaid.get(key) ?? -Infinity) < COOLDOWN_MS) return Promise.resolve(false)
+  if (now - (lastSaid.get(key) ?? -Infinity) < COOLDOWN_MS) return false
   for (const [k, at] of lastSaid) if (now - at >= COOLDOWN_MS) lastSaid.delete(k)
   lastSaid.set(key, now)
-  return new Promise((done) => {
-    const job: Job = { req, pack, at: now, done }
-    if (!active) return void run(job)
-    waiting?.done(false)
-    waiting = job
-  })
-}
-
-async function run(job: Job) {
-  active = job
-  const buffer = await load(job.pack)
-  const ac = buffer && active === job ? await running() : null
-  if (active !== job) return // 等待期间被 stopPhrases 取消，结果已经给过了
-  const started = !!ac && !!buffer && allowed() && Date.now() - job.at < STALE_MS && start(ac, buffer, job)
-  job.done(started)
-  if (!started) {
-    lastSaid.delete(`${job.req.from}\n${job.req.id}`)
-    next(job)
-  }
+  const started = await queue.phrase({ pack, id: req.id, pan: req.pan, at: now })
+  if (!started && lastSaid.get(key) === now) lastSaid.delete(key)
+  return started
 }
 
 /** 刚切回前台时声音可能还没醒，等一小会儿；从没有过用户手势时会一直醒不来，直接放弃，不攒到解锁后补播 */
@@ -141,8 +128,9 @@ async function running(): Promise<AudioContext | null> {
   } catch { return null }
 }
 
-function start(ac: AudioContext, buffer: AudioBuffer, job: Job): boolean {
-  const [from = 0, to = 0] = files[job.pack]!.phrases[job.req.id]!
+function start(ac: AudioContext, buffer: AudioBuffer, job: Line, done: () => void): Playing | null {
+  const [from = 0, to = 0] = files[job.pack].phrases[job.id] ?? []
+  if (to <= from) return null
   try {
     const source = ac.createBufferSource(), gain = ac.createGain()
     source.buffer = buffer
@@ -150,9 +138,9 @@ function start(ac: AudioContext, buffer: AudioBuffer, job: Job): boolean {
     source.connect(gain)
     let tail: AudioNode = gain
     // 老版本 Safari 没有 StereoPannerNode，退回正中
-    if (job.req.pan && ac.createStereoPanner) {
+    if (job.pan && ac.createStereoPanner) {
       const panner = ac.createStereoPanner()
-      panner.pan.value = Math.min(1, Math.max(-1, job.req.pan)) * 0.6
+      panner.pan.value = Math.min(1, Math.max(-1, job.pan)) * 0.6
       gain.connect(panner)
       tail = panner
     }
@@ -164,8 +152,7 @@ function start(ac: AudioContext, buffer: AudioBuffer, job: Job): boolean {
       clearTimeout(guard)
       source.onended = null
       duck('phrase', false)
-      voice = null
-      next(job)
+      done()
       setTimeout(() => tail.disconnect(), 200)
     }
     source.onended = finish
@@ -173,7 +160,7 @@ function start(ac: AudioContext, buffer: AudioBuffer, job: Job): boolean {
     // 播放中途声音被系统打断时不会有 onended，靠定时器兜底，免得后面的永远排不上
     const guard = setTimeout(finish, (to - from) * 1000 + 1500)
     duck('phrase', true)
-    voice = {
+    return {
       stop() {
         // 停不下来也要收尾，否则音效会一直被压低
         try {
@@ -183,25 +170,12 @@ function start(ac: AudioContext, buffer: AudioBuffer, job: Job): boolean {
         finish()
       },
     }
-    return true
-  } catch { return false }
+  } catch { return null }
 }
 
-function next(job: Job) {
-  if (active !== job) return
-  active = null
-  const queued = waiting
-  waiting = null
-  if (queued) void run(queued)
-}
-
-/** 立刻停下并清空排队：离开房间、关掉声音、页面切到后台时用 */
-export function stopPhrases() {
-  waiting?.done(false)
-  waiting = null
-  if (voice) voice.stop()
-  else if (active) { active.done(false); active = null }
-}
-
+watch(cardVoiceOn, (on) => {
+  if (!on) stopCalls()
+  try { localStorage.setItem('afu_card_voice', on ? 'on' : 'off') } catch { /* 仅本次生效 */ }
+}, { flush: 'sync' })
 watch([soundOn, () => voicePref.mode], () => { if (!soundOn.value || voicePref.mode === 'off') stopPhrases() }, { flush: 'sync' })
 document.addEventListener('visibilitychange', () => { if (document.hidden) stopPhrases() })

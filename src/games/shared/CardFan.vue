@@ -20,7 +20,9 @@ const props = withDefaults(defineProps<{
   size?: number
   /** 相邻两张至少露出多少像素 */
   minGap?: number
-}>(), { size: 92, minGap: 26 })
+  /** 两排手牌时，第二排起点相对牌宽的比例 */
+  rowStep?: number
+}>(), { size: 92, minGap: 26, rowStep: 0.62 })
 const emit = defineEmits<{ confirm: [card: string]; refuse: [card: string] }>()
 const selected = defineModel<string[]>({ default: () => [] })
 const box = ref<HTMLElement | null>(null)
@@ -34,7 +36,8 @@ const layout = computed(() => {
   const gapFor = (count: number) => (count > 1 ? Math.min(card * 0.78, (width.value - card - 4) / (count - 1)) : 0)
   const rows = n > 1 && gapFor(n) < props.minGap ? 2 : 1, per = Math.ceil(n / rows)
   const gap = Math.max(props.minGap, gapFor(per))
-  return { card, rows, per, gap, total: card + gap * Math.max(0, per - 1), step: Math.round(card * 0.62), height: Math.round(card * 1.4) + (rows - 1) * Math.round(card * 0.62) }
+  const step = Math.round(card * props.rowStep)
+  return { card, rows, per, gap, total: card + gap * Math.max(0, per - 1), step, height: Math.round(card * 1.4) + (rows - 1) * step }
 })
 const usable = (card: string) => props.usable?.(card) ?? true
 /** 后一排压在前一排下面，每排各自居中 */
@@ -87,7 +90,7 @@ function tap(card: string) {
       <button
         v-for="(card, i) in cards" :key="card" type="button" class="held" :data-i="i" :data-card="card" :style="place(i)" :class="{ on: selected.includes(card), swept: swept(i), off: !disabled && !usable(card) }"
         :aria-pressed="selected.includes(card)" :aria-label="labelOf?.(card)" :aria-disabled="disabled || !usable(card)" @click="tap(card)"
-      ><slot name="card" :card="card" :selected="selected.includes(card)"><PlayingCard :card="card" lift :dim="!disabled && !usable(card)" /></slot></button>
+      ><slot name="card" :card="card" :selected="selected.includes(card)" :covered="i + 1 < cards.length && (i + 1) % layout.per !== 0"><PlayingCard :card="card" lift :dim="!disabled && !usable(card)" /></slot></button>
     </div>
   </div>
 </template>

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { OptionField } from '../../games/core/types'
+import { visibleOptions, type OptionField } from '../../games/core/types'
 import SegmentedControl from '../ui/SegmentedControl.vue'
 import UiSelect from '../ui/UiSelect.vue'
 import UiSwitch from '../ui/UiSwitch.vue'
@@ -14,7 +14,7 @@ const set = (key: string, value: unknown) => { model.value = Object.assign(model
 
 <template>
   <div class="options">
-    <template v-for="f in fields" :key="f.key">
+    <template v-for="f in visibleOptions(fields, model)" :key="f.key">
       <UiSwitch v-if="f.type === 'switch'" :model-value="!!model[f.key]" :label="f.label" :description="f.hint" :disabled="disabled" @update:model-value="set(f.key, $event)" />
       <div v-else class="row" :class="{ long: long(f) }"><span>{{ f.label }}<small v-if="f.hint">{{ f.hint }}</small></span>
         <!-- 只有两个选项的直接摆出来，少点一下 -->

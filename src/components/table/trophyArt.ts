@@ -1,5 +1,5 @@
 /**
- * 战利品架上的三十九件小东西，画布 48×48，底边都落在 45 左右，好稳稳站在层板上。
+ * 战利品架上的五十件小东西，画布 48×48，底边都落在 45 左右，好稳稳站在层板上。
  * 墨线、粗细、圆头写在外层的 <svg> 上（见 TrophyShelf），这里每件只管形状和颜色。名字在 utils/trophies.ts。
  */
 import type { RoomKind } from '../../games/catalog'
@@ -10,6 +10,16 @@ const shine = (d: string, w = 2.4) => `<path d="${d}" stroke="#fffdf7" stroke-wi
 const rod = (d: string, color: string, w = 7) => `<path d="${d}" stroke-width="${w}"/><path d="${d}" stroke="${color}" stroke-width="${w - 3.6}"/>`
 
 export const TROPHY_ART: Record<RoomKind, string> = {
+  tidebag: `<path fill="#e98466" d="M18 41Q1 26 3 18Q4 10 11 12Q11 5 19 7Q24 1 29 7Q37 5 37 12Q45 10 45 18Q47 25 30 41Z"/><path d="M11 12L21 36M19 7L23 33M29 7L25 33M37 12L27 36" fill="none"/><circle cx="24" cy="35" r="8" fill="#ffedac"/>${shine('M21 32L23 31')}`,
+  relay: `<path d="M22 23L7 14 6 4 17 13 24 12 31 13 42 4 41 14 26 23Z" fill="#9baac0"/><path d="M21 20Q5 29 6 43H14Q15 31 25 26L34 43H42Q41 30 27 20Z" fill="#db5732"/><circle cx="24" cy="20" r="6" fill="#f6d365"/>${shine('M10 36L14 30')}`,
+  lanterns: `<path d="M24 1V45M20 45L24 38 28 45" fill="none"/><rect x="15" y="6" width="18" height="33" rx="2" fill="#f6d365"/><rect x="5" y="10" width="38" height="25" rx="12" fill="#d94a2b"/><ellipse cx="24" cy="22" rx="10" ry="13" fill="#f38a4b"/><path d="M24 14 29 22 24 30 19 22Z" fill="#ffdf7c"/>${shine('M11 19L14 15')}`,
+  werewolf: `<path fill="#77689b" d="M7 27 4 4 17 12Q24 9 31 12L44 4 41 27 24 44Z"/><path fill="#fff0c9" d="M4 23Q19 22 24 34Q29 22 44 23L36 34 24 44 12 34Z"/><path d="M9 17 19 22M39 17 29 22" stroke-width="3"/><path d="M20 34H28L24 38Z" fill="#34263f"/>${shine('M8 11L9 17')}`,
+  guandan: `<rect x="6" y="8" width="26" height="34" rx="4" transform="rotate(-12 19 25)" fill="#2d7353"/><rect x="15" y="5" width="27" height="37" rx="4" transform="rotate(8 28 23)" fill="#fff6df"/><path d="M28 31Q12 19 23 16Q26 15 29 19Q34 13 37 20Q38 24 28 31Z" fill="#d94a2b"/>${shine('M20 12L24 11')}`,
+  ridge: `<path d="M25 31V3L43 9 25 15" fill="#e94b29"/><path fill="#4278a1" d="M2 43 14 24 18 29 25 16 35 32 39 28 46 43Z"/><path fill="#fffdf7" d="M16 32 25 16 35 32 27 29 24 34 22 28Z"/>${shine('M10 38L14 32')}`,
+  tinfort: `<rect x="3" y="29" width="42" height="14" rx="7" fill="#517060"/><path d="M6 29V19H10V9H29V16H45V22H34L39 29Z" fill="#df6c3a"/><circle cx="13" cy="36" r="4" fill="#f6d365"/><circle cx="34" cy="36" r="4" fill="#f6d365"/><rect x="15" y="14" width="9" height="7" rx="2" fill="#9cd5cf"/>${shine('M9 25H15')}`,
+  valley: `<path d="M8 21Q7 41 24 45Q41 41 40 21Z" fill="#edac53"/><path d="M5 23Q4 9 22 10V3H27V10Q43 10 43 23Z" fill="#915d37"/><path d="M25 8Q32 -1 44 5Q36 15 25 8Z" fill="#73ae6a"/><path d="M19 42V34A5 5 0 0 1 29 34V42Z" fill="#2d7353"/>${shine('M12 27L14 33')}`,
+  burrow: `<path fill="#77af57" d="M26 18Q12 -2 26 4L31 11Q40 -4 40 6L36 14Q51 9 44 20L32 24Z"/><path fill="#ee7938" d="M5 43Q7 24 19 15C30 9 40 21 33 30Q22 42 5 43Z"/><path d="M14 21 21 26M29 34 25 30M9 33 14 36"/>${shine('M23 18L28 19')}`,
+  nightfair: `<path fill="#ffda72" d="M7 19H41V38H7Z"/><path fill="#724437" d="M11 22H37V29H11Z"/><path fill="#d94a2b" d="M10 6H38L46 18Q42 25 35 19Q29 25 24 19Q18 25 13 19Q6 25 2 18Z"/><path fill="#fff6df" d="M18 6H30L35 19Q29 25 24 19Q18 25 13 19Z"/><circle cx="13" cy="40" r="5" fill="#6a95a4"/><circle cx="35" cy="40" r="5" fill="#6a95a4"/>${shine('M10 13L13 9')}`,
   // 圆头小棋人站在方墩上
   jump: `<path d="M8 32v8l16 5 16-5v-8Z" fill="#c98f4c"/><path d="m8 32 16-5 16 5-16 5Z" fill="#f6d365"/><path d="M24 37v8" stroke-width="1.5"/><path d="M24 12c3 6 6 12 6 19q-6 4-12 0c0-7 3-13 6-19Z" fill="#2d6699"/><circle cx="24" cy="9" r="6" fill="#d94a2b"/>${shine('M21.5 19q-1 4-1 9M21 8q1-2 3-2')}`,
   // 一小块木棋盘上，黑白各一颗
@@ -46,6 +56,7 @@ export const TROPHY_ART: Record<RoomKind, string> = {
   // 拉密的笑脸百搭牌
   rummikub: `<path d="M10 9q0-5 5-5h20q5 0 5 5v31q0 5-5 5H15q-5 0-5-5Z" fill="#d6cab4"/><path d="M8 8q0-5 5-5h19q5 0 5 5v29q0 5-5 5H13q-5 0-5-5Z" fill="#fffdf7"/><circle cx="22.5" cy="18" r="9" fill="#f6d365" stroke="#d94a2b" stroke-width="2.4"/><path d="M19.5 15.500v1.500M25.5 15.500v1.500M18 20.500q4.5 4 9 0" stroke="#d94a2b" stroke-width="2.2"/><circle cx="22.5" cy="34" r="3" stroke="#d6cab4"/>${shine('M34 8v26', 1.8)}`,
   // 地主的瓜皮帽
+  mahjong: `<g transform="rotate(9 24 24)"><rect x="10" y="8" width="30" height="37" rx="5" fill="#237560"/><rect x="8" y="3" width="30" height="36" rx="5" fill="#fff4dc"/><path d="M15 14h16v11H15zM23 9v24" stroke="#c83822" stroke-width="3.5"/>${shine('M12 16v-6q0-3 4-3h6')}</g>`,
   doudizhu: `<path d="M7 37C7 19 14 11 24 11s17 8 17 26Z" fill="#4a4037"/><path d="M24 11v26M24 11q-9 7-9 26M24 11q9 7 9 26" stroke="#8c6239" stroke-width="1.5"/><path d="M4 35q20 6 40 0v7q-20 6-40 0Z" fill="#d94a2b"/><path d="M24 31.500l5 5.5-5 6-5-6Z" fill="#7ec99b"/><circle cx="24" cy="8" r="4.8" fill="#d94a2b"/>${shine('M11.5 28q1-7 5-11M22 7l1-1.5')}`,
   // 一摞筹码
   holdem: `<path d="M5 31v7c0 5 9 8 19 8s19-3 19-8v-7Z" fill="#2d6699"/><path d="M5 23v7c0 5 9 8 19 8s19-3 19-8v-7Z" fill="#f3ecde"/><path d="M5 14v8c0 5 9 8 19 8s19-3 19-8v-8Z" fill="#d94a2b"/><path d="M12 20.500v7M24 23.500v5M36 20.500v7M12 37v6M36 37v6" stroke="#fffdf7" stroke-width="3.6"/><path d="M18 31v5M30 31v5" stroke="#d94a2b" stroke-width="3.6"/><ellipse cx="24" cy="14" rx="19" ry="9.5" fill="#d94a2b"/><ellipse cx="24" cy="14" rx="12" ry="5.8" fill="#fffdf7" stroke-width="1.5"/><path d="M24 9.500q6 4 5 6-2 2-4-.500l1 3h-4l1-3q-2 2.5-4 .5-1-2 5-6Z" fill="#211b16" stroke="none"/>${shine('M8.5 12q2-3 6-4')}`,

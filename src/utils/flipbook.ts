@@ -27,7 +27,8 @@ export interface BookStep { n: number; seat: Seat | null; text: string; state: u
 export interface Page { blob: Blob; url: string; label: string }
 
 /** 封面上写谁赢了。要发给别人看，不能写「你赢了」；没登录的人名字就叫「你」，那就只好这么写 */
-export function winLine(players: BookPlayer[]): string {
+export function winLine(players: BookPlayer[], cooperative = false): string {
+  if (cooperative) return players.some(p => p.win) ? '合作成功' : '挑战失败'
   const winners = players.filter((p) => p.win).map((p) => p.player.name)
   if (!winners.length) return '这一局结束了'
   if (winners.length > 1 && winners.length === players.length) return '平局'

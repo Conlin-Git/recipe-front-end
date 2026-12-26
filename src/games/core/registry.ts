@@ -48,6 +48,8 @@ export interface GameModule {
   busy?: (state: any) => Record<Seat, string>
   /** 支持同一台设备轮流操作 */
   hotseat?: boolean
+  /** 微信端允许在对局内切换横竖屏 */
+  landscape?: boolean
   /** 终局演出需要的毫秒数，之后才弹出结算（默认 900） */
   outro?: number
   guide?: GameGuide

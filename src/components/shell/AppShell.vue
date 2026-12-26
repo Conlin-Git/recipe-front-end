@@ -3,7 +3,7 @@ import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch 
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
 import { getMe } from '../../api/user'
 import { syncFound, trackAct } from '../../composables/useAchievements'
-import { listenShake, ringBell, ringing, useShake } from '../../composables/useDinnerBell'
+import { listenShake, ringBell, ringing, tableBell, useShake } from '../../composables/useDinnerBell'
 import { flipSound, flipTheme, nextSeason } from '../../composables/useShellTools'
 import { reducedMotion } from '../../design-system/motion'
 import { ambient, lively as mood } from '../../design-system/lively'
@@ -219,7 +219,7 @@ onBeforeUnmount(() => { drop(); removeEventListener('keydown', onKeydown); remov
       <div class="tools">
         <button class="command" type="button" aria-label="快速跳转" title="快速跳转" @click="ui.commandOpen = true"><span class="wide">快速跳转</span><span class="slim"><HandIcon name="search" :size="19" /></span><kbd class="wide">{{ isMac ? '⌘K' : 'Ctrl K' }}</kbd></button>
         <button class="tactile-icon season" type="button" data-silent :aria-label="feast ? '过年的装扮，过完年再换季' : look ? `现在是${look.name}季主题，点按换季` : '打开四季物候'" :title="feast ? '过年这几天全站都穿年装' : '切换四季主题（默认自动随月份）'" @click="nextSeason"><HandIcon :name="look?.icon ?? 'leaf'" :size="19" /><b v-if="look">{{ look.name }}</b></button>
-        <button class="tactile-icon bell-btn" :class="{ ringing }" type="button" data-silent :aria-label="festival === 'eve' || festival === 'newyear' ? '放鞭炮' : '摇铃召集'" title="摇铃召集亲友开桌 / 开饭！" @animationend="ringing = false" @click="bell"><HandIcon :name="festival === 'eve' || festival === 'newyear' ? 'firecracker' : 'bell'" :size="19" /></button>
+        <button class="tactile-icon bell-btn" :class="{ ringing }" type="button" data-silent :aria-label="(festival === 'eve' || festival === 'newyear' ? '放鞭炮' : '摇铃') + (tableBell ? '提醒同桌' : '，仅自己可见')" :title="tableBell ? '提醒同桌，每人每 30 秒一次' : '仅自己可见'" @animationend="ringing = false" @click="bell"><HandIcon :name="festival === 'eve' || festival === 'newyear' ? 'firecracker' : 'bell'" :size="19" /></button>
         <button class="tactile-icon" type="button" aria-label="玻璃沙漏计时" title="可翻转玻璃沙漏（煮面 / 回合计时）" @click="ui.hourglassOpen = true"><HandIcon name="hourglass" :size="19" /></button>
         <button class="tactile-icon" :class="{ muted: !soundOn }" type="button" data-silent :aria-label="soundOn ? '关闭音效' : '开启音效'" :aria-pressed="soundOn" @click="flipSound"><HandIcon :name="soundOn ? 'sound' : 'mute'" :size="19" /></button>
         <button class="tactile-icon" type="button" data-silent :aria-label="theme === 'dark' ? '切换到浅色' : '切换到深色'" title="昼夜切换" @click="flipTheme"><Transition name="spin-swap" mode="out-in"><HandIcon :key="theme" :name="theme === 'dark' ? 'moon' : 'sun'" :size="19" /></Transition></button>

@@ -58,7 +58,7 @@ function verify({ kind, proof: p, score, won, detail: d }, engine) {
   }
   const r = engine.result(state)
   return !!r && score === Math.round(r.scores?.[seat] ?? 0) &&
-    won === (r.winners.includes(seat) && (players.length === 1 || r.winners.length < players.length))
+    won === (r.winners.includes(seat) && (r.cooperative || players.length === 1 || r.winners.length < players.length))
 }
 
 function rule(q) {
@@ -71,6 +71,8 @@ function rule(q) {
   const view = (s, i) => engine.view ? engine.view(s, i) : s
   let action = q.action, next
   if (op === 'init') {
+    const [min, max] = GAMES.find(g => g.id === kind).players
+    if (!Array.isArray(players) || players.length < min || players.length > max) return { error: '开局人数不符' }
     const options = rulesOnly({ ...engine.defaultOptions, ...q.options })
     next = { state: engine.init(players, q.seed, options, q.now), events: [] }
   } else if (op === 'ai') {

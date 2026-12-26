@@ -8,7 +8,7 @@ export default {
   view: () => import('./View.vue'),
   hotseat: true,
   options: [
-    { key: 'rounds', label: '回合上限', hint: '打满后按总资产排名', type: 'select', choices: [{ value: 15, label: '15 回合' }, { value: 20, label: '20 回合' }, { value: 30, label: '30 回合' }, { value: 50, label: '50 回合' }, { value: 0, label: '不限' }] },
+    { key: 'rounds', label: '回合上限', hint: '打满后按总资产排名', type: 'select', choices: [{ value: 15, label: '15 回合' }, { value: 20, label: '20 回合' }, { value: 30, label: '30 回合' }, { value: 50, label: '50 回合' }, { value: 0, label: '300 回合' }] },
     { key: 'auctions', label: '不买就拍卖', hint: '关闭后没人买的地留在原处，欠银行破产的地也不拍卖', type: 'switch' },
     { key: 'deal', label: '开局发两块地', hint: '每人先发两张地契并付钱，跳过前几圈空转', type: 'switch' },
   ],

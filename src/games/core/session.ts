@@ -309,6 +309,12 @@ export class OnlineSession extends BaseSession {
     if (!info) return
     this.data.players = info.seats
     this.data.mySeat = this.conn.mySeat
+    // 转盘管理权跟随当前房主，不能沿用开局时的房主位。观战房主没有可操作座位。
+    if (this.kind === 'wheel' && info.status === 'playing') {
+      const host = info.seats.find(p => p.id === info.host)?.seat ?? -1
+      if (this.data.state && this.data.state.host !== host) this.data.state = { ...this.data.state, host }
+      if (this.full && this.full.host !== host) this.full = { ...this.full, host }
+    }
     // 没回等待室、直接又开了一局：上一局的局面和结果先收走，等新的发来
     if (this.round && info.round !== this.round && info.status === 'playing') { this.data.state = null; this.data.result = null; this.full = null; this.clearTimers() }
     this.round = info.round

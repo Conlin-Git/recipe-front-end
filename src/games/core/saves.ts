@@ -42,7 +42,15 @@ export function replaySolo(module: GameModule, save: Save): { replay: ReplayData
     const states = rebuild(module, save.replay)
     if (states.length !== save.replay.log.length + 1 || module.engine.result(states.at(-1))) return null
     // 没有指纹的是更新前存的：那时疯狂骆驼的灰骰子走法不一样，重放出来的骆驼位置会变，不接
-    if (save.mark === undefined ? save.kind === 'camelup' && (save.replay.options as { crazy?: boolean }).crazy : save.mark !== markOf(states.at(-1))) return null
+    const last = states.at(-1)
+    if (save.mark === undefined) {
+      if (save.kind === 'camelup' && (save.replay.options as { crazy?: boolean }).crazy) return null
+    } else if (save.mark !== markOf(last)) {
+      // 旧海龟汤只保留最近 200 条。仍要逐项校验旧局面，新增的累计条数由完整日志重建。
+      if (save.kind !== 'soup' || !Array.isArray(last?.dropped)) return null
+      const { dropped: _dropped, ...legacy } = last
+      if (save.mark !== markOf(legacy)) return null
+    }
     return { replay: save.replay, states, at: save.at, fate: Array.isArray(save.fate) ? save.fate.filter(Number.isFinite) : [], lag: Number.isFinite(save.lag) ? save.lag! : 0 }
   } catch { return null }
 }

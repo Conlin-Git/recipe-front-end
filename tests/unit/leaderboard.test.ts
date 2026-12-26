@@ -28,7 +28,7 @@ afterEach(() => { app?.unmount(); app = null; scope.stop(); document.body.replac
 
 it('目录里比胜场、不设榜的游戏和方案一致', () => {
   expect(GAMES.filter((g) => g.board === 'none').map((g) => g.id).sort()).toEqual(['nes', 'watch', 'wheel'])
-  expect(GAMES.filter((g) => g.board === 'wins').map((g) => g.id).sort()).toEqual(['avalon', 'codenames', 'davinci', 'gomoku', 'holdem', 'kittens', 'loveletter', 'machikoro', 'soup', 'undercover', 'xiangqi'])
+  expect(GAMES.filter((g) => g.board === 'wins').map((g) => g.id).sort()).toEqual(['avalon', 'burrow', 'codenames', 'davinci', 'gomoku', 'guandan', 'holdem', 'kittens', 'lanterns', 'loveletter', 'machikoro', 'mahjong', 'nightfair', 'relay', 'ridge', 'soup', 'tidebag', 'tinfort', 'undercover', 'valley', 'werewolf', 'xiangqi'])
 })
 it('大厅角标按排法换说法', () => {
   const c = (metric: Champion['metric'], unit: string, score: number) => championText({ metric, unit, score, name: '阿福', avatar: null })

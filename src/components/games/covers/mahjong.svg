@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 224 140">
+  <defs>
+    <pattern id="dot" width="6" height="6" patternUnits="userSpaceOnUse"><circle cx="3" cy="3" r="1.1" fill="#211b16"/></pattern>
+    <radialGradient id="fade" cx="1" cy="1" r=".84"><stop stop-color="#fffdf7"/><stop offset="1"/></radialGradient>
+    <mask id="corner"><rect width="224" height="140" fill="url(#fade)"/></mask>
+    <g id="tile" stroke="#211b16" stroke-width="2.2">
+      <rect x="-25" y="-31" width="51" height="72" rx="8" fill="#2d7353"/>
+      <rect x="-25" y="-34" width="51" height="70" rx="8" fill="#d6cab4"/>
+      <rect x="-25" y="-38" width="51" height="69" rx="8" fill="#fffdf7"/>
+      <path d="M-19-17v-10q0-5 6-5h8" stroke="#f3ecde" stroke-width="4" fill="none"/>
+    </g>
+    <g id="ring"><circle r="8" fill="#2d6699"/><circle r="4" fill="#fffdf7"/><circle r="2" fill="#2d7353"/></g>
+  </defs>
+  <rect width="224" height="140" fill="#f8ead2"/>
+  <path d="M0 46Q112 18 224 49v91H0Z" fill="#7ec99b"/>
+  <path d="M0 123Q126 144 224 109v31H0Z" fill="#e2b574" stroke="#8c6239" stroke-width="2"/>
+  <ellipse cx="110" cy="108" rx="93" ry="15" fill="#2d7353" opacity=".55"/>
+  <g stroke-linejoin="round" stroke-linecap="round">
+    <g transform="translate(53 73) rotate(-15)">
+      <use xlink:href="#tile"/>
+      <path d="M-16 21Q-19 0-6-16Q5-29 13-16L19-12L11-10Q13 3-6 7L-3 18L-10 11Z" fill="#2d7353" stroke="#211b16" stroke-width="2"/>
+      <path d="M-10 2Q-7-13 5-6Q-1 0-10 2Z" fill="#f6d365"/><circle cx="5" cy="-15" r="2" fill="#fffdf7"/>
+    </g>
+    <g transform="translate(168 72) rotate(13)">
+      <use xlink:href="#tile"/>
+      <use xlink:href="#ring" x="-11" y="-21"/><use xlink:href="#ring" x="11" y="-21"/>
+      <use xlink:href="#ring" x="-11" y="13"/><use xlink:href="#ring" x="11" y="13"/>
+      <circle cy="-4" r="8" fill="#d94a2b"/><circle cy="-4" r="3" fill="#fffdf7"/>
+    </g>
+    <g transform="translate(110 61) rotate(-4)">
+      <use xlink:href="#tile"/><path d="M-15-15H15V6H-15ZM0-26V20" stroke="#d94a2b" stroke-width="6" fill="none"/>
+    </g>
+    <path d="M29 12q0 9 9 9-9 0-9 9 0-9-9-9 9 0 9-9M199 27q0 7 7 7-7 0-7 7 0-7-7-7 7 0 7-7" fill="#f6d365" stroke="#8c6239" stroke-width="1.8"/>
+    <path d="M16 71L55 8M182 87l22-37" stroke="#fffdf7" stroke-width="5" opacity=".6"/>
+  </g>
+  <rect width="224" height="140" mask="url(#corner)" opacity=".12" fill="url(#dot)"/>
+</svg>

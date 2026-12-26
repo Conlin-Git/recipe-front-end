@@ -177,12 +177,35 @@ describe('海龟汤', () => {
     const open = (s: ReturnType<typeof ask>) => soup.validate(s, 0, { type: 'reveal', answer: '汤底' }, at(T0)) === null
     // 两人走一个：剩下的自己说了算。三人走一个、四人走两个：剩下两个人都要点头，一个人点一下不能揭晓
     expect([open(ask(2, [1], [0])), open(ask(3, [2], [0])), open(ask(3, [2], [0, 1])), open(ask(4, [2, 3], [0])), open(ask(4, [2, 3], [0, 1]))]).toEqual([true, false, true, false, true])
-    // 走之前点过头的照样算；人回来了又要等他
+    // 离席的同意票作废，回桌后要重新投。
     expect([needed(ask(5, [4], [0])), needed(ask(5, [4], [0, 4])), needed(ask(5, [], [0]))]).toEqual([3, 3, 3])
     expect(open(ask(5, [], [0, 1]))).toBe(false)
+    const before = ask(5, [4], [0, 1, 4])
+    expect(before.giveup).toEqual([0, 1])
+    expect(open(before)).toBe(false)
+    expect(open({ ...before, giveup: [0, 1, 4] })).toBe(false) // 旧版局面仍留着离席者的票
+    const back = step(soup, before, 0, { type: 'gone', seats: [] }, at(T0))
+    expect(open(back)).toBe(false)
+    expect(open(step(soup, back, 4, { type: 'giveup' }, at(T0)))).toBe(true)
+    const rejoined = step(soup, before, 4, { type: 'giveup' }, at(T0))
+    expect(rejoined.gone).toEqual([])
+    expect(open(rejoined)).toBe(true)
+    expect(open(ask(4, [3], [0, 1, 3]))).toBe(true)
     // 谁都不会因此被说成「轮到你」，也不会有人替他点头
     expect(soup.active(ask(3, [2], [0]))).toEqual([])
     expect(ask(3, [2], [0]).giveup).toEqual([0])
+  })
+  it('多轮问答只保留最近 200 条，玩家计数和结算仍统计整局', () => {
+    let s = step(soup, soup.init(seats(3), 1, {}, T0), 0, { type: 'pick', puzzle }, at(T0))
+    for (let i = 0; i < 402; i++) {
+      if (i === 200) expect(s.dropped).toBeUndefined()
+      s = soup.reduce(s, i % 3, { type: 'line', line: line('yes') }, at(T0)).state
+    }
+    expect(s.lines).toHaveLength(200)
+    expect([0, 1, 2].map((i) => soup.score!(s, i))).toEqual([134, 134, 134])
+    s = step(soup, s, 1, { type: 'line', line: line('solved'), answer: '汤底' }, at(T0))
+    expect(soup.score!(s, 1)).toBe(135)
+    expect(soup.result(s)).toMatchObject({ winners: [1], reason: '问了 403 次，猜中了真相' })
   })
   it('没点过「看汤底」的人不能报谁走了；乱报的挡住；旧房间没有这一项照样能玩', () => {
     let s = step(soup, soup.init(seats(4), 1, {}, T0), 0, { type: 'pick', puzzle }, at(T0))

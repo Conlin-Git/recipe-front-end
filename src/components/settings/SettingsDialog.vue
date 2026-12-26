@@ -5,7 +5,7 @@ import { drained, LIVELY, livelyPref, setLively } from '../../design-system/live
 import { canRehearse, feast, rehearse, rehearsing, SEASON_META, seasonPref, SEASONS, setSeason, type SeasonPref } from '../../design-system/season'
 import { soundOn } from '../../design-system/sound'
 import { theme, toggleTheme } from '../../design-system/theme'
-import { playPhrase, voicePref } from '../../design-system/voicePack'
+import { cardVoiceOn, playPhrase, voicePref } from '../../design-system/voicePack'
 import { PACKS } from '../../games/social/phrases'
 import { useAuthStore } from '../../stores/auth'
 import BaseDialog from '../common/BaseDialog.vue'
@@ -40,10 +40,11 @@ function logout() { auth.logout(); emit('close') }
         <SegmentedControl :model-value="livelyPref" block small label="热闹程度" :options="LIVELY" @update:model-value="setLively" />
       </section>
       <section class="voice" aria-label="快捷语音">
-        <p><b>快捷语音</b><small>游戏房间里喊的话术，由 AI 合成</small></p>
+        <p><b>快捷语音</b><small>AI 合成语音，选择「不听」也会关闭斗地主报牌</small></p>
         <SegmentedControl v-model="voicePref.mode" block small label="收听方式" :options="[{ value: 'original', label: '听对方的方言' }, { value: 'mine', label: '都换成我的' }, { value: 'off', label: '不听' }]" />
         <div class="pack"><span>我的方言<UiSelect v-model="voicePref.pack" label="我的方言" :options="PACKS.map((p) => ({ value: p.id, label: p.name }))" /></span><UiButton size="sm" :disabled="!soundOn || voicePref.mode === 'off'" @click="playPhrase({ pack: voicePref.pack, id: 'hello', from: `preview-${voicePref.pack}` })"><Volume2 :size="15" />试听</UiButton></div>
       </section>
+      <UiSwitch v-model="cardVoiceOn" label="斗地主报牌" description="普通话播报叫抢、加倍、牌型和剩牌" />
       <button class="row" type="button" @click="emit('close'); emit('about')"><Info :size="18" /><span>关于与模型来源</span><ChevronRight :size="17" /></button>
       <button v-if="auth.isLoggedIn" class="row danger" type="button" @click="logout"><LogOut :size="18" /><span>退出登录</span></button>
       <div class="about">

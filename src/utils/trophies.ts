@@ -5,11 +5,21 @@ import { useAuthStore } from '../stores/auth'
 import { userIdOf } from './jwt'
 import { isRecord, readBox, writeBox } from './localBox'
 
-/** 三十九件的名字，样子在 components/table/trophyArt.ts */
+/** 五十件的名字，样子在 components/table/trophyArt.ts */
 export const TROPHIES: Record<RoomKind, string> = {
+  tidebag: '扇贝吊坠',
+  relay: '绝缘钳',
+  lanterns: '荷花灯',
+  werewolf: '银狼面具',
+  guandan: '红心配牌',
+  ridge: '雪峰营旗',
+  tinfort: '发条战车',
+  valley: '橡果屋',
+  burrow: '冠军萝卜',
+  nightfair: '招福摊车',
   jump: '小棋人', gomoku: '黑白子', tetris: 'T 形积木', nes: '红白小手柄', azul: '蓝釉花砖', machikoro: '街角面包店', splendor: '红宝石', uno: '四色万能牌',
   codenames: '特工礼帽', lasvegas: '红骰子', camelup: '小骆驼', nimmt: '牛头小印章', incan: '黄金面具', loveletter: '火漆情书', davinci: '黑白密码牌', kittens: '猫耳炸弹',
-  seasalt: '小纸船', kingdomino: '小皇冠', forsale: '拍卖槌', rummikub: '笑脸牌', doudizhu: '地主瓜皮帽', holdem: '一摞筹码', patchwork: '花纽扣', lostcities: '黄铜罗盘',
+  seasalt: '小纸船', kingdomino: '小皇冠', forsale: '拍卖槌', rummikub: '笑脸牌', mahjong: '翡翠红中', doudizhu: '地主瓜皮帽', holdem: '一摞筹码', patchwork: '花纽扣', lostcities: '黄铜罗盘',
   xiangqi: '「帥」棋子', duel: '小金字塔', carcassonne: '蓝米宝', ticket: '小火车头', wingspan: '鸟蛋巢', monopoly: '绿房红旅馆', burgundy: '双塔城堡', catan: '小木屋',
   draw: '短铅笔', undercover: '放大镜', avalon: '石中剑', soup: '小海龟', watch: '爆米花桶', wheel: '小转盘', typing: 'A 键帽',
 }

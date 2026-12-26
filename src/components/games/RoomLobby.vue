@@ -2,6 +2,7 @@
 /** 等待室：座位、AI 补位、房规与邀请链接。 */
 import { Armchair, Bot, Copy, Crown, DoorOpen, Eye, Image as Picture, Play, Share2, Trash2, UserPlus, X } from 'lucide-vue-next'
 import { computed, inject, reactive, ref, watch } from 'vue'
+import { tableBell, toggleTableBell } from '../../composables/useDinnerBell'
 import { toast } from '../../composables/useToast'
 import { play } from '../../design-system/sound'
 import type { GameMeta } from '../../games/catalog'
@@ -18,6 +19,7 @@ import BaseDialog from '../common/BaseDialog.vue'
 import { lazyDesk } from '../desk/lazy'
 import MascotFigure from '../mascot/MascotFigure.vue'
 import SegmentedControl from '../ui/SegmentedControl.vue'
+import HandIcon from '../ui/HandIcon.vue'
 import UiButton from '../ui/UiButton.vue'
 import ChatPanel from './ChatPanel.vue'
 import { echoAt, TINTS } from '../../design-system/comicPop'
@@ -79,6 +81,7 @@ const share = () => navigator.share({ title: `来玩${props.meta.name}`, text: i
       <div class="code"><small>邀请函 · 房间码</small><strong class="num">{{ conn.code }}</strong></div>
       <span class="stamp" aria-hidden="true"><GameArt :kind="meta.id" /></span>
       <div class="acts"><UiButton :done="copied" variant="primary" @click="copy"><Copy v-if="!copied" :size="16" />{{ copied ? '已复制' : '复制邀请' }}</UiButton><UiButton @click="poster = true"><Picture :size="16" />邀请海报</UiButton><UiButton v-if="canShare" @click="share"><Share2 :size="16" />分享</UiButton><VoiceControl v-if="voice" :voice="voice" labelled /></div>
+      <UiButton v-if="tableBell" size="sm" variant="ghost" :aria-pressed="tableBell.muted" title="只影响自己收到的本桌铃声和提示" @click="toggleTableBell"><HandIcon :name="tableBell.muted ? 'bell' : 'mute'" :size="16" />{{ tableBell.muted ? '恢复桌铃' : '屏蔽桌铃' }}</UiButton>
       <p class="link">{{ link }}</p>
       <p v-if="info.hasPassword" class="tip">这个房间有密码，邀请和海报里都不会写，记得单独告诉朋友。</p>
     </section>

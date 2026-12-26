@@ -31,7 +31,7 @@ const emit = defineEmits<{ close: [] }>()
 // 打开时的样子记下来：同桌的人随时可能开下一局，不能做到一半换成新的
 const { players, result, state, mySeat } = props.session
 const crowd = props.ranking.map(({ score, win, ...player }) => ({ player, score, win }))
-const info: BookInfo = { kind: props.meta.id, name: props.meta.name, at: Date.now(), headline: winLine(crowd), reason: result?.reason ?? '', players: crowd }
+const info: BookInfo = { kind: props.meta.id, name: props.meta.name, at: Date.now(), headline: winLine(crowd, result?.cooperative), reason: result?.reason ?? '', players: crowd }
 
 const pages = shallowRef<Page[]>([])
 const files = shallowRef<File[]>([])

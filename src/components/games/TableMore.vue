@@ -3,7 +3,7 @@
 import { ChevronsDown, ChevronsUp, PanelRightClose, PanelRightOpen, UserPlus } from 'lucide-vue-next'
 import { computed } from 'vue'
 import { useRouter } from 'vue-router'
-import { listenShake, ringBell } from '../../composables/useDinnerBell'
+import { listenShake, ringBell, tableBell, toggleTableBell } from '../../composables/useDinnerBell'
 import { flipSound, flipTheme, nextSeason } from '../../composables/useShellTools'
 import { toast } from '../../composables/useToast'
 import { feast, festival, look, season } from '../../design-system/season'
@@ -50,7 +50,8 @@ const go = (path: string) => pick(() => void router.push(path))
         <button v-if="form" type="button" :aria-pressed="folded" @click="fold"><component :is="form === 'side' ? (folded ? PanelRightOpen : PanelRightClose) : folded ? ChevronsDown : ChevronsUp" :size="23" />{{ form === 'side' ? (folded ? '展开侧栏' : '收起侧栏') : folded ? '恢复桌沿' : '收薄桌沿' }}</button>
       </div></section>
       <section><h3>桌上的小东西</h3><div class="grid">
-        <button type="button" data-silent @click="ringBell($event); listenShake(); emit('close')"><HandIcon :name="crackers ? 'firecracker' : 'bell'" :size="24" />{{ crackers ? '放鞭炮' : '摇铃' }}</button>
+        <button type="button" data-silent :title="tableBell ? '提醒同桌，每人每 30 秒一次' : '仅自己可见'" @click="ringBell($event); listenShake(); emit('close')"><HandIcon :name="crackers ? 'firecracker' : 'bell'" :size="24" />{{ crackers ? '放鞭炮' : tableBell ? '摇铃提醒' : '摇铃' }}</button>
+        <button v-if="tableBell" type="button" :aria-pressed="tableBell.muted" title="只影响自己收到的本桌铃声和提示" @click="toggleTableBell"><HandIcon :name="tableBell.muted ? 'bell' : 'mute'" :size="24" />{{ tableBell.muted ? '恢复桌铃' : '屏蔽桌铃' }}</button>
         <button type="button" @click="pick(() => { ui.hourglassOpen = true })"><HandIcon name="hourglass" :size="24" />沙漏</button>
         <button type="button" @click="pick(() => { ui.deciderOpen = true })"><HandIcon name="dice" :size="24" />骰子</button>
         <button type="button" :aria-pressed="ambience.playing" @click="disc"><svg class="disc" viewBox="0 0 32 32" width="24" height="24" aria-hidden="true" stroke="#211b16" stroke-width="1.9"><circle cx="16" cy="16" r="12.500" fill="#4a4037" /><circle cx="16" cy="16" r="8" fill="none" stroke="#756b5e" stroke-width="1.2" /><circle cx="16" cy="16" r="4.500" fill="#d94a2b" /></svg>唱机</button>
