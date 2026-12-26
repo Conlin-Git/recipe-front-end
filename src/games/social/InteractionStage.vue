@@ -1,6 +1,7 @@
 <script setup lang="ts">
 /** 全屏互动舞台：道具在画布上飞，表情和话术气泡贴着头像冒出来，连击出徽章和横幅。完全不接收点击，也不触发页面排版。 */
 import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { vTableBubble } from '../../components/games/tableBubbles'
 import { comicPop } from '../../design-system/comicPop'
 import { reducedMotion } from '../../design-system/motion'
 import { play, playAt, vibrate } from '../../design-system/sound'
@@ -14,7 +15,7 @@ import type { Interaction, SocialRoom } from './social'
 import { Stage, type Point } from './stage'
 
 const props = defineProps<{ social: SocialRoom }>()
-interface Bubble { key: string; kind: 'emote' | 'prop' | 'say'; id: string; text: string; x: number; y: number; below: boolean }
+interface Bubble { key: string; from: string; kind: 'emote' | 'prop' | 'say'; id: string; text: string; x: number; y: number; below: boolean }
 interface Badge { key: string; x: number; y: number; combo: number }
 const canvas = ref<HTMLCanvasElement | null>(null)
 const bubbles = ref<Bubble[]>([])
@@ -49,7 +50,7 @@ function bubble(e: Interaction, kind: Bubble['kind'], id: string, text: string, 
   const x = r ? r.left + r.width / 2 : innerWidth / 2, below = !!r && r.top < (kind === 'say' ? 180 : 110) // 话术让开顶部的连击横幅
   const y = r ? (below ? r.bottom + 6 : r.top - 6) : innerHeight * 0.72
   // 同一个人连着发，后一个顶掉前一个
-  bubbles.value = [...bubbles.value.filter((b) => !b.key.startsWith(`${e.from}|`)), { key: `${e.from}|${e.key}`, kind, id, text, x: Math.min(innerWidth - half, Math.max(half, x)), y, below }].slice(-6)
+  bubbles.value = [...bubbles.value.filter((b) => !b.key.startsWith(`${e.from}|`)), { key: `${e.from}|${e.key}`, from: e.from, kind, id, text, x: Math.min(innerWidth - half, Math.max(half, x)), y, below }].slice(-6)
   later(ms, () => { bubbles.value = bubbles.value.filter((b) => b.key !== `${e.from}|${e.key}`) })
 }
 
@@ -120,7 +121,7 @@ defineExpose({ bubble })
   <Teleport to="body">
     <div class="social-stage">
       <canvas ref="canvas" aria-hidden="true" />
-      <TransitionGroup name="bub"><span v-for="b in bubbles" :key="b.key" class="bub" :class="[b.kind, { below: b.below }]" :style="{ left: `${b.x}px`, top: `${b.y}px` }"><LottieEmote v-if="b.kind === 'emote'" :id="b.id" :size="72" /><template v-else><img v-if="b.kind === 'prop'" :src="b.id" alt="" />{{ b.text }}</template></span></TransitionGroup>
+      <TransitionGroup name="bub"><span v-for="b in bubbles" v-table-bubble="b.from" :key="b.key" class="bub" :class="[b.kind, { below: b.below }]" :style="{ left: `${b.x}px`, top: `${b.y}px` }"><LottieEmote v-if="b.kind === 'emote'" :id="b.id" :size="72" /><template v-else><img v-if="b.kind === 'prop'" :src="b.id" alt="" />{{ b.text }}</template></span></TransitionGroup>
       <b v-for="b in badges" :key="b.key" class="combo num" :class="{ hot: b.combo >= 5 }" :style="{ left: `${b.x}px`, top: `${b.y}px` }">×{{ b.combo }}</b>
       <Transition name="banner"><p v-if="banner" :key="banner.key" class="banner">{{ banner.text }}</p></Transition>
       <p class="sr" aria-live="polite">{{ announce }}</p>

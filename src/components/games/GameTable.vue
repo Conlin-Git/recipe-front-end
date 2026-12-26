@@ -59,7 +59,8 @@ import PlayerStrip from './PlayerStrip.vue'
 import RecapCard from './RecapCard.vue'
 import RulesDialog from './RulesDialog.vue'
 import TableEdge from './TableEdge.vue'
-import { slim, useTableForm } from './tableForm'
+import { fitsTable, slim, useTableForm } from './tableForm'
+import { vTableBubble } from './tableBubbles'
 import TableMore from './TableMore.vue'
 import TipLayer from './TipLayer.vue'
 
@@ -83,7 +84,8 @@ const board = ref(false)
 const standing = useStanding(() => ({ meta: props.meta, session: props.session, realtime: !!props.module.realtime }))
 const chat = ref(false)
 /** 三种摆法，见 tableForm.ts。电脑上收起侧栏时，桌沿竖着站到右边 */
-const form = useTableForm()
+const fit = computed(() => fitsTable(props.meta.id))
+const form = useTableForm(() => fit.value)
 const sidebar = computed(() => form.value === 'side' && !slim.side)
 const more = ref(false), people = ref(false)
 const tools = ref<InstanceType<typeof EdgeActs> | null>(null)
@@ -410,13 +412,13 @@ onBeforeUnmount(() => { ui.immersive = false; clearInterval(timer); clearTimeout
 </script>
 
 <template>
-  <div class="table" :class="`at-${form}`" :style="{ '--hue': meta.hue }">
+  <div class="table" :class="[`at-${form}`, { fit, sidebar }]" :style="{ '--hue': meta.hue }">
     <TableEdge v-if="!sidebar" :form="form" :slim="form !== 'side' && slim.edge" :players="current.players" :active="current.active" :me="session.mySeat" :scores="scores" :speaking="speaking" :result="replay ? null : unveiled" :said="replay ? null : said" :mine="session.isMyTurn && !replay" :clock="conn?.clockOffset" @out="tryExit" @people="people = true">
       <EdgeActs ref="tools" v-bind="acting" @undo="undo" @hint="askHint" @chat="chat = true" @more="more = true" />
     </TableEdge>
 
     <div class="body">
-      <div ref="stage" class="stage" :class="{ replaying: !!replay }" :style="cloth">
+      <div ref="stage" class="stage" :data-table-stage="fit ? meta.id : undefined" :class="{ replaying: !!replay }" :style="cloth">
         <p v-if="rotateTip" class="rotate"><Smartphone :size="15" /><span>横屏游玩视野更佳</span><button type="button" aria-label="知道了" @click="closeTip"><X :size="15" /></button></p>
         <p v-if="conn && conn.status.phase === 'reconnecting'" class="banner mending"><MascotFigure :size="30" mood="mend" plain />线断了，方糖正在重新系上…</p>
         <p v-else-if="watching && !session.result" class="banner calm">你在观战</p>
@@ -459,7 +461,7 @@ onBeforeUnmount(() => { ui.immersive = false; clearInterval(timer); clearTimeout
     <OnboardingTour v-if="module.guide && !replay" ref="tour" :id="meta.id" :steps="module.guide.tour" :auto="!watching && !session.result && !(conn && module.realtime)" />
     <HintOverlay v-if="hint" :hint="hint" :root="stage" @close="hint = null" />
     <TipLayer />
-    <PalBubble v-if="said && !replay && !sidebar" :line="said" :player="session.players[said.seat]" :form="form" />
+    <PalBubble v-if="said && !replay && !sidebar" :line="said" :pin="vTableBubble" :player="session.players[said.seat]" :form="form" />
     <ChatPeek v-if="conn && !sidebar" :conn="conn" :form="form" :quiet="chat" @open="chat = true" />
     <TableMore :open="more" :form="form" rules :board="hasBoard" :voice="talking" :keeps="canStay ? (conn ? 'seat' : 'pause') : ''" @close="more = false" @rules="rules = true" @board="board = true" :invite="!!conn && !conn.status.fatal" @voice="tools?.voiceSettings()" @invite="invite" />
     <BaseDialog :open="people" :title="`${current.players.length} 位玩家`" @close="people = false"><PlayerStrip v-bind="roster" @select="pick" @nudge="call" /></BaseDialog>
@@ -509,26 +511,47 @@ onBeforeUnmount(() => { ui.immersive = false; clearInterval(timer); clearTimeout
 .stage { position: relative; flex: 1; min-width: 0; min-height: 0; }
 /* 桌布画在这一层的底色上：棋盘、桌景和字都压着它，也不占地方 */
 @media (min-width: 768px) and (min-height: 560px) { .stage { border-image: var(--cloth-light, none) 25% / 29px / 0 round; } [data-theme='dark'] .stage { border-image-source: var(--cloth-dark, none); } }
-.replaying { padding-bottom: calc(112px + env(safe-area-inset-bottom)); }
+.replaying { padding-bottom: calc(112px + var(--board-safe-bottom, env(safe-area-inset-bottom))); }
 .banner { position: absolute; z-index: 20; top: 6px; left: 50%; padding: 7px 16px; border: 0; border-radius: 99px; background: var(--danger); color: #fff; font-size: 13px; white-space: nowrap; transform: translateX(-50%); box-shadow: var(--shadow-2); }
 .mending { display: flex; align-items: center; gap: 9px; padding: 5px 17px 5px 10px; }
 .calm { background: var(--text-h); color: var(--surface); }
-.replay { position: absolute; z-index: 20; left: 50%; bottom: max(12px, env(safe-area-inset-bottom)); display: grid; gap: 2px; width: min(600px, calc(100% - 20px)); padding: 9px 12px 7px; border-radius: 18px; box-shadow: var(--shadow-3); transform: translateX(-50%); }
+.replay { position: absolute; z-index: 20; left: 50%; bottom: max(12px, var(--board-safe-bottom, env(safe-area-inset-bottom))); display: grid; gap: 2px; width: min(600px, calc(100% - 20px)); padding: 9px 12px 7px; border-radius: 18px; box-shadow: var(--shadow-3); transform: translateX(-50%); }
 .replay input { flex: 1; min-width: 0; height: 26px; margin: 0; appearance: none; -webkit-appearance: none; border: 1.5px solid var(--ink); border-radius: 5px; background: repeating-linear-gradient(90deg, #fffdf7 0 5px, transparent 5px 11px) 0 3px / 100% 3px no-repeat, repeating-linear-gradient(90deg, #fffdf7 0 5px, transparent 5px 11px) 0 calc(100% - 3px) / 100% 3px no-repeat, #3a312a; }
 /* 进度条画成一格格的胶片，滑块是取景框 */
 .replay input::-webkit-slider-thumb { -webkit-appearance: none; width: 17px; height: 26px; border: 2.5px solid var(--accent); border-radius: 4px; background: rgba(255, 253, 247, .3); box-shadow: 0 0 0 1.5px #fffdf7; } .replay input::-moz-range-thumb { width: 13px; height: 22px; border: 2.5px solid var(--accent); border-radius: 4px; background: rgba(255, 253, 247, .3); }
 .keys { display: flex; align-items: center; gap: 4px; } .replay .keys span { font-size: 13px; white-space: nowrap; }
 /* 窄屏放不下一整行：进度条单独占一行，步数再长也不会把「结束」挤出去 */
-@media (max-width: 480px) { .keys { flex-wrap: wrap; } .replay .keys input { order: -1; flex: 1 0 100%; } .replay .keys span { margin-left: auto; } .replaying { padding-bottom: calc(136px + env(safe-area-inset-bottom)); } }
+@media (max-width: 480px) { .keys { flex-wrap: wrap; } .replay .keys input { order: -1; flex: 1 0 100%; } .replay .keys span { margin-left: auto; } .replaying { padding-bottom: calc(136px + var(--board-safe-bottom, env(safe-area-inset-bottom))); } }
 .talk { display: flex; align-items: center; gap: 10px; min-height: 30px; padding: 0 6px; } .talk p { flex: 1; min-width: 0; overflow: hidden; color: var(--text-h); font-size: 14px; line-height: 1.45; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .eye { flex: none; display: flex; align-items: center; gap: 5px; } .eye .ui-select { max-width: 138px; }
 .speed { flex: none; min-width: 46px; height: 34px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2); color: var(--text-h); font-size: 13px; font-weight: 650; }
-.reopen { position: absolute !important; z-index: 20; left: 50%; bottom: max(14px, env(safe-area-inset-bottom)); translate: -50% 0; }
+.reopen { position: absolute !important; z-index: 20; left: 50%; bottom: max(14px, var(--board-safe-bottom, env(safe-area-inset-bottom))); translate: -50% 0; }
 .sheet { height: min(60dvh, 480px); }
 /* 结算：一张撕下来的手账账单，下缘是锯齿 */
 .bill { position: relative; padding: 13px 14px 20px; border: 1.5px solid var(--border-strong); border-bottom: 0; border-radius: 12px 12px 0 0; background: repeating-linear-gradient(0deg, transparent 0 25px, var(--border) 25px 26px) 0 8px, var(--surface-2); --teeth: radial-gradient(circle at 7px 100%, transparent 5px, #000 5.5px) 0 100% / 14px 100%; -webkit-mask: var(--teeth); mask: var(--teeth); }
 .shaken { animation: thud .34s .25s; } @keyframes thud { 30% { transform: translate(2px, 3px); } 60% { transform: translate(-2px, -1px); } }
 .bill header { display: flex; align-items: center; gap: 12px; margin-bottom: 11px; } .bill header > div { flex: 1; min-width: 0; } .bill header small { color: var(--accent); font-size: 11.5px; font-weight: 700; } .reason { color: var(--text-h); font-size: 13.5px; font-weight: 600; line-height: 1.5; }
+/* AppShell 已经避开顶部。底部一次性留给整张桌，复盘、桌沿和棋盘共用同一安全矩形。 */
+.fit {
+  --board-safe-bottom: 0px;
+  padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
+  padding-bottom: var(--safe-b, 0px);
+}
+.fit :deep(.edge.at-rail) { margin-left: 0; padding-left: 0; }
+.fit :deep(.edge.at-rail.slim .deck) { left: 0; }
+/* 收薄的桌沿只接收边内点击，不拦截紧挨着它的手牌或座位。 */
+.fit :deep(.edge .thin::before) { inset: 0; }
+.fit.at-side { --roster-width: 0px; }
+.fit.at-side.sidebar { --roster-width: 300px; }
+.fit.at-side .body {
+  height: 100%;
+  max-height: 1000px;
+  max-width: calc(min(1440px, max(960px, 180dvh)) + var(--roster-width));
+  margin: auto;
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .fit :deep(.edge .icon-button:enabled:hover), .fit .tools :deep(.icon-button:enabled:hover) { transform: translateY(-2px) rotate(-2deg); }
+}
 .standing { display: flex; align-items: center; gap: 8px; margin-bottom: 9px; padding: 8px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--text-h); font-size: 13px; font-weight: 600; } .standing svg { flex: none; color: var(--amber); } .fresh { border-color: var(--brass); background: linear-gradient(var(--brass-soft), var(--brass-soft)), var(--surface); color: var(--amber); font-weight: 800; }
 .rank { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .rank li { display: flex; align-items: center; gap: 10px; padding: 6px 13px 6px 8px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }

@@ -20,6 +20,7 @@ function aiDelay(s: DdzState): number {
 export default {
   engine,
   view: () => import('./View.vue'),
+  landscape: true,
   soloSeats: [3],
   options: [
     { key: 'rounds', label: '打几局', hint: '打完后总积分最高的人获胜', type: 'select', choices: [{ value: 3, label: '3 局' }, { value: 6, label: '6 局' }, { value: 9, label: '9 局' }] },

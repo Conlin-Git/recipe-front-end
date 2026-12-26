@@ -1,4 +1,6 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { ambient } from '../../design-system/lively'
+import { roundMark } from './roundFeedback'
 import { play } from '../../design-system/sound'
 import type { GameSession } from '../core/types'
 import type { Move, Round } from './round'
@@ -24,8 +26,10 @@ export function useRound<S extends Round>(
   }
   const who = (i: number) => (i === me.value ? '你' : (props.session.players[i]?.name ?? '观战'))
   onBeforeUnmount(
-    props.session.onEvents((events) => {
-      if (events.length && props.session.mode !== 'replay') play(sound)
+    props.session.onEvents((events, state, previous) => {
+      if (!events.length || props.session.mode === 'replay' || document.hidden || !previous || state.step !== previous.step + 1) return
+      if (ambient() && !state.end && roundMark(state, previous)) play('seal')
+      else play(sound)
     }),
   )
   return { s, mine, me, send, chosen, who }

@@ -8,6 +8,7 @@ import { createRoom, previewRoom, type RoomPreview } from '../../api/rooms'
 import BellPulse from '../../components/games/BellPulse.vue'
 import GameSetup from '../../components/games/GameSetup.vue'
 import GameTable from '../../components/games/GameTable.vue'
+import { fitsTable } from '../../components/games/tableForm'
 import GuestJoin from '../../components/games/GuestJoin.vue'
 import RoomClosing from '../../components/games/RoomClosing.vue'
 import RoomLobby from '../../components/games/RoomLobby.vue'
@@ -395,7 +396,7 @@ const waiting = computed(() => conn.value?.room.info?.status === 'waiting')
 </script>
 
 <template>
-  <div class="game">
+  <div class="game" :class="{ fitted: session?.state && !waiting && fitsTable(kind) }">
     <div v-if="error" class="center"><EmptyState :icon="Gamepad2" :title="code ? '进不去这个房间' : '这款游戏没有打开'" mood="search" :description="error"><UiButton v-if="meta" variant="primary" @click="router.go(0)">再试一次</UiButton><UiButton :variant="meta ? 'secondary' : 'primary'" @click="goHome">返回</UiButton></EmptyState></div>
     <div v-else-if="scattered && meta" class="center"><EmptyState mood="sleepy" title="这桌已经散了" :description="`${scattered}。没人在的桌子过一阵会自己收起来，旧链接和海报就进不去了。`"><UiButton variant="primary" :loading="creating" @click="reopen">{{ auth.isLoggedIn ? '再开一桌同样的' : '登录后再开一桌同样的' }}</UiButton><UiButton @click="goHome">{{ auth.isLoggedIn ? '回大厅' : '去方桌看看' }}</UiButton></EmptyState></div>
     <div v-else-if="conn?.status.fatal" class="center"><EmptyState :icon="Gamepad2" title="已离开房间" mood="sleepy" :description="conn.status.error"><UiButton variant="primary" @click="router.go(0)">重新进入</UiButton><UiButton @click="exit">回大厅</UiButton></EmptyState></div>
@@ -428,7 +429,7 @@ const waiting = computed(() => conn.value?.room.info?.status === 'waiting')
 
 <style scoped>
 .game { height: 100%; min-height: 0; }
-@media (max-height: 500px) and (orientation: landscape) { .game { padding-inline: max(12px, env(safe-area-inset-left)) max(12px, env(safe-area-inset-right)); } }
+@media (max-height: 500px) and (orientation: landscape) { .game:not(.fitted) { padding-inline: max(12px, env(safe-area-inset-left)) max(12px, env(safe-area-inset-right)); } }
 .center { display: grid; place-items: center; height: 100%; padding: 20px; }
 .load { width: min(420px, 80vw); height: 260px; border-radius: 24px; }
 .sure { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; margin-top: 20px; }

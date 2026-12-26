@@ -1,7 +1,8 @@
 <script setup lang="ts">
 /** 一局的结果：谁赢了、倍数怎么来的、每人得失和剩下的牌。局间到时自动继续，真人都点了就提前开始。 */
 import { ArrowRight, Minimize2 } from 'lucide-vue-next'
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed } from 'vue'
+import { useSeconds } from './clock'
 import UiButton from '../../components/ui/UiButton.vue'
 import MiniCards from './MiniCards.vue'
 import RoleIcon from './RoleIcon.vue'
@@ -28,19 +29,15 @@ function shareOf(seat: number): string {
 const rows = computed(() => [0, 1, 2].map((seat) => ({ seat, share: shareOf(seat), gain: r.value.gains[seat]!, total: totals.value[seat]!, lord: seat === r.value.landlord, hand: props.s.hands[seat]! })).sort((a, b) => b.gain - a.gain))
 const signed = (n: number) => (n > 0 ? `+${n}` : String(n))
 
-const left = ref(0)
-let timer: ReturnType<typeof setInterval> | undefined
-const tick = () => { left.value = props.s.restUntil ? Math.max(0, Math.ceil((props.s.restUntil - props.clock()) / 1000)) : 0 }
-onMounted(() => { tick(); timer = setInterval(tick, 500) })
-onBeforeUnmount(() => clearInterval(timer))
+const left = useSeconds(() => props.s.restUntil, () => props.clock())
 </script>
 
 <template>
   <div class="veil">
-    <section class="recap" aria-live="polite">
+    <section class="recap" data-table-keep aria-live="polite">
       <header>
         <RoleIcon class="seal" :landlord="lordWon" />
-        <div><h3>{{ lordWon ? '地主赢了' : '农民赢了' }}<b class="num">{{ r.times }} 倍</b></h3><p>第 {{ s.round }}/{{ s.options.rounds }} 局 · {{ factors.join(' · ') }}</p></div>
+        <div><h3>{{ lordWon ? '地主赢了' : '农民赢了' }}<b class="num" :class="{ stamped: r.times >= 8 }">{{ r.times }} 倍</b></h3><p>第 {{ s.round }}/{{ s.options.rounds }} 局 · {{ factors.join(' · ') }}</p></div>
         <button type="button" class="fold" aria-label="收起，看牌桌" data-tip="收起，看看牌桌" @click="emit('fold')"><Minimize2 :size="17" /></button>
       </header>
       <ul>
@@ -82,5 +79,21 @@ footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: c
   .seal { font-size: 34px; } li { grid-template: 'face name gain' auto 'face total total' auto 'rest rest rest' auto / auto minmax(0, 1fr) auto; align-content: start; gap: 1px 10px; } li small { text-align: left; } .rest { margin-top: 5px; } .face { font-size: 22px; } .rest { align-content: start; }
   .fold { order: -1; }
 }
-@container ddz (max-height: 230px) { .veil { display: none; } }
+h3 .stamped { padding: 1px 6px; border: 2px solid var(--accent); border-image: var(--nib-sm); border-radius: 8px 6px 9px 5px; color: var(--accent); transform: rotate(-5deg); }
+@media (prefers-reduced-motion: no-preference) {
+  h3 .stamped { animation: stamp .32s .18s var(--ease-spring) backwards; }
+}
+@keyframes stamp { from { opacity: 0; transform: scale(1.6) rotate(-14deg); } }
+@container ddz (max-height: 260px) {
+  .veil { padding: 3px; }
+  .recap { gap: 5px; padding: 5px 9px; }
+  header { gap: 6px; }
+  header p, footer small { font-size: 11px; }
+  .seal { font-size: 22px; }
+  h3 { gap: 6px; font-size: 15px; }
+  h3 b { font-size: 14px; }
+  ul { gap: 4px; }
+  li { padding: 4px; gap: 1px 4px; }
+  footer { gap: 4px; }
+}
 </style>

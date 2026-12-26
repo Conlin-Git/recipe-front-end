@@ -2,8 +2,10 @@
 import type { GameSession } from '../core/types'
 import type { Move } from '../shared/round'
 import { useRound } from '../shared/roundView'
+import game from './index'
 import RoundTable from '../shared/RoundTable.vue'
 import type { State } from './engine'
+import { finishRun } from './preview'
 import { stride, crew, powers, tactics } from './engine'
 const props = defineProps<{ session: GameSession<State, Move>; conn: unknown }>()
 const { s, mine, send, who } = useRound(props, 'step')
@@ -12,26 +14,17 @@ const { s, mine, send, who } = useRound(props, 'step')
 <template>
   <RoundTable
     :session="session"
-    color="#c3821e"
+    :rules="game.rules"
+    color="#8f5c0d"
     :title="'第 ' + s.lap + ' 圈 · 基础步数 ' + s.pace"
     :hint="crew[s.runners[s.turn]!] + ' · ' + powers[s.runners[s.turn]!]"
   >
     <template #seal>
-      <svg
-        width="52"
-        height="52"
-        viewBox="0 0 48 48"
-        stroke="#211b16"
-        stroke-linejoin="round"
-        stroke-linecap="round"
-        stroke-width="2"
-        fill="none"
-        aria-hidden="true"
-      >
-        <path fill="#77af57" d="M26 18Q12 -2 26 4L31 11Q40 -4 40 6L36 14Q51 9 44 20L32 24Z" />
-        <path fill="#ee7938" d="M5 43Q7 24 19 15C30 9 40 21 33 30Q22 42 5 43Z" />
-        <path d="M14 21 21 26M29 34 25 30M9 33 14 36" />
-      </svg>
+      <path fill="#77af57" d="M25 18Q14 1 24 3L30 11Q39 -2 40 6L36 15Q49 11 44 19L32 24Z" />
+      <path d="M28 19 33 13M32 20l6-2" stroke="#36562e" stroke-width="1.5" />
+      <path fill="#ee7938" d="M5 43Q7 24 19 15C30 9 40 21 33 30Q22 42 5 43Z" />
+      <path d="M14 21l6 5m9 8-4-4M9 33l4 2" />
+      <path d="M19 19q5-4 10-1" stroke="#ffe5aa" stroke-width="2.5" />
     </template>
     <div class="burrow-layout" data-tour="step-1">
       <div v-for="(id, i) in s.runners" :key="i" class="lane" :class="{ focus: s.turn === i }">
@@ -43,10 +36,16 @@ const { s, mine, send, who } = useRound(props, 'step')
               stroke-width="2"
               :fill="['#fff8de', '#ac927a', '#d8844f', '#8cba7b', '#eab161', '#e8703e'][id]"
             >
-              <ellipse cx="11" cy="11" rx="5" :ry="id === 0 ? 10 : 5" />
-              <ellipse cx="28" cy="11" rx="5" :ry="id === 0 ? 10 : 5" />
-              <ellipse cx="20" cy="23" rx="16" ry="13" />
-              <path d="M13 21v3M27 21v3M18 26h4l-2 2Z" fill="#392a19" />
+              <path v-if="id === 0" d="M9 16Q3 -1 12 2Q16 3 17 14M23 14Q24 1 30 2Q37 3 31 17" />
+              <path v-else-if="id === 1 || id === 5" d="M6 19 3 4Q13 6 17 13M23 13Q28 6 37 4L34 19" />
+              <path v-else-if="id === 2" d="M8 18Q1 6 10 7L14 3 17 15M23 15 26 3 30 7Q39 6 32 18" />
+              <path v-else-if="id === 4" d="M14 15 10 8V2M10 7 5 5M26 15 30 8V2M30 7 35 5" fill="none" stroke-linecap="round" />
+              <path d="M4 24C4 6 35 5 36 23Q37 35 20 36Q3 36 4 24Z" />
+              <path v-if="id === 1" d="M6 19Q11 16 20 21Q29 16 34 19Q30 31 20 25Q10 31 6 19Z" fill="#624936" stroke="none" />
+              <path v-if="id === 5" d="M5 24Q13 23 20 29Q27 23 35 24Q30 35 20 35Q9 35 5 24Z" fill="#fff6df" stroke="none" />
+              <path d="M13 21v3M27 21v3" :stroke="id === 1 ? '#fff6df' : '#392a19'" stroke-linecap="round" />
+              <path v-if="id === 3" d="M16 27q4 4 8 0" fill="none" />
+              <path v-else d="M18 27h4l-2 2Z" fill="#392a19" />
             </g>
           </svg>
         </div>
@@ -64,6 +63,7 @@ const { s, mine, send, who } = useRound(props, 'step')
           @click="send('run', i)"
         >
           {{ name }} +{{ stride(s, s.turn, i) }}
+          <small>{{ finishRun(s, i) }}</small>
         </button>
       </div>
     </template>
@@ -78,6 +78,11 @@ const { s, mine, send, who } = useRound(props, 'step')
   align-items: center;
   gap: 10px;
 }
+.piece small {
+  display: block;
+  font-size: 12px;
+  white-space: nowrap;
+}
 .lane {
   display: flex;
   align-items: center;
@@ -88,10 +93,12 @@ const { s, mine, send, who } = useRound(props, 'step')
   color: #452616;
   background: #f4d098;
   border: 2px solid #81572e;
+  border-image: var(--nib-ctl);
 }
 .focus {
   background: #fff0b1;
   border-color: #c04028;
+  border-image-source: none;
 }
 .name {
   width: 30%;
@@ -103,6 +110,8 @@ const { s, mine, send, who } = useRound(props, 'step')
   flex: 1;
   height: 32px;
   background: #ae5735;
+  border-radius: 13px 4px 5px 12px;
+  box-shadow: inset 0 0 0 2px #8a492b;
   border-right: 4px solid #fff9df;
   margin: 0 12px;
 }
@@ -117,22 +126,25 @@ const { s, mine, send, who } = useRound(props, 'step')
 .lane small {
   width: 34px;
 }
-@container (min-width:600px) and (max-height:370px) {
-  .lane {
-    padding: 1px 5px;
-  }
-}
-@container (min-width:600px) and (max-height:370px) {
+@container (min-width:500px) and (max-height:370px) {
+  .lane { padding: 1px 5px; }
+  .road { height: 28px; }
+  .road svg { top: -3px; }
   .burrow-layout {
     gap: 3px;
   }
 }
-@container (max-width:599px) and (max-height:530px) {
+@container (max-width:499px) and (max-height:530px) {
   .lane {
     padding: 2px 5px;
   }
   .burrow-layout {
     gap: 5px;
   }
+}
+@container (max-width:499px) and (max-height:465px) {
+  .lane { padding: 1px 4px; }
+  .road { height: 28px; }
+  .road svg { top: -3px; }
 }
 </style>

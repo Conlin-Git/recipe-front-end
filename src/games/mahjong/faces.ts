@@ -1,8 +1,10 @@
 // 牌面笔画使用同一套 100 × 136 坐标。桌面、牌河和手牌共用，不依赖设备安装的字库。
-const ink = '#292522', red = '#bc302e', jade = '#146541', paper = '#fffaf0'
+const ink = '#292520', red = '#bb3221', jade = '#11664c', paper = '#fffbee'
+const pine = '#154936', blue = '#204561', gold = '#d29943'
 interface Layer { d: string; fill: string; stroke?: string; width?: number }
 const solid = (d: string, fill = ink): Layer => ({ d, fill })
 const line = (d: string, stroke: string, width: number): Layer => ({ d, stroke, width, fill: 'none' })
+const painted = (d: string, fill: string, stroke: string, width: number): Layer => ({ d, fill, stroke, width })
 const dot = (x: number, y: number, r: number) => `M${x-r} ${y}a${r} ${r} 0 1 0 ${2*r} 0a${r} ${r} 0 1 0 ${-2*r} 0Z`
 const figures = [
   'M10 37C33 40 70 25 81 31Q92 36 90 43Q86 45 76 42Q58 38 25 46Q16 47 10 37',
@@ -26,64 +28,111 @@ const honors = [
   'M43 11Q59 16 58 24L56 43L74 39Q85 37 92 49L79 81Q76 89 68 83L56 84L55 116Q53 127 48 127Q44 124 44 114L44 86L29 88Q23 96 18 83L9 46Q15 45 23 49L44 45L44 27L37 20ZM25 58L30 77L44 75L44 55ZM56 54L56 74L69 72L76 51Z',
   'M19 25L40 18L48 26L37 41L46 47L34 61Q23 77 5 79L25 55L13 47L19 41L29 47L35 30Q24 35 19 25M49 15L59 18L62 28L73 16L80 25L66 34L71 41L83 31L90 40L77 48L97 60Q85 67 74 60Q61 50 49 15M24 64L40 58L47 64L42 83L29 85L27 92L43 88L46 95L39 116Q34 129 19 114L30 115L34 99L22 102L16 97L22 78L34 76L36 69Q27 73 24 64M55 58L71 56L73 70L86 69Q86 80 66 79L64 65L60 67Q57 80 47 81ZM50 86L74 81L80 89L69 104L93 112Q86 123 73 118L62 110Q52 121 39 122L56 103L50 95L57 92L63 97L68 90Q56 96 50 86',
 ]
+
+// 只在加载牌面时计算一次。把旋转后的坐标直接交给两端共用的 path，省去每张牌的嵌套变换。
+function penAt(x: number, y: number, size: number, angle = 0) {
+  const a = Math.cos(angle) * size, b = Math.sin(angle) * size
+  const round = (value: number) => Math.round(value * 10) / 10
+  return (u: number, v: number) => `${round(x + a*u - b*v)} ${round(y + b*u + a*v)}`
+}
+
+function lotus(): Layer[] {
+  let light = '', dark = ''
+  for (let i = 0; i < 12; i++) {
+    const p = penAt(50, 68, 1, i * Math.PI / 6)
+    const petal = `M${p(0,-17)}Q${p(-11,-26)} ${p(0,-30)}Q${p(11,-26)} ${p(0,-17)}Z`
+    if (i % 2) light += petal
+    else dark += petal
+  }
+  return [
+    painted(dot(50,68,37.5), paper, jade, 5), solid(dot(50,68,32), pine),
+    solid(light, paper), solid(dark, '#bfd49a'),
+    painted(dot(50,68,16), red, paper, 3), painted(dot(50,68,8), gold, paper, 2.7),
+    solid(dot(50,68,3.3), red),
+  ]
+}
+
 function circles(rank: number): Layer[] {
-  if (rank === 1) {
-    let petals = ''
-    for (let i = 0; i < 16; i++) {
-      const theta = i * Math.PI / 8
-      petals += dot(Math.round(50 + Math.cos(theta) * 25), Math.round(68 + Math.sin(theta) * 25), 3)
-    }
-    return [line(dot(50,68,36), jade, 5), solid(petals, jade), line(dot(50,68,17),red,4), solid(dot(50,68,11),red)]
+  if (rank === 1) return lotus()
+  // 内外圈用同一支笔，同色的筒合成一条路径。九筒只需三层。
+  const rings = new Map<string, string>()
+  const r = rank === 2 ? 21 : rank <= 5 ? 16.5 : rank === 6 ? 15 : 12.5
+  function ring(x: number, y: number, color: string) {
+    const outer = Math.round(r * 8.5) / 10, inner = Math.round(r * 3.2) / 10
+    rings.set(color, (rings.get(color) ?? '') + dot(x,y,outer) + dot(x,y,inner))
   }
-  const markings: Layer[] = []
-  function ring(x: number, y: number, color: string, r = 14) {
-    markings.push(line(dot(x,y,r) + dot(x,y,r*.5), color, r*.31), solid(dot(x,y,r*.18),color))
-  }
-  if (rank === 2) [40,96].forEach(y => ring(50,y,jade,20))
-  if (rank === 3) [jade,red,ink].forEach((color,i) => ring(28+i*22,29+i*39,color,16))
+  if (rank === 2) [39,97].forEach(y => ring(50,y,jade))
+  if (rank === 3) [jade,red,blue].forEach((color,i) => ring(28+i*22,29+i*39,color))
   if (rank === 4 || rank === 5) {
-    for (const x of [29,71]) for (const y of [32,104]) ring(x,y,(x===29)===(y===32)?jade:ink,16)
-    if (rank === 5) ring(50,68,red,15)
+    for (const x of [28,72]) for (const y of [33,103]) ring(x,y,(x===28)===(y===33)?jade:blue)
+    if (rank === 5) ring(50,68,red)
   }
   if (rank === 6 || rank === 7) {
-    if (rank === 7) [0,1,2].forEach(i => ring(24+i*26,24+i*12,jade,12))
-    for (const x of [32,68]) {
-      if (rank === 6) ring(x,28,jade)
-      for (const y of [74,108]) ring(x,y,red)
+    if (rank === 7) [0,1,2].forEach(i => ring(23+i*27,23+i*12,jade))
+    for (const x of [31,69]) {
+      if (rank === 6) ring(x,29,jade)
+      for (const y of [73,108]) ring(x,y,red)
     }
   }
-  if (rank === 8) for (const x of [34,66]) for (const y of [24,53,82,111]) ring(x,y,ink,12)
-  if (rank === 9) for (const x of [22,50,78]) [ink,red,jade].forEach((color,i) => ring(x,31+i*37,color,11.8))
-  return markings
+  if (rank === 8) for (const x of [33,67]) for (const y of [23,53,83,113]) ring(x,y,blue)
+  if (rank === 9) for (const x of [22,50,78]) [blue,red,jade].forEach((color,i) => ring(x,30+i*38,color))
+  return Array.from(rings, ([color,d]) => line(d, color, r * .3))
 }
+
+// 红缨幺鸡，白腹、青羽和双尾在小牌河里仍能辨认。
+const bird: Layer[] = [
+  line('M13 100Q44 92 84 95', pine, 5),
+  solid('M69 94Q78 79 94 84Q83 97 69 94M30 98Q24 112 8 110Q12 98 30 98', jade),
+  line('M41 81L39 94L32 97M54 83L52 94L47 98', ink, 4),
+  painted('M57 77Q64 102 91 110Q80 115 73 111Q79 120 87 124Q59 123 42 80Z', jade, pine, 3.4),
+  painted('M42 30Q31 14 43 11Q51 11 49 22Q58 7 65 14Q69 25 49 30', red, ink, 3),
+  painted('M24 46L7 56L28 60', gold, ink, 3),
+  painted('M20 50Q21 25 44 24Q64 24 67 45Q69 57 86 56Q84 72 65 82Q47 94 29 81Q16 71 20 50Z', '#2d8760', ink, 3.6),
+  solid('M23 51Q28 29 46 35Q54 40 44 49Q32 60 57 80Q43 89 29 78Q19 70 23 51', paper),
+  solid(dot(33,46,4.5)), solid(dot(34,44.5,1.4), paper),
+  solid('M26 59Q27 54 37 54Q41 61 30 62Q26 62 26 59Z', red),
+  painted('M49 56Q62 49 70 64Q69 72 57 75Q44 66 49 56Z', pine, ink, 2.4),
+  line('M53 59Q54 65 59 67M60 58L65 63', '#bfce78', 3.4),
+]
+
 function bamboo(rank: number): Layer[] {
-  if (rank === 1) return [
-    solid('M12 39L29 33Q30 16 47 18Q60 20 73 13Q70 21 58 24Q70 34 66 48Q83 36 89 39Q85 58 63 70Q55 92 75 125Q51 114 40 80L16 103Q18 84 26 72Q15 60 23 45L36 40Z',jade),
-    solid('M34 38Q33 20 47 25Q63 28 59 46L53 60L35 57L29 46ZM28 53L34 61L30 66ZM49 74L53 74L57 98ZM64 57L80 46L67 60Z',paper),
-    line('M13 83Q47 65 86 70M35 66L40 74M49 65L50 71',jade,5),
-    solid(dot(42,31,3),ink), line(dot(46,47,7),red,4), solid(dot(84,70,5),jade),
-  ]
-  if (rank === 8) {
-    const d = 'M20 22L20 57L50 29L80 57L80 22M20 113L20 78L50 106L80 78L80 113'
-    return [line(d,jade,15),line(d,'#79ac77',4)]
+  if (rank === 1) return bird
+  const stems = new Map<string, { body: string; light: string }>()
+  const scale = rank === 8 ? .75 : rank >= 7 ? .68 : 1
+  function stick(x: number, y: number, color = jade, angle = 0) {
+    const p = penAt(x, y, scale, angle)
+    const marks = stems.get(color) ?? { body: '', light: '' }
+    // 竹节两端略宽，腰部内收。保留两段高光和叶鞘的横纹。
+    marks.body += `M${p(-8,-17)}Q${p(-12,-26)} ${p(0,-24)}Q${p(12,-26)} ${p(8,-17)}`
+      + `Q${p(5,-11)} ${p(7,-4)}Q${p(12,0)} ${p(7,4)}Q${p(5,11)} ${p(8,17)}`
+      + `Q${p(12,25)} ${p(0,24)}Q${p(-12,25)} ${p(-8,17)}Q${p(-5,11)} ${p(-7,4)}`
+      + `Q${p(-12,0)} ${p(-7,-4)}Q${p(-5,-11)} ${p(-8,-17)}Z`
+    marks.light += `M${p(-2,-14)}L${p(-3,-6)}M${p(-3,5)}L${p(-2,14)}`
+    for (const t of [-19,0,19]) marks.light += `M${p(-5,t)}Q${p(-2,t-2)} ${p(4,t-1)}`
+    stems.set(color, marks)
   }
-  const layers: Layer[] = []
-  function stick(x: number,y: number,color = jade,h = 19) {
-    const r=h*.39
-    const d = dot(x,y-h,r)+dot(x,y,r)+dot(x,y+h,r)+`M${x-r*.8} ${y-h}v${h*2}h${1.6*r}v${-2*h}Z`
-    layers.push(solid(d,color),line(`M${x-1} ${y-h}v${2*h}`,color===red?'#fcab84':'#91bb79',r*.42))
-  }
-  if (rank === 2) [38,98].forEach(y => stick(50,y))
-  if (rank === 3) { stick(50,38,red); for (const x of [23,77]) stick(x,98) }
+  if (rank === 2) [37,99].forEach(y => stick(50,y))
+  if (rank === 3) { stick(50,37,red); for (const x of [24,76]) stick(x,99) }
   if (rank >= 4 && rank <= 6) {
-    for (const x of rank===6?[21,50,79]:[23,77]) for (const y of [38,98]) stick(x,y)
+    for (const x of rank===6?[22,50,78]:[23,77]) for (const y of [37,99]) stick(x,y)
     if (rank === 5) stick(50,68,red)
   }
-  if (rank === 7 || rank === 9) {
-    for (const x of [23,50,77]) for (const y of [29,68,107]) {
-      if (rank===7 && x!==50 && y===29) continue
-      stick(x,y,x===50 && (rank===9 || y===29)?red:jade,13)
+  if (rank === 8) {
+    for (const dx of [-1,1]) for (const dy of [-1,1]) {
+      stick(50+dx*30,68+dy*30)
+      stick(50+dx*15,68+dy*28,jade,dx*dy*.8)
     }
+  }
+  if (rank === 7 || rank === 9) {
+    for (const x of [22,50,78]) for (const y of [28,68,108]) {
+      if (rank===7 && x!==50 && y===28) continue
+      stick(x,y,x===50 && (rank===9 || y===28)?red:jade)
+    }
+  }
+  const layers: Layer[] = []
+  for (const [color, marks] of stems) {
+    layers.push(painted(marks.body, color, color === red ? '#8e2918' : pine, 2.4 * scale))
+    layers.push(line(marks.light, color === red ? '#ff9968' : '#a8c986', 2.7 * scale))
   }
   return layers
 }
@@ -93,5 +142,6 @@ export const faces: Layer[][] = [
   ...Array.from({length:9},(_,i) => circles(i+1)),
   ...Array.from({length:9},(_,i) => bamboo(i+1)),
   ...honors.map((d,i) => [solid(d,i===4?red:i===5?jade:ink)]),
-  [line('M20 19H80V117H20ZM27 26H73V110H27Z',ink,4),solid('M26 25H39L26 38ZM74 25V38L61 25ZM26 111V98L39 111ZM74 111H61L74 98Z')],
+  [line('M20 20L80 19L80 116L20 117Z', blue, 6), line('M27 27L73 26L73 109L27 110Z', blue, 2.8),
+    solid('M27 27L43 27L27 43ZM73 26L73 42L57 26ZM27 110L27 94L43 110ZM73 109L57 109L73 93Z', blue)],
 ]

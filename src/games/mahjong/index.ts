@@ -6,6 +6,7 @@ import { options } from './settings'
 export default {
   engine, options, soloSeats: [4], secrets: true, hint: true, undo: true,
   view: () => import('./View.vue'),
+  landscape: true,
   aiDelay: (s: State) => s.phase === 'play' ? 660 : 310,
   guide: {
     goal: '凑出四组顺子或刻子，加一对将。每次胡牌、杠牌计分，最后积分最高获胜。',

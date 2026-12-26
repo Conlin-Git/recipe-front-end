@@ -4,14 +4,16 @@ const dealt = new WeakMap<object, number>()
 </script>
 
 <script setup lang="ts">
-import { AlarmClock, Lightbulb, ListOrdered } from 'lucide-vue-next'
+import { AlarmClock, X } from 'lucide-vue-next'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import FloatingDelta from '../../components/ui/FloatingDelta.vue'
 import RollingNumber from '../../components/ui/RollingNumber.vue'
+import ActionMark from '../shared/ActionMark.vue'
 import UiButton from '../../components/ui/UiButton.vue'
 import { flyTo, reducedMotion } from '../../design-system/motion'
 import { playCalls, preloadCalls, stopCalls } from '../../design-system/voicePack'
 import { tableCalls } from './calls'
+import { useSeconds } from './clock'
 import { play, vibrate } from '../../design-system/sound'
 import { tableNow } from '../core/clock'
 import type { RoomConnection } from '../core/connection'
@@ -50,6 +52,7 @@ const fx = ref<Fx | null>(null)
 const dealing = ref(false)
 /** 一局刚结束，先看一眼各家剩的牌再弹小结 */
 const folded = ref(false)
+const counting = ref(false)
 const queue: Array<{ events: GameEvent[]; state: DdzState }> = []
 let alive = true, serial = 0
 const sleeping = new Set<() => void>()
@@ -63,7 +66,11 @@ function wait(ms: number) {
     sleeping.add(finish)
   })
 }
-const wake = () => { if (document.hidden) [...sleeping].forEach((finish) => finish()) }
+const wake = () => {
+  if (!document.hidden) return
+  counting.value = false
+  for (const finish of [...sleeping]) finish()
+}
 document.addEventListener('visibilitychange', wake)
 onBeforeUnmount(() => { alive = false; stopCalls(); document.removeEventListener('visibilitychange', wake); [...sleeping].forEach((finish) => finish()); timers.forEach(clearTimeout) })
 const timers = new Set<ReturnType<typeof setTimeout>>()
@@ -99,6 +106,7 @@ async function run() {
       try { for (const e of events) { if (!alive) return; await perform(e, state) } } catch (error) { console.warn('[doudizhu] 演出中断，直接显示结果', error) }
     }
     dealing.value = false
+    revealing.value = false
     shown.value = state
   }
   animating.value = false
@@ -115,7 +123,7 @@ onMounted(() => {
   queue.push({ events: [{ type: 'deal', round: 1, first: st.first, again: false, fails: 0 }], state: st })
   void run()
 })
-const stackOf = (seat: Seat) => (seat === me.value ? find('.hand') : find(`[data-seat="${seat}"] [data-stack]`))
+const stackOf = (seat: Seat) => (seat === me.value ? find('.hand .spread') ?? find('.hand') : find(`[data-seat="${seat}"] [data-stack]`))
 const zoneOf = (seat: Seat) => find(`[data-zone="${seat}"]`)
 
 async function perform(e: GameEvent, final: DdzState) {
@@ -159,6 +167,7 @@ async function perform(e: GameEvent, final: DdzState) {
       await wait(1250)
       break
     case 'landlord': {
+      revealing.value = true
       news.value = e.forced ? `连续流局，${nameOf(e.seat)}直接当地主` : `${nameOf(e.seat)}当地主，拿走底牌`
       show('crown', `${nameOf(e.seat)}当地主`, '', 1300)
       play('stamp')
@@ -170,6 +179,7 @@ async function perform(e: GameEvent, final: DdzState) {
       edit((s) => { s.counts[e.seat] = 20; if (s.hands[e.seat]!.length) s.hands[e.seat] = sortCards([...s.hands[e.seat]!, ...e.bottom]) })
       if (mine) { fresh.value = e.bottom; later(() => { fresh.value = [] }, 2200) }
       await wait(350)
+      revealing.value = false
       break
     }
     case 'stake':
@@ -304,17 +314,29 @@ const canPlay = computed(() => canAct.value && s.value.phase === 'play')
 const canBid = computed(() => canAct.value && bidding.value)
 const canDouble = computed(() => canAct.value && doubling.value)
 const box = ref({ w: 375, h: 600 })
-const compact = computed(() => box.value.h < 215)
+// 只有回看时才可用只读小牌条。实战任何高度都保留出牌和下一局。
+const compact = computed(() => replaying.value && box.value.h < 215)
+const low = computed(() => box.value.w >= 410 && box.value.h < 480)
+const tiny = computed(() => low.value && box.value.h < 245)
+// 极矮横屏留一整行给出牌，底部左右分配手牌和操作。复盘保持原来的明牌区。
+const illustrated = computed(() => box.value.w >= 340 && (!low.value || (box.value.w >= 600 && box.value.h >= 250)))
+const sideActions = computed(() => tiny.value && seated.value && box.value.w >= 560 && box.value.h >= 200)
 const wide = computed(() => box.value.w >= 760 && box.value.h >= 480)
-const fanSize = computed(() => { const { w, h } = box.value; return h < 320 ? 48 : h < 480 ? 58 : w >= 760 ? (h >= 700 ? 100 : 86) : h < 600 ? 58 : 70 })
-/** 桌上一行最多摆几张：竖屏左右两家各占一半宽，矮横屏叠得更紧，尽量不分行 */
-const perRow = computed(() => (box.value.w < 540 ? { left: 7, mid: 14, right: 7 } : box.value.h < 320 ? { left: 12, mid: 12, right: 12 } : { left: 9, mid: 12, right: 9 }))
-const fanGap = computed(() => (box.value.w >= 540 ? 27 : 26))
-/** 手牌区固定按 20 张留高度：牌变少时按钮不会跟着挪位置，也免得手牌量到新宽度后反复改高 */
+const fanSize = computed(() => {
+  const { w, h } = box.value
+  if (low.value) return Math.round(Math.max(36, Math.min(68, h * .19, (w - 24) / 8.8)))
+  return wide.value ? (h >= 700 ? 100 : 86) : h < 480 ? 48 : h < 600 ? 58 : 70
+})
+const perRow = computed(() => low.value ? { left: 10, mid: 10, right: 10 } :
+  box.value.w < 540 ? { left: 7, mid: 14, right: 7 } : { left: 9, mid: 12, right: 9 })
+const room = computed(() => box.value.w - (low.value ? 20 : wide.value ? 48 : 16))
+// 矮横屏已按 20 张限制牌宽，间距由 CardFan 自适应。强设最小间距会把宽而矮的牌桌误分两排。
+const fanGap = computed(() => low.value ? 0 : box.value.w >= 540 ? 27 : 26)
+/** 始终按满手留高度，轮到自己或手牌变少时操作按钮不跳动。 */
 const handHeight = computed(() => {
-  const room = box.value.w - (wide.value ? 48 : box.value.w >= 540 ? 20 : 16), card = Math.round(Math.min(fanSize.value, Math.max(48, room * 0.19)))
-  const rows = (room - card - 4) / 19 < fanGap.value ? 2 : 1
-  return Math.round(card * 1.4) + (rows - 1) * Math.round(card * 0.62) + (box.value.h < 480 && box.value.w >= 540 ? 19 : 24)
+  const card = Math.round(Math.min(fanSize.value, Math.max(48, room.value * .19)))
+  const extraRow = (room.value - card - 4) / 19 < fanGap.value
+  return Math.round(card * 1.4) + (extraRow ? Math.round(card * .62) : 0) + (low.value ? 19 : 24)
 })
 let observer: ResizeObserver | null = null, measuring = 0
 onMounted(() => {
@@ -330,6 +352,7 @@ onBeforeUnmount(() => { observer?.disconnect(); cancelAnimationFrame(measuring) 
 let tapped = 0
 function blank(e: MouseEvent) {
   if ((e.target as Element).closest('button, .held, .recap')) { tapped = 0; return }
+  counting.value = false
   const now = performance.now()
   if (now - tapped < 380 && selected.value.length) { selected.value = []; play('slide'); tapped = 0 } else tapped = now
 }
@@ -393,18 +416,37 @@ const tip = computed(() => {
 const mood = computed(() => (nudge.value ? 'bad' : canPlay.value && selected.value.length ? (whyPlay.value ? 'bad' : 'good') : canAct.value ? 'call' : ''))
 
 // ---------------- 记牌器与限时 ----------------
-const COUNTER = 'afu_ddz_counter'
-const counting = ref(readCounter())
-function readCounter() { try { return localStorage.getItem(COUNTER) === '1' } catch { return false } }
-function toggleCounter() { counting.value = !counting.value; play('tick'); try { localStorage.setItem(COUNTER, counting.value ? '1' : '0') } catch { /* 不可写时只在本次生效 */ } }
+// 记牌签只在当前这手展开。发牌和亮底牌时自动展示三张牌，保留原有飞行动画的落点。
+const revealing = ref(false)
+const flashBottom = computed(() => dealing.value || revealing.value)
+function toggleCounter() { counting.value = !counting.value; play('tick') }
+watch([() => s.value.phase, () => s.value.turn, () => s.value.round, me, selected], () => { counting.value = false })
+const base = computed(() => {
+  const st = s.value, bombs = st.bombs.reduce((a, b) => a + b, 0)
+  return [st.options.rob ? '底分 1' : st.bid ? '叫分 ' + st.bid : '待叫分', st.robs ? '抢 ' + st.robs + ' 次' : '', bombs ? '炸弹 ' + bombs + ' 个' : ''].filter(Boolean).join(' · ')
+})
+function shortcut(e: KeyboardEvent) {
+  if (!live.value || e.defaultPrevented || e.repeat || e.isComposing || e.ctrlKey || e.metaKey || e.altKey || document.hidden) return
+  const focus = document.activeElement
+  if (focus?.closest('input, textarea, select, [contenteditable], [role="textbox"]') || document.querySelector('[aria-modal="true"], .tour')) return
+  if (e.key === 'Escape') {
+    if (counting.value) counting.value = false
+    else if (selected.value.length) selected.value = []
+    else return
+  } else if (e.key.toLowerCase() === 'h' && canPlay.value) suggest()
+  else if (e.key === 'Enter' && canPlay.value && !focus?.closest('button, a, [role="button"]') && !whyPlay.value) submit()
+  else return
+  e.preventDefault()
+}
+onMounted(() => window.addEventListener('keydown', shortcut))
+onBeforeUnmount(() => window.removeEventListener('keydown', shortcut))
 const unseen = computed(() => outside(s.value, seated.value || (replaying.value && props.session.mySeat !== null) ? me.value : null))
 /** 复盘全明牌时直接摊开对手的牌，不用记牌器 */
 const open = computed(() => replaying.value && !settled.value && !!(s.value.hands[left.value]!.length || s.value.hands[right.value]!.length))
 const clock = () => tableNow(props.session, props.conn)
-const now = ref(clock())
-const ticking = setInterval(() => { now.value = clock() }, 250)
-onBeforeUnmount(() => clearInterval(ticking))
-const seconds = computed(() => { const st = s.value; return st.turnUntil && !replaying.value && !settled.value ? Math.max(0, Math.min(st.options.limit, Math.ceil((st.turnUntil - now.value) / 1000))) : null })
+const deadline = () => !replaying.value && !settled.value ? s.value.turnUntil : 0
+const leftSeconds = useSeconds(deadline, clock)
+const seconds = computed(() => deadline() ? Math.min(s.value.options.limit, leftSeconds.value) : null)
 watch(seconds, (n) => { if (n !== null && n > 0 && n <= 5 && canAct.value) play('tick') })
 
 const waitingNames = computed(() => { const list = waitingFor(s.value).filter((x) => x !== props.session.mySeat); return list.length ? `等 ${list.map(nameOf).join('、')}` : '' })
@@ -415,47 +457,62 @@ const signed = (n: number) => `${n > 0 ? '+' : ''}${n} 分`
 <template>
   <div ref="root" class="ddz" @click="blank">
     <CompactBoard v-if="compact" :s="s" :order="[left, me, right]" :name-of="nameOf" :said="speech" :tip="tip" />
-    <div v-else class="layout" :class="{ replaying }">
+    <div v-else class="layout" :class="{ replaying, low, sideActions, reading: counting && !flashBottom }">
       <SeatPanel v-for="p in [{ seat: left, right: false }, { seat: right, right: true }]" :key="p.seat" v-anchor.main="anchorId(p.seat)" :class="p.right ? 'at-right' : 'at-left'" :seat="p.seat" :name="nameOf(p.seat)" :landlord="roleOf(p.seat)" :count="s.counts[p.seat]!" :total="totals[p.seat]!" :active="due(p.seat)" :twice="twice(p.seat)" :right="p.right" :left="due(p.seat) ? seconds : null" :quiet="replaying" />
 
-      <section class="mid" data-tour="step-1" :data-tip="timesTip">
-        <span class="bottom" :class="{ pack: dealing }" aria-label="底牌"><span v-for="i in 3" :key="i" class="slot" :class="{ up: s.bottom.length }"><PlayingCard :key="s.bottom[i - 1] ?? i" :card="s.bottom[i - 1] ?? null" /></span></span>
-        <p class="num"><span>第 {{ s.round }}/{{ s.options.rounds }} 局</span><b :class="{ hot: times > 3 }"><RollingNumber :value="times" /> 倍</b></p>
+      <button class="mid toggle" type="button" data-tour="step-1" data-table-keep aria-label="底牌、倍数和记牌器"
+        :aria-expanded="counting" :data-tip="timesTip" :disabled="flashBottom" @click.stop="toggleCounter">
+        <ActionMark kind="count" /><span>记牌</span><small class="num">{{ s.round }}/{{ s.options.rounds }}</small>
+      </button>
+      <section v-if="flashBottom || counting" class="ticket" data-table-keep :class="{ flash: flashBottom }" @click.stop>
+        <div class="summary">
+          <span class="bottom" :class="{ pack: dealing }" aria-label="底牌">
+            <span v-for="i in 3" :key="i" class="slot" :class="{ up: !bidding && s.bottom.length }">
+              <PlayingCard :key="bidding ? i : s.bottom[i - 1]" :card="bidding ? null : s.bottom[i - 1] ?? null" />
+            </span>
+          </span>
+          <div v-if="!flashBottom" class="factors">
+            <b class="num" :class="{ hot: times > 3 }"><span v-if="!low">第 {{ s.round }} 局 ·</span><RollingNumber :value="times" /> 倍</b>
+            <small v-if="!low">{{ base }}</small>
+            <small v-else-if="!canAct && seconds !== null" class="num" :class="{ late: seconds <= 5 }">{{ seconds }} 秒</small>
+          </div>
+        </div>
+        <CardCounter v-if="!flashBottom && !open && !settled" :cards="unseen" />
+        <button v-if="!flashBottom" class="fold" type="button" aria-label="收起记牌签" @click="toggleCounter"><X :size="18" /></button>
       </section>
-
       <div v-if="open" class="opened"><MiniCards :cards="s.hands[left]!" /><MiniCards class="flip" :cards="s.hands[right]!" /></div>
-      <CardCounter v-else-if="counting && !settled" class="counted" :cards="unseen" />
 
       <section class="felt" aria-label="牌桌">
         <div v-for="z in zones" :key="z.seat" class="zone" :class="[`z-${z.side}`, { top: z.top }]" :data-zone="z.seat">
-          <template v-if="z.cards.length"><PlayedCards :key="z.cards.join()" :cards="z.cards" :combo="z.combo" :per="perRow[z.side]" /><small v-if="z.rest">剩 {{ z.cards.length }} 张</small><small v-else-if="z.combo && z.cards.length > 3">{{ comboName(z.combo) }}</small></template>
+          <template v-if="z.cards.length"><MiniCards v-if="tiny && !sideActions" :cards="z.cards" /><PlayedCards v-else :key="z.cards.join()" :cards="z.cards" :combo="z.combo" :per="perRow[z.side]" /><small v-if="z.rest">剩 {{ z.cards.length }} 张</small><small v-else-if="z.combo && z.cards.length > 3">{{ comboName(z.combo) }}</small></template>
           <em v-else-if="z.text" :key="z.text" class="say">{{ z.text }}</em>
         </div>
       </section>
 
-      <div class="status">
-        <span class="self" v-anchor.main="anchorId(me)" :class="{ on: due(me), few: s.counts[me]! > 0 && s.counts[me]! <= 2 }"><RoleIcon v-if="roleOf(me) !== null" :landlord="roleOf(me)!" /><b>{{ replaying || !seated ? nameOf(me) : roleOf(me) === null ? '你' : roleOf(me) ? '地主' : '农民' }}</b><i v-if="twice(me)" class="twice" aria-label="加倍了">×2</i><small class="num">{{ s.counts[me] }} 张</small><span class="total"><RollingNumber :key="me" :value="totals[me]!" :format="signed" /></span><FloatingDelta :key="`d${me}`" class="rise" :value="replaying ? undefined : totals[me]!" /></span>
-        <p class="tip" :class="mood" aria-live="polite">{{ tip }}</p>
-        <button v-if="!open" type="button" class="toggle" :class="{ lit: counting }" :aria-pressed="counting" aria-label="记牌器" data-tip="记牌器|外面每种点数还剩几张，只算打出的牌和你自己的手牌" @click="toggleCounter"><ListOrdered :size="19" /><span>记牌</span></button>
-      </div>
+      <div class="controls" data-table-keep>
+        <div class="status">
+          <span class="self" v-anchor.main="anchorId(me)" :class="{ on: due(me), few: s.counts[me]! > 0 && s.counts[me]! <= 2 }"><RoleIcon v-if="roleOf(me) !== null" :landlord="roleOf(me)!" /><b>{{ replaying || !seated ? nameOf(me) : roleOf(me) === null ? '你' : roleOf(me) ? '地主' : '农民' }}</b><i v-if="twice(me)" class="twice" aria-label="加倍了">×2</i><small class="num">{{ s.counts[me] }} 张</small><span class="total"><RollingNumber :key="me" :value="totals[me]!" :format="signed" /></span><FloatingDelta :key="`d${me}`" class="rise" :value="replaying ? undefined : totals[me]!" /></span>
+          <p class="tip" :class="mood" aria-live="polite">{{ tip }}</p>
+        </div>
 
-      <div v-if="seated" class="acts" data-tour="step-3">
-        <span v-if="canAct && seconds !== null" class="clock num" :class="{ late: seconds <= 5 }"><AlarmClock :size="16" />{{ seconds }}</span>
-        <template v-if="bidding"><UiButton v-for="c in choices" :key="c.label" :data-act="`bid-${c.value}`" :variant="c.value ? 'primary' : 'secondary'" class="act" :class="{ off: !canBid || c.why }" :aria-disabled="!canBid || !!c.why" @click="call(c.value, c.why)">{{ c.label }}</UiButton></template>
-        <template v-else-if="doubling">
-          <UiButton class="act" data-act="double-0" :class="{ off: !canDouble }" :aria-disabled="!canDouble" @click="raise(false)">不加倍</UiButton>
-          <UiButton class="act" data-act="double-1" variant="primary" :class="{ off: !canDouble }" :aria-disabled="!canDouble" @click="raise(true)">加倍 ×2</UiButton>
-        </template>
-        <template v-else-if="!settled">
-          <UiButton class="act" data-act="pass" :class="{ off: whyPass }" :aria-disabled="!!whyPass" @click="skip">不出</UiButton>
-          <UiButton class="act" data-act="hint" :class="{ off: whyHint }" :aria-disabled="!!whyHint" @click="suggest"><Lightbulb :size="17" />提示</UiButton>
-          <UiButton class="act" data-act="play" variant="primary" :class="{ off: whyPlay }" :aria-disabled="!!whyPlay" @click="submit">出牌</UiButton>
-        </template>
-        <UiButton v-else-if="folded && !session.result" class="act" @click="folded = false">看小结</UiButton>
-      </div>
+        <div v-if="seated" class="acts" data-tour="step-3">
+          <span v-if="canAct && seconds !== null" class="clock num" :class="{ late: seconds <= 5 }"><AlarmClock :size="16" />{{ seconds }}</span>
+          <template v-if="bidding"><UiButton v-for="c in choices" :key="c.label" :data-act="`bid-${c.value}`" :variant="c.value ? 'primary' : 'secondary'" class="act" :class="{ off: !canBid || c.why }" :aria-disabled="!canBid || !!c.why" @click="call(c.value, c.why)"><ActionMark v-if="illustrated && c.value === 3" kind="bid" />{{ c.label }}</UiButton></template>
+          <template v-else-if="doubling">
+            <UiButton class="act" data-act="double-0" :class="{ off: !canDouble }" :aria-disabled="!canDouble" @click="raise(false)">不加倍</UiButton>
+            <UiButton class="act" data-act="double-1" variant="primary" :class="{ off: !canDouble }" :aria-disabled="!canDouble" @click="raise(true)">加倍 ×2</UiButton>
+          </template>
+          <template v-else-if="!settled">
+            <UiButton class="act" data-act="pass" :class="{ off: whyPass }" :aria-disabled="!!whyPass" @click="skip">不出</UiButton>
+            <UiButton class="act" data-act="hint" aria-keyshortcuts="H" title="提示（H）" :class="{ off: whyHint }" :aria-disabled="!!whyHint" @click="suggest"><ActionMark v-if="illustrated" kind="hint" />提示</UiButton>
+            <UiButton class="act" data-act="play" aria-keyshortcuts="Enter" title="出牌（Enter）" variant="primary" :class="{ off: whyPlay }" :aria-disabled="!!whyPlay" @click="submit"><ActionMark v-if="illustrated" kind="play" />出牌</UiButton>
+          </template>
+          <UiButton v-else-if="folded && !session.result" class="act" @click="folded = false">看小结</UiButton>
+        </div>
 
-      <section class="hand" data-tour="step-2" :class="{ idle: live && !animating && !session.isMyTurn }" :style="{ height: `${handHeight}px` }">
-        <CardFan v-if="hand.length && !settled" v-model="selected" :cards="hand" multiple :disabled="!live" :size="fanSize" :min-gap="fanGap" :label-of="cardName"><template #card="{ card }"><PlayingCard :card="card" :class="{ fresh: fresh.includes(card) }" :lift="live && wide" /></template></CardFan>
+      </div>
+      <section class="hand" data-table-keep data-tour="step-2" :class="{ idle: live && !animating && !session.isMyTurn }" :style="{ height: `${handHeight}px` }">
+        <CardFan v-if="hand.length && !settled" v-model="selected" :cards="hand" multiple box-select :disabled="!live" :size="fanSize" :min-gap="fanGap" :label-of="cardName"><template #card="{ card, covered }"><PlayingCard :card="card" :class="{ fresh: fresh.includes(card), covered }" :lift="live && wide" /></template></CardFan>
         <span v-else-if="!hand.length && s.counts[me] && !settled" class="blind"><span v-for="i in s.counts[me]" :key="i"><PlayingCard /></span></span>
       </section>
     </div>
@@ -467,19 +524,62 @@ const signed = (n: number) => `${n > 0 ? '+' : ''}${n} 分`
 
 <style scoped>
 .ddz { position: relative; height: 100%; overflow: hidden; container: ddz / size; }
-.layout { --laid: 48px; display: grid; grid-template: 'left mid right' auto 'more more more' auto 'felt felt felt' minmax(0, 1fr) 'status status status' auto 'acts acts acts' auto 'hand hand hand' auto / minmax(0, 1fr) auto minmax(0, 1fr); gap: 0 9px; height: 100%; padding: 8px 8px max(4px, env(safe-area-inset-bottom)); }
+.layout { --laid: 48px; display: grid; grid-template: 'left mid right' auto 'more more more' auto 'felt felt felt' minmax(0, 1fr) 'controls controls controls' auto 'hand hand hand' auto / minmax(0, 1fr) auto minmax(0, 1fr); gap: 0 9px; height: 100%; padding: 8px 8px max(4px, var(--board-safe-bottom, env(safe-area-inset-bottom))); }
 /* 座位下沿的「只剩几张」会垂到木桌上，要压在桌面之上 */
 .at-left, .at-right { z-index: 2; align-self: start; } .at-left { grid-area: left; } .at-right { grid-area: right; }
 
-/* ---- 底牌与倍数 ---- */
-.mid { grid-area: mid; display: grid; justify-items: center; align-content: start; gap: 4px; }
-.bottom { position: relative; display: flex; gap: 4px; } .slot { width: 34px; } .up { animation: turn .45s var(--ease-out) backwards; } .up:nth-child(2) { animation-delay: .09s; } .up:nth-child(3) { animation-delay: .18s; }
-.pack .slot { margin-inline: -13px; }
+/* 记牌签展开时借用座签一行，出牌区随之调整，手牌和操作栏保持原位。 */
+.mid { grid-area: mid; justify-self: center; align-self: center; }
+.mid.toggle { border-image: var(--nib-sm); background: var(--surface); color: var(--text-h); font-weight: 750; }
+.mid small { font-size: 12px; color: var(--text); }
+.ticket {
+  position: absolute; z-index: 8; top: 6px; left: 50%; transform: translateX(-50%);
+  display: grid; gap: 7px; width: min(460px, calc(100% - 16px)); padding: 9px 12px;
+  border: 1.5px solid var(--border-strong); border-image: var(--nib-ctl); border-radius: 15px;
+  background: var(--surface-2); color: var(--text-h); box-shadow: 0 3px 0 var(--edge-3d), var(--shadow-2);
+}
+.summary { display: flex; align-items: center; justify-content: center; gap: 10px; }
+.factors { flex: 1; min-width: 0; text-align: center; }
+.factors b, .factors small { display: block; line-height: 1.35; }
+.factors b { display: flex; align-items: center; justify-content: center; gap: 3px; white-space: nowrap; font-size: 15px; }
+.ticket :deep(.counter small) { white-space: nowrap; }
+.factors .hot { color: var(--accent); }
+.factors small { font-size: 12px; color: var(--text); }
+.reading .at-left, .reading .at-right, .reading .toggle { visibility: hidden; }
+.reading .ticket {
+  position: relative; grid-area: 1 / 1 / 2 / 4; justify-self: center; top: auto; left: auto; transform: none;
+  grid-template: 'summary fold' auto 'counter counter' auto / minmax(0, 1fr) auto;
+}
+.reading .summary { grid-area: summary; }
+.ticket :deep(.counter) { grid-area: counter; }
+.fold { grid-area: fold; align-self: center; display: grid; place-items: center; width: var(--tap-min, 40px); height: var(--tap-min, 40px); border: 1.5px solid var(--border-strong); border-image: var(--nib-sm); border-radius: 12px; background: var(--surface); color: var(--text-h); box-shadow: 0 2px 0 var(--edge-3d); }
+.fold:active { transform: translateY(2px); box-shadow: none; }
+.ticket.flash { width: 114px; padding: 4px; pointer-events: none; }
+.bottom { position: relative; display: flex; gap: 4px; }
+.slot { width: 30px; }
+.pack .slot { margin-inline: -11px; }
+@media (prefers-reduced-motion: no-preference) {
+  .up { animation: turn .45s var(--ease-out) backwards; }
+  .up:nth-child(2) { animation-delay: .09s; }
+  .up:nth-child(3) { animation-delay: .18s; }
+  .reading .ticket { animation: unfold .2s var(--ease-out) backwards; }
+  .clock.late { animation: tick .52s ease-in-out infinite alternate; }
+}
 @keyframes turn { from { transform: rotateY(90deg) scale(1.15); } }
-.mid p { display: flex; align-items: baseline; gap: 8px; font-size: 12px; line-height: 1.4; white-space: nowrap; } .mid b { color: var(--text-h); font-size: 14px; } .mid .hot { color: var(--accent); }
-
-.counted, .opened { grid-area: more; margin-top: 12px; }
-.opened { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; } .flip { justify-content: flex-end; }
+@keyframes unfold { from { transform: translateY(-6px) rotate(-1deg); opacity: .35; } }
+@keyframes tick { to { transform: scale(1.08); } }
+@container ddz (max-height: 249px) {
+  .ticket { top: 2px; padding: 3px 8px; gap: 3px; }
+  .slot { width: 24px; }
+}
+@container ddz (max-width: 375px) {
+  .mid small { display: none; }
+  .mid.toggle { gap: 2px; padding-inline: 5px; }
+  .summary { gap: 4px; }
+  .slot { width: 25px; }
+}
+.opened { grid-area: more; margin-top: 8px; display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.flip { justify-content: flex-end; }
 
 /* ---- 出牌区 ---- */
 .felt { grid-area: felt; display: grid; grid-template: 'l r' minmax(0, 1fr) 'm m' minmax(0, 1fr) / 1fr 1fr; gap: 4px; min-height: 0; padding-top: 14px; }
@@ -495,7 +595,8 @@ const signed = (n: number) => `${n > 0 ? '+' : ''}${n} 分`
 @keyframes pop { from { opacity: 0; transform: scale(.6); } }
 
 /* ---- 状态与操作 ---- */
-.status { grid-area: status; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; min-height: 42px; }
+.controls { grid-area: controls; display: flex; flex-direction: column; min-width: 0; }
+.status { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 10px; min-height: 42px; }
 .self { position: relative; display: flex; align-items: center; gap: 5px; height: 34px; padding: 0 11px 0 8px; border: 1.5px solid var(--border-strong); border-radius: 12px; background: var(--surface); color: var(--text-h); box-shadow: 0 2px 0 var(--edge-3d); white-space: nowrap; } .self b { max-width: 84px; overflow: hidden; font-size: 13px; text-overflow: ellipsis; } .self small { font-size: 12px; } .self > svg { font-size: 19px; }
 .self.on { border-color: var(--accent); } .self.few { border-color: var(--danger); }
 .twice { position: absolute; top: -9px; left: 7px; padding: 0 6px; border-radius: 8px; background: var(--danger); color: var(--surface); font-size: 11px; font-style: normal; font-weight: 750; line-height: 16px; }
@@ -506,23 +607,35 @@ const signed = (n: number) => `${n > 0 ? '+' : ''}${n} 分`
 .tip { color: var(--text); font-size: 14px; line-height: 1.35; text-align: center; text-wrap: balance; word-break: keep-all; overflow-wrap: anywhere; } .call { color: var(--text-h); font-weight: 600; } .good { color: var(--emerald); font-weight: 650; } .bad { color: var(--danger); font-weight: 600; }
 .toggle { display: flex; align-items: center; gap: 4px; height: 40px; padding: 0 10px; border: 1.5px solid var(--border-strong); border-radius: 12px; background: var(--surface); color: var(--text); font-size: 12.5px; box-shadow: 0 2px 0 var(--edge-3d); } .toggle:active { transform: translateY(2px); box-shadow: 0 0 0 var(--edge-3d); } .lit { border-color: var(--accent-border); background: var(--accent-bg); color: var(--accent); }
 .acts { grid-area: acts; display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 52px; }
-.act { flex: 0 1 112px; min-width: 0; padding-inline: 8px; } .off { opacity: .48; box-shadow: none; }
-.clock { display: flex; align-items: center; gap: 4px; min-width: 46px; color: var(--text-h); font-size: 16px; font-weight: 750; } .late { color: var(--danger); }
+.act { flex: 0 1 112px; padding-inline: 8px; } .off { opacity: .48; box-shadow: none; }
+.acts .act { min-height: max(46px, var(--tap-min, 40px)); min-width: var(--tap-min, 40px); }
+.mid.toggle { min-height: var(--tap-min, 40px); }
+.clock { flex: none; display: flex; align-items: center; gap: 4px; min-width: 46px; color: var(--text-h); font-size: 16px; font-weight: 750; } .late { color: var(--danger); }
 
 /* ---- 手牌 ---- */
-.hand { grid-area: hand; min-width: 0; } .hand :deep(.card-fan) { display: flex; flex-direction: column; justify-content: flex-end; height: 100%; } .hand :deep(.spread) { flex: none; } .idle :deep(.playing-card) { filter: brightness(.93) saturate(.85); }
+/* 第一张牌还没有牌列，以手牌区上沿为轴接牌，回弹不伸进按钮行。 */
+.hand { grid-area: hand; min-width: 0; transform-origin: 50% 0%; } .hand :deep(.card-fan) { display: flex; flex-direction: column; justify-content: flex-end; height: 100%; } .hand :deep(.spread) { flex: none; } .idle :deep(.playing-card) { filter: brightness(.93) saturate(.85); }
 .hand :deep(.held) { transition-property: transform, left, top, filter; }
 .hand .fresh { border-color: var(--paint-gold); box-shadow: inset 0 0 0 2.5px var(--paint-gold), inset 0 0 12px #f6d365a6, 0 2.5px 0 var(--ivory-edge); }
 .blind { display: flex; justify-content: center; padding: 20px 0 6px; } .blind > span { flex: 0 1 17px; min-width: 0; } .blind > span:last-child { flex: none; width: 56px; } .blind .playing-card { width: 56px; }
 
 /* 矮一些的手机竖屏：出牌区收紧，两行牌也压不到别处 */
 @container ddz (max-width: 539.98px) and (max-height: 599.98px) { .layout { --laid: 42px; --tuck: -.86; } .felt { padding-top: 10px; } .zone small { display: none; } }
+@container ddz (max-width: 409px) {
+  .status { height: 46px; gap: 6px; }
+  .tip { max-height: 40px; font-size: 13px; overflow: hidden; }
+  .acts { gap: 6px; }
+  .reading .ticket { width: 100%; padding: 4px 8px; gap: 4px; }
+}
 /* 桌面 */
 @container ddz (min-width: 760px) and (min-height: 480px) {
   .layout { --laid: 66px; gap: 0 22px; padding: 16px 24px 14px; }
   .at-left { justify-self: start; } .at-right { justify-self: end; }
-  .mid { gap: 8px; } .slot { width: 54px; } .bottom { gap: 7px; } .pack .slot { margin-inline: -22px; } .mid p { gap: 14px; font-size: 14px; } .mid b { font-size: 19px; }
-  .counted { justify-self: center; width: min(620px, 100%); margin-top: 14px; }
+  .ticket { top: 12px; width: min(520px, calc(100% - 30px)); }
+  .slot { width: 42px; }
+  .ticket.flash { width: 154px; }
+  .pack .slot { margin-inline: -18px; }
+  .factors b { font-size: 18px; }
   .felt { grid-template: 'l m r' minmax(0, 1fr) / 1fr 1.1fr 1fr; gap: 16px; padding: 10px 0; } .z-mid { align-content: end; } .z-left, .z-right { align-content: start; padding-top: 26px; } .z-left { margin-left: 7cqw; } .z-right { margin-right: 7cqw; }
   .zone small { font-size: 13.5px; } .say { padding: 8px 26px; font-size: 19px; }
   .status { min-height: 50px; } .self { height: 42px; padding: 0 16px 0 12px; border-radius: 14px; gap: 8px; } .self b { font-size: 15px; max-width: 130px; } .self small, .total { font-size: 13.5px; } .self > svg { font-size: 24px; } .tip { font-size: 16.5px; }
@@ -530,15 +643,68 @@ const signed = (n: number) => `${n > 0 ? '+' : ''}${n} 分`
   .blind > span { flex-basis: 30px; } .blind > span:last-child, .blind .playing-card { width: 86px; } .blind > span:last-child { width: 86px; }
 }
 @container ddz (min-width: 1200px) and (min-height: 700px) { .layout { --laid: 78px; } }
-/* 手机横屏：三家的出牌区并排，状态和按钮合成一行 */
-@container ddz (min-width: 540px) and (max-height: 479.98px) {
-  .layout { grid-template: 'left mid right' auto 'more more more' auto 'felt felt felt' minmax(0, 1fr) 'status status acts' auto 'hand hand hand' auto / minmax(0, 1fr) auto minmax(0, 1fr); padding: 4px 10px 2px; gap: 0 10px; }
-  .layout { --laid: 42px; --tuck: -.86; } .mid { grid-template-columns: auto auto; align-items: center; gap: 10px; } .slot { width: 29px; } .mid p { display: grid; gap: 0; }
-  .counted, .opened { margin-top: 4px; } .counted { justify-self: center; width: min(540px, 100%); } .counted :deep(> span) { padding: 0 0 1px; line-height: 1.25; }
-  .felt { grid-template: 'l m r' minmax(0, 1fr) / 1fr 1.1fr 1fr; padding-top: 3px; } .felt::before { inset: 4px 0 2px; border-width: 3px; border-radius: 14px; } .zone { gap: 2px; } .zone small { display: none; }
-  .status { min-height: 40px; } .acts { min-height: 44px; justify-content: flex-end; gap: 7px; } .act { min-height: 40px; padding-inline: 4px; } .act svg, .toggle span { display: none; } .clock { min-width: 38px; } .tip { font-size: 13px; }
-  .replaying .status { grid-column: 1 / -1; }
-  .hand :deep(.card-fan) { padding: 17px 0 2px; } .blind { padding-top: 12px; } .blind .playing-card, .blind > span:last-child { width: 46px; }
+@container ddz (min-width: 970px) and (min-height: 480px) {
+  .reading .ticket { grid-area: mid; width: min(520px, calc(100cqw - 524px)); }
+  .reading .at-left, .reading .at-right { visibility: visible; }
 }
-@container ddz (min-width: 540px) and (max-height: 319.98px) { .layout { --lap: -.66; } }
+/* 横屏按 20 张手牌算一排，状态让出叫分和限时的宽度。 */
+.layout.low {
+  grid-template: 'left mid right' auto 'more more more' auto 'felt felt felt' minmax(0, 1fr) 'controls controls controls' auto 'hand hand hand' auto / minmax(0, 1fr) auto minmax(0, 1fr);
+  padding: 4px 10px 2px; gap: 0 8px; --laid: clamp(26px, min(6cqw, 11cqh), 46px); --tuck: -.86; --lap: -.62;
+}
+.low .opened { margin-top: 4px; }
+.low .felt { grid-template: 'l m r' minmax(0, 1fr) / 1fr 1.1fr 1fr; padding-top: 3px; }
+.low .felt::before { inset: 3px 0 2px; border-width: 3px; border-radius: 14px; }
+.low .zone { gap: 2px; }
+.low .zone small { display: none; }
+.low .controls { flex-direction: row; align-items: center; gap: 6px; }
+.low .status { flex: 1; min-width: 0; min-height: 40px; gap: 5px; }
+.low .acts { flex: none; min-height: 44px; justify-content: flex-end; gap: 5px; }
+.low .act { min-width: max(43px, var(--tap-min, 40px)); min-height: var(--tap-min, 40px); flex: auto; padding-inline: 10px; }
+.low .total { display: none; }
+.low .clock { min-width: 40px; font-size: 14px; }
+.low.reading .ticket {
+  grid-template: 'summary counter fold' auto / auto minmax(0, 1fr) auto;
+  width: min(660px, 100%); padding: 1px 4px; gap: 5px; align-items: center;
+}
+.low .summary { gap: 5px; }
+.low .factors { flex: none; }
+.low .factors b { font-size: 13px; }
+.low .slot { width: 24px; }
+.low .ticket :deep(.counter > span) { padding: 0; line-height: 1.15; }
+.low .tip { font-size: 13px; max-height: 36px; overflow: hidden; }
+.low .hand :deep(.card-fan) { padding: 17px 0 2px; }
+.low .blind { padding-top: 12px; }
+.low .blind .playing-card, .low .blind > span:last-child { width: 46px; }
+.low .say { padding: 3px 10px; font-size: 13px; }
+@container ddz (max-width: 555px) {
+  .low .act { padding-inline: 5px; }
+  .low .self { padding-inline: 5px; }
+  .low .self > svg, .low .self small { display: none; }
+  .low .tip { font-size: 12px; }
+}
+@container ddz (max-height: 244px) {
+  .low .mini-cards { gap: 1px; }
+  .low .mini-cards :deep(i) { width: 14px; height: 17px; font-size: 11px; }
+}
+/* 底栏共用一条网格行，左右各自占宽。开合记牌签只改变上方空间。 */
+.layout.sideActions {
+  --buttons: max(235px, calc(4 * var(--tap-min, 40px) + 55px));
+  --laid: clamp(30px, 15cqh, 36px); --tuck: -.93; --lap: -.57;
+  grid-template: 'left mid right' auto 'more more more' auto 'felt felt felt' minmax(0, 1fr) 'base base base' auto / minmax(0, 1fr) auto minmax(0, 1fr);
+}
+.sideActions .hand { grid-area: base; justify-self: start; align-self: end; width: calc(100% - var(--buttons) - 8px); }
+.sideActions .controls { grid-area: base; justify-self: end; width: var(--buttons); flex-direction: column; align-items: stretch; gap: 2px; }
+.sideActions .status { min-height: 31px; }
+.sideActions .self { height: 26px; padding-inline: 5px; gap: 3px; }
+.sideActions .self > svg { display: none; }
+.sideActions .tip { font-size: 12px; line-height: 1.25; max-height: 30px; }
+.sideActions .acts { gap: 4px; }
+.sideActions .clock { min-width: 36px; gap: 2px; }
+.sideActions .act { padding-inline: 4px; font-size: 13px; }
+.sideActions .felt { padding-inline: 8px; }
+
+.low .act { gap: 4px; }
+.low .act .action-mark { width: 18px; height: 18px; }
+.mid.toggle .action-mark { width: 17px; height: 17px; }
 </style>

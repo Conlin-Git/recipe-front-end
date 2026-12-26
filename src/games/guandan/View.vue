@@ -4,17 +4,23 @@ import type { Move } from '../shared/round'
 import { useRound } from '../shared/roundView'
 import CardFan from '../shared/CardFan.vue'
 import PlayingCard from '../shared/PlayingCard.vue'
+import ActionMark from '../shared/ActionMark.vue'
 import UiButton from '../../components/ui/UiButton.vue'
-import { Lightbulb } from 'lucide-vue-next'
 import type { State } from './engine'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { faces, label, rank, suit, wild, identify } from './cards'
-import { check, options } from './engine'
+import { check, returnable } from './engine'
+import { arranged, suggestions } from './hand'
+import { ambient } from '../../design-system/lively'
+import { covered } from '../../design-system/rest'
+import { play, vibrate } from '../../design-system/sound'
 const props = defineProps<{ session: GameSession<State, Move>; conn: unknown }>()
 const { s, mine, me, send, who } = useRound(props, 'card')
 const cards = ref<number[]>([])
+const bySuit = ref(false)
+const tool = ref<'hints' | 'flushes' | null>(null)
 const cursor = ref(0)
-const hand = computed(() => s.value.hands[me.value] ?? [])
+const hand = computed(() => (s.value.hands[me.value] ?? []).filter(c => c >= 0))
 const returning = computed(() => s.value.returns.length > 0)
 const action = computed(() => (returning.value ? 'return' : 'play'))
 const error = computed(() =>
@@ -23,14 +29,64 @@ const error = computed(() =>
 const combo = computed(() =>
   !error.value && cards.value.length && !returning.value ? identify(cards.value, s.value.level, s.value.last)?.kind : '',
 )
-watch([me, () => s.value.step], () => {
-  cards.value = []
-  cursor.value = 0
+const eligible = computed(() => returning.value && mine.value ? returnable(s.value, me.value) : [])
+const ideas = computed(() => {
+  if (!mine.value || !hand.value.length) return { hints: [], flushes: [] }
+  if (returning.value) return { hints: eligible.value.map(c => [c]), flushes: [] }
+  return suggestions(hand.value, s.value.level, s.value.last)
 })
-function suggest() {
-  const list = options(s.value, me.value).filter((a) => a.cards)
-  cards.value = list.length ? list[cursor.value++ % list.length]!.cards! : []
+function choose(ids: number[]) {
+  cards.value = ids
+  tool.value = null
 }
+watch([me, () => s.value.step, () => s.value.deal], () => choose([]))
+function arrange() {
+  if (!mine.value) return
+  bySuit.value = !bySuit.value
+  play('slide')
+}
+function suggest(key: 'hints' | 'flushes') {
+  const list = ideas.value[key]
+  if (!list.length) return
+  cursor.value = tool.value === key ? (cursor.value + 1) % list.length : 0
+  tool.value = key
+  cards.value = list[cursor.value]!.slice()
+  play('tick')
+}
+function submit() {
+  if (mine.value && cards.value.length && !error.value) send(action.value, 0, cards.value.slice())
+}
+function shortcut(e: KeyboardEvent) {
+  if (!mine.value || e.repeat || e.defaultPrevented || e.isComposing || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return
+  if (document.hidden || covered.value || document.querySelector('[role="dialog"]')) return
+  const el = e.target instanceof HTMLElement ? e.target : null
+  if (el?.isContentEditable || el?.closest('input,textarea,select,[role="textbox"],[contenteditable]')) return
+  if (el && el !== document.body && el !== document.documentElement && !root.value?.contains(el)) return
+  switch (e.key.toLowerCase()) {
+    case 'r': arrange(); break
+    case 'f': suggest('flushes'); break
+    case 'h': suggest('hints'); break
+    case 'escape': choose([]); break
+    case 'enter':
+      if (el?.closest('button, a')) return
+      submit()
+      break
+    default: return
+  }
+  e.preventDefault()
+}
+// 公开大牌盖在桌边的小签上，避开已出的牌；过牌、复盘、重连补帧不重放。
+const stamp = computed(() => {
+  const p = s.value.last
+  return p && (p.bomb || ['顺子', '钢板', '三连对'].includes(p.kind)) ? p.kind : ''
+})
+const impact = ref(false)
+watch(() => s.value.step, (step, prev) => {
+  impact.value = !!stamp.value && !s.value.passes && step === prev + 1 && props.session.mode !== 'replay' && !document.hidden && ambient()
+  if (!impact.value) return
+  play('stamp')
+  if (s.value.lead === me.value && s.value.last?.bomb) vibrate(18)
+})
 // 上家在左、下家在右。观战时以 1 号座为正面，不把脱敏的牌号交给牌面组件。
 const anchor = computed(() => Math.max(0, me.value))
 const sides = ['self', 'east', 'north', 'west'] as const
@@ -48,55 +104,68 @@ const seats = computed(() =>
   }),
 )
 const ownTeam = computed(() => anchor.value % 2)
-const red = (c: number) => suit(c) === 1 || suit(c) === 3 || rank(c) === 14
-const face = (c: number) => faces[rank(c)]!
 // 两副牌中同花同点的牌面相同，点选和连选仍使用唯一牌号。
 const code = (c: number) => (rank(c) > 12 ? 'X' + (rank(c) - 12) : 'SHCD'[suit(c)]! + '23456789TJQKA'[rank(c)]!)
-const handIds = computed(() => hand.value.filter((c) => c >= 0).map(String))
+const handIds = computed(() => arranged(hand.value, s.value.level, bySuit.value).map(String))
 const selected = computed({
   get: () => cards.value.map(String),
   set: (ids: string[]) => {
-    cards.value = ids.map(Number)
+    choose(ids.map(Number))
   },
 })
 const describe = (id: string) => label(+id) + (wild(+id, s.value.level) ? ' 配牌' : '')
 const root = ref<HTMLElement>()
+const illustrated = ref(false)
 const small = ref(false)
+const compact = ref(false)
+const low = ref(false)
 const size = ref(56)
 const gap = ref(17)
 let observer: ResizeObserver | undefined
 onMounted(() => {
+  window.addEventListener('keydown', shortcut)
   const el = root.value!
   observer = new ResizeObserver(() => {
     const h = el.clientHeight,
-      w = el.clientWidth
+      w = Math.min(1460, el.clientWidth)
     // 还贡前最多 28 张。窄屏分两排，横屏留下足够的牌角供点选。
-    small.value = w < 550
+    illustrated.value = w >= 600 && h >= 250
+    small.value = w < 420 || (w < 500 && h >= 400)
+    compact.value = !small.value && h <= 430
+    low.value = compact.value && (h <= 330 || w < 500)
     const n = small.value ? 14 : 28
-    size.value = Math.round(Math.min(114, h * (w < 550 ? 0.119 : 0.218), w < 550 ? w * 0.163 : w * 0.084))
-    gap.value = Math.max(14, Math.min(29, Math.floor((w - 28 - size.value) / (n - 1))))
+    size.value = Math.round(Math.min(114, h * (small.value ? 0.119 : h < 330 ? 0.192 : 0.218), small.value ? w * 0.163 : w * 0.084))
+    gap.value = Math.max(12, Math.min(29, Math.floor((w - 28 - size.value) / (n - 1))))
   })
   observer.observe(el)
 })
-onBeforeUnmount(() => observer?.disconnect())
+onBeforeUnmount(() => {
+  observer?.disconnect()
+  window.removeEventListener('keydown', shortcut)
+})
 // 两侧出牌区较窄。长牌型分两行，各行只完整展开最后一张。
 function rows(played: number[], side: string) {
-  const per = small.value && (side === 'west' || side === 'east') ? 5 : small.value ? 8 : 6
+  const per = small.value && (side === 'north' || side === 'self') ? 8 : 6
   if (played.length <= per) return [played]
   const cut = Math.ceil(played.length / 2)
   return [played.slice(0, cut), played.slice(cut)]
 }
 const instruction = computed(() => {
-  if (error.value) return error.value
-  if (returning.value) return '选一张牌还贡'
-  if (combo.value) return combo.value + ' · ' + cards.value.length + ' 张'
-  return s.value.last ? s.value.last.kind + ' · 跟牌' : '你先出牌'
+  const last = s.value.last
+  const count = tool.value ? ideas.value[tool.value].length : 0
+  const progress = count > 1 ? ' ' + (cursor.value + 1) + '/' + count : ''
+  if (error.value) return returning.value ? '此牌不能还贡' : '牌型不符或不够大'
+  if (returning.value) return cards.value.length ? '还 ' + label(cards.value[0]!) + progress : '选一张还贡'
+  if (combo.value) return combo.value + (progress || ' · ' + cards.value.length + ' 张')
+  if (!last) return '领出 · ' + hand.value.length + ' 张'
+  if (!ideas.value.hints.length) return '没有更大牌'
+  return (s.value.lead === (me.value + 2) % 4 ? '队友 · ' : '跟牌 · ') + last.kind
 })
 </script>
 <template>
-  <div class="round-table guandan" ref="root">
+  <div class="round-table guandan" ref="root" :class="{ small, compact, low }">
     <div class="layout">
-      <div class="round-board felt" @click="cards = []">
+      <div class="round-board felt" @click="choose([])">
         <div class="levels">
           <div v-for="(side, i) in ['己方', '对方']" :key="side" class="level">
             <span>{{ me < 0 ? (i ? '双号' : '单号') : side }}</span>
@@ -104,14 +173,15 @@ const instruction = computed(() => {
           </div>
         </div>
         <div class="meta">
-          <span>{{ s.match ? '第 ' + s.deal + ' 局' : '单局' }} · 打 {{ faces[s.level] }}</span>
+          <span v-if="stamp" :key="s.last!.cards.join(',')" class="seal" :class="{ impact }">{{ stamp }}</span>
+          <span v-else>{{ s.match ? '第 ' + s.deal + ' 局' : '单局' }} · 打 {{ faces[s.level] }}</span>
           <b>♥{{ faces[s.level] }} 配</b>
         </div>
         <template v-for="pl in seats" :key="pl.seat">
           <div
             v-if="pl.side !== 'self'"
             class="seat"
-            :class="[pl.side, { partner: pl.team, active: !s.end && pl.seat === s.turn }]"
+            :class="[pl.side, { partner: pl.team, few: pl.count > 0 && pl.count < 3, active: !s.end && pl.seat === s.turn }]"
           >
             <svg
               class="portrait"
@@ -151,55 +221,52 @@ const instruction = computed(() => {
                     :card="code(c)"
                     :label="describe(String(c))"
                   />
-                  <span v-if="rank(c) > 12" aria-hidden="true" class="king" :class="{ red: red(c) }"
-                    ><b>{{ face(c)[0] }}</b
-                    ><b>王</b></span
-                  >
                 </span>
               </div>
             </div>
             <b v-else class="passed">不出</b>
           </div>
         </template>
-        <div v-if="mine" class="round-actions" data-tour="step-2" @click.stop>
+        <div v-if="mine" class="round-actions" data-tour="step-2" data-table-keep @click.stop>
           <div class="turn-line">
-            <span class="count">你 · {{ hand.length }} 张</span>
-            <span class="status" :class="{ warning: error }" aria-live="polite">{{ instruction }}</span>
-            <button v-if="cards.length" class="clear" @click="cards = []">清空</button>
+            <UiButton class="tool sort" size="sm" :aria-pressed="bySuit" aria-keyshortcuts="R"
+              :title="bySuit ? '按点数理牌 (R)' : '按花色理牌 (R)'" @click="arrange"><ActionMark v-if="illustrated" kind="sort" />{{ bySuit ? '点数' : '理牌' }}</UiButton>
+            <UiButton v-if="!returning" class="tool flush" size="sm" :disabled="!ideas.flushes.length" aria-keyshortcuts="F"
+              title="轮选能出的同花顺 (F)" @click="suggest('flushes')"><ActionMark v-if="illustrated" kind="flush" />同花顺</UiButton>
+            <button type="button" class="selection" :class="{ warning: error }" :disabled="!cards.length"
+              :aria-label="cards.length ? instruction + '，点此清空' : instruction" aria-keyshortcuts="Escape" @click="choose([])">
+              <span class="status" aria-live="polite">{{ instruction }}</span>
+              <b v-if="cards.length" aria-hidden="true">×</b>
+            </button>
           </div>
           <div class="choices">
-            <UiButton class="act" :disabled="!mine || returning || !s.last" @click="send('pass')">不出</UiButton>
-            <UiButton class="act" :disabled="!mine" @click="suggest"><Lightbulb :size="16" />提示</UiButton>
-            <UiButton
-              class="act"
-              variant="primary"
-              :disabled="!mine || !cards.length || !!error"
-              @click="send(action, 0, cards)"
-              >{{ returning ? '还贡' : '出牌' }}</UiButton
-            >
+            <UiButton class="act pass" :disabled="returning || !s.last" @click="send('pass')">不出</UiButton>
+            <UiButton class="act hint" :disabled="!ideas.hints.length" aria-keyshortcuts="H" title="轮选提示 (H)" @click="suggest('hints')"><ActionMark v-if="illustrated" kind="hint" />提示</UiButton>
+            <UiButton class="act confirm" variant="primary" :disabled="!cards.length || !!error"
+              aria-keyshortcuts="Enter" title="确认已选牌 (Enter)" @click="submit"><ActionMark v-if="illustrated" kind="play" />{{ returning ? '还贡' : '出牌' }}</UiButton>
           </div>
         </div>
       </div>
-      <div class="hand" data-tour="step-1">
+      <div class="hand" data-table-keep data-tour="step-1">
         <CardFan
           v-if="handIds.length"
           v-model="selected"
+          box-select
           :cards="handIds"
           :multiple="!returning"
           :disabled="!mine"
+          :usable="returning ? id => eligible.includes(+id) : undefined"
           :size="size"
           :min-gap="gap"
           :row-step="1.02"
           :label-of="describe"
         >
           <template #card="{ card, covered }">
-            <PlayingCard :class="{ wild: wild(+card, s.level), covered }" :card="code(+card)" :label="describe(card)" />
-            <span v-if="rank(+card) > 12" aria-hidden="true" class="king" :class="{ red: red(+card) }"
-              ><b>{{ face(+card)[0] }}</b
-              ><b>王</b></span
-            >
+            <PlayingCard :class="{ wild: wild(+card, s.level), covered }" :dim="returning && mine && !eligible.includes(+card)" :card="code(+card)" :label="describe(card)" />
+            <b v-if="wild(+card, s.level)" class="wild-mark" aria-hidden="true">配</b>
           </template>
         </CardFan>
+        <p v-else-if="me < 0" class="watching">旁观中 · 手牌保密</p>
       </div>
     </div>
   </div>
@@ -345,8 +412,40 @@ const instruction = computed(() => {
   font-weight: 600;
   font-size: 13px;
 }
-.partner .nameplate span {
-  color: var(--paint-green);
+.seat.partner { border-color: var(--paint-green); }
+.partner .nameplate span { color: var(--paint-green); }
+.few .nameplate span { color: var(--danger); }
+.watching { text-align: center; padding: 8px; color: var(--text); font-size: 13px; }
+.seal {
+  display: block;
+  padding: 2px 7px;
+  color: #9d301d;
+  border: 2px solid #9d301d;
+  border-radius: 6px 4px 7px 5px;
+  background: #fff0cb;
+  font-weight: 850;
+  transform: rotate(-5deg);
+}
+.seal.impact { animation: imprint .36s var(--ease-spring) both; }
+@keyframes imprint {
+  from { opacity: .2; transform: scale(1.38) rotate(-12deg); }
+  64% { opacity: 1; transform: scale(.94) rotate(-4deg); }
+  to { opacity: 1; transform: scale(1) rotate(-5deg); }
+}
+.wild-mark {
+  position: absolute;
+  left: 5%;
+  top: 46%;
+  display: grid;
+  place-items: center;
+  width: clamp(14px, 2.4cqw, 22px);
+  height: clamp(14px, 2.4cqw, 22px);
+  border-radius: 4px 3px 5px 3px;
+  background: #af3926;
+  color: #fff4d8;
+  font-size: clamp(10px, 1.7cqw, 15px);
+  transform: rotate(-7deg);
+  pointer-events: none;
 }
 .seat.north {
   left: 0;
@@ -358,7 +457,7 @@ const instruction = computed(() => {
 }
 .seat.east,
 .seat.west {
-  top: 39%;
+  top: 34%;
   flex-direction: column;
   padding: 4px 6px 7px;
   width: 9%;
@@ -422,16 +521,6 @@ const instruction = computed(() => {
 .mini .playing-card {
   width: var(--laid);
 }
-.mini .king {
-  font-size: calc(var(--laid) * 0.32);
-}
-.mini :deep(.corner b) {
-  font-size: 32cqw;
-}
-.mini :deep(.corner svg) {
-  width: 23cqw;
-  height: 23cqw;
-}
 .mini :deep(.turned) {
   display: none;
 }
@@ -465,26 +554,46 @@ const instruction = computed(() => {
   pointer-events: none;
 }
 .turn-line {
-  width: 32%;
-  gap: 10px;
-  color: var(--on-wood);
-  font-size: 14px;
-}
-.count,
-.clear {
-  white-space: nowrap;
-  font-weight: 700;
-}
-.clear {
-  color: var(--text-h);
-  background: var(--surface);
-  border: 1px solid var(--border-strong);
-  border-radius: 10px;
-  padding: 5px 9px;
+  width: 36%;
+  gap: 6px;
   pointer-events: auto;
 }
+.turn-line .tool {
+  min-width: var(--tap-min, 40px);
+  min-height: var(--tap-min, 40px);
+  padding: 0 10px;
+}
+.tool[aria-pressed='true'] {
+  border-color: var(--paint-green);
+  color: var(--paint-green);
+}
+.selection {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  flex: 1;
+  min-width: 0;
+  min-height: var(--tap-min, 40px);
+  padding: 2px 4px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text-h);
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1.24;
+}
+.selection:disabled {
+  color: var(--on-wood);
+  background: none;
+  cursor: default;
+}
+.selection b {
+  font-size: 16px;
+}
 .warning {
-  font-weight: 700;
+  color: var(--danger);
 }
 .choices {
   width: 35%;
@@ -494,7 +603,8 @@ const instruction = computed(() => {
 }
 .choices .act {
   flex: 1;
-  min-width: 0;
+  min-width: var(--tap-min, 40px);
+  min-height: max(46px, var(--tap-min, 40px));
   max-width: 128px;
   padding: 0 5px;
   font-size: 15px;
@@ -508,26 +618,6 @@ const instruction = computed(() => {
   box-shadow:
     inset 0 0 0 1.5px var(--accent),
     0 2px 0 var(--accent-dark);
-}
-.guandan :deep(.joker),
-.covered :deep(.court),
-.covered :deep(.center),
-.covered :deep(.turned) {
-  display: none;
-}
-.king {
-  position: absolute;
-  left: 6%;
-  top: 5%;
-  display: flex;
-  flex-direction: column;
-  color: var(--ink);
-  font-size: clamp(12px, 2.1cqw, 22px);
-  line-height: 1.12;
-  pointer-events: none;
-}
-.king.red {
-  color: #cf3f22;
 }
 .playing-card.wild {
   background: linear-gradient(160deg, #fff6ce, #ffdd86);
@@ -574,230 +664,240 @@ const instruction = computed(() => {
   .play.east {
     width: 23%;
   }
-  .count,
-  .choices .act svg {
-    display: none;
-  }
+  .turn-line .tool { padding: 0 6px; font-size: 12px; }
+  .selection { font-size: 12px; }
 }
-@container (max-width:549px) {
-  .layout {
-    padding: 6px 8px;
-  }
-  .levels {
-    left: 4%;
-    top: 14px;
-  }
-  .level {
-    flex-direction: column;
-  }
-  .meta {
-    flex-direction: column;
-    right: 4%;
-    top: 14px;
-  }
-  .meta b {
-    padding: 3px 5px;
-  }
-  .seat.east,
-  .seat.west {
-    top: 40%;
-  }
-  .seat.west {
-    left: 3%;
-  }
-  .seat.east {
-    right: 3%;
-  }
-  .play.west,
-  .play.east {
-    top: 38%;
-    height: 24%;
-    width: 26%;
-  }
-  .play.west {
-    left: 22%;
-  }
-  .play.east {
-    right: 22%;
-  }
-  .play.north,
-  .play.self {
-    width: 55%;
-    left: 22.5%;
-    height: 22%;
-  }
-  .trail {
-    --laid: clamp(31px, 10cqw, 42px);
-  }
-  .east .trail,
-  .west .trail {
-    --laid: clamp(27px, 8.65cqw, 42px);
-  }
-  .trail.long {
-    --laid: clamp(25px, 7.5cqw, 35px);
-  }
-
-  .round-actions {
-    bottom: 13px;
-    left: 4%;
-    width: 92%;
-  }
-  .turn-line {
-    width: 33%;
-    gap: 3px;
-    flex-direction: column;
-    align-items: flex-start;
-    font-size: 12px;
-  }
-  .count {
-    display: none;
-  }
-  .clear {
-    font-size: 12px;
-    padding: 3px 9px;
-  }
-  .choices {
-    width: 66%;
-    gap: 6px;
-  }
-  .choices .act {
-    min-height: 38px;
-    padding: 0 3px;
-    gap: 2px;
-    font-size: 14px;
-  }
-  .choices .act svg {
-    display: none;
-  }
-  .play.self {
-    bottom: 56px;
-    height: 21%;
-  }
-
-  .play.north {
-    top: 19%;
-    height: 19%;
-  }
+.small .layout {
+  padding: 6px 8px;
 }
-@container (max-width:549px) and (max-height:550px) {
-  .play.north {
-    top: 21%;
-    height: 17%;
-  }
-  .play.self {
-    bottom: 56px;
-    height: 17%;
-  }
-  .trail,
-  .east .trail,
-  .west .trail {
-    --laid: 28px;
-  }
-  .trail.long {
-    --laid: 24px;
-  }
-  .seat.east,
-  .seat.west {
-    top: 38%;
-  }
+.small .levels {
+  left: 4%;
+  top: 14px;
 }
-@container (max-height:430px) {
-  .layout {
-    padding: 4px 8px;
-  }
-  .seat.north {
-    top: 6px;
-    width: 121px;
-  }
-  .seat {
-    padding: 2px 5px;
-    gap: 3px;
-    border-radius: 10px;
-  }
-  .portrait {
-    width: 29px;
-    height: 29px;
-  }
-  .seat.east,
-  .seat.west {
-    top: 37%;
-    padding: 2px 4px;
-    min-width: 60px;
-    gap: 1px;
-  }
-  .nameplate b {
-    max-width: 49px;
-  }
-  .nameplate,
-  .nameplate span {
-    font-size: 11px;
-    line-height: 1.08;
-  }
-  .levels,
-  .meta {
-    top: 10px;
-    font-size: 12px;
-  }
-  .level b {
-    min-width: 22px;
-    font-size: 16px;
-  }
-  .trail {
-    --laid: clamp(24px, 10.4cqh, 42px);
-  }
-  .play.west .trail,
-  .play.east .trail {
-    --laid: clamp(32px, min(14cqh, 6.4cqw), 46px);
-  }
-  .play.north .long,
-  .play.self .long {
-    --laid: clamp(18px, 7.5cqh, 30px);
-  }
-  .passed {
-    padding: 2px 10px;
-    font-size: 13px;
-  }
+.small .level {
+  flex-direction: column;
+}
+.small .meta {
+  flex-direction: column;
+  right: 4%;
+  top: 14px;
+}
+.small .meta b {
+  padding: 3px 5px;
+}
+.small .seat.west {
+  left: 3%;
+}
+.small .seat.east {
+  right: 3%;
+}
+.small .play.west,
+.small .play.east {
+  width: 26%;
+}
+.small .play.west {
+  left: 22%;
+}
+.small .play.east {
+  right: 22%;
+}
+.small .play.north,
+.small .play.self {
+  width: 55%;
+  left: 22.5%;
+}
 
-  .round-actions {
-    bottom: 10px;
-  }
-  .turn-line {
-    font-size: 12px;
-    gap: 6px;
-  }
-  .clear {
-    padding: 4px 6px;
-  }
-  .choices {
-    gap: 6px;
-  }
-  .choices .act {
-    min-height: 34px;
-    font-size: 14px;
-    gap: 2px;
-  }
-  .seat.east,
-  .seat.west {
-    top: 27%;
-  }
-  .play.east,
-  .play.west {
-    top: 24%;
-    height: 45%;
-  }
-  .play.north {
-    top: 46px;
-    height: calc(50% - 30px);
-  }
-  .play.self {
-    bottom: 8px;
-    height: calc(50% - 27px);
-  }
-  .hand :deep(.card-fan) {
-    padding: 14px 0 3px;
-  }
-  .hand :deep(.held.on) {
-    transform: translateY(-11px);
-  }
+.small .round-actions {
+  bottom: 13px;
+  left: 4%;
+  width: 92%;
+}
+.small .turn-line {
+  position: relative;
+  width: 38%;
+  gap: 4px;
+}
+.small .turn-line .tool { flex: 1; padding: 0 3px; }
+.small .turn-line .flush { flex: 1.3; }
+.small .selection {
+  position: absolute;
+  bottom: calc(var(--tap-min, 40px) + 4px);
+  /* 定位基准是占 38% 的左侧工具栏，纸签居于整条操作栏中央。 */
+  left: calc(100% * 24 / 38);
+  width: calc(100% * 52 / 38);
+  min-height: var(--tap-min, 40px);
+  padding: 1px 5px;
+}
+.small .choices {
+  width: 60%;
+  gap: 4px;
+}
+.small .choices .act {
+  min-height: var(--tap-min, 40px);
+  padding: 0 3px;
+  gap: 2px;
+  font-size: 14px;
+}
+/* 座签下方的空间分三行，手牌从两排变成一排时只扩展中间的留白。 */
+.small .felt {
+  --row: calc((100% - 86px - 2 * var(--tap-min, 40px)) / 3);
+}
+.small .play.north, .small .play.self, .small .play.west, .small .play.east { height: var(--row); }
+.small .play.north { top: 64px; }
+.small .play.self { bottom: calc(22px + 2 * var(--tap-min, 40px)); }
+.small .play.west, .small .play.east { top: calc(64px + var(--row)); }
+.small .seat.west, .small .seat.east {
+  top: calc(64px + 1.5 * var(--row));
+  transform: translateY(-50%);
+}
+.small .trail {
+  --laid: clamp(19px, min(9cqw, calc((70cqh - 196px) / 4.8)), 42px);
+}
+.small .east .trail, .small .west .trail {
+  --laid: clamp(19px, min(7.2cqw, calc((70cqh - 196px) / 4.8)), 36px);
+}
+.small .play .trail.long { --laid: clamp(14px, min(7.2cqw, calc((70cqh - 196px) / 7)), 34px); }
+
+.compact .layout {
+  padding: 4px 8px;
+}
+.compact .seat.north {
+  top: 6px;
+  width: 121px;
+}
+.compact .seat {
+  padding: 2px 5px;
+  gap: 3px;
+  border-radius: 10px;
+}
+.compact .portrait {
+  width: 29px;
+  height: 29px;
+}
+.compact .seat.east,
+.compact .seat.west {
+  padding: 2px 4px;
+  min-width: 60px;
+  gap: 1px;
+}
+.compact .nameplate b {
+  max-width: 49px;
+}
+.compact .nameplate,
+.compact .nameplate span {
+  font-size: 11px;
+  line-height: 1.08;
+}
+.compact .levels,
+.compact .meta {
+  top: 10px;
+  font-size: 12px;
+}
+.compact .level b {
+  min-width: 22px;
+  font-size: 16px;
+}
+.compact .trail {
+  --laid: clamp(24px, min(6.5cqw, 10.4cqh), 42px);
+}
+.compact .play.west .trail,
+.compact .play.east .trail {
+  --laid: clamp(28px, min(11.5cqh, 5.2cqw), 44px);
+}
+.compact .play.north .long,
+.compact .play.self .long {
+  --laid: clamp(18px, 7.5cqh, 30px);
+}
+.compact .passed {
+  padding: 2px 10px;
+  font-size: 13px;
+}
+
+.compact .round-actions {
+  bottom: 10px;
+}
+.compact .turn-line {
+  gap: 4px;
+}
+.compact .turn-line .tool {
+  min-width: max(44px, var(--tap-min, 40px));
+  padding: 0 6px;
+}
+.compact .turn-line .tool, .compact .turn-line .selection, .compact .choices .act {
+  min-height: max(45px, var(--tap-min, 40px));
+}
+.compact .choices {
+  gap: 6px;
+}
+.compact .choices .act {
+  font-size: 14px;
+  gap: 2px;
+}
+.compact .seat.east .portrait, .compact .seat.west .portrait { width: 24px; height: 24px; }
+.compact .seat.east,
+.compact .seat.west {
+  top: 27%;
+}
+.compact .play.east,
+.compact .play.west {
+  top: 22%;
+  height: 45%;
+}
+.compact .play.north {
+  top: 43px;
+  height: calc(50% - 30px);
+}
+.compact .play.self {
+  bottom: 8px;
+  height: calc(50% - 27px);
+}
+.compact .hand :deep(.card-fan) {
+  padding: 14px 0 3px;
+}
+.compact .hand :deep(.held.on) {
+  transform: translateY(-11px);
+}
+
+/* 矮横屏给两侧出牌留出专用横带。中央保留两排，自己的上一手不会被按钮挡住。 */
+.low .seat.north { top: 7px; width: 124px; }
+.low .seat.north .nameplate { flex-direction: row; gap: 4px; }
+.low .seat.north .portrait { width: 18px; height: 18px; }
+.low .seat.east, .low .seat.west {
+  width: 11%;
+  min-width: 42px;
+  top: calc(50% - 10px);
+  transform: translateY(-50%);
+}
+
+.low .seat.east .nameplate b, .low .seat.west .nameplate b { max-width: min(49px, 8cqw); }
+.low .levels, .low .meta { top: 8px; gap: 4px; font-size: 11px; }
+.low .meta b, .low .seal { padding: 2px 4px; }
+.low .play.west, .low .play.east {
+  top: 32px;
+  height: calc(100% - 45px - var(--tap-min, 40px));
+  width: 23%;
+}
+.low .play.west { left: 14%; }
+.low .play.east { right: 14%; }
+.low .play.north, .low .play.self { height: calc(50% - 21px); }
+.low .play.north { top: 33px; }
+.low .trail, .low .play.west .trail, .low .play.east .trail {
+  --laid: min(6.2cqw, 11.5cqh);
+}
+.low .play .trail.long { --laid: min(6.2cqw, 7.6cqh); }
+.low .turn-line, .low .choices { width: 37%; }
+.low .turn-line .tool, .low .turn-line .selection, .low .choices .act { min-height: var(--tap-min, 40px); }
+.low .turn-line .tool { padding: 0 3px; }
+.low .turn-line .selection { padding: 0 2px; font-size: 11px; }
+.low .choices, .low .turn-line { gap: 4px; }
+
+@container (max-height:257px) {
+  .low .seat.east .portrait, .low .seat.west .portrait { display: none; }
+}
+
+@container (min-width: 600px) {
+  .turn-line .tool, .choices .act { gap: 3px; }
+  .turn-line .tool { padding-inline: 5px; }
+  .turn-line .action-mark, .choices .action-mark { width: 18px; height: 18px; }
 }
 </style>

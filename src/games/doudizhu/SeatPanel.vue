@@ -66,5 +66,26 @@ em { display: inline-flex; align-items: center; gap: 3px; color: var(--emerald);
   .seat { --stack: 46px; gap: 16px; min-width: 210px; padding: 12px 18px 12px 14px; border-radius: 19px; } .right { padding: 12px 14px 12px 18px; }
   .stack b { font-size: 23px; } .who > b { font-size: 15px; } .line { min-height: 25px; gap: 11px; font-size: 14px; } em svg { font-size: 21px; } .alarm { font-size: 12.5px; line-height: 21px; bottom: -11px; } .clock { font-size: 13px; line-height: 21px; }
 }
-@container ddz (max-height: 479.98px) and (min-width: 540px) { .seat { --stack: 27px; padding-block: 3px; } .stack b { font-size: 15px; } .who { line-height: 1.3; } .alarm, .clock { left: auto; right: 9px; } .right .alarm, .right .clock { right: auto; left: 9px; } .alarm { bottom: 3px; } .clock { top: 3px; } }
+@container ddz (max-height: 479.98px) and (min-width: 410px) {
+  .seat { --stack: 26px; padding: 3px 8px; gap: 7px; }
+  .stack b { font-size: 14px; }
+  .who { line-height: 1.25; }
+  .total, .alarm { display: none; }
+  .few .stack b { color: var(--on-accent); background: var(--accent-solid); }
+  .line { min-height: 17px; gap: 3px; }
+  .clock { position: static; padding: 0 4px; }
+}
+@container ddz (max-height: 244px) and (min-width: 410px) {
+  .seat { --stack: 20px; gap: 5px; padding: 2px 7px; }
+  .stack b { font-size: 12px; }
+  .who { display: flex; align-items: center; gap: 5px; }
+  .right .who { flex-direction: row-reverse; }
+  .who > b { min-width: 0; font-size: 12px; }
+  .line em svg, .twice { display: none; }
+}
+@container ddz (max-width: 380px) {
+  .seat { --stack: 25px; padding-inline: 6px; gap: 6px; }
+  .stack b { font-size: 13px; }
+  .who > b { font-size: 12px; }
+}
 </style>
