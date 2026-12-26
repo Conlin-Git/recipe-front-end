@@ -56,7 +56,10 @@ async function submit() {
 }
 watch(phase, (p) => { if (p === 'end') { play('success'); void submit() } })
 /** 双方都交卷后，标出胜者；彩带和胜利音效由对局外壳负责 */
-const leaders = computed(() => props.session.result?.winners ?? [])
+const leaders = computed(() => {
+  const winners = props.session.result?.winners ?? []
+  return winners.length === props.session.players.length ? [] : winners
+})
 </script>
 
 <template>

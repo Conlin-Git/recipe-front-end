@@ -25,7 +25,7 @@ export const engine: GameEngine<TypingState, TypingAction, TypingOptions> = {
     if (s.done[seat]) return '已经交卷了'
     if (ctx.now < s.endAt - 400) return '时间还没到'
     // 中文输入法一次可以上屏多个字，所以按键数不小于正确字数即可；速度设一个人类上限
-    if (a.correct > a.keys + 200 || a.correct > buildText(s.options.mode, s.seed).length) return '成绩格式不正确'
+    if ((a.keys === 0 && a.correct > 0) || a.correct > a.keys + (s.options.mode === 'code' ? 200 : 0) || a.correct > buildText(s.options.mode, s.seed).length) return '成绩格式不正确'
     return speedOf(s.options.mode, a.correct, s.options.seconds * 1000) > 260 ? '这个速度不太像人类' : null
   },
   reduce(s, seat, a) {

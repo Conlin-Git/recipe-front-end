@@ -132,16 +132,17 @@ const speaking = computed(() => {
   return v ? new Set([...[...v.peers.values()].filter((p) => p.speaking).map((p) => p.id), ...(v.state.speaking ? [props.conn?.room.you ?? ''] : [])]) : undefined
 })
 const winners = computed(() => props.session.result?.winners ?? [])
-const won = computed(() => props.session.mySeat !== null && winners.value.includes(props.session.mySeat))
+const tied = computed(() => props.session.players.length > 1 && winners.value.length === props.session.players.length)
+const won = computed(() => !tied.value && props.session.mySeat !== null && winners.value.includes(props.session.mySeat))
 const ranking = computed(() => {
   const result = props.session.result
   if (!result) return []
-  return [...props.session.players].map((p) => ({ ...p, score: result.scores?.[p.seat], win: result.winners.includes(p.seat) }))
+  return [...props.session.players].map((p) => ({ ...p, score: result.scores?.[p.seat], win: !tied.value && result.winners.includes(p.seat) }))
     .sort((a, b) => Number(b.win) - Number(a.win) || (b.score ?? 0) - (a.score ?? 0))
 })
 const headline = computed(() => {
   if (!winners.value.length) return '这一局结束了'
-  if (winners.value.length === props.session.players.length) return '平局'
+  if (tied.value) return '平局'
   if (won.value) return '你赢了'
   return `${winners.value.map((s) => props.session.players[s]?.name).join('、')}获胜`
 })
@@ -174,6 +175,7 @@ watch(() => props.session.result, (result, old) => {
   if (outro <= 1500) unveiled.value = result; else reveal = setTimeout(() => { unveiled.value = result }, outro - 600)
   finale = setTimeout(() => {
     showResult.value = true
+    if (tied.value) { play('success'); return }
     if (won.value || (props.session.mode === 'local' && winners.value.some((s) => props.session.players[s]?.kind === 'human'))) { play('win'); void celebrate(); if (won.value) confettiRain(season.value === 'spring' ? ['#ffb8ce', '#ffd1e0', '#e66487'] : undefined) } else play('lose')
   }, props.module.outro ?? 900)
 }, { immediate: true })
@@ -189,7 +191,7 @@ const album = ref(false)
 const flipping = ref(false)
 const canFlip = computed(() => {
   const { session } = props
-  if (!session.result || replay.value || !winners.value.length) return false
+  if (!session.result || replay.value || !winners.value.length || tied.value) return false
   return session.mode === 'online' ? session.mySeat !== null && !won.value : session.players.some((p) => p.kind === 'human' && !winners.value.includes(p.seat))
 })
 function flip() {

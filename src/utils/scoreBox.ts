@@ -9,7 +9,7 @@ import { toast } from '../composables/useToast'
 import { useAuthStore } from '../stores/auth'
 import { userIdOf } from './jwt'
 
-export interface Score { id: string; game: string; score: number; detail?: object; won?: boolean }
+export interface Score { id: string; game: string; score: number; detail?: object; won?: boolean; proof?: object }
 interface Kept extends Score { uid: number; at: number }
 type Outcome = { ok: true; best: number; record: boolean; unlocked: Awaited<ReturnType<typeof submitScore>>['unlocked'] } | { ok: false; /** 还在盒子里，会自动补交 */ kept: boolean; message: string; /** 留在盒子里时，告诉他什么时候会补 */ later: string }
 
@@ -53,7 +53,7 @@ const hopeless = (e: unknown) => e instanceof ApiError && [400, 404, 422].includ
 async function send(s: Kept) {
   sending.add(s.id)
   try {
-    const saved = await submitScore(s.game, s.score, s.detail, s.won, s.id)
+    const saved = await submitScore(s.game, s.score, s.detail, s.won, s.id, ...(s.proof ? [s.proof] : []))
     drop(s)
     return saved
   } catch (e) {
@@ -71,7 +71,11 @@ export async function settleScore(score: Score, player: number | null = null): P
   put(s)
   const inBox = () => read().some((k) => k.id === s.id && k.score === s.score)
   if (me === null) return { ok: false, kept: inBox(), message: '登录过期了', later: AFTER_LOGIN }
-  try { return { ok: true, ...(await send(s)) } } catch (e) {
+  try {
+    const saved = await send(s)
+    if (saved.ranked === false) return { ok: false, kept: false, message: '已记入个人战绩，缺少完整记录，未上榜', later: '' }
+    return { ok: true, ...saved }
+  } catch (e) {
     const kept = !hopeless(e) && inBox()
     if (kept) retryLater()
     return { ok: false, kept, message: e instanceof ApiError ? e.message : '网络断开了', later: e instanceof ApiError && e.status === 401 ? AFTER_LOGIN : LATER }

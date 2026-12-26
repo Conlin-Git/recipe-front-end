@@ -68,6 +68,7 @@ function begin() {
   if (online) return
   leaveEarly() // 打到一半重开：上一局已经拿到的分照记
   game = new Tetris(freshSeed())
+  game.record()
   runId = newScoreId()
   stage?.reset()
   pops.value = []
@@ -196,7 +197,7 @@ const MAX_SCORE = 5_000_000
 /** 这一局的编号，和已经存下的分数。分数只涨不跌，所以中途离开也按拿到的记 */
 let runId = newScoreId()
 let drafted = 0, draftedAt = 0
-const scoreNow = () => ({ id: runId, game: 'tetris', score: Math.min(MAX_SCORE, game.score), detail: { lines: game.lines, level: game.level, ms: game.time } })
+const scoreNow = () => ({ id: runId, game: 'tetris', proof: game.proof() ?? undefined, score: Math.min(MAX_SCORE, game.score), detail: { lines: game.lines, level: game.level, ms: game.time } })
 const unfinished = () => !online && !game.dead && game.score > 0 && (phase.value === 'run' || phase.value === 'pause')
 /** 软降每格都加分，隔一秒存一次就够；切到后台、暂停时马上存 */
 function draft(now = false) {
@@ -217,7 +218,7 @@ async function finish() {
   const curtain = new Promise((done) => setTimeout(done, stage?.calm ? 200 : 900)).then(() => { if (game === mine && !disposed) phase.value = 'over' })
   result.value = { score: mine.score, lines: mine.lines, level: mine.level, ms: mine.time, record: false, best: 0, failed: '', saving: score > 0 }
   if (score) {
-    const saved = await settleScore({ id: runId, game: 'tetris', score, detail: { lines: mine.lines, level: mine.level, ms: mine.time } })
+    const saved = await settleScore({ id: runId, game: 'tetris', proof: mine.proof() ?? undefined, score, detail: { lines: mine.lines, level: mine.level, ms: mine.time } })
     if (saved.ok) {
       patch({ record: saved.record, best: saved.best, saving: false })
       await curtain
@@ -234,7 +235,7 @@ let reported = 0
 function referee() {
   if (!duel || props.session.busy || props.conn?.status.phase !== 'open' || performance.now() - reported < 1500) return
   const action = duel.verdict(props.session.state)
-  if (!action) return
+  if (!action || (action.type === 'claim' && foe.value?.connected !== false)) return
   reported = performance.now()
   props.session.dispatch(action)
 }
@@ -249,8 +250,7 @@ const status = computed<{ text: string; over?: boolean; warn?: boolean }>(() => 
     if (s.over) return { text: '这一局结束了', over: true }
     if (s.fate[seat] === 'dead') return { text: '你顶到顶了，正在结算', over: true }
     if (foe.value && (silent.value >= 3 || !foe.value.connected) && s.fate[1 - seat] === 'play') {
-      const rest = OFFLINE_LIMIT / 1000 - silent.value
-      return { text: rest > 0 ? `对手掉线，${rest} 秒后判你赢` : '对手掉线太久，正在判定结果', over: true, warn: true }
+      return { text: foe.value.connected ? '正在同步对手的场地' : `对手已断开，连续离线 ${OFFLINE_LIMIT / 1000} 秒后判定`, over: true, warn: true }
     }
     if (notice.value) return { text: notice.value, over: true, warn: true }
     if (hud.count) return { text: foe.value ? '方块顺序两人一样，先顶到顶的输' : '只有你一个人，这局不进排行榜', over: true }
@@ -373,7 +373,7 @@ if (props.conn) {
   duel.onAway = left
   duel.onHit = (lines) => { play(lines >= 4 ? 'alarm' : 'zap'); vibrate(12) }
   game = duel.game
-} else game = new Tetris(freshSeed())
+} else { game = new Tetris(freshSeed()); game.record() }
 refresh()
 
 onMounted(() => {

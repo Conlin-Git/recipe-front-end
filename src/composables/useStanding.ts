@@ -4,6 +4,7 @@
  */
 import { ref, watch } from 'vue'
 import { getLeaderboard, type BoardMode } from '../api/rooms'
+import { scoreProof } from '../games/core/scoreProof'
 import { boardValue } from '../games/boards'
 import type { GameMeta } from '../games/catalog'
 import { LocalSession, type OnlineSession } from '../games/core/session'
@@ -33,7 +34,7 @@ export function useStanding(source: () => { meta: GameMeta; session: LocalSessio
         // 同屏多人分不清是谁的成绩；方块这类实时游戏自己会交
         if (!alone || realtime) return
         const rival = session.players.find((p) => p.kind === 'ai')
-        const saved = await settleScore({ id: newScoreId(), game: meta.id, score: Math.round(result.scores?.[seat] ?? 0), detail: { duration_sec: Math.round((Date.now() - session.replay.startedAt) / 1000), players: session.players.length, difficulty: rival?.difficulty }, won: result.winners.includes(seat) }, player)
+        const saved = await settleScore({ id: newScoreId(), game: meta.id, proof: scoreProof(session.replay, seat), score: Math.round(result.scores?.[seat] ?? 0), detail: { duration_sec: Math.round((Date.now() - session.replay.startedAt) / 1000), players: session.players.length, difficulty: rival?.difficulty }, won: result.winners.includes(seat) && (session.players.length === 1 || result.winners.length < session.players.length) }, player)
         // 没记上要说出来，不能悄悄没了
         if (!saved.ok) { if (own === run) standing.value = { fresh: false, text: saved.kept ? `成绩${saved.later}` : saved.message }; return }
       } else await new Promise((done) => setTimeout(done, SETTLE_MS))

@@ -269,3 +269,13 @@ describe('打字竞速', () => {
     expect(typing.result(s)!.winners).toEqual([0])
   })
 })
+
+it('打字未输入不能交正分，双方超时保持全员平局协议', () => {
+  let s = typing.init(seats(2), 4, { mode: 'poem', seconds: 30 }, T0)
+  expect(typing.validate(s, 0, { type: 'finish', correct: 1, keys: 0, wrong: 0 }, at(s.endAt))).toBeTruthy()
+  for (let i = 0; i < 2; i++) {
+    const due = typing.deadline!(s)!
+    s = step(typing, s, due.seat, due.action, at(due.at))
+  }
+  expect(typing.result(s)).toMatchObject({ winners: [0, 1], scores: [0, 0] })
+})

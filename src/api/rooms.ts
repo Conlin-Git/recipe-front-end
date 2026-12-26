@@ -14,7 +14,7 @@ export const getVoiceToken = (code: string, token: string) => request<{ url: str
 export const getRoomLog = (code: string, token = '') => request<{ seed: number; options: object; startedAt?: number; seats: never[]; start?: Array<{ kind: 'human' | 'ai' }>; log: Array<{ version: number; seat: number | null; action: unknown; rand: number; now: number }> }>(`/rooms/${code}/log`, token ? { headers: { Authorization: `Bearer ${token}` } } : {})
 
 /** id 是这一局的编号，交几次都只记一次。平时走 utils/scoreBox，没交成会自动补交 */
-export const submitScore = (game: string, score: number, detail?: object, won = false, id?: string) => request<{ best: number; record: boolean; unlocked: Unlocked[] }>('/games/scores', { method: 'POST', body: JSON.stringify({ game, score, won, detail, id }) })
+export const submitScore = (game: string, score: number, detail?: object, won = false, id?: string, proof?: object) => request<{ best: number; record: boolean; ranked?: boolean; unlocked: Unlocked[] }>('/games/scores', { method: 'POST', body: JSON.stringify({ game, score, won, detail, id, proof }) })
 
 /** 比最高分、比最低分、比胜场 */
 export type BoardMetric = 'high_score' | 'low_score' | 'wins'

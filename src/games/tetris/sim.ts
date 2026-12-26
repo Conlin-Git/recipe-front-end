@@ -32,6 +32,10 @@ export interface Saved { v: 1; seed: number; versus: boolean; board: string; [ke
 const FIELDS = ['time', 'piece', 'hold', 'holdUsed', 'dealt', 'lines', 'level', 'combo', 'b2b', 'parts', 'sent', 'attacks', 'pieces', 'bestCombo', 'quads', 'spins', 'pending', 'dead', 'fall', 'lockMs', 'resets', 'lowest', 'landed', 'turned', 'kick'] as const
 
 export class Tetris {
+  // 只录单人游戏实际执行的按键和步数，不录未执行的输入或联机垃圾行。
+  private moves: [number, Key, boolean][] | null = null
+  record() { if (!this.versus && !this.time) this.moves = [] }
+  proof() { return this.moves && { seed: this.seed, moves: this.moves.slice() } }
   readonly seed: number
   readonly versus: boolean
   /** 已经推进到的毫秒数 */
@@ -115,6 +119,10 @@ export class Tetris {
   private apply(e: Input) {
     if ('junk' in e) { this.pending.push({ lines: e.junk, hole: e.hole, at: this.time }); this.version++; return }
     const { key, down } = e
+    if (this.moves) {
+      if (this.moves.length < 12000) this.moves.push([this.time, key, down])
+      else this.moves = null
+    }
     if (key === 'left' || key === 'right') {
       const dir = key === 'left' ? -1 : 1
       this[key] = down

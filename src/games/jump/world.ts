@@ -1,4 +1,6 @@
 /** 跳一跳：2.5D 等距投影的自研小引擎，只依赖 Canvas 2D。 */
+import { rngFrom } from '../core/rng'
+import { inside, MAX_CHARGE, PERFECT, REACH, spawn, target } from './rules'
 import { ambient } from '../../design-system/lively'
 import { season, type Season } from '../../design-system/season'
 import { chargeTone, play, vibrate } from '../../design-system/sound'
@@ -31,11 +33,6 @@ const PETALS = ['#e66487', '#ffb8ce', '#f6d365', '#d94a2b', '#8fce9f', '#8ab6da'
 /** 往黑胡桃木色里掺两成 */
 const dim = (hex: string) => `#${[1, 3, 5].map((i, k) => Math.round(parseInt(hex.slice(i, i + 2), 16) * 0.8 + [23, 20, 18][k]! * 0.2).toString(16).padStart(2, '0')).join('')}`
 const NIGHT = new Map(TONES.map((t) => [t, t.map(dim) as unknown as Tone]))
-const MAX_CHARGE = 1500
-/** 蓄力毫秒 → 水平距离 */
-const REACH = 0.235
-const PERFECT = 7
-
 export interface WorldEvents { score: (score: number, combo: number) => void; over: (score: number, jumps: number) => void }
 
 export class JumpWorld {
@@ -64,6 +61,10 @@ export class JumpWorld {
   score = 0
   combo = 0
   jumps = 0
+  private seed = 0
+  private rng = rngFrom(0)
+  private distances: number[] = []
+  proof() { return { seed: this.seed, distances: this.distances.slice() } }
   /** 以前的最好成绩，由界面填；0 是还不知道 */
   best = 0
   private cheered = false
@@ -90,6 +91,9 @@ export class JumpWorld {
   }
 
   reset() {
+    this.seed = Math.floor(Math.random() * 0x100000000)
+    this.rng = rngFrom(this.seed)
+    this.distances = []
     this.platforms = [this.make(0, 0, 62), this.make(0, -150, 58)]
     this.particles = []
     this.popups = []
@@ -103,7 +107,7 @@ export class JumpWorld {
     this.events.score(0, 0)
   }
   private make(x: number, z: number, r: number): Platform {
-    return { x, z, r, h: 46, round: Math.random() < 0.35, tone: TONES[Math.floor(Math.random() * 7)]!, born: this.time, squash: 0, kept: null }
+    return { x, z, r, h: 46, round: this.rng() < 0.35, tone: TONES[Math.floor(Math.random() * 7)]!, born: this.time, squash: 0, kept: null }
   }
   private get current() { return this.platforms[this.platforms.length - 2]! }
   private get next() { return this.platforms[this.platforms.length - 1]! }
@@ -124,23 +128,18 @@ export class JumpWorld {
     const held = Math.min(MAX_CHARGE, performance.now() - this.chargeAt)
     this.tone?.stop()
     this.tone = null
-    const dx = this.next.x - this.me.x, dz = this.next.z - this.me.z
-    const len = Math.hypot(dx, dz) || 1
     const distance = held * REACH
-    this.jump = { from: { x: this.me.x, z: this.me.z }, to: { x: this.me.x + (dx / len) * distance, z: this.me.z + (dz / len) * distance }, t: 0, dur: 0.32 + distance / 900, peak: 46 + distance * 0.32, axis: this.next.x < this.current.x ? -1 : 1 }
+    this.distances.push(distance)
+    this.jump = { from: { x: this.me.x, z: this.me.z }, to: target(this.me, this.next, distance), t: 0, dur: 0.32 + distance / 900, peak: 46 + distance * 0.32, axis: this.next.x < this.current.x ? -1 : 1 }
     this.phase = 'jump'
     this.jumps++
     vibrate(6)
   }
 
-  private inside(p: Platform, x: number, z: number, margin = 0) {
-    const dx = Math.abs(x - p.x), dz = Math.abs(z - p.z)
-    return p.round ? Math.hypot(dx, dz) <= p.r + margin : dx <= p.r + margin && dz <= p.r + margin
-  }
   private land() {
     const { x, z } = this.jump.to
     this.me = { x, z, y: 0, spin: 0, squash: 1 }
-    if (this.inside(this.next, x, z)) {
+    if (inside(this.next, x, z)) {
       const off = Math.hypot(x - this.next.x, z - this.next.z)
       const perfect = off < PERFECT
       this.combo = perfect ? this.combo + 1 : 0
@@ -158,23 +157,19 @@ export class JumpWorld {
       if (this.best && !this.cheered && this.score > this.best) this.cheer()
       this.phase = 'idle'
       this.events.score(this.score, this.combo)
-    } else if (this.inside(this.current, x, z)) {
+    } else if (inside(this.current, x, z)) {
       this.phase = 'idle'
       play('step')
     } else {
       this.phase = 'fall'
-      this.fallTilt = this.inside(this.next, x, z, 14) || this.inside(this.current, x, z, 14) ? 1 : 0
+      this.fallTilt = inside(this.next, x, z, 14) || inside(this.current, x, z, 14) ? 1 : 0
       play('lose')
       vibrate(60)
     }
   }
   private spawn() {
-    const from = this.next
-    const level = Math.min(1, this.score / 120)
-    const gap = 105 + Math.random() * (110 + level * 60)
-    const r = Math.max(24, 60 - level * 26 - Math.random() * 14)
-    const left = Math.random() < 0.5
-    this.platforms.push(this.make(from.x - (left ? gap : 0), from.z - (left ? 0 : gap), r))
+    const { x, z, r } = spawn(this.next, this.score, this.rng)
+    this.platforms.push(this.make(x, z, r))
     if (this.platforms.length > 7) this.platforms.shift()
   }
   private burst(x: number, z: number, count: number, color: string) {
@@ -329,7 +324,7 @@ export class JumpWorld {
   }
   private drawRipple(p: Platform) {
     const { t, x, z, gold } = this.ripple
-    if (t >= 1 || !this.inside(p, x, z)) return
+    if (t >= 1 || !inside(p, x, z)) return
     const c = this.ctx, o = this.project(x, 0, z)
     c.strokeStyle = gold ? '#f6d365' : '#fffdf7'
     for (const delay of gold ? [0, 0.16, 0.32] : [0]) {

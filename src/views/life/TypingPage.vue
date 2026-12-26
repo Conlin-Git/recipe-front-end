@@ -55,7 +55,7 @@ async function finish() {
   phase.value = 'done'
   play('win')
   if (!progress.correct) return
-  const r = await settleScore({ id: newScoreId(), game: 'typing', score: speed.value, detail: { mode: mode.value, seconds: seconds.value, accuracy: accuracy.value } })
+  const r = await settleScore({ id: newScoreId(), game: 'typing', score: speed.value, proof: { seed: seed.value, correct: progress.correct, keys: progress.keys, wrong: progress.wrong }, detail: { mode: mode.value, seconds: seconds.value, accuracy: accuracy.value } })
   if (!r.ok) { if (!r.kept) toast.error(r.message); return } // 会自动补交的不用说
   outcome.value = r
   if (r.record) void celebrate()
