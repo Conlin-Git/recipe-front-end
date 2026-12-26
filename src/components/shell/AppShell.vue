@@ -130,8 +130,17 @@ function onLoggedIn() {
   if (target) void router.push(target)
 }
 const onStore = () => { if (auth.catchUp()) { onLoggedIn(); void restoreUser() } }
-onMounted(() => addEventListener('storage', onStore))
-onBeforeUnmount(() => removeEventListener('storage', onStore))
+function onResume() { if (!document.hidden) auth.checkExpiry() }
+onMounted(() => {
+  addEventListener('storage', onStore)
+  addEventListener('pageshow', onResume)
+  document.addEventListener('visibilitychange', onResume)
+})
+onBeforeUnmount(() => {
+  removeEventListener('storage', onStore)
+  removeEventListener('pageshow', onResume)
+  document.removeEventListener('visibilitychange', onResume)
+})
 function closeAuth() {
   if (!ui.authOpen) return // 登录成功时弹窗也会通知关闭，那时问题正等着对话页取走，不能清
   ui.authOpen = false

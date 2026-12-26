@@ -23,8 +23,8 @@ function initialToken() {
 export const whoOf = (token: string) => token && String(userIdOf(token) ?? token)
 
 /**
- * 登录态有效期 24 小时，由后端 JWT exp 强制控制。
- * 前端只负责带 token；接口返回 401 时 request.ts / subscribeStream 会调用 expire()。
+ * 账号登录默认保持 30 天。只认后端签发的 exp，刷新或重新打开网页不延长有效期。
+ * 接口返回 401 时 request.ts / subscribeStream 会调用 expire()。
  */
 interface AuthState {
   sessionVersion: number
@@ -34,7 +34,7 @@ interface AuthState {
   who: string
   /** 登录过期了，正等他登回来 */
   expired: boolean
-  /** 拿到凭证那会儿，本机的钟看它还没到期。钟快了一天多的设备，刚登录的凭证看着就是过期的：不能靠本机的钟判，听接口的 */
+  /** 本机时钟偏差太大时，刚登录就显示过期，此时只听接口的。 */
   timely: boolean
 }
 
@@ -60,6 +60,10 @@ export const useAuthStore = defineStore('auth', {
     },
     setUser(user: User | null) {
       this.user = user
+    },
+    /** 长时间挂在后台的页面，回来时也按原签发时间判断。 */
+    checkExpiry() {
+      if (this.token && this.timely && !isTokenUnexpired(this.token)) this.expire(this.token, this.sessionVersion)
     },
     /** 接口说这份凭证不认了。本机已经有更新的一份就换上，不把人踢出去；没有就先停在这里等他登回来 */
     expire(token: string, version: number) {
@@ -96,6 +100,7 @@ export const useAuthStore = defineStore('auth', {
       if (token) {
         fetch('/api/v1/auth/logout', {
           method: 'POST',
+          keepalive: true,
           headers: { Authorization: `Bearer ${token}` },
         }).catch(() => {})
       }

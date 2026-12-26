@@ -2,7 +2,6 @@ import { nextTick } from 'vue'
 import { createRouter, createWebHistory, START_LOCATION, type RouteRecordRaw } from 'vue-router'
 import { reducedMotion } from '../design-system/motion'
 import { useAuthStore } from '../stores/auth'
-import { isTokenUnexpired } from '../utils/jwt'
 import { askReload } from '../games/core/away'
 import { stashDraft, useUiStore } from '../stores/ui'
 import { closeOnBack, letPass } from './back'
@@ -65,8 +64,8 @@ usePrefetch(router)
 router.beforeEach((to, from) => {
   const auth = useAuthStore()
   if (!to.meta.auth) return
-  // 放了一夜已经到期的，进门之前就先登录：放进去的话第一批数据全取不到，登回来页面还是空的
-  if (auth.token && auth.timely && !isTokenUnexpired(auth.token)) auth.expire(auth.token, auth.sessionVersion)
+  // 进受保护页面前先检查，避免首批请求带着过期凭证。
+  auth.checkExpiry()
   if (auth.isLoggedIn) return
   // 朋友发来的邀请链接：允许先看到邀请页，再选择登录或填昵称加入
   if (to.meta.auth === 'room' && typeof to.query.room === 'string' && to.query.room) return

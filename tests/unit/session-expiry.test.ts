@@ -13,7 +13,8 @@ vi.hoisted(() => {
   Element.prototype.scrollTo = (() => {}) as never
   HTMLCanvasElement.prototype.getContext = (() => null) as never
 })
-const jwt = (id: number, n = 0) => `h.${btoa(JSON.stringify({ sub: String(id), exp: Math.floor(Date.now() / 1000) + 86400 - n }))}.s`
+const jwtUntil = (id: number, exp: number) => `h.${btoa(JSON.stringify({ sub: String(id), exp }))}.s`
+const jwt = (id: number, n = 0) => jwtUntil(id, Math.floor(Date.now() / 1000) + 86400 - n)
 const reply = (data: unknown, status = 200, msg = '') => new Response(JSON.stringify({ code: status === 200 ? 0 : status, data, msg }), { status })
 const settle = async (n = 12) => { for (let i = 0; i < n; i++) { await new Promise((r) => setTimeout(r, 5)); await nextTick() } }
 const $ = <T extends HTMLElement>(css: string) => document.querySelector<T>(css)
@@ -43,6 +44,31 @@ describe('断网', () => {
     vi.stubGlobal('fetch', vi.fn(async () => { throw stop }))
     const { api } = await stores()
     await expect(api.request('/x')).rejects.toBe(stop)
+  })
+})
+
+describe('登录有效期', () => {
+  it('关闭再打开仍认原凭证，到第 30 天整失效，重开不会续期', async () => {
+    const start = Date.UTC(2026, 11, 25)
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(start)
+    const reopen = async () => { setActivePinia(createPinia()); return (await stores()).auth }
+    const end = start + 30 * 86_400_000
+    const token = jwtUntil(7, end / 1000)
+    const first = await reopen()
+    first.setToken(token)
+    clock.mockReturnValue(end - 1)
+    const auth = await reopen()
+    expect(auth.token).toBe(token)
+    clock.mockReturnValue(end)
+    auth.checkExpiry()
+    expect([auth.isLoggedIn, auth.expired, localStorage.getItem('recipe_token')]).toEqual([false, true, null])
+    expect((await reopen()).isLoggedIn).toBe(false)
+  })
+  it('旧版本的短期凭证仍按原到期时间失效', async () => {
+    setActivePinia(createPinia())
+    localStorage.setItem('recipe_token', jwt(7, 86400))
+    expect((await stores()).auth.isLoggedIn).toBe(false)
+    expect(localStorage.getItem('recipe_token')).toBeNull()
   })
 })
 
