@@ -116,11 +116,12 @@ export class VoiceRoom {
       conn.on('room', () => this.prune()),
       conn.on('kicked', out), conn.on('replaced', out), conn.on('fatal', out), conn.on('closed', out),
     )
-    window.addEventListener('pagehide', this.bye)
+    window.addEventListener('pagehide', this.onPageHide)
     // 创建得比 welcome 晚：自己补问一次谁在语音里
     if (conn.room.info) this.tell('ask')
   }
-  private readonly bye = () => { if (this.state.phase === 'on') this.tell('leave') }
+  // pagehide 后网页可能继续运行。先取消加入和重连，避免 LiveKit 的断开回调又替旧房开麦。
+  private readonly onPageHide = () => this.leave()
 
   // ---- 房主的设置，随房间消息下发 ----
   private get rules() { return this.conn.room.info?.voice }
@@ -163,7 +164,7 @@ export class VoiceRoom {
     this.disposed = true
     this.leave()
     this.offs.forEach((off) => off())
-    window.removeEventListener('pagehide', this.bye)
+    window.removeEventListener('pagehide', this.onPageHide)
     this.peers.clear()
   }
 

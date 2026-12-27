@@ -97,6 +97,49 @@ const mic = () => FakeRoom.last.published.at(-1)?.track
 async function speaking() { await voice.join(); voice.setMuted(false); await settle(); expect(mic()!.isMuted).toBe(false); return mic()! }
 
 describe('加入与退出', () => {
+  it('结算后独自留在旧桌，网页触发 pagehide 时退出语音，后台不能重新开麦', async () => {
+    vi.useFakeTimers()
+    const input = await speaking()
+    conn.room.info = { status: 'finished', seats: [{ id: 'me', connected: true, kind: 'human' }], spectators: [] }
+    const old = FakeRoom.last
+    window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true }))
+    // 真实 LiveKit 会在 pagehide 时主动断开，然后上报 Disconnected。
+    old.emit('Disconnected', 1)
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(old.disconnect).toHaveBeenCalledTimes(1)
+    expect(input.stopped).toBe(true)
+    expect(m.token).toHaveBeenCalledTimes(1)
+    expect(voice.state.phase).toBe('off')
+    expect(FakeRoom.all).toHaveLength(1)
+    expect(conn.told.filter((m) => m.k === 'leave')).toHaveLength(1)
+  })
+  it('页面离开时取消尚未完成的加入，迟到的授权不能让旧页占用语音', async () => {
+    const joining = voice.join()
+    window.dispatchEvent(new PageTransitionEvent('pagehide'))
+    await joining
+    expect(voice.state.phase).toBe('off')
+    expect(FakeRoom.all).toHaveLength(0)
+  })
+  it('页面离开时取消旧房排队的重连，新房只听且能主动开麦', async () => {
+    vi.useFakeTimers()
+    await speaking()
+    FakeRoom.last.emit('Disconnected', 3)
+    window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true }))
+    const next = fakeConn()
+    next.code = 'NEW222'
+    const fresh = new VoiceRoom(next as unknown as RoomConnection)
+    try {
+      await fresh.join()
+      await vi.advanceTimersByTimeAsync(5000)
+      expect(m.token).toHaveBeenCalledTimes(2)
+      expect(voice.state.phase).toBe('off')
+      expect(fresh.state.phase).toBe('on')
+      expect(fresh.live).toBe(false)
+      fresh.setMuted(false); await settle()
+      expect(fresh.live).toBe(true)
+      expect(mic()?.isMuted).toBe(false)
+    } finally { fresh.dispose() }
+  })
   it('加入后只听：不碰麦克风，凭证用进房的那一份', async () => {
     FakeRoom.next.peers = ['a']
     await voice.join(); await settle()
