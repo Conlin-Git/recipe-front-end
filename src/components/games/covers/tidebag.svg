@@ -5,7 +5,16 @@
 <path d="M-4 54 Q30 34 70 59T150 62T232 52V132H-4Z" fill="#8ecdc7"/><path d="M-3 90Q53 116 100 88T225 84V130H-3Z" fill="#ffdc8a"/><path d="M16 64q12 8 26 0M167 53q12 8 28 0" stroke="#fffdf7" fill="none"/>
 <ellipse cx="111" cy="108" rx="71" ry="9" stroke="none" opacity=".17" fill="#211b16"/>
 <g transform="translate(52 93) rotate(-22) scale(1) translate(-24 -24)"><path fill="#e98466" d="M18 41Q1 26 3 18Q4 10 11 12Q11 5 19 7Q24 1 29 7Q37 5 37 12Q45 10 45 18Q47 25 30 41Z"/><path d="M11 12L21 36M19 7L23 33M29 7L25 33M37 12L27 36" fill="none"/><circle cx="24" cy="35" r="8" fill="#ffedac"/><path d="M21 32L23 31" stroke="#fffdf7" stroke-width="2.5" opacity=".6"/></g><g transform="translate(168 91) rotate(18) scale(0.85) translate(-24 -24)"><path fill="#e98466" d="M18 41Q1 26 3 18Q4 10 11 12Q11 5 19 7Q24 1 29 7Q37 5 37 12Q45 10 45 18Q47 25 30 41Z"/><path d="M11 12L21 36M19 7L23 33M29 7L25 33M37 12L27 36" fill="none"/><circle cx="24" cy="35" r="8" fill="#ffedac"/><path d="M21 32L23 31" stroke="#fffdf7" stroke-width="2.5" opacity=".6"/></g>
-<g transform="translate(106 63) rotate(-9) scale(2.22) translate(-24 -24)"><path fill="#e98466" d="M18 41Q1 26 3 18Q4 10 11 12Q11 5 19 7Q24 1 29 7Q37 5 37 12Q45 10 45 18Q47 25 30 41Z"/><path d="M11 12L21 36M19 7L23 33M29 7L25 33M37 12L27 36" fill="none"/><circle cx="24" cy="35" r="8" fill="#ffedac"/><path d="M21 32L23 31" stroke="#fffdf7" stroke-width="2.5" opacity=".6"/></g>
+<g transform="rotate(-18 99 85)">
+<path d="M70 19Q69 14 75 14H121Q127 14 127 20L128 95Q128 101 122 101H77Q71 101 71 95Z" fill="#f5bd56"/>
+<path d="M78 28H100M78 57H100M89 46V68" fill="none" stroke-width="3"/>
+</g>
+<g transform="rotate(10 121 65)">
+<path d="M91 23Q91 16 98 16L148 15Q154 15 154 22L155 103Q155 110 148 110L98 111Q92 111 92 104Z" fill="#fff9e8"/>
+<path d="M97 27Q97 22 102 22L143 21Q148 21 148 27L149 98Q149 103 144 103H104Q98 103 98 97Z" fill="#6cbeb7"/>
+<path d="M105 38L139 37Q125 59 119 82" fill="none" stroke="#fff9e8" stroke-width="9"/>
+<path d="M108 91q7 6 14 0t15 0" fill="none" stroke-width="2.5"/>
+</g>
 </g>
 <path d="M16 20l2 7 7 2-7 2-2 7-2-7-7-2 7-2ZM202 57l2 7 7 2-7 2-2 7-2-7-7-2 7-2Z" fill="#297c83"/>
 <path d="M0 95L150 74 220 12V130H0Z" fill="url(#dots)" opacity=".08"/><path d="M0 56 60 0H93L0 86Z" fill="#fffdf7" opacity=".15"/></svg>

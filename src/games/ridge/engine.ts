@@ -1,57 +1,107 @@
 import { rollDie } from '../core/rng'
-import { start, round, move, next, finish, type Round } from '../shared/round'
+import { round, range, move, start, finish, next, type Round } from '../shared/round'
+export const cols = range(11).map((i) => i + 2)
+export const top = (i: number) => 13 - 2 * Math.abs(i - 7)
 export interface State extends Round {
-  pitch: number
+  saved: number[][]
+  owners: number[]
+  progress: number[]
   dice: number[]
-  gust: number
-  risk: number
-  lap: number
 }
-export const distance = (s: State, x: number) => x + (s.pitch && s.pitch % 2 === x % 2 ? 2 : 0)
-export const engine = round<State>({
-  setup: (n) => ({ ...start(n, '从山脚出发，在 12、24、36 米架营'), pitch: 0, dice: [], gust: 0, risk: 0, lap: 1 }),
-  moves: (s) =>
-    s.dice.length ? [move('climb', 0), move('climb', 1)] : s.pitch ? [move('roll'), move('camp')] : [move('roll')],
-  apply(s, p, a, rng) {
-    if (a.type === 'roll') {
-      s.dice = [rollDie(rng), rollDie(rng)]
-      s.gust = rollDie(rng)
-      if (s.gust > s.risk) {
-        s.news = '风骰 ' + s.gust + '，安全通过！选择一条路线'
-        return
+export const used = (s: State) => cols.filter((i) => s.progress[i])
+export const height = (s: State, i: number) => s.saved[s.turn]![i]! + s.progress[i]!
+// 两种顺序都试。只剩一个空位且两组都能开新道时，玩家可以二选一。
+export function routes(s: State) {
+  const d = s.dice,
+    result: number[][] = []
+  if (!d.length) return result
+  for (const k of [1, 2, 3]) {
+    const a = d[0]! + d[k]!,
+      b = d.reduce((t, x) => t + x) - a
+    for (const pair of [
+      [a, b],
+      [b, a],
+    ]) {
+      const selected: number[] = [],
+        open = new Set(used(s))
+      for (const i of pair) {
+        if (s.owners[i] !== -1 || height(s, i) + selected.filter((j) => i === j).length >= top(i)) continue
+        if (!open.has(i) && open.size >= 3) continue
+        open.add(i)
+        selected.push(i)
       }
-      s.news = '风骰 ' + s.gust + '，滑回营地，没有上升'
-    } else if (a.type === 'climb') {
-      const x = s.dice[a.at]!
-      s.pitch += distance(s, x)
-      s.risk = Math.min(6, s.risk + (x >= 5 ? 2 : 1))
-      s.dice = []
-      s.news = '暂时领先营地 ' + s.pitch + ' 米，风力升至 ' + s.risk
-      if (s.scores[p]! + s.pitch < 42) return
-      s.scores[p] = 42
-      s.pitch = 0
-      return finish(s, p + 1 + ' 号率先登顶！')
-    } else {
-      const old = s.scores[p]!
-      const bonus = Math.floor((old + s.pitch) / 12) > Math.floor(old / 12) ? 2 : 0
-      s.scores[p] = Math.min(42, old + s.pitch + bonus)
-      s.news = '营地上移 ' + s.pitch + ' 米' + (bonus ? '，借索道再前进 2 米' : '')
-      s.pitch = 0
-      if (s.scores[p] === 42) return finish(s, '搭上索道，率先抵达山顶！')
+      selected.sort((a, b) => a - b)
+      if (selected.length && !result.some((r) => r.join() === selected.join())) result.push(selected)
     }
-    s.pitch = s.risk = 0
-    s.dice = []
-    next(s)
-    if (!s.turn) {
-      if (s.lap === 12) finish(s, '日落封山，比较营地高度')
-      else s.lap++
+  }
+  return result
+}
+function pass(s: State) {
+  s.progress.fill(0)
+  s.dice = []
+  next(s)
+}
+export const engine = round<State>({
+  setup(n, rng) {
+    let candidates = range(n),
+      high = 0
+    do {
+      const rolls = candidates.map(() => rollDie(rng) + rollDie(rng))
+      high = Math.max(...rolls)
+      candidates = candidates.filter((_, i) => rolls[i] === high)
+    } while (candidates.length > 1)
+    const turn = candidates[0]!
+    return {
+      ...start(n, turn + 1 + ' 号掷出 ' + high + ' 点先行'),
+      turn,
+      saved: range(n).map(() => range(13).fill(0)),
+      owners: range(13).fill(-1),
+      progress: range(13).fill(0),
+      dice: [],
     }
   },
-  rate(s, _p, a) {
-    if (a.type === 'climb') {
-      const x = s.dice[a.at]!
-      return distance(s, x) - (x >= 5 ? 0.8 : 0)
+  moves(s) {
+    if (s.dice.length) return routes(s).map((_, i) => move('climb', i))
+    return used(s).length ? [move('roll'), move('camp')] : [move('roll')]
+  },
+  apply(s, p, a, rng) {
+    if (a.type === 'roll') {
+      s.dice = range(4).map(() => rollDie(rng))
+      s.news = s.dice.join(' · ')
+      if (!routes(s).length) {
+        s.news += ' 无路可走，本回合白子撤回'
+        pass(s)
+      }
+    } else if (a.type === 'climb') {
+      const r = routes(s)[a.at]!
+      for (const i of r) s.progress[i]!++
+      s.dice = []
+      s.news = r.join('、') + ' 号道前进 · 停手才能锁定'
+    } else {
+      const won: number[] = []
+      for (const i of used(s)) {
+        s.saved[p]![i] = height(s, i)
+        if (s.saved[p]![i] === top(i)) {
+          s.owners[i] = p
+          won.push(i)
+          for (const [j, row] of s.saved.entries()) if (j !== p) row[i] = 0
+          s.scores[p]!++
+        }
+      }
+      s.news = p + 1 + ' 号' + (won.length ? '锁定 ' + won.join('、') + ' 号道' : '扎营')
+      if (s.scores[p]! >= 3) {
+        s.progress.fill(0)
+        finish(s, p + 1 + ' 号率先登顶三条跑道', [p])
+      } else pass(s)
     }
-    return a.type === 'camp' ? 0 : 5 - (s.risk * (s.pitch + 5)) / 6
+  },
+  rate(s, p, a, d) {
+    if (a.type === 'climb')
+      return routes(s)[a.at]!.reduce(
+        (v, i) => v + 10 / top(i) + height(s, i) * 0.15 + (height(s, i) + 1 === top(i) ? 6 : 0),
+        0,
+      )
+    if (a.type === 'roll') return d === 'hard' ? 6 : 4
+    return used(s).reduce((v, i) => v + s.progress[i]! + (height(s, i) >= top(i) ? 10 : 0), 0) + Number(s.scores[p] === 2)
   },
 })

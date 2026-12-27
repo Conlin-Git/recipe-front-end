@@ -1,33 +1,63 @@
 import type { GameModule } from '../core/registry'
 import type { Move } from '../shared/round'
 import { engine, type State } from './engine'
-
-const goal = '把十六块土地变成一片溪谷。栖息条件越合适，动物得分越高。'
-const play =
-  '从四块中挑一块放在空地。溪流 1 分，和每格相邻溪流互加 1 分。松林与草地各 1 分，临水再加 2 分。每轮结束随机刷新一个备选。'
-const scoring =
-  '仅算上下左右。水鹿要溪流与草地，山雀要溪流与松林，白兔要松林与草地。满足一种得 2 分，两种得 7 分。铺满比总分，单人挑战 48 分。'
-const tip = '水边留出空地，后面放的动物也能得到加分。'
+import { landscape } from './land'
+import { value } from './animals'
+const goal = 'Harmonies · 拿取三枚地形，叠山种树、营造栖息地。每回合还可选一张动物卡，随时安置动物。'
 const flow = [
-  { title: '看桌面', text: goal },
-  { title: '轮到你', text: play },
-  { title: '结算', text: scoring },
+  { title: '目标', text: goal },
+  {
+    title: '你的行动',
+    text: '三个圆片可任意顺序放置。灰山最多三层，绿树可垫一至两层木，红屋可垫一层灰、红或木。动物落在图案首格，旋转后也能匹配，落户后不能再叠。',
+  },
+  {
+    title: '结算',
+    text: '树按高度得 1、3、7 分，有邻山的山同理。每片相连的两块以上田得 5 分。屋邻接三种颜色得 5 分。河流按最远两点的最短路计分，岛屿每片 5 分。余两格或补不满时打完本轮，平分比较动物数量。',
+  },
 ]
-
+const tip =
+  '方桌使用自制的 32 张栖息地卡。△ 表示两邻格成三角，角表示相隔一格，直表示相对。完成卡不占四张上限。可选山灵、田灵，分别奖励高山和成片农田。'
 export default {
   engine,
   view: () => import('./View.vue'),
-  soloSeats: [1, 2, 3, 4],
   landscape: true,
   hint: true,
   undo: true,
   hotseat: true,
   secrets: false,
-  rules: [...flow.map(({ title, text }) => ({ title, items: [text] })), { title: '小窍门', items: [tip] }],
-  guide: { goal, flow, tour: [flow[0]!, flow[1]!] },
+  rules: [...flow.map(({ title, text }) => ({ title, items: [text] })), { title: '补充说明', items: [tip] }],
+  guide: { goal, flow, tour: flow.slice(0, 2) },
   explain: (_s: State, seat: number, a: Move, _viewer?: number) => ({
-    text: '@' + seat + ' ' + ('将第 ' + (Math.floor(a.at / 16) + 1) + ' 张放入第 ' + ((a.at % 16) + 1) + ' 格'),
+    text:
+      '@' +
+      seat +
+      ' ' +
+      (a.type === 'place'
+        ? '放置地形至 ' + ((a.at % 32) + 1) + ' 格'
+        : a.type === 'settle'
+          ? '安置动物'
+          : a.type === 'draft'
+            ? '取第 ' + (a.at + 1) + ' 组'
+            : a.type === 'take'
+              ? '收养动物'
+              : a.type === 'spirit'
+                ? '选择自然之灵'
+                : '完成回合'),
     why: tip,
   }),
-  summarize: (s: State) => ({ breakdown: [{ label: '本局得分', values: s.scores.slice() }] }),
+  summarize: (s: State) => ({
+    breakdown: [
+      ...['树', '山', '农田', '建筑', s.islands ? '岛屿' : '河流'].map((label, i) => ({
+        label,
+        values: s.fields.map((f) => landscape(f)[i]!),
+      })),
+      { label: '动物与精灵', values: s.cards.map((cards, p) => cards.reduce((n, c) => n + value(c, s.fields[p]!), 0)) },
+    ],
+  }),
+  soloSeats: [1, 2, 3, 4],
+  aiDelay: () => 420,
+  options: [
+    { type: 'switch', key: 'islands', label: 'B 面 · 岛屿', hint: '蓝色水域分隔陆地' },
+    { type: 'switch', key: 'spirits', label: '自然之灵', hint: '首回合选择山灵或田灵' },
+  ],
 } satisfies GameModule

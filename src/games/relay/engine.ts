@@ -1,84 +1,223 @@
 import { shuffle } from '../core/rng'
-import { range, start, next, round, move, team, type Round } from '../shared/round'
+import { range, start, next, round, move, team, type Round, type Move } from '../shared/round'
 
+// 规则册给出了布置方法，但不含单独装盒的任务卡。每份练习配置只改变布线。
+export const missions = [
+  { name: '蓝线入门', max: 6, y: 0, r: 0, extra: 0 },
+  { name: '全频校验', max: 12, y: 0, r: 0, extra: 0 },
+  { name: '双色交叉', max: 12, y: 2, r: 1, extra: 0 },
+  { name: '未知信号', max: 12, y: 4, r: 3, extra: 1 },
+]
+export type Wire = { owner: number; rack: number; value: number; known: boolean; cut: boolean }
+type Reply = { from: number; own: number; options: number[]; hit: boolean }
 export interface State extends Round {
-  code: number[]
-  blocked: number[]
-  clues: number[][]
-  fixed: number[]
-  clock: number
+  mission: number
+  wires: Wire[]
   lives: number
+  marking: boolean
+  markers: number[]
+  detector: boolean[]
+  tools: number[]
+  reply: Reply | null
 }
-export const wire = (k: number) => 'ABCD'[Math.floor(k / 4)] + ' 排 ≠ ' + ((k % 4) + 1)
-const allowed = (s: State, k: number) => s.fixed[k >> 2] === -1 && !s.fixed.includes(k % 4) && !s.blocked.includes(k)
-// 按公开排除项和自己手里的线索，穷举至多 24 种接法。
-export function solutions(s: State, p: number) {
-  const possible: number[][] = []
-  function visit(row: number[]) {
-    const i = row.length
-    if (i === 4) {
-      possible.push(row)
-      return
+export const red = (v: number) => v % 10 === 5
+export const yellow = (v: number) => v % 10 === 1
+export const kind = (v: number) => (yellow(v) ? 13 : red(v) ? 14 : v / 10)
+export const tag = (v: number) => (v < 0 ? '?' : red(v) ? '红' : yellow(v) ? '黄' : String(v / 10))
+export const left = (s: State, p: number) => s.wires.flatMap((w, i) => (w.owner === p && !w.cut ? [i] : []))
+export const isBlue = (v: number) => v > 0 && v % 10 === 0
+export function alone(s: State, i: number) {
+  const w = s.wires[i]!
+  if (w.cut || red(w.value)) return false
+  const k = kind(w.value)
+  const own = left(s, w.owner).filter((j) => kind(s.wires[j]!.value) === k)
+  const total = k === 13 ? missions[s.mission]!.y : 4
+  return own.length === total - s.wires.filter((x) => x.cut && kind(x.value) === k).length
+}
+export const ready = (s: State) => s.tools.filter((t) => s.wires.filter((w) => w.cut && w.value === 10 * t).length >= 2)
+export const pair = (own: number, first: number, second = -1) => move('cut', (own * 100 + first) * 100 + second + 1)
+export const unpack = (at: number) => [Math.floor(at / 10000), Math.floor(at / 100) % 100, (at % 100) - 1] as const
+function moves(s: State, p: number) {
+  if (s.reply) return s.reply.options.map((i) => move('answer', i))
+  const own = left(s, p),
+    list: Move[] = []
+  if (s.marking) {
+    for (const i of own) if (isBlue(s.wires[i]!.value)) list.push(move('mark', i))
+    return list.length ? list : [move('skip')]
+  }
+  const safe = own.filter((i) => !red(s.wires[i]!.value))
+  if (!safe.length) return [move('reveal')]
+  const others = s.wires.flatMap((w, i) => (w.owner !== p && !w.cut ? [i] : []))
+  if (ready(s).length) for (const j of others) if (!s.wires[j]!.known) list.push(move('probe', j))
+  for (const i of safe) {
+    if (alone(s, i)) {
+      list.push(move('solo', i))
+      continue
     }
-    for (const x of range(4)) {
-      const k = 4 * i + x
-      if (row.includes(x) || s.blocked.includes(k) || s.clues[p]?.includes(k)) continue
-      if (s.fixed[i] === -1 || s.fixed[i] === x) visit([...row, x])
+    for (const [index, j] of others.entries()) {
+      list.push(pair(i, j))
+      if (!s.detector[p] || s.wires[j]!.known) continue
+      // AI 在相邻的未知牌中挑选；手动操作允许同一架上任意两根线。
+      const other = others[index + 1]
+      if (other !== undefined && s.wires[j]!.rack === s.wires[other]!.rack && !s.wires[other]!.known)
+        list.push(pair(i, j, other))
     }
   }
-  visit([])
-  return possible
+  return list
 }
-export const choices = (s: State, p: number) => [
-  ...s.clues[p]!.filter((k) => allowed(s, k)).map((k) => move('report', k)),
-  ...range(16)
-    .filter((k) => allowed(s, k) && !s.clues[p]!.includes(k))
-    .map((k) => move('cut', k)),
-]
+function check(s: State, p: number, a: Move) {
+  if (a.cards !== undefined || a.at < 0) return '请选择有效的电线'
+  if (a.type === 'cut' && !s.reply && !s.marking) {
+    const [i, j, k] = unpack(a.at)
+    const w = s.wires[i],
+      t = s.wires[j],
+      u = s.wires[k]
+    if (!w || !t || w.cut || w.owner !== p || red(w.value) || t.cut || t.owner === p || alone(s, i))
+      return '选择自己的一根非红线和队友的线'
+    if (k !== -1 && (!u || u.cut || u.rack !== t.rack || j === k || !s.detector[p]))
+      return '双探测须选择同一牌架上两根不同的线'
+    return null
+  }
+  return moves(s, p).some((x) => x.type === a.type && x.at === a.at) ? null : '当前不能这样行动'
+}
+function resolve(s: State, p: number, own: number, j: number) {
+  const wire = s.wires[j]!
+  if (red(wire.value)) {
+    s.lives = 0
+    s.news = '触发红线'
+    return
+  }
+  if (kind(s.wires[own]!.value) === kind(wire.value)) {
+    wire.cut = s.wires[own]!.cut = true
+    s.news = p + 1 + ' 号配对成功 · ' + tag(wire.value)
+  } else {
+    s.lives--
+    wire.known = true
+    s.news = '未匹配 · 公开 ' + tag(wire.value) + '，引信前进一格'
+  }
+}
+function rankTarget(s: State, j: number, v: number) {
+  const t = s.wires[j]!
+  if (t.known) return kind(t.value) === kind(v) ? 100 : -100
+  const rack = s.wires.filter((w) => w.rack === t.rack)
+  const col = rack.indexOf(t)
+  let lo = 10,
+    hi = missions[s.mission]!.max * 10
+  for (const [i, w] of rack.entries())
+    if ((w.known || w.cut) && w.value >= 10) {
+      if (i < col) lo = w.value
+      if (i > col) hi = w.value
+    }
+  if (isBlue(v) && (v < lo || v > hi)) return -99
+  const guess = lo + ((hi - lo) * (col + 0.5)) / rack.length
+  return 12 - Math.abs(guess - v) * 0.16
+}
 export const engine = round<State>({
+  defaults: { mission: 0 },
   setup(n, rng, o) {
-    const code = shuffle(rng, range(4))
-    const clues = shuffle(
-      rng,
-      range(16).filter((k) => code[k >> 2] !== k % 4),
+    const mission = typeof o.mission === 'number' && missions[o.mission] ? o.mission : 0
+    const m = missions[mission]!,
+      markers: number[] = [],
+      pool = range(m.max * 4).map((i) => ((i % m.max) + 1) * 10)
+    for (const [count, offset] of [
+      [m.y, 1],
+      [m.r, 5],
+    ] as const) {
+      const sample = shuffle(rng, range(11))
+        .slice(0, count + m.extra)
+        .map((i) => (i + 1) * 10 + offset)
+      markers.push(...sample)
+      pool.push(...sample.slice(0, count))
+    }
+    const order = n === 2 ? [0, 1, 0, 1] : n === 3 ? [0, 1, 2, 0] : range(n)
+    const deck = shuffle(rng, pool)
+    const wires = order.flatMap((owner, rack) =>
+      deck
+        .filter((_, i) => i % order.length === rack)
+        .sort((a, b) => a - b)
+        .map((value) => ({ owner, rack, value, known: false, cut: false })),
     )
-    const blocked = clues.splice(0, 3)
     return {
-      ...start(n, '每排仅一条安全线，四排号码互不相同'),
-      code,
-      blocked,
-      clues: range(n).map((i) => clues.filter((_, j) => j % n === i)),
-      fixed: range(4).fill(-1),
-      clock: o.tight ? 8 : 11,
-      lives: 2,
+      ...start(n, '各选一根蓝线公开号码'),
+      wires,
+      mission,
+      markers: markers.sort((a, b) => a - b),
+      lives: n,
+      marking: true,
+      detector: range(n).map(() => true),
+      tools: shuffle(rng, range(m.max))
+        .slice(0, n)
+        .map((i) => i + 1),
+      reply: null,
     }
   },
-  defaults: { tight: false },
-  view: (s, p) => ({ ...s, code: [], clues: s.clues.map((c, i) => (p === i ? c : [])) }),
-  moves: choices,
+  view: (s, p) => ({
+    ...s,
+    wires: s.wires.map((w) =>
+      w.owner === p || w.cut ? w : { ...w, value: !w.known ? -1 : isBlue(w.value) ? w.value : w.value % 10 },
+    ),
+    reply: s.reply && p === s.turn ? { ...s.reply, own: -1 } : null,
+  }),
+  check,
+  moves,
   apply(s, p, a) {
-    const i = a.at >> 2,
-      x = a.at % 4
-    s.clock--
-    if (a.type === 'report') {
-      s.blocked.push(a.at)
-      s.news = p + 1 + ' 号情报 · ' + wire(a.at)
-    } else if (x === s.code[i]) {
-      s.fixed[i] = x
-      s.scores = s.scores.map((v) => v + 10)
-      s.news = 'ABCD'[i] + ' 排已安全，排除其他排的 ' + (x + 1) + ' 号线'
-    } else {
-      s.blocked.push(a.at)
-      s.lives--
-      s.news = '电流过载！' + wire(a.at)
+    if (s.marking) {
+      if (a.type === 'mark') s.wires[a.at]!.known = true
+      next(s)
+      s.marking = s.turn !== 0
+      s.news = s.marking ? '下一位标记一根蓝线' : '开始拆弹 · 留意公开的号码'
+      return
     }
-    if (!s.fixed.includes(-1)) return team(s, true, '四路电流已隔离，星港安全！')
-    if (!s.clock || !s.lives) return team(s, false, s.lives ? '倒计时结束，任务失败' : '保险丝耗尽，任务失败')
-    next(s)
+    if (a.type === 'probe') {
+      const t = ready(s)[0]!
+      s.tools.splice(s.tools.indexOf(t), 1)
+      s.wires[a.at]!.known = true
+      s.news = '装备 ' + t + ' 已使用 · 公开 ' + tag(s.wires[a.at]!.value)
+      return
+    }
+    if (a.type === 'reveal' || a.type === 'solo') {
+      const cut = left(s, p).filter((i) => a.type === 'reveal' || kind(s.wires[i]!.value) === kind(s.wires[a.at]!.value))
+      for (const i of cut) s.wires[i]!.cut = true
+      s.news = a.type === 'reveal' ? '仅余红线，安全亮出' : '独剪 ' + cut.length + ' 根 ' + tag(s.wires[a.at]!.value)
+    } else if (s.reply) {
+      const r = s.reply
+      resolve(s, r.from, r.own, a.at)
+      s.turn = r.from
+      s.reply = null
+    } else {
+      const [i, j, k] = unpack(a.at)
+      let target = j
+      if (k >= 0) {
+        s.detector[p] = false
+        const hit = [j, k].filter((x) => kind(s.wires[x]!.value) === kind(s.wires[i]!.value))
+        const options = hit.length ? hit : [j, k].filter((x) => !red(s.wires[x]!.value))
+        if (options.length === 2) {
+          s.reply = { from: p, own: i, options, hit: !!hit.length }
+          s.turn = s.wires[j]!.owner
+          s.news = '双探测 · 请队友选择一根回应'
+          return
+        }
+        target = options[0] ?? j
+      }
+      resolve(s, p, i, target)
+    }
+    const total = s.wires.filter((w) => w.cut).length
+    s.scores.fill(total)
+    if (!s.lives) team(s, false, s.news === '触发红线' ? s.news : '引信耗尽')
+    else if (total === s.wires.length) team(s, true, '全部牌架已清空，拆弹成功')
+    else
+      do {
+        next(s)
+      } while (!left(s, s.turn).length)
   },
-  rate(s, p, a) {
-    const pool = solutions(s, p)
-    if (a.type === 'report') return s.clock <= s.fixed.filter((i) => i < 0).length ? -10 : 7
-    return (10 * pool.filter((row) => row[a.at >> 2] === a.at % 4).length) / pool.length
+  rate(s, _p, a, d) {
+    if (a.type === 'solo') return 200
+    if (a.type === 'mark') return -Math.abs(s.wires[a.at]!.value - 35)
+    if (a.type === 'probe') return d === 'hard' ? 45 : 17
+    if (a.type !== 'cut') return 1
+    const [i, j, k] = unpack(a.at),
+      v = s.wires[i]!.value
+    const score = rankTarget(s, j, v)
+    return k < 0 ? score : Math.max(score, rankTarget(s, k, v)) + 4
   },
 })

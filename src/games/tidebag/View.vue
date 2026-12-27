@@ -2,22 +2,27 @@
 import type { GameSession } from '../core/types'
 import type { Move } from '../shared/round'
 import { useRound } from '../shared/roundView'
-import game from './index'
 import RoundTable from '../shared/RoundTable.vue'
-import { voyageHint } from './preview'
+import game from './index'
 import type { State } from './engine'
-
+import { computed } from 'vue'
+import { flipHint } from './preview'
+import { name, numbers, targets, roundScore } from './engine'
 const props = defineProps<{ session: GameSession<State, Move>; conn: unknown }>()
-const { s, mine, send } = useRound(props, 'card')
-</script>
+const { s, mine, send, who, me } = useRound(props, 'card')
 
+const effect = computed(() => s.value.effects[0])
+const canPick = (p: number) => mine.value && !!effect.value && targets(s.value, effect.value.card).includes(p)
+const face = computed(() => s.value.rows[s.value.turn]!)
+const palette = ['#fbcc64', '#a9d6ce', '#f8ac99', '#bdd7e9', '#f5d9af']
+</script>
 <template>
   <RoundTable
     :session="session"
     :rules="game.rules"
     color="#297c83"
-    :title="'第 ' + s.trip + ' / 4 趟 · 潮汐号 ' + s.tide"
-    :hint="voyageHint(s)"
+    :title="'第 ' + s.lap + ' 轮 · 目标 200 分'"
+    :hint="flipHint(s)"
   >
     <template #seal>
       <path fill="#e98466" d="M18 41Q1 26 3 18Q4 10 11 12Q11 5 19 7Q24 1 29 7Q37 5 37 12Q45 10 45 18Q47 25 30 41Z" />
@@ -25,94 +30,250 @@ const { s, mine, send } = useRound(props, 'card')
       <circle cx="24" cy="35" r="8" fill="#ffedac" />
       <path d="M20 34q1-3 4-3" stroke="#fffdf7" stroke-width="2.5" />
     </template>
-    <div class="tidebag-layout" data-tour="step-1">
-      <div class="sea">
-        <svg viewBox="0 0 300 105" width="100%" height="106">
-          <circle cx="240" cy="30" r="20" fill="#ffdd72" />
-          <path d="M35 38q8-12 16-9 11-20 25-2 14-1 15 10ZM211 47q7-9 14-7 12-15 23-1 10 0 15 7Z" fill="#fffdf7" />
-          <path d="M0 77Q40 56 90 76T190 76T300 76V110H0Z" fill="#478ea2" />
-          <g stroke="#39291d" stroke-width="2.5" stroke-linejoin="round">
-            <path d="M148 10V71M147 16Q118 28 97 60Q120 56 147 60Z" fill="#fff6df" />
-            <path d="M156 19Q183 33 188 57Q170 54 156 57Z" fill="#d94a2b" />
-            <path d="M121 51Q127 41 137 35" stroke="#d8b076" fill="none" stroke-linecap="round" />
-            <path d="M79 65Q151 71 210 65L189 88H105Z" fill="#e2a35a" />
-            <path d="M94 72Q140 77 195 72M117 81l24 1" fill="none" stroke="#8c532b" stroke-width="1.8" />
-            <circle v-if="s.buoy" cx="203" cy="78" r="10" fill="#d94a2b" stroke="#fff6df" stroke-width="6" />
-          </g>
-          <path d="M0 88Q40 70 90 88T190 88T300 88V110H0Z" fill="#297c83" />
-          <path d="M28 92q18-6 37-2m10 1 7 1m92 5q10-2 23 0m25-11q19-7 43-1" fill="none" stroke="#c7eee5" stroke-width="2" stroke-linecap="round" />
+
+    <div class="sea" data-tour="step-1">
+      <div class="deck">
+        <svg viewBox="0 0 55 50" width="46" height="42" stroke="#30231b" stroke-width="2" stroke-linejoin="round">
+          <path d="M1 10 29 2 40 40 13 48Z" fill="#f9d36f" />
+          <path d="M18 4 49 9 43 48 12 42Z" fill="#6db6b1" />
+          <path d="M23 14 42 17 28 39" fill="none" stroke="#fff9eb" stroke-width="5" />
         </svg>
-        <strong>船上 {{ s.cargo }} 分 · {{ s.buoy ? '浮标就位' : '没有浮标' }}</strong>
+        <b>{{ who(s.turn).slice(0, 6) }} · {{ roundScore(s, s.turn) }} 分</b>
+        <span>余 {{ s.pile.length }} 张</span>
       </div>
-      <div class="strip">
-        <div v-for="i in 6" :key="i" class="shell" :class="{ filled: s.shells[i - 1], bonus: s.shells[i - 1] === s.tide }">{{ s.shells[i - 1] || '·' }}</div>
+      <div class="line">
+        <div
+          v-for="n in 7"
+          :key="n"
+          class="card"
+          :class="{ vacant: n > numbers(face).length }"
+          :style="n <= numbers(face).length ? { background: palette[numbers(face)[n - 1]! % 5] } : {}"
+        >
+          <b>{{ numbers(face)[n - 1] ?? (n === 7 ? '+15' : '') }}</b>
+          <svg
+            v-if="n <= numbers(face).length"
+            width="20"
+            height="13"
+            viewBox="0 0 24 15"
+            stroke="#443326"
+            stroke-width="1.6"
+            fill="none"
+            stroke-linecap="round"
+          >
+            <path d="M2 5Q6 1 10 5T18 5L22 3M3 11Q7 7 11 11T20 10" />
+          </svg>
+        </div>
       </div>
-      <span class="label">碰到 {{ s.tide }} 号多得 4 分 · 装满六格再奖 8 分</span>
+      <div class="chips">
+        <b v-for="c in face.filter((x) => x > 12)" :key="c">{{ name(c) }}</b><span v-if="face.every((c) => c <= 12)">{{
+          s.lap > 1 && me >= 0 ? '上轮 +' + s.previous[me] + ' · 七种奖励 15 分' : '翻齐七种数字额外得 15 分'
+        }}</span>
+      </div>
+      <div class="fleet" :class="{ many: s.rows.length > 6 }">
+        <button
+          v-for="(row, p) in s.rows"
+          :key="p"
+          class="seat"
+          :disabled="!canPick(p)"
+          :class="{ active: p === s.turn, pick: canPick(p), out: !!s.status[p] }"
+          @click="send('target', p)"
+        >
+          <span
+            ><b>{{ p === me ? '你' : who(p).slice(0, 4) }}</b> {{ s.scores[p] }}
+            <em>{{ s.status[p] || '+' + roundScore(s, p) }}</em></span
+          >
+          <small>{{ row.map(name).join(' ') || '待发牌' }}</small>
+        </button>
+      </div>
     </div>
-    <template #controls>
-      <div class="strip" data-tour="step-2">
-        <button class="piece" :disabled="!mine" @click="send('shore')">浅滩 +2</button>
-        <button class="piece commit" :disabled="!mine" @click="send('dive')">深潜 +4~9</button>
-        <button class="piece" :disabled="!mine || !s.cargo" @click="send('dock')">回港</button>
-      </div>
-    </template>
+    <template #controls
+      ><div class="strip" data-tour="step-2">
+        <button
+          v-if="effect"
+          class="piece commit mainAction"
+          :disabled="!mine"
+          @click="send('target', targets(s, effect.card)[0]!)"
+        >
+          {{ name(effect.card) }}给{{ who(targets(s, effect.card)[0]!).slice(0, 4) }}
+        </button>
+        <template v-else>
+          <button class="piece" :disabled="!mine || !face.length" @click="send('stay')">
+            停牌 +{{ roundScore(s, s.turn) }}
+          </button>
+          <button class="piece commit mainAction" :disabled="!mine" @click="send('hit')">要牌</button>
+        </template>
+      </div></template
+    >
   </RoundTable>
 </template>
-
 <style scoped>
-.tidebag-layout {
-  width: 100%;
+.sea,
+.fleet,
+.deck,
+.line,
+.chips,
+.seat {
   display: flex;
-  flex-direction: column;
   align-items: center;
-  gap: 10px;
 }
 .sea {
   width: 100%;
-  background: #bbdfdc;
-  border-radius: 22px;
-  overflow: hidden;
-  border: 2px solid #30241b;
-  border-image: var(--nib-sheet);
+  flex-direction: column;
+  gap: 10px;
 }
-.sea svg {
-  display: block;
+.deck {
+  width: 100%;
+  gap: 10px;
+  font-size: 17px;
 }
-.sea strong {
-  display: block;
-  text-align: center;
-  padding: 7px;
-  color: #fff6df;
-  background: #226973;
+.deck span {
+  margin-left: auto;
+  font-size: 13px;
+  color: var(--text);
 }
-.shell {
+.line {
+  gap: 5px;
+  width: 100%;
+  justify-content: center;
+}
+.card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-evenly;
   width: 13%;
-  height: 55px;
-  line-height: 52px;
-  text-align: center;
-  border: 2px dashed #ab987f;
-  border-radius: 9px;
-  font-size: 22px;
-  font-weight: 900;
+  height: clamp(56px, 13cqh, 102px);
+  font-size: clamp(21px, 4.7cqw, 36px);
+  border: 2px solid var(--ink);
+  border-radius: 10px;
+  box-shadow: 0 3px 0 var(--wood-dark);
+  color: var(--ink);
 }
-.filled {
-  background: #ffe4a6;
-  color: #93442e;
-  border: 2px solid #473422;
-  box-shadow: 0 2px 0 var(--wood-dark);
-  transform: rotate(-3deg);
+.card.vacant {
+  border: 1.5px dashed var(--border-strong);
+  background: var(--surface-2);
+  box-shadow: none;
+  font-size: 14px;
+  color: var(--text);
 }
-.bonus {
-  border-color: #9c361b;
-  background: #ffca5c;
-  transform: rotate(4deg);
+.chips {
+  gap: 5px;
+  justify-content: center;
+  font-size: 12px;
+  min-height: 22px;
 }
-@container (min-width:500px) and (max-height:370px) {
-  .tidebag-layout {
-    gap: 6px;
+.chips b {
+  border: 1px solid var(--ink);
+  color: var(--ink);
+  padding: 2px 5px;
+  background: #ffdb82;
+  border-radius: 6px;
+}
+.fleet {
+  width: 100%;
+  flex-wrap: wrap;
+  align-items: stretch;
+  justify-content: center;
+  gap: 6px;
+}
+.seat {
+  flex-direction: column;
+  gap: 2px;
+  width: 47%;
+  min-width: 0;
+  padding: 5px;
+  background: var(--surface);
+  color: var(--text-h);
+  border: 1.5px solid var(--border-strong);
+  border-radius: 10px;
+  font-size: 13px;
+}
+.seat em {
+  font-style: normal;
+  font-weight: 700;
+  color: var(--accent);
+}
+.seat small {
+  width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--text);
+  font-size: 11px;
+}
+.out {
+  opacity: 0.64;
+}
+.active {
+  border-color: var(--accent);
+}
+.pick {
+  border-color: #297c83;
+  background: #d1ece4;
+  color: #1a3d3a;
+}
+@container (max-height:630px) {
+  .sea {
+    gap: 5px;
   }
-  .sea svg {
-    height: 88px;
+  .fleet {
+    gap: 4px;
+  }
+  .seat {
+    padding: 2px 3px;
+    font-size: 12px;
+  }
+  .deck svg {
+    height: 29px;
+    width: 34px;
+  }
+  .deck {
+    font-size: 14px;
+  }
+  .card {
+    height: 49px;
+  }
+  .chips {
+    min-height: 16px;
+  }
+  .many .seat small {
+    display: none;
+  }
+}
+@container (max-height:370px) {
+  .deck svg {
+    height: 23px;
+  }
+  .card {
+    height: 40px;
+    font-size: 19px;
+    border-radius: 7px;
+  }
+  .card svg {
+    display: none;
+  }
+  .seat {
+    width: 32%;
+    padding: 2px 1px;
+    font-size: 11px;
+  }
+  .seat small {
+    font-size: 10px;
+  }
+  .many .seat {
+    width: 46%;
+  }
+}
+@container (max-height:270px) {
+  .sea,
+  .fleet {
+    gap: 3px;
+  }
+  .chips b {
+    padding: 0 3px;
+  }
+  .seat {
+    line-height: 1.25;
   }
 }
 </style>

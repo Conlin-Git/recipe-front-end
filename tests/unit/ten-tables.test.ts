@@ -3,7 +3,6 @@ import { isCustom, loadGame } from '../../src/games/core/registry'
 import { gameById } from '../../src/games/catalog'
 import { engine as guandan } from '../../src/games/guandan/engine'
 import { identify, beats } from '../../src/games/guandan/cards'
-import { engine as relay } from '../../src/games/relay/engine'
 import { engine as lanterns } from '../../src/games/lanterns/engine'
 import { engine as werewolf, targets } from '../../src/games/werewolf/engine'
 import { playToEnd, start } from './helpers'
@@ -40,20 +39,6 @@ describe.each(kinds)('%s', (id) => {
       }
     }
   }, 15000)
-})
-it('线索只发给持有者，四行全部排完共同获胜', () => {
-  let { state } = start(relay, 5)
-  for (const p of [null, 0, 2]) {
-    const v = relay.view!(state, p)
-    expect(v.code).toEqual([])
-    v.clues.forEach((r, i) => expect(r).toEqual(i === p ? state.clues[i] : []))
-  }
-  for (let i = 0; i < 4; i++) {
-    const action = { type: 'cut', at: i * 4 + state.code[i]! }
-    expect(relay.validate(state, i, action, ctx)).toBeNull()
-    state = relay.reduce(state, i, action, ctx).state
-  }
-  expect(state.end).toMatchObject({ cooperative: true, winners: [0, 1, 2, 3, 4] })
 })
 it('灯谜不泄露自己的花色，发出和标记的花色才公开', () => {
   const { state } = start(lanterns, 3)

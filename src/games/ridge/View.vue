@@ -2,22 +2,26 @@
 import type { GameSession } from '../core/types'
 import type { Move } from '../shared/round'
 import { useRound } from '../shared/roundView'
-import game from './index'
 import RoundTable from '../shared/RoundTable.vue'
+import game from './index'
 import type { State } from './engine'
-import { campHeight, routeHint } from './preview'
-import { distance } from './engine'
+import { computed } from 'vue'
+import { cols, top, used, routes, height } from './engine'
+import { campHint } from './preview'
 const props = defineProps<{ session: GameSession<State, Move>; conn: unknown }>()
-const { s, mine, send } = useRound(props, 'dice')
-</script>
+const { s, mine, send, who } = useRound(props, 'dice')
 
+const options = computed(() => routes(s.value))
+const ink = ['#d95133', '#2876a3', '#41916a', '#99519a']
+const pips = [[4], [0, 8], [0, 4, 8], [0, 2, 6, 8], [0, 2, 4, 6, 8], [0, 2, 3, 5, 6, 8]]
+</script>
 <template>
   <RoundTable
     :session="session"
     :rules="game.rules"
     color="#32729a"
-    :title="'第 ' + s.lap + ' 轮 · 风险 ' + s.risk + '/6'"
-    :hint="s.dice.length ? '选路线 · 同奇偶多走 2 米' : s.pitch ? '探路安全率 ' + (6 - s.risk) + '/6 · 扎营到 ' + campHeight(s) + ' 米' : '风骰大于风险才安全。扎营能锁定高度。'"
+    :title="'欲罢不能 · ' + who(s.turn).slice(0, 5) + '行动'"
+    :hint="campHint(s)"
   >
     <template #seal>
       <path d="M25 31V4Q32 2 43 9Q37 9 25 15" fill="#e94b29" />
@@ -25,106 +29,195 @@ const { s, mine, send } = useRound(props, 'dice')
       <path fill="#fffdf7" d="M16 32 25 16 35 32 27 29 24 34 22 28Z" />
       <path d="M10 40l4-7m14 2 3 5m6-4 2 4" stroke="#27486b" stroke-width="1.6" />
     </template>
-    <div class="ridge-layout" data-tour="step-1">
-      <div class="peak">
-        <svg viewBox="0 0 300 142" width="100%" height="142">
-          <g stroke-linecap="round" stroke-linejoin="round" fill="none">
-            <circle cx="227" cy="33" r="23" fill="#f6d365" />
-            <path d="M24 36q4-11 16-8 11-20 24-3 12-2 16 9ZM212 53q8-11 15-9 12-20 27-4 19-3 22 11Z" fill="#fffdf7" />
-            <path d="M-5 142 24 96 34 92 65 40 102 76 120 90 151 50 172 15 214 67 225 74 275 142Z" fill="#6592b0" stroke="#352c21" stroke-width="2" />
-            <path d="M65 41 84 90 111 116 63 85 44 92ZM172 18 190 89 207 87 248 142 273 141 225 75 214 68Z" fill="#497493" />
-            <path d="M132 73 151 50 172 15 214 67 178 56 166 70 151 59ZM48 68 65 40 91 66 68 59 61 68 58 60Z" fill="#fff9df" stroke="#352c21" stroke-width="2" />
-            <path d="M15 130Q69 120 110 105L62 76Q114 88 186 93L170 31" stroke="#fff3c5" stroke-width="3" stroke-dasharray="5 5" />
-            <path d="M173 19V3Q186 1 204 8Q192 7 173 14" fill="#d94a2b" stroke="#382410" stroke-width="2" />
-          </g>
-        </svg>
-        <div v-for="(v, i) in s.scores" :key="i" class="path">
-          <b>{{ i + 1 }}号</b>
-          <div class="trail">
-            <div :style="{ width: ((v + (s.turn === i ? s.pitch : 0)) * 100) / 42 + '%' }" :class="{ lead: i === s.turn }" />
+
+    <div class="range" data-tour="step-1">
+      <div class="legend">
+        <span v-for="(v, i) in s.scores" :key="i" :class="{ active: i === s.turn }"
+          ><i :style="{ background: ink[i] }" />{{ who(i).slice(0, 3) }} {{ v }}/3</span
+        >
+      </div>
+      <div class="cliffs">
+        <div v-for="i in cols" :key="i" class="track" :class="{ open: s.progress[i], locked: s.owners[i] !== -1 }">
+          <div v-for="h in top(i)" :key="h" class="step" :class="{ summit: h === 1 }">
+            <template v-for="(r, p) in s.saved" :key="p">
+              <i v-if="r[i] === top(i) + 1 - h" class="marker" :style="{ background: ink[p] }" />
+            </template>
+            <b v-if="s.progress[i] && height(s, i) === top(i) + 1 - h" class="climber" />
           </div>
-          <span>{{ v }}{{ i === s.turn && s.pitch ? '+' + s.pitch : '' }} m</span>
+          <strong :style="s.owners[i] !== -1 ? { background: ink[s.owners[i]!], color: '#fff' } : {}">{{ i }}</strong>
         </div>
       </div>
-      <span class="label">终点 42 米 · 跨过 12、24、36 米扎营奖励 2 米</span>
+      <div class="dice">
+        <svg v-for="(die, i) in s.dice" :key="i" viewBox="0 0 36 36" width="34" height="34" :aria-label="String(die)">
+          <rect x="1" y="1" width="34" height="34" rx="8" fill="#fffaf0" stroke="#382c1d" stroke-width="2" />
+          <circle
+            v-for="pip in pips[die - 1]"
+            :key="pip"
+            :cx="9 + (pip % 3) * 9"
+            :cy="9 + Math.floor(pip / 3) * 9"
+            r="3"
+            :fill="die === 1 ? '#d94a2b' : '#32251a'"
+          />
+        </svg>
+        <span v-if="!s.dice.length"
+          >白子 {{ used(s).length }} / 3　·　{{ used(s).length ? '可继续掷骰或扎营' : '选择配对后开始登山' }}</span
+        >
+      </div>
     </div>
-    <template #controls>
-      <div class="strip" data-tour="step-2">
+    <template #controls
+      ><div class="strip" data-tour="step-2">
         <template v-if="s.dice.length">
-          <button v-for="(v, i) in s.dice" :key="i" class="piece commit" :disabled="!mine" @click="send('climb', i)">
-            {{ v }} 点 · +{{ distance(s, v) }} 米
-            <small>{{ routeHint(s, v) }}</small>
+          <button
+            v-for="(r, index) in options"
+            :key="index"
+            class="piece path"
+            :disabled="!mine"
+            @click="send('climb', index)"
+          >
+            {{ r.join(' + ') }}
           </button>
         </template>
         <template v-else>
+          <button v-if="used(s).length" class="piece" :disabled="!mine" @click="send('camp')">扎营</button>
           <button class="piece commit" :disabled="!mine" @click="send('roll')">掷骰探路</button>
-          <button class="piece" :disabled="!mine || !s.pitch" @click="send('camp')">扎营 +{{ campHeight(s) - s.scores[s.turn]! }}</button>
         </template>
-      </div>
-    </template>
+      </div></template
+    >
   </RoundTable>
 </template>
-
 <style scoped>
-.ridge-layout {
+.range {
   width: 100%;
   display: flex;
   flex-direction: column;
-  align-items: center;
   gap: 10px;
 }
-.piece small {
-  display: block;
-  font-size: 12px;
-}
-.peak {
-  width: 100%;
-  background: #c9e4e8;
-  color: #263749;
-  padding: 4px 12px 12px;
-  border: 2px solid #39291d;
-  border-image: var(--nib-ctl);
-  border-radius: 16px;
-}
-.path {
+.cliffs,
+.step,
+.legend,
+.legend span,
+.dice {
   display: flex;
-  gap: 10px;
   align-items: center;
+  justify-content: center;
+}
+.legend {
+  gap: 8px;
+  flex-wrap: wrap;
   font-size: 13px;
-  margin-top: 5px;
 }
-.path span {
-  width: 68px;
-  text-align: right;
+.legend span {
+  gap: 3px;
 }
-.trail {
+.active {
+  font-weight: 800;
+  text-decoration: underline;
+}
+.legend i,
+.marker,
+.climber {
+  display: block;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  border: 1px solid #41271a;
+  flex: none;
+}
+.cliffs {
+  gap: 3px;
+  padding: 8px 4px;
+  border-radius: 16px;
+  align-items: flex-end;
+  background: linear-gradient(165deg, #d4ebe6, #91bfd2);
+  border: 1.5px solid #4e6a76;
+}
+.track {
   flex: 1;
-  background: #fff7e1;
-  box-shadow: inset 0 0 0 1.5px #84654c;
-  border-radius: 8px;
-  overflow: hidden;
-  height: 12px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  text-align: center;
 }
-.trail div {
-  height: 12px;
-  background: #32729a;
-  border-radius: 4px 8px 5px 6px;
-  transition: width 0.2s;
+.track strong {
+  border-radius: 6px;
+  background: #ffefcd;
+  color: #382c1d;
+  font-size: 14px;
+  padding: 3px 0;
 }
-.trail .lead {
-  background: #dd562f;
+.step {
+  position: relative;
+  background: #f9fbef;
+  border-radius: 4px;
+  height: clamp(12px, 2.9cqh, 23px);
+  border: 1px solid #6795aa;
 }
-@container (min-width:500px) and (max-height:370px) {
-  .peak svg {
-    height: 80px;
+.summit {
+  background: #ffce70;
+}
+.open strong {
+  background: #283c57;
+  color: #fff;
+}
+.locked .step {
+  background: #a3bdc8;
+}
+.marker {
+  width: 23%;
+  height: 70%;
+  border-radius: 3px;
+}
+.climber {
+  position: absolute;
+  top: 5%;
+  left: 27%;
+  width: 46%;
+  height: 90%;
+  background: white;
+  border: 1.5px solid #33291d;
+}
+.dice {
+  min-height: 34px;
+  gap: 6px;
+  font-weight: 700;
+  font-size: 13px;
+}
+.strip .piece.path {
+  min-width: 62px;
+  flex: 1;
+  white-space: nowrap;
+  padding: 4px 6px;
+}
+@container (max-height:520px) {
+  .range {
+    gap: 4px;
   }
-}
-@container (min-width:500px) and (max-height:370px) {
-  .ridge-layout {
-    gap: 6px;
+  .cliffs {
+    padding: 4px;
+    gap: 2px;
   }
-}
-@container (max-width:499px) and (max-height:465px) {
-  .peak svg { height: 100px; }
+  .track {
+    gap: 1px;
+  }
+  .track strong {
+    font-size: 12px;
+    padding: 1px;
+  }
+  .legend {
+    font-size: 11px;
+    gap: 5px;
+  }
+  .step {
+    height: clamp(8px, 2.8cqh, 14px);
+  }
+  .dice {
+    min-height: 22px;
+    font-size: 12px;
+  }
+  .dice svg {
+    height: 24px;
+    width: 24px;
+  }
 }
 </style>

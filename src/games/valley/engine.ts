@@ -1,22 +1,167 @@
-import { randInt } from '../core/rng'
-import { neighbours } from '../shared/round'
-import { parcel } from '../shared/parcel'
-export type { Parcel as State } from '../shared/parcel'
+import { shuffle } from '../core/rng'
+import { range, start, finish, next, round, move, type Move, type Round, type Rng } from '../shared/round'
+import { blank, board, landscape, legal, names, surface, type Cell } from './land'
+import { allowed, full, patterns, value, type Card } from './animals'
 
-export const faces = ['溪流', '松林', '草地', '水鹿', '山雀', '白兔']
-export function points(board: number[]) {
-  return board.reduce((score, x, i) => {
-    if (x < 0) return score
-    const near = neighbours(i, 4).map((j) => board[j]!)
-    if (x === 0) return score + 1 + near.filter((y) => y === 0).length
-    if (x < 3) return score + 1 + (near.includes(0) ? 2 : 0)
-    const needs = [
-      [0, 2],
-      [0, 1],
-      [1, 2],
-    ][x - 3]!
-    const found = needs.filter((y) => near.includes(y)).length
-    return score + [0, 2, 7][found]!
-  }, 0)
+export interface State extends Round {
+  fields: Cell[][]
+  cards: Card[][]
+  bag: number[]
+  deck: number[]
+  stock: number[][]
+  market: number[]
+  hand: number[]
+  taken: boolean
+  adopted: boolean
+  final: boolean
+  lap: number
+  islands: boolean
+  spirits: boolean
 }
-export const engine = parcel(4, 4, (rng) => randInt(rng, 6), points, 48)
+export const sum = (xs: number[]) => xs.reduce((a, x) => a + x, 0)
+export const cubes = (s: State, p: number) => s.cards[p]!.reduce((n, c) => n + c.count, 0)
+export const total = (s: State, p: number) => {
+  const f = s.fields[p]!
+  return sum(landscape(f)) + sum(s.cards[p]!.map((c) => value(c, f)))
+}
+export const needSpirit = (s: State, p: number) => s.spirits && !s.cards[p]!.some((c) => c.id >= 32)
+export const suns = (s: State) =>
+  [40, 70, 90, 110, 130, 140, 150, 160].filter((t) => s.scores[0]! >= t).length + (s.islands ? 0 : 1) + (s.spirits ? 1 : 2)
+function moves(s: State, p: number) {
+  const field = s.fields[p]!,
+    cards = s.cards[p]!,
+    list: Move[] = []
+  if (needSpirit(s, p)) return [move('spirit', 32), move('spirit', 33)]
+  if (!s.adopted && cards.filter((c) => !full(c)).length < 4)
+    for (const [i, id] of s.market.entries()) if (id >= 0) list.push(move('take', i))
+  for (const [j, c] of cards.entries())
+    if (!full(c)) for (const i of field.keys()) if (allowed(field, c.id, i)) list.push(move('settle', j * 32 + i))
+  if (!s.taken) {
+    for (const [i, row] of s.stock.entries()) if (row.length === 3) list.push(move('draft', i))
+  } else if (s.hand.length) {
+    for (const [j, t] of s.hand.entries())
+      for (const [i, c] of field.entries()) if (legal(c, t)) list.push(move('place', j * 32 + i))
+  } else {
+    list.push(move('end'))
+    if (!s.adopted && s.fields.length === 1 && s.deck.length) for (const i of s.market.keys()) list.push(move('replace', i))
+  }
+  return list
+}
+function scoreEnd(s: State) {
+  const best = Math.max(...s.scores),
+    top = range(s.fields.length).filter((i) => s.scores[i] === best)
+  const count = Math.max(...top.map((p) => cubes(s, p)))
+  finish(
+    s,
+    s.fields.length === 1 ? best + ' 分 · ' + suns(s) + ' 枚太阳' : '最佳景观 ' + best + ' 分',
+    top.filter((i) => cubes(s, i) === count),
+  )
+}
+function refill(s: State) {
+  for (const i of s.market.keys()) if (s.market[i] === -1 && s.deck.length) s.market[i] = s.deck.pop()!
+  for (const i of s.stock.keys()) {
+    if (s.fields.length === 1) s.stock[i] = []
+    if (!s.stock[i]!.length) {
+      if (s.bag.length < 3) {
+        s.final = true
+        continue
+      }
+      s.stock[i] = s.bag.splice(-3)
+    }
+  }
+}
+function setup(n: number, rng: Rng, o: Record<string, unknown>): State {
+  const islands = o.islands === true,
+    spots = n === 1 ? 3 : 5
+  const s: State = {
+    ...start(n, '任选一组三枚地形，可穿插收养和安置'),
+    islands,
+    spirits: o.spirits === true,
+    lap: 1,
+    final: false,
+    fields: range(n).map(() => blank(islands)),
+    cards: range(n).map(() => []),
+    bag: shuffle(
+      rng,
+      [23, 19, 19, 21, 23, 15].flatMap((count, t) => range(count).fill(t)),
+    ),
+    deck: shuffle(rng, range(32)),
+    stock: range(spots).map(() => []),
+    market: range(spots).fill(-1),
+    hand: [],
+    taken: false,
+    adopted: false,
+  }
+  refill(s)
+  return s
+}
+export const engine = round<State>({
+  defaults: { islands: false, spirits: false },
+  setup,
+  moves,
+  view: (s) => ({ ...s, bag: s.bag.map(() => -1), deck: s.deck.map(() => -1) }),
+  apply(s, p, a) {
+    const field = s.fields[p]!,
+      cards = s.cards[p]!,
+      i = a.at % 32,
+      j = Math.floor(a.at / 32)
+    if (a.type === 'draft') {
+      s.hand = s.stock[i]!
+      s.stock[i] = []
+      s.taken = true
+      s.news = '取走 ' + s.hand.map((t) => names[t]).join(' · ')
+    } else if (a.type === 'place') {
+      const t = s.hand.splice(j, 1)[0]!
+      field[i]!.stack.push(t)
+      s.news = names[t] + ' · 第 ' + (i + 1) + ' 格'
+    } else if (a.type === 'take' || a.type === 'spirit') {
+      const id = a.type === 'take' ? s.market[i]! : a.at
+      cards.push({ id, count: 0 })
+      if (a.type === 'take') {
+        s.adopted = true
+        s.market[i] = -1
+      }
+      s.news = '收下 ' + patterns[id]!.name
+    } else if (a.type === 'settle') {
+      cards[j]!.count++
+      field[i]!.cube = true
+      s.news = patterns[cards[j]!.id]!.name + ' 落户' + (full(cards[j]!) ? ' · 卡片完成' : '')
+    } else {
+      if (a.type === 'replace') s.market[i] = -1
+      if (field.filter((c) => !c.stack.length).length <= 2) s.final = true
+      refill(s)
+      s.adopted = false
+      s.taken = false
+      next(s)
+      if (s.turn === 0) {
+        if (s.final) {
+          scoreEnd(s)
+          return
+        }
+        s.lap++
+      }
+      s.news = s.final ? '最后一轮 · 补齐回合' : '取三枚地形，可穿插安置动物'
+    }
+    s.scores[p] = total(s, p)
+  },
+  rate(s, p, a, d) {
+    const f = s.fields[p]!
+    if (a.type === 'settle') return 100
+    if (a.type === 'take') {
+      const id = s.market[a.at]!
+      return f.some((_, i) => allowed(f, id, i)) ? 80 : s.taken && !s.hand.length ? 8 : 0
+    }
+    if (a.type === 'draft') return 6 + new Set(s.stock[a.at]).size
+    if (a.type === 'place') {
+      const i = a.at % 32,
+        t = s.hand[Math.floor(a.at / 32)]!
+      const trial = f.slice()
+      trial[i] = { cube: false, stack: [...f[i]!.stack, t] }
+      const nearby = board(f).edges[i]!
+      const scenic = nearby.filter((k) => surface(f[k]!) === t).length
+      const habitat = s.cards[p]!.some((c) => !full(c) && [i, ...nearby].some((k) => allowed(trial, c.id, k)))
+      return 10 + scenic + Number(habitat) * 9 + (d === 'hard' ? sum(landscape(trial)) - sum(landscape(f)) : 0)
+    }
+    return a.type === 'end' ? 2 : 1
+  },
+})

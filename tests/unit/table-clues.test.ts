@@ -38,30 +38,29 @@ function table<S>(view: Component, state: S, n: number, seat: number | null = 0,
   return { session, dispatch, host, click }
 }
 
-describe('星港排险 · 确定线索', () => {
-  it('按同号互斥推断，只标所有接法都成立的安全线，仍需确认', async () => {
+describe('炸弹克星 · 牌架', () => {
+  it('只允许标记自己的蓝线，点过确认才发给裁判', async () => {
     const s = relay.init(seats(2), 2, relay.defaultOptions, 0)
-    s.blocked = [4, 8]
-    s.clues = [[12], [1, 2, 3]]
-    const v = relay.view!(s, 0)
-    expect(v.code).toEqual([])
-    const { host, click, dispatch, session } = table(Relay, v, 2)
-    expect(host.querySelectorAll('.wire.certain')).toHaveLength(1)
-    expect(host.querySelector('.wire.certain')!.textContent).toContain('◎1')
-    await click('.wire.certain')
-    expect(host.querySelector('.round-help')!.textContent).toContain('已确定')
+    const { host, click, dispatch } = table(Relay, relay.view!(s, 0), 2)
+    expect(host.querySelectorAll('.wire.hidden')).toHaveLength(12)
+    expect(host.querySelectorAll('.wire:enabled')).toHaveLength(12)
+    await click('.wire:enabled')
+    expect(host.querySelectorAll('.wire.picked')).toHaveLength(1)
     expect(dispatch).not.toHaveBeenCalled()
     await click('.commit')
-    expect(dispatch).toHaveBeenCalledWith({ type: 'cut', at: 0 })
-    session.state.clues[0] = []
-    await nextTick()
-    expect(host.querySelector('.wire.certain')).toBeNull()
+    expect(dispatch).toHaveBeenCalledWith({ type: 'mark', at: 0 })
   })
-  it('接法为空时不能把剩余可按按钮全当成安全线', () => {
+  it('标记后仍要先选自己的线才能选队友的目标', async () => {
     const s = relay.init(seats(3), 2, relay.defaultOptions, 0)
-    s.blocked = [0, 1, 2, 3]
-    const { host } = table(Relay, relay.view!(s, 0), 3)
-    expect(host.querySelector('.wire.certain')).toBeNull()
+    s.marking = false
+    s.wires[6]!.known = true
+    const { host, click, dispatch } = table(Relay, relay.view!(s, 0), 3)
+    expect(host.querySelector('.public:enabled')).toBeNull()
+    await click('.wire:enabled')
+    await click('.public')
+    expect(dispatch).not.toHaveBeenCalled()
+    await click('.commit')
+    expect(dispatch).toHaveBeenCalledWith({ type: 'cut', at: 600 })
   })
 })
 
@@ -135,12 +134,12 @@ describe('狼人杀 · 私密身份与村庄记事', () => {
 
 for (const [mode, seat] of [['online', null], ['replay', 0]] as const) {
   describe(mode === 'online' ? '观战' : '复盘', () => {
-    it('无私人划线或安全标记', () => {
+    it('隐藏未公开的队友牌，禁止提交操作', () => {
       const s = relay.init(seats(2), 3, relay.defaultOptions, 0)
-      s.clues = [[1, 2, 3], []]
-      const { host } = table(Relay, s, 2, seat, mode)
-      expect(host.querySelector('.wire.certain')).toBeNull()
-      expect(host.querySelector('.panel')!.textContent).not.toContain('／')
+      s.wires[6]!.known = true
+      const { host } = table(Relay, relay.view!(s, seat), 2, seat, mode)
+      expect(host.querySelector('.wire:enabled')).toBeNull()
+      expect(host.querySelectorAll('.wire.hidden')).toHaveLength(seat === null ? 23 : 11)
     })
     it('不能从未标记手牌猜出灯楼', () => {
       const { host } = table(Lanterns, lanterns.init(seats(2), 2, {}, 0), 2, seat, mode)

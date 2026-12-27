@@ -1,18 +1,20 @@
 import type { GameModule } from '../core/registry'
 import type { Move } from '../shared/round'
 import { engine, type State } from './engine'
-
-const goal = '比对手先爬到 42 米，在风暴到来前扎营保住进度。'
-const play =
-  '掷风骰，小于等于风险就滑回营地。安全时二选一，前进等于点数的米数，与本次临时高度同奇偶再加 2 米（首步除外）。5、6 点风险加 2，其他加 1。'
-const scoring = '扎营或滑落后换人并清空风险。扎营跨过任一 12 米刻度加 2 米。到顶立即赢，12 轮还没有人登顶就比较营地高度。'
-const tip = '风险达到 6 必定滑落，记得及时扎营。'
+import { routes } from './engine'
+const goal = "Can't Stop · 四骰两两配对，抢先锁定三条跑道。"
 const flow = [
-  { title: '看桌面', text: goal },
-  { title: '轮到你', text: play },
-  { title: '结算', text: scoring },
+  { title: '目标', text: goal },
+  {
+    title: '你的行动',
+    text: '开局自动掷两骰，点数最高者先行。每次掷四骰，选择一组配对。两道都能走就必须都走，同号连走两格。每回合最多开三条道，已有进度从上次扎营处继续。',
+  },
+  {
+    title: '结算',
+    text: '选择扎营才保存白子进度。若没有任何配对能前进，本回合进度全部丢失。即使白子已到顶，也要扎营才占领。',
+  },
 ]
-
+const tip = '锁定跑道会移走该道上其他人的标记，此后所有人都不能再走这条道。白子可以经过对手。'
 export default {
   engine,
   view: () => import('./View.vue'),
@@ -21,11 +23,18 @@ export default {
   undo: true,
   hotseat: true,
   secrets: false,
-  rules: [...flow.map(({ title, text }) => ({ title, items: [text] })), { title: '小窍门', items: [tip] }],
-  guide: { goal, flow, tour: [flow[0]!, flow[1]!] },
+  rules: [...flow.map(({ title, text }) => ({ title, items: [text] })), { title: '补充说明', items: [tip] }],
+  guide: { goal, flow, tour: flow.slice(0, 2) },
   explain: (_s: State, seat: number, a: Move, _viewer?: number) => ({
     text:
-      '@' + seat + ' ' + (a.type === 'climb' ? '选择路线 ' + (a.at + 1) : a.type === 'camp' ? '扎营保存高度' : '掷骰探路'),
+      '@' +
+      seat +
+      ' ' +
+      (a.type === 'climb'
+        ? '推进 ' + routes(_s)[a.at]?.join('、') + ' 号道'
+        : a.type === 'camp'
+          ? '扎营保存进度'
+          : '掷骰探路'),
     why: tip,
   }),
   summarize: (s: State) => ({ breakdown: [{ label: '本局得分', values: s.scores.slice() }] }),

@@ -1,57 +1,190 @@
-import { randInt } from '../core/rng'
-import { round, start, next, finish, move, type Round } from '../shared/round'
+import { shuffle } from '../core/rng'
+import { round, move, range, start, finish, type Round, type Rng } from '../shared/round'
 
+// 0–12 为数字；13–17 为加分，18 为翻倍。两种指向牌和第二次机会各三张。
+export const DOUBLE = 18,
+  FREEZE = 19,
+  THREE = 20,
+  CHANCE = 21
+export const deck = () => [
+  0,
+  ...range(12).flatMap((i) => Array<number>(i + 1).fill(i + 1)),
+  13,
+  14,
+  15,
+  16,
+  17,
+  DOUBLE,
+  ...[FREEZE, THREE, CHANCE].flatMap((i) => [i, i, i]),
+]
+export const name = (c: number) =>
+  c <= 12 ? String(c) : ['+2', '+4', '+6', '+8', '+10', '×2', '冻结', '连翻三张', '第二次机会'][c - 13]!
+export const numbers = (row: number[]) => row.filter((c) => c <= 12)
+export function points(row: number[]) {
+  const nums = numbers(row)
+  return (
+    nums.reduce((a, x) => a + x, 0) * (row.includes(DOUBLE) ? 2 : 1) +
+    row.reduce((a, c) => a + (c >= 13 && c < 18 ? (c - 12) * 2 : 0), 0) +
+    (nums.length === 7 ? 15 : 0)
+  )
+}
+type Effect = { owner: number; card: number }
 export interface State extends Round {
-  trip: number
-  shells: number[]
-  cargo: number
-  buoy: boolean
-  tide: number
+  pile: number[]
+  trash: number[]
+  rows: number[][]
+  status: string[]
+  dealer: number
+  lap: number
+  dealing: number
+  cursor: number
+  effects: Effect[]
+  previous: number[]
+}
+export const roundScore = (s: State, p: number) => (s.status[p] === '爆牌' ? 0 : points(s.rows[p]!))
+export const targets = (s: State, card: number) =>
+  range(s.rows.length).filter(
+    (i) => !s.status[i] && (card !== CHANCE || (i !== s.effects[0]?.owner && !s.rows[i]!.includes(CHANCE))),
+  )
+function begin(s: State) {
+  const n = s.rows.length
+  s.trash.push(...s.rows.flat())
+  s.rows = range(n).map(() => [])
+  s.status.fill('')
+  s.dealer = (s.dealer + 1) % n
+  s.lap++
+  s.effects = []
+  s.dealing = n
+  s.cursor = (s.dealer + 1) % n
+}
+function tally(s: State) {
+  s.previous = s.rows.map((_, p) => roundScore(s, p))
+  s.scores = s.scores.map((v, i) => v + s.previous[i]!)
+  const flip = s.rows.findIndex((r, i) => s.status[i] !== '爆牌' && numbers(r).length === 7)
+  s.news = (flip >= 0 ? flip + 1 + ' 号集齐七张！' : '第 ' + s.lap + ' 轮结算') + ' · 最高 ' + Math.max(...s.scores) + ' 分'
+  if (Math.max(...s.scores) >= 200) finish(s, s.news)
+  else begin(s)
+}
+// 连翻时立即消费护身牌，先翻完本批，再处理冻结与后续连翻。
+function draw(s: State, p: number, count: number, rng: Rng) {
+  const row = s.rows[p]!,
+    pending: Effect[] = []
+  for (let i = 0; i < count; i++) {
+    if (!s.pile.length) {
+      s.pile = shuffle(rng, s.trash)
+      s.trash = []
+    }
+    const c = s.pile.pop()!
+    s.news = p + 1 + ' 号翻出 ' + name(c)
+    if (c <= 12 && row.includes(c)) {
+      const save = row.indexOf(CHANCE)
+      if (save < 0) {
+        row.push(c)
+        s.status[p] = '爆牌'
+        s.news += ' · 爆牌'
+        s.trash.push(...pending.map((e) => e.card))
+        return
+      }
+      row.splice(save, 1)
+      s.trash.push(CHANCE, c)
+      s.news += ' · 第二次机会'
+    } else if (c === FREEZE || c === THREE || (c === CHANCE && row.includes(c))) {
+      pending.push({ owner: p, card: c })
+    } else {
+      row.push(c)
+      if (numbers(row).length === 7) break
+    }
+  }
+  s.effects.unshift(...pending)
+}
+function advance(s: State, rng: Rng) {
+  const n = s.rows.length
+  while (!s.end) {
+    if (s.status.every(Boolean) || s.rows.some((r, i) => s.status[i] !== '爆牌' && numbers(r).length === 7)) {
+      s.trash.push(...s.effects.map((e) => e.card))
+      s.effects = []
+      tally(s)
+      continue
+    }
+    const e = s.effects[0]
+    if (e) {
+      const legal = targets(s, e.card)
+      if (!s.status[e.owner] && legal.length) {
+        s.turn = e.owner
+        return
+      }
+      s.effects.shift()
+      s.trash.push(e.card)
+      continue
+    }
+    const p = s.cursor
+    if (!s.dealing && !s.status[p]) {
+      s.turn = p
+      return
+    }
+    s.cursor = (p + 1) % n
+    if (s.dealing) {
+      s.dealing--
+      if (!s.status[p]) draw(s, p, 1, rng)
+    }
+  }
 }
 export const engine = round<State>({
-  setup: (n, rng) => ({
-    ...start(n, '潮水正好，浅滩有浮标，深海藏着珍珠'),
-    trip: 1,
-    shells: [],
-    cargo: 0,
-    buoy: false,
-    tide: randInt(rng, 6) + 1,
-  }),
-  moves: (s) => [move('shore'), move('dive'), ...(s.cargo ? [move('dock')] : [])],
-  apply(s, p, a, rng) {
-    let lost = false
-    if (a.type !== 'dock') {
-      const deep = a.type === 'dive'
-      const shell = 1 + randInt(rng, 6)
-      const double = s.shells.includes(shell)
-      const value = (deep ? shell + 3 : 2) + (shell === s.tide ? 4 : 0)
-      if (double && !s.buoy) lost = true
-      else {
-        s.buoy = double ? false : s.buoy || !deep
-        s.shells.push(shell)
-        s.cargo += value
-        s.news = (double ? '用掉浮标 · ' : '') + '拾到 ' + shell + ' 号贝，船上增加 ' + value + ' 分'
-        if (s.shells.length < 6) return
-      }
+  setup(n, rng) {
+    const s: State = {
+      ...start(n, ''),
+      pile: shuffle(rng, deck()),
+      trash: [],
+      rows: range(n).map(() => []),
+      status: range(n).map(() => ''),
+      dealer: n - 2,
+      lap: 0,
+      dealing: 0,
+      cursor: 0,
+      effects: [],
+      previous: [],
     }
-    const gain = lost ? 0 : s.cargo + (s.shells.length === 6 ? 8 : 0)
-    s.scores[p]! += gain
-    s.news = p + 1 + ' 号' + (lost ? '遇到重复贝，空船回港' : '带回 ' + gain + ' 分')
-    s.shells = []
-    s.cargo = 0
-    s.buoy = false
-    next(s)
-    if (s.turn === 0) {
-      if (s.trip === 4) return finish(s, '四趟远航结束，最高收获 ' + Math.max(...s.scores) + ' 分')
-      s.trip++
-      s.tide = 1 + randInt(rng, 6)
-    }
+    begin(s)
+    advance(s, rng)
+    return s
   },
-  rate(s, p, a) {
-    const risk = s.buoy ? 0 : new Set(s.shells).size / 6
-    if (a.type === 'dock') return s.trip === 4 && s.scores[p]! + s.cargo < Math.max(...s.scores) ? -30 : 0
-    const extra = s.shells.length === 5 ? 8 : 0
-    const value = a.type === 'shore' ? 2 + (!s.buoy && !extra ? 5.2 : 0) : 6.5
-    return (value + extra + 0.67) * (1 - risk) - s.cargo * risk
+  view: (s) => ({ ...s, pile: s.pile.map(() => -1) }),
+  moves(s, p) {
+    const e = s.effects[0]
+    if (e) return targets(s, e.card).map((i) => move('target', i))
+    return [move('hit'), ...(s.rows[p]!.length ? [move('stay')] : [])]
+  },
+  apply(s, p, a, rng) {
+    if (a.type === 'target') {
+      const { card } = s.effects.shift()!
+      if (card === CHANCE) s.rows[a.at]!.push(card)
+      else s.trash.push(card)
+      s.news = a.at + 1 + ' 号收到' + name(card)
+      if (card === FREEZE) s.status[a.at] = '冻结'
+      else if (card === THREE) draw(s, a.at, 3, rng)
+    } else {
+      s.cursor = (p + 1) % s.rows.length
+      if (a.type === 'stay') {
+        s.status[p] = '停牌'
+        s.news = p + 1 + ' 号收下 ' + points(s.rows[p]!) + ' 分'
+      } else draw(s, p, 1, rng)
+    }
+    advance(s, rng)
+  },
+  rate(s, p, a, d) {
+    const row = s.rows[p]!,
+      value = points(row)
+    if (a.type === 'target') {
+      const other = s.rows[a.at]!
+      if (s.effects[0]!.card === CHANCE) return -s.scores[a.at]!
+      if (s.effects[0]!.card === FREEZE) return a.at === p ? -80 : s.scores[a.at]! * 0.14 - points(other)
+      return a.at === p
+        ? row.includes(CHANCE) || value < 15
+          ? 40
+          : -40
+        : points(other) - Number(other.includes(CHANCE)) * 40
+    }
+    if (a.type === 'stay') return value + s.scores[p]! >= 200 ? 100 : value
+    return row.includes(CHANCE) ? 70 : d === 'hard' ? Math.max(15, 42 - numbers(row).length * 3) : 26
   },
 })

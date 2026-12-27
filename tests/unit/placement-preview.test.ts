@@ -1,24 +1,23 @@
 import { describe, expect, it } from 'vitest'
 import { plotPreview } from '../../src/games/shared/parcelPreview'
 import { place } from '../../src/games/shared/parcel'
-import { points as valley } from '../../src/games/valley/engine'
+import { blank, legal, landscape } from '../../src/games/valley/land'
 import { points as market } from '../../src/games/nightfair/engine'
 import { engine, orders } from '../../src/games/tinfort/engine'
 import { previewOrder } from '../../src/games/tinfort/preview'
 import { start } from './helpers'
 
 describe('摆放预览', () => {
-  it('溪谷既算新地形本身，也算原有动物的栖息条件升级', () => {
-    const board = Array(16).fill(-1)
-    board[0] = 3 // 水鹿
-    board[1] = 2 // 草地
-    const hint = plotPreview(board, 0, valley)!
-    expect(hint.best).toEqual([4])
-    expect(hint.linked).toEqual([0])
-    expect(hint.gains[4]).toBe(6)
-    expect(hint.text).toContain('邻格加成 +5')
-    expect(plotPreview(board, 0, valley, 2)?.focus).toBe(2)
-    expect(board[4]).toBe(-1)
+  it('自然和弦的叠放按高度加分，动物落户后禁止覆盖', () => {
+    const board = blank(false)
+    board[0]!.stack.push(3, 3)
+    expect(legal(board[0]!, 1)).toBe(true)
+    board[0]!.stack.push(1)
+    expect(landscape(board)[0]).toBe(7)
+    board[1]!.stack.push(4)
+    expect(legal(board[1]!, 4)).toBe(true)
+    board[1]!.cube = true
+    expect(legal(board[1]!, 4)).toBe(false)
   })
 
   it('夜市一次凑出整排、整列和灯铺相邻加成', () => {
@@ -32,23 +31,22 @@ describe('摆放预览', () => {
 
   it('全部空格平分时不圈满全盘，填满后不再高亮', () => {
     expect(plotPreview(Array(9).fill(-1), 1, market)?.best).toEqual([])
-    expect(plotPreview(Array(16).fill(1), 2, valley)).toBeNull()
+    expect(plotPreview(Array(9).fill(1), 2, market)).toBeNull()
   })
 
   it('每个候选落点均用原有计分函数核对，不能推荐已占用格', () => {
-    for (const [size, count, points] of [[16, 6, valley], [9, 5, market]] as const) {
-      const board = Array(size).fill(-1)
-      for (let at = 0; at < size; at++) {
-        for (let tile = 0; tile < count; tile++) {
-          const p = plotPreview(board, tile, points)!
-          for (let i = at; i < size; i++) {
-            expect(p.gains[i]).toBe(points(place(board, i, tile)) - points(board))
-          }
-          expect(p.gains[p.focus < 0 ? at : p.focus]).toBe(Math.max(...p.gains))
-          expect(p.best.every(i => board[i] < 0 && p.gains[i] === Math.max(...p.gains))).toBe(true)
+    const [size, count, points] = [9, 5, market] as const
+    const board = Array(size).fill(-1)
+    for (let at = 0; at < size; at++) {
+      for (let tile = 0; tile < count; tile++) {
+        const p = plotPreview(board, tile, points)!
+        for (let i = at; i < size; i++) {
+          expect(p.gains[i]).toBe(points(place(board, i, tile)) - points(board))
         }
-        board[at] = at % count
+        expect(p.gains[p.focus < 0 ? at : p.focus]).toBe(Math.max(...p.gains))
+        expect(p.best.every((i) => board[i] < 0 && p.gains[i] === Math.max(...p.gains))).toBe(true)
       }
+      board[at] = at % count
     }
   })
 })

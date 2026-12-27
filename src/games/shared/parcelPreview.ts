@@ -12,23 +12,12 @@ export function plotPreview(board: number[], tile: number, points: (board: numbe
   if (focus === undefined) return null
   const gain = gains[focus]!
   const label = even ? '各格' : gain === high ? '最高' : '此格'
-  const detail = board.length === 9 ? nightMarket(board, tile, focus) : valley(board, tile, focus, gain, points)
+  const detail = nightMarket(board, tile, focus)
   return {
     gains, best: even ? [] : best, focus: even && hover < 0 ? -1 : focus,
     linked: even && hover < 0 ? [] : detail.linked,
     text: label + ' +' + gain + ' · ' + (even && hover < 0 ? '任选空格' : detail.text),
   }
-}
-
-function valley(board: number[], tile: number, i: number, gain: number, points: (board: number[]) => number) {
-  const after = place(board, i, tile)
-  // 拿掉某个邻格再试放，判断它有没有给这一步带来额外分数。比如草地让旁边的水鹿凑齐两种栖息条件。
-  const linked = neighbours(i, 4).filter(j =>
-    board[j]! >= 0 && points(place(after, j, -1)) - points(place(board, j, -1)) < gain,
-  )
-  const bonus = gain - (tile < 3 ? 1 : 0)
-  const text = bonus > 0 ? '邻格加成 +' + bonus : '暂无邻格加成'
-  return { linked, text }
 }
 
 function nightMarket(board: number[], tile: number, i: number) {
