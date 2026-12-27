@@ -46,9 +46,11 @@ export const engine = round<State>({
     const units = range(16).fill(0)
     units[0] = 2
     units[15] = -2
-    return { ...start(n, '红方从左上出发，蓝方从右下出发'), units, ammo: [2, 2],
+    const s: State = { ...start(n, '红方从左上出发，蓝方从右下出发'), units, ammo: [2, 2],
       ...(o.extVersion === 1 && (o.xSupplyChain === 1 || o.xSupplyChain === 2) ? { supply: o.xSupplyChain } : {}),
       ...(o.extVersion === 1 && o.xFieldWorks === true ? { works: [true, true] } : {}) }
+    s.scores = [total(s, 0), total(s, 1)]
+    return s
   },
   moves: orders,
   apply(s, p, a) {

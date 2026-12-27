@@ -115,7 +115,7 @@ export function validate(s: WingState, seat: Seat, action: WingAction): string |
 export const engine: GameEngine<WingState, WingAction, WingOptions> = {
   defaultOptions: { goals: 'rank' },
   init: (players, seed, options) => setup(players.length, {
-    goals: options.goals === 'count' ? 'count' : 'rank',
+    goals: options.goals === 'average' || options.goals === 'count' ? options.goals : 'rank',
     ...(options.extVersion === 1 && options.xFlockSupply === true ? { xFlockSupply: true } : {}),
     ...(options.extVersion === 1 && (options.xReverseFlight === 1 || options.xReverseFlight === 2) ? { xReverseFlight: options.xReverseFlight } : {}),
   }, rngFrom(seed)),

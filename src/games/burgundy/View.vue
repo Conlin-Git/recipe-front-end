@@ -563,4 +563,6 @@ const marketCount = computed(() => takeable.value.size + loadable.value.size)
   .ware { padding: 0 6px; }
   .go { order: 3; flex: 1 0 100%; justify-content: center; }
 }
+.market { justify-content: flex-start; overflow-y: auto; }
+.market .depots, .market .black { flex: none; }
 </style>

@@ -97,6 +97,16 @@ const AI_RETRY = 8000
 const AI_STUCK = 'AI 牌友这一步没想出来，过一会儿会再试'
 const seatInfo = (players: PlayerInfo[]): SeatInfo[] => players.map((p) => ({ seat: p.seat, name: p.name, kind: p.kind === 'ai' ? 'ai' : 'human' }))
 
+// 保留日志和每 32 步的完整局面。回到任意一步至多重演 31 个动作，沿用原时钟和随机数。
+const INTERVAL = 32
+function advance(module: GameModule, log: LogEntry[], state: any, from: number, to: number) {
+  for (let i = from; i < to; i++) {
+    const entry = log[i]!
+    state = module.engine.reduce(state, entry.seat, entry.action, entry).state
+  }
+  return state
+}
+
 // ---------------- 本地：单人对 AI / 同屏多人 ----------------
 
 export class LocalSession extends BaseSession {
@@ -106,8 +116,9 @@ export class LocalSession extends BaseSession {
   private timer: ReturnType<typeof setTimeout> | undefined
   private deadlineTimer: ReturnType<typeof setTimeout> | undefined
   private disposed = false
-  /** 每次真人动作之前的局面，悔棋时弹出 */
-  private readonly past: Array<{ state: any; log: number }> = []
+  /** 每次真人动作前的日志下标，不再引用每一步的局面 */
+  private readonly past: number[] = []
+  private readonly checkpoints: any[] = []
   /** 悔掉的动作用过的随机数：重走时按原顺序再用，悔棋不能用来重掷骰子、重摸牌 */
   private fate: number[] = []
   /** 整桌停住的时刻；在走就是 0 */
@@ -122,10 +133,11 @@ export class LocalSession extends BaseSession {
     if (saved) {
       this.replay = saved.replay
       this.full = saved.states.at(-1)
+      for (let i = 0; i < saved.states.length; i += INTERVAL) this.checkpoints.push(saved.states[i])
       saved.replay.log.forEach((entry, i) => {
         // 到点系统替他走的不算他走的：悔到那一步，剩的时间是 0，马上又会被代走
         const due = module.engine.deadline?.(saved.states[i]), late = due && due.seat === entry.seat && entry.now >= due.at && JSON.stringify(due.action) === JSON.stringify(entry.action)
-        if (players[entry.seat]?.kind === 'human' && !late) this.past.push({ state: saved.states[i], log: i })
+        if (players[entry.seat]?.kind === 'human' && !late) this.past.push(i)
       })
       this.data.undoable = this.past.length
       this.fate = [...saved.fate]
@@ -134,6 +146,7 @@ export class LocalSession extends BaseSession {
       const seed = freshSeed()
       this.replay = { players, seed, options, startedAt: Date.now(), log: [] }
       this.full = module.engine.init(seatInfo(players), seed, rulesOnly(options), this.replay.startedAt)
+      this.checkpoints.push(this.full)
     }
     this.refresh([])
     this.schedule()
@@ -160,12 +173,13 @@ export class LocalSession extends BaseSession {
     this.publish(this.viewOf(this.full, this.data.mySeat), this.eventsOf(events, this.data.mySeat, this.full))
   }
   private apply(seat: Seat, action: unknown, ctx: ActionContext = { rand: this.fate[0] ?? freshSeed(), now: this.now() }): string | null {
-    const reason = this.module.engine.validate(this.full, seat, action, ctx)
+    const reason = this.module.engine.validate(this.full, seat, action, { ...ctx, local: true })
     if (reason) return reason
     this.fate.shift()
     const { state, events } = this.module.engine.reduce(this.full, seat, action, ctx)
     this.full = state
     this.replay.log.push({ seat, action, ...ctx })
+    if (this.replay.log.length % INTERVAL === 0) this.checkpoints.push(state)
     this.refresh(events)
     this.schedule()
     this.onStep()
@@ -195,7 +209,7 @@ export class LocalSession extends BaseSession {
   dispatch(action: unknown) {
     // 收桌以后才到的（海龟汤的答复）不能再走，也不能把丢掉的进度又存回来
     if (this.disposed || this.pausedAt || this.data.mySeat === null || this.data.result) return
-    const before = { state: this.full, log: this.replay.log.length }
+    const before = this.replay.log.length
     const reason = this.apply(this.data.mySeat, action)
     if (reason) { this.onError(reason); return }
     this.past.push(before)
@@ -205,7 +219,10 @@ export class LocalSession extends BaseSession {
   /** 回到上一次真人动作之前；之后 AI 走的几步一并撤销。 */
   undo() {
     if (this.disposed || this.pausedAt || !this.canUndo) return
-    const { state, log } = this.past.pop()!
+    const log = this.past.pop()!
+    const base = Math.floor(log / INTERVAL)
+    const state = advance(this.module, this.replay.log, this.checkpoints[base], base * INTERVAL, log)
+    this.checkpoints.length = base + 1
     this.data.lag = Date.now() - this.replay.log[log]!.now
     this.fate = [...this.replay.log.slice(log).map((entry) => entry.rand), ...this.fate]
     this.replay.log.length = log
@@ -249,6 +266,7 @@ export class OnlineSession extends BaseSession {
   private flightTimer: ReturnType<typeof setTimeout> | undefined
   /** 服务端认得重发的动作时才自救，否则会多走一步 */
   private dedupe = false
+  private actionAck = false
   /** 预览期间收着的权威局面 */
   private settled: any = null
   private aiTimers = new Map<Seat, ReturnType<typeof setTimeout>>()
@@ -270,6 +288,7 @@ export class OnlineSession extends BaseSession {
         this.clearHost()
         const known = this.dedupe
         this.dedupe = Array.isArray(m.features) && m.features.includes('dedupe')
+        this.actionAck = Array.isArray(m.features) && m.features.includes('actionAck')
         this.sync()
         this.data.result = m.result
         const flight = known && this.dedupe && m.view && !m.result ? this.flight : null
@@ -298,8 +317,9 @@ export class OnlineSession extends BaseSession {
       conn.on('error', (m) => {
         // 刚把房主交出去、座位刚换人，路上那条替 AI 出的手才会被挡下：不是我点的，不提示
         if (m.code === 'not_host' || (m.code === 'not_your_seat' && !this.flight)) return
-        // 聊天太快、互动对象刚离开之类的提示与手头的动作无关，不能提前解锁。积压（busy）是这一步没被收下，可以直接重点
-        if (m.code !== 'too_fast' && m.code !== 'bad_target') this.land()
+        // 新裁判按编号逐条拒绝。全桌暂停、成员和聊天提示都不能解锁仍在重试的出手。
+        if (!this.actionAck && !m.retrying && m.code !== 'too_fast' && m.code !== 'bad_target' &&
+            !(m.code === 'busy' && m.message?.includes('重试'))) this.land()
         if (!conn.status.fatal) this.onError(m.message)
       }),
       conn.on('host', (m) => this.takeOver(m as unknown as HostHandover)),
@@ -378,10 +398,10 @@ export class OnlineSession extends BaseSession {
     this.data.busy = false
     this.withdraw()
   }
-  private launch({ cid, seat, action }: Flight) {
+  private launch({ cid, seat, action, round }: Flight) {
     clearTimeout(this.flightTimer)
     if (this.dedupe) this.flightTimer = setTimeout(() => this.retry(), RESEND_MS)
-    return this.conn.send({ t: 'action', seat, action, cid })
+    return this.conn.send({ t: 'action', seat, action, cid, ...(this.actionAck ? { round } : {}) })
   }
   private retry() {
     // 正在重连：连上后的 welcome 会接着发
@@ -529,10 +549,22 @@ export function rebuild(module: GameModule, data: ReplayData): any[] {
   const { engine } = module
   let state = engine.init(seatInfo(data.players), data.seed, rulesOnly({ ...engine.defaultOptions, ...data.options }), data.startedAt)
   const states = [state]
-  for (const entry of data.log) {
+  // 兼容现有 states[i]、at、迭代和存档接口。日志可能在续玩后被截断，固定复盘时的动作序列。
+  const log = data.log.slice()
+  let cachedIndex = 0, cached = state
+  function read(i: number) {
+    const base = i - i % INTERVAL
+    if (cachedIndex < base || cachedIndex > i) { cachedIndex = base; cached = states[base] }
+    cached = advance(module, log, cached, cachedIndex, i)
+    cachedIndex = i
+    return cached
+  }
+  for (const entry of log) {
     if (engine.validate(state, entry.seat, entry.action, entry)) break
     state = engine.reduce(state, entry.seat, entry.action, entry).state
-    states.push(state)
+    const index = states.length
+    if (index % INTERVAL === 0 || index === log.length) states.push(state)
+    else Object.defineProperty(states, index, { enumerable: true, get: () => read(index) })
   }
   return states
 }

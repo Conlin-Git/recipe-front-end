@@ -69,8 +69,8 @@ export class JumpWorld {
   toggleTicket() {
     if (this.phase === 'idle' && this.combo && this.challenge.tickets) this.challenge.chosen = !this.challenge.chosen
   }
-  proof() {
-    const round = { seed: this.seed, distances: this.distances.slice() }
+  proof(through = this.jumps) {
+    const round = { seed: this.seed, distances: this.distances.slice(0, through) }
     return this.challenge.active ? { ...round, options: { extVersion: 1, xRingEvery: this.challenge.every, xComboSave: this.challenge.supply }, used: this.choices.slice() } : round
   }
   /** 以前的最好成绩，由界面填；0 是还不知道 */

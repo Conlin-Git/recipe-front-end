@@ -45,7 +45,7 @@ export const engine: GameEngine<HoldemState, HoldemAction, HoldemOptions> = {
     if (type === 'timeout') {
       if (s.dueAt === null || ctx.now < s.dueAt - SLACK_MS) return '还没到时间'
       // 只有一位真人时，悔棋可能回到早就过点的局面：不再催他
-      return s.humans.filter(Boolean).length < 2 && ctx.now > s.dueAt + SLACK_MS ? '已经过了限时，慢慢想' : null
+      return ctx.local && s.humans.filter(Boolean).length < 2 && ctx.now > s.dueAt + SLACK_MS ? '已经过了限时，慢慢想' : null
     }
     const { owe, target, canRaise, min, max, why } = legal(s, seat)
     if (type === 'fold') return null

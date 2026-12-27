@@ -12,7 +12,7 @@ import PlayerFace from './PlayerFace.vue'
 
 const props = defineProps<{ players: PlayerInfo[]; active: Seat[]; me: Seat | null; scores?: Record<Seat, number | string>; canPick?: boolean; thinking?: Seat | null; speaking?: Set<string>; result?: GameResult | null; said?: PalLine | null; /** 服务端时钟和本机差多少 */ clock?: number; /** 可以喊人：联机、还没打完 */ canNudge?: boolean; /** 这一手从什么时候开始想的（本机时间） */ turnAt: number; /** 正忙着、不该催的人，和他在做什么 */ busy?: Record<Seat, string> }>()
 const emit = defineEmits<{ select: [player: PlayerInfo, el: HTMLElement]; nudge: [player: PlayerInfo] }>()
-const moodOf = (p: PlayerInfo): PalMood => (props.result ? (props.result.winners.includes(p.seat) ? 'win' : 'lose') : props.said?.seat === p.seat ? (props.said.glad ? 'win' : 'lose') : props.active.includes(p.seat) ? 'think' : 'calm')
+const moodOf = (p: PlayerInfo): PalMood => (props.result?.unranked ? 'calm' : props.result ? (props.result.winners.includes(p.seat) ? 'win' : 'lose') : props.said?.seat === p.seat ? (props.said.glad ? 'win' : 'lose') : props.active.includes(p.seat) ? 'think' : 'calm')
 
 const now = useNow(() => 0, 1000)
 const span = (ms: number) => { const s = Math.max(0, Math.floor(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` }

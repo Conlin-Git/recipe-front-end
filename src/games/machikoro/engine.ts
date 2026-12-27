@@ -5,7 +5,8 @@ import { CARD, cardsFor, MARK, type CardId } from './cards'
 import { priceOf, refundOf, canPlus, canReroll, count, goal, has, minor, settle, total, type MachiAction, type MachiOptions, type MachiState, type Pile, type Town } from './rules'
 
 /** 每人最多 100 回合，防止随机乱玩拖不到结局 */
-const TURN_LIMIT = 100
+export const TURN_LIMIT = 100
+export const MARK_VALUE = 1000
 const STACKS = 10
 
 /** 高低点市场的三类：触发点数到 6 为止、7 点起、紫色，各自摆几摞 */
@@ -171,8 +172,8 @@ export const engine: GameEngine<MachiState, MachiAction, MachiOptions> = {
     if (s.phase !== 'over') return null
     const scores = s.towns.map((t) => t.marks.length)
     if (s.winner !== null) return { winners: [s.winner], scores, reason: `第 ${Math.floor(s.turns / s.towns.length) + 1} 轮率先建成全部 ${goal(s).length} 个地标` }
-    const worth = s.towns.map((t) => t.marks.length * 1000 + t.coins)
-    return { winners: worth.flatMap((w, i) => (w === Math.max(...worth) ? [i] : [])), scores, reason: `满 ${TURN_LIMIT} 轮，按建成地标数和现金定胜负` }
+    const worth = s.towns.map((t) => t.marks.length * MARK_VALUE + t.coins)
+    return { winners: worth.flatMap((w, i) => (w === Math.max(...worth) ? [i] : [])), scores, reason: `满 ${TURN_LIMIT} 轮，按每座地标 ${MARK_VALUE} 金加现金排名，同值并列` }
   },
   // 玩家条上显示已建成的地标数
   score: (s, seat) => s.towns[seat]!.marks.length,

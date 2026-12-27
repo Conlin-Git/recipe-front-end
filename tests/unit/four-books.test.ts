@@ -108,11 +108,24 @@ describe('炸弹克星', () => {
   it('红线即败；双探测遇一根红线仅处理另一根，成功激活装备', () => {
     const s = wires()
     expect(relay.reduce(s, 0, pair(0, 4), ctx).state.end?.winners).toEqual([])
-    const t = relay.reduce(s, 0, pair(0, 4, 1), ctx).state
+    expect(relay.validate(s, 0, pair(0, 4, 1), ctx)).toBeNull()
+    const pending = relay.reduce(s, 0, pair(0, 4, 1), ctx).state
+    // 即使只有一个正确目标，也必须由持线人私下确认后才剪线和激活装备。
+    expect(ready(pending)).toEqual([])
+    expect(pending.scores).toEqual([0, 0])
+    expect(relay.view!(pending, 0).reply).toBeNull()
+    expect(relay.view!(pending, 1).reply?.options).toEqual([1])
+    expect(relay.validate(pending, 1, move('answer', 4), ctx)).toBeTruthy()
+    expect(relay.validate(pending, 1, move('answer', 1), ctx)).toBeNull()
+    const t = relay.reduce(pending, 1, move('answer', 1), ctx).state
+    expect(t.reply).toBeNull()
+    expect(t.wires[4]!.cut).toBe(false)
+    expect(t.scores).toEqual([2, 2])
     expect(t.lives).toBe(2)
     expect(t.detector[0]).toBe(false)
     expect(ready(t)).toEqual([1])
     expect(alone(t, 2)).toBe(true)
+    expect(relay.validate(t, 1, move('solo', 2), ctx)).toBeNull()
     const u = relay.reduce(t, 1, move('solo', 2), ctx).state
     expect(u.scores).toEqual([4, 4])
     expect(relay.reduce(s, 0, pair(5, 6), ctx).state.scores).toEqual([2, 2])

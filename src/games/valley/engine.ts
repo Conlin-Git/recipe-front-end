@@ -116,6 +116,7 @@ function setup(n: number, rng: Rng, o: Record<string, unknown>): State {
     adopted: false,
   }
   refill(s)
+  s.scores = range(n).map(p => total(s, p))
   return s
 }
 export const engine = round<State>({

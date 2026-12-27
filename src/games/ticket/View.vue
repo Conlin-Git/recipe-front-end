@@ -12,7 +12,7 @@ import { vAnchor } from '../social/anchor'
 import { railCost } from './ai'
 import CarCard from './CarCard.vue'
 import ClaimSheet from './ClaimSheet.vue'
-import { COLORS, GLOBE_BONUS, cardLabel, LOCO, MAP_H, MAP_W, POINTS, TICKETS, ticketLabel, trackLabel, TRACKS } from './data'
+import { CITIES, COLORS, GLOBE_BONUS, cardLabel, LOCO, MAP_H, MAP_W, POINTS, TICKETS, ticketLabel, trackLabel, TRACKS } from './data'
 import Finale from './Finale.vue'
 import { path } from './graph'
 import { SEAT_COLOR } from './palette'
@@ -296,6 +296,12 @@ function look(ticket: number) {
 }
 /** 挑车票、对着自己的车票看路线时，手在图上划过哪里等于说出了目的地：这时的地图不算公开 */
 const openMap = computed(() => !offer.value?.length && !focus.value && phase.value !== 'setup' && phase.value !== 'over')
+const ticketRegion = computed(() => {
+  if (!focus.value) return null
+  const t = TICKETS[focus.value.ticket]!
+  const a = CITIES[t.a]!, b = CITIES[t.b]!
+  return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, width: Math.abs(a.x - b.x) + 172, height: Math.abs(a.y - b.y) + 124 }
+})
 const ends = computed(() => (focus.value ? [TICKETS[focus.value.ticket]!.a, TICKETS[focus.value.ticket]!.b] : []))
 const advice = computed(() => {
   const f = focus.value
@@ -346,7 +352,7 @@ const tip = computed(() => {
     </section>
 
     <section class="board" data-tour="step-1" aria-label="地图">
-      <PanZoom v-slot="{ scale }" :width="MAP_W" :height="MAP_H" :padding="2" :max-scale="4">
+      <PanZoom :region="ticketRegion" v-slot="{ scale }" :width="MAP_W" :height="MAP_H" :padding="2" :max-scale="4">
         <RailMap :hub="shown.hub?.city" :data-open-zone="openMap ? 'map' : undefined" :owner="shown.owner" :scale="scale" :names="names" :can="can" :picked="picked" :advice="advice" :ends="ends" :fresh="fresh" :flow="flow" :shut="shut" :live="!replaying && !over" :idle="idle" @pick="pickTrack" />
       </PanZoom>
       <table class="points num" aria-label="线路得分"><thead><tr><th scope="col">节</th><th scope="col">分</th></tr></thead><tbody><tr v-for="n in 6" :key="n"><td>{{ n }}</td><td>{{ POINTS[n] }}</td></tr></tbody></table>

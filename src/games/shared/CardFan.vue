@@ -58,10 +58,10 @@ const layout = computed(() => {
   const gapFor = (count: number, size: number) => count > 1 ? Math.min(size * 0.78, (room - size) / (count - 1)) : 0
   const rows = n > 1 && gapFor(n, limit) < props.minGap ? 2 : 1, per = Math.ceil(n / rows)
   // 给「10」两位点数及花色留出牌角，满手两排时不依赖被 touch-action 禁用的横向滚动。
-  const fit = Math.max(1, Math.floor(room / (1 + 0.41 * Math.max(0, per - 1))))
+  const fit = Math.max(1, Math.floor(room / (1 + 0.54 * Math.max(0, per - 1))))
   const card = props.boxSelect ? Math.min(limit, fit) : limit
   const gap = Math.max(props.boxSelect ? 0 : props.minGap, gapFor(per, card))
-  const step = Math.round(card * props.rowStep)
+  const step = Math.round(card * Math.max(.78, props.rowStep))
   return { card, rows, per, gap, total: card + gap * Math.max(0, per - 1), step, height: Math.round(card * 1.4) + (rows - 1) * step }
 })
 const usable = (card: string) => props.usable?.(card) ?? true
@@ -103,6 +103,7 @@ type Gesture = {
 let gesture: Gesture | null = null
 let pointer = 'mouse', skipClick = false
 const preview = shallowRef<number[]>([])
+const reading = ref<number | null>(null)
 const marquee = shallowRef<CSSProperties | null>(null)
 function indexAt(e: PointerEvent) {
   const node = e.type === 'pointerdown' ? e.target as Element : document.elementFromPoint(e.clientX, e.clientY)
@@ -120,6 +121,7 @@ function down(e: PointerEvent) {
   // 让点击仍落在原按钮上，拖到手牌外也能收到抬起或取消。
   const capture = props.boxSelect ? (e.target as Element).closest<HTMLElement>('.held') ?? box.value! : undefined
   capture?.setPointerCapture?.(e.pointerId)
+  if (props.boxSelect && pointer !== 'mouse') reading.value = from
   gesture = { id: e.pointerId, x: e.clientX, y: e.clientY, from, mouse, capture, moved: false }
 }
 function move(e: PointerEvent) {
@@ -142,6 +144,7 @@ function move(e: PointerEvent) {
     })
   } else {
     const i = indexAt(e)
+    if (props.boxSelect && i !== null) reading.value = i
     if (i === null || g.from === null || (i === g.from && !g.moved)) return
     const first = Math.min(i, g.from)
     indices = i === g.from ? [] : Array.from({ length: Math.abs(i - g.from) + 1 }, (_, k) => first + k)
@@ -157,6 +160,7 @@ function finish(commit: boolean) {
   if (!g) return
   const list = commit ? preview.value.map(i => props.cards[i]!).filter(usable) : []
   gesture = null
+  reading.value = null
   preview.value = []
   marquee.value = null
   if (g.capture?.hasPointerCapture?.(g.id)) g.capture.releasePointerCapture(g.id)
@@ -195,6 +199,7 @@ function tap(card: string, e: MouseEvent) {
         v-for="(card, i) in cards" :key="card" type="button" class="held" :data-i="i" :data-card="card" :style="place(i)" :class="{ on: selected.includes(card), swept: preview.includes(i), off: !disabled && !usable(card) }"
         :aria-pressed="selected.includes(card)" :aria-label="labelOf?.(card)" :aria-disabled="disabled || !usable(card)" @click="tap(card, $event)"
       ><slot name="card" :card="card" :selected="selected.includes(card)" :covered="i + 1 < cards.length && (i + 1) % layout.per !== 0"><PlayingCard :card="card" lift :dim="!disabled && !usable(card)" /></slot></button>
+      <strong v-if="reading !== null && cards[reading]" class="reading" aria-live="polite">{{ labelOf?.(cards[reading]!) ?? cards[reading] }}</strong>
       <span v-if="marquee" aria-hidden="true" class="marquee" :style="marquee" />
     </div>
   </div>
@@ -215,4 +220,5 @@ function tap(card: string, e: MouseEvent) {
 @media (hover: hover) and (pointer: fine) {
   .precise:not(.still) .held:not(.on, .off):hover { transform: translateY(-4px); }
 }
+.reading { position: absolute; z-index: 100; top: -17px; left: 50%; transform: translateX(-50%); padding: 1px 10px; border-radius: 9px; background: var(--ink); color: var(--ivory); font-size: 15px; line-height: 18px; pointer-events: none; white-space: nowrap; }
 </style>

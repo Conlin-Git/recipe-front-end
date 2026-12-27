@@ -81,4 +81,9 @@ const MARK: Record<string, string> = { 庄: '按钮位|每手顺移一位，有�
 
 .own .bet { display: none; }
 .own .plate { min-height: 0; padding: 9px 13px 10px; } .own .name { font-size: 13px; } .own .stack { font-size: 21px; }
+/* 密桌的注额放在自己的名牌下沿内，状态贴上沿。 */
+@container hd (max-height: 610px) {
+  .seat:not(.own) .tag { top: -3px; line-height: 14px; }
+  .seat:not(.own) .bet { top: calc(100% - 8px); height: 17px; padding: 0 4px; font-size: 12px; }
+}
 </style>

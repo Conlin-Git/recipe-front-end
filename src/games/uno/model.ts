@@ -76,6 +76,7 @@ export interface UnoState {
   winner: Seat | null
   /** 卡死或超时，按手牌点数结算 */
   halted: boolean
+  haltReason?: 'turnLimit' | 'blocked'
   scores: number[]
 }
 export type UnoAction =
@@ -106,6 +107,9 @@ export function playable(s: Pick<UnoState, 'pile' | 'color' | 'pending' | 'optio
   }
   return isWild(card) || s.color === null || colorOf(card) === s.color || (!isWild(top) && faceOf(card) === faceOf(top))
 }
+// 只限制普通摸牌，罚摸和质疑的结算不受影响。left 在分席快照与牌堆中一致。
+export const mustPlay = (s: UnoState, seat: Seat) =>
+  !s.pending && !s.left && s.pile.length <= 1 && s.hands[seat]!.some(card => playable(s, card))
 export const nextSeat = (s: Pick<UnoState, 'dir' | 'counts'>, from: Seat, steps = 1) => {
   const n = s.counts.length
   return (((from + s.dir * steps) % n) + n) % n

@@ -230,8 +230,8 @@ export function drawCard(s: LostState, seat: Seat, from: 'deck' | Color, now: nu
   s.hands[seat]!.push(card)
   s.counts[seat] = s.hands[seat]!.length
   s.left = s.deck.length
-  if (from === 'deck') s.stall = 0
-  else { s.known[seat]!.push(card); s.stall++ }
+  if (from !== 'deck') s.known[seat]!.push(card)
+  s.stall = from !== 'deck' && s.last?.to === 'pile' ? s.stall + 1 : 0
   if (s.last) s.last = { ...s.last, from }
   events?.push({ type: 'draw', seat, from, card })
   s.tossed = null

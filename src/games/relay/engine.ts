@@ -203,20 +203,17 @@ export const engine = round<State>({
       s.reply = null
     } else {
       const [i, j, k] = unpack(a.at)
-      let target = j
       if (k >= 0) {
         s.detector[p] = false
         const hit = [j, k].filter((x) => kind(s.wires[x]!.value) === kind(s.wires[i]!.value))
         const options = hit.length ? hit : [j, k].filter((x) => !red(s.wires[x]!.value))
-        if (options.length === 2) {
-          s.reply = { from: p, own: i, options, hit: !!hit.length }
-          s.turn = s.wires[j]!.owner
-          s.news = '双探测 · 请队友选择一根回应'
-          return
-        }
-        target = options[0] ?? j
+        // 单命中、双命中和未命中都私下确认，其他座位只看到相同的等待步骤。
+        s.reply = { from: p, own: i, options: options.length ? options : [j, k], hit: !!hit.length }
+        s.turn = s.wires[j]!.owner
+        s.news = '双探测 · 请队友选择一根回应'
+        return
       }
-      resolve(s, p, i, target)
+      resolve(s, p, i, j)
     }
     const total = s.wires.filter((w) => w.cut).length
     s.scores.fill(total)

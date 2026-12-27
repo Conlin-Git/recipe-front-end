@@ -4,9 +4,9 @@
  * 内容按 width × height 的设计尺寸绘制，默认缩放到完整可见。
  */
 import { Maximize } from 'lucide-vue-next'
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
-const props = withDefaults(defineProps<{ width: number; height: number; maxScale?: number; padding?: number }>(), { maxScale: 3, padding: 8 })
+const props = withDefaults(defineProps<{ width: number; height: number; maxScale?: number; padding?: number; region?: { x: number; y: number; width: number; height: number; pin?: boolean } | null }>(), { maxScale: 3, padding: 8 })
 const box = ref<HTMLElement | null>(null)
 const size = ref({ w: 0, h: 0 })
 const view = ref({ x: 0, y: 0, k: 1 })
@@ -93,6 +93,18 @@ function onWheel(e: WheelEvent) {
   const p = local(e)
   zoomAt(p.x, p.y, Math.exp(-e.deltaY * 0.01))
 }
+// 决策目标改变时只定位一次。用户随后仍可拖动、双指缩放或复位。
+watch([() => props.region, size], ([region]) => {
+  if (region === undefined) return
+  if (region === null) { reset(); return }
+  if (!size.value.w || !size.value.h) return
+  const desired = Math.min(size.value.w / region.width, size.value.h / region.height)
+  const k = Math.max(1, Math.min(props.maxScale, desired / fit.value))
+  // 需要原地二次确认时，把放大中心锁在刚点中的坐标，第二次点按仍落到同一格。
+  const offset = (region.pin ? k - 1 : k) * fit.value
+  view.value = { k, x: (props.width / 2 - region.x) * offset, y: (props.height / 2 - region.y) * offset }
+  clamp()
+})
 let observer: ResizeObserver | null = null
 onMounted(() => {
   observer = new ResizeObserver(([entry]) => { size.value = { w: entry!.contentRect.width, h: entry!.contentRect.height }; clamp() })
@@ -115,4 +127,5 @@ defineExpose({ reset, zoomAt })
 .stage { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
 .easing { transition: transform .3s var(--ease-out); }
 .reset { position: absolute; right: 10px; bottom: 10px; display: grid; place-items: center; width: 42px; height: 42px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); color: var(--text-h); box-shadow: var(--shadow-2); }
+.pz .reset { min-width: var(--tap-min, 44px); min-height: var(--tap-min, 44px); }
 </style>

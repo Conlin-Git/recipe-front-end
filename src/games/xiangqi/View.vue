@@ -471,4 +471,5 @@ const label = computed(() => `中国象棋棋盘，已走 ${s.value.moves.length
 /* 棋盘小时路数放大，保证看得清；再小就把棋子的字放大、去掉圈 */
 @container (max-width: 480px) { .board :deep(.files) { --xq-file: 29px; } }
 @container (max-width: 200px) { .man :deep(b) { font-size: .8em; } .man :deep(.disc)::before { display: none; } }
+.line, .acts, .acts :deep(.ui-button.sm) { min-height: var(--tap-min, 44px); min-width: var(--tap-min, 44px); }
 </style>

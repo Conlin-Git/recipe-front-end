@@ -78,7 +78,7 @@ async function perform(e: GameEvent, all: GameEvent[]) {
   }
   if (e.type === 'floor') {
     edit((s) => { const b = s.boards[e.seat]!; b.floor = []; b.score = e.score })
-    pop({ seat: e.seat, row: -1, col: 0, text: `${e.points}`, bad: true })
+    pop({ seat: e.seat, row: -1, col: 0, text: `${e.delta ?? e.points}`, bad: true })
     play('slide')
     await wait(last ? 110 : 220)
   }
@@ -219,7 +219,7 @@ onBeforeUnmount(() => { alive = false; clearTimeout(due); observer?.disconnect()
   <div ref="root" class="az">
     <TileDefs />
     <Scenery />
-    <div class="layout" :class="`n${shown.boards.length}`">
+    <div class="layout" :class="[`n${shown.boards.length}`, { choosing: ready && !pick && main === me, placing: !!pick || (ready && main !== me) }]">
       <section class="foes" aria-label="其他玩家的板子">
         <button v-for="seat in others" :key="seat" type="button" class="foe" :class="{ on: shown.turn === seat && !session.result }" @click="main = seat">
           <span class="who"><b>{{ nameOf(seat) }}</b><i v-if="shown.first === seat && !shown.marker" title="下轮先手">先</i><em class="num"><RollingNumber :value="shown.boards[seat]!.score" /></em></span>
@@ -334,4 +334,21 @@ onBeforeUnmount(() => { alive = false; clearTimeout(due); observer?.disconnect()
   .tip { min-height: 38px; }
   .tip p { font-size: 13px; }
 }
+/* 窄桌按当前决策分步展示。选中后始终保留重选和对手板入口。 */
+@container (max-width: 859px) {
+  .layout.choosing { grid-template: "foes" 48px "pool" minmax(0,1fr) "tip" 48px / minmax(0,1fr); }
+  .layout.placing { grid-template: "foes" 48px "mine" minmax(0,1fr) "tip" 48px / minmax(0,1fr); }
+  .choosing .mine, .placing .pool, .choosing .foe .board, .placing .foe .board { display: none; }
+  .choosing .foes, .placing .foes { flex-direction: row; }
+  .choosing .foe, .placing .foe { flex: 1; grid-template-columns: minmax(0,1fr); align-items: center; }
+  .placing .mine { width: min(100%, 46cqh * 1.55); align-self: center; }
+}
+@container (max-height: 460px) {
+  .layout.choosing { grid-template: "pool foes" minmax(0,1fr) "tip foes" 44px / minmax(0,1fr) 112px; }
+  .layout.placing { grid-template: "mine foes" minmax(0,1fr) "tip foes" 44px / minmax(0,1fr) 112px; }
+  .choosing .foes, .placing .foes { flex-direction: column; }
+  .choosing .mine, .placing .pool, .choosing .foe .board, .placing .foe .board { display: none; }
+  .placing .mine { width: min(100%, (100cqh - 88px) * 1.55); }
+}
+.choosing .plates, .choosing .center { max-width: none; flex: none; }
 </style>

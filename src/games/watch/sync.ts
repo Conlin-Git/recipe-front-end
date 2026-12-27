@@ -10,7 +10,7 @@ export type WatchSource =
   | { kind: 'share'; by: string }
 export interface WatchOptions { extVersion?: number; xBookmarks?: number; xLeadSec?: number }
 export interface WatchState { bookmarks?: number[]; bookmarkRev?: number; rev: number; source: WatchSource | null; paused: boolean; position: number; at: number; rate: number; open: boolean }
-type Packet = { k: 'ask' } | { k: 'state'; state: WatchState }
+type Packet = { k: 'ask' } | { k: 'state' | 'restore' | 'intent'; state: WatchState }
 
 export const RATES = [0.75, 1, 1.25, 1.5, 2]
 export const targetOf = (s: WatchState, now: number) => (s.paused ? s.position : s.position + ((now - s.at) / 1000) * s.rate)
@@ -23,7 +23,7 @@ export function parseUrl(raw: string): string | null {
   } catch { return null }
 }
 function valid(s: WatchState): boolean {
-  if (!s || !Number.isFinite(s.position) || !Number.isFinite(s.at) || !Number.isInteger(s.rev) || !RATES.includes(s.rate)) return false
+  if (!s || !Number.isFinite(s.position) || !Number.isFinite(s.at) || !Number.isSafeInteger(s.rev) || s.rev < 0 || s.position < 0 || typeof s.open !== 'boolean' || typeof s.paused !== 'boolean' || !RATES.includes(s.rate)) return false
   if (!s.source) return s.source === null
   if (s.source.kind === 'url') return parseUrl(s.source.url) !== null
   if (s.source.kind === 'file') return typeof s.source.name === 'string' && s.source.name.length <= 200 && Number.isFinite(s.source.size)
@@ -44,7 +44,14 @@ export class WatchSync {
     this.lead = this.limit && (options.xLeadSec === 5 || options.xLeadSec === 10) ? options.xLeadSec : 0
     this.conn = conn
     if (!conn) return
+    let host = conn.room.info?.host
     this.offs.push(
+      conn.on('room', () => {
+        if (host === conn.room.info?.host) return
+        host = conn.room.info?.host
+        conn.relay('watch', { k: 'ask' } satisfies Packet)
+        if (conn.isHost && this.state.rev) conn.relay('watch', { k: 'state', state: this.state } satisfies Packet)
+      }),
       conn.onRelay('watch', (data, from) => this.receive(data as Packet, from)),
       conn.on('welcome', () => this.conn!.relay('watch', { k: 'ask' } satisfies Packet)),
     )
@@ -78,21 +85,38 @@ export class WatchSync {
   }
   private commit(patch: Partial<WatchState>) {
     if (!this.canControl) return
-    this.state = { ...this.state, ...patch, rev: this.state.rev + 1, at: this.now() }
+    const state = { ...this.state, ...patch, rev: this.state.rev + 1, at: this.now() }
+    if (!valid(state)) return
+    if (this.conn && !this.conn.isHost) {
+      const host = this.conn.room.info?.host
+      if (host) this.conn.relay('watch', { k: 'intent', state } satisfies Packet, host)
+      return
+    }
+    this.state = state
     this.conn?.relay('watch', { k: 'state', state: this.state } satisfies Packet)
     this.onChange(this.state, null)
   }
   private receive(packet: Packet, from: string) {
     if (packet?.k === 'ask') {
       // 平时由房主回答；房主自己刷新后手里是空的，要靠其他人还给他
-      if (this.state.rev > 0 && (this.conn!.isHost || from === this.conn!.room.info?.host)) this.conn!.relay('watch', { k: 'state', state: this.state } satisfies Packet, from)
+      if (this.state.rev > 0 && (this.conn!.isHost || from === this.conn!.room.info?.host)) this.conn!.relay('watch', { k: this.conn!.isHost ? 'state' : 'restore', state: this.state } satisfies Packet, from)
       return
     }
-    if (packet?.k !== 'state' || !valid(packet.state)) return
-    const host = this.conn!.room.info?.host
-    if (from !== host && !this.state.open) return
-    // 两个人同时操作时以房主为准，否则取较新的一次
-    if (packet.state.rev < this.state.rev || (packet.state.rev === this.state.rev && from !== host)) return
+    if (!packet || !['state', 'restore', 'intent'].includes(packet.k) || !valid(packet.state)) return
+    const conn = this.conn!, host = conn.room.info?.host
+    if (packet.k === 'intent') {
+      if (!conn.isHost) return
+      // 同一版本仅第一个请求生效。后到者收回执并对齐，访客不写开关和书签。
+      if (!this.state.open || packet.state.rev !== this.state.rev + 1) {
+        conn.relay('watch', { k: 'state', state: this.state } satisfies Packet, from)
+        return
+      }
+      const { source, paused, rate } = packet.state
+      this.update({ source, paused, rate, position: targetOf(packet.state, this.now()) })
+      return
+    }
+    const restoring = packet.k === 'restore'
+    if (restoring ? !conn.isHost || packet.state.rev <= this.state.rev : from !== host || packet.state.rev < this.state.rev) return
     const next = packet.state
     if (this.limit) {
       const marks = next.bookmarks ?? []
@@ -100,18 +124,13 @@ export class WatchSync {
       if (!Array.isArray(marks) || marks.length > this.limit || marks.some(x => !Number.isSafeInteger(x) || x < 0) ||
           new Set(marks).size !== marks.length || !Number.isSafeInteger(rev) || rev < 0 ||
           (marks.length && (!next.source || next.source.kind === 'share'))) return
-      const changed = JSON.stringify(next.source) !== JSON.stringify(this.state.source)
-      if (from === host || !this.state.rev) {
-        if (rev < (this.state.bookmarkRev ?? 0)) return
-        this.state = { ...next, bookmarks: marks, bookmarkRev: rev }
-      } else {
-        // 访客可以控制播放，但不能通过转发旧的播放状态覆盖房主的书签。
-        this.state = { ...next, open: this.state.open, bookmarks: changed ? [] : this.state.bookmarks ?? [], bookmarkRev: (this.state.bookmarkRev ?? 0) + Number(changed) }
-      }
+      if (rev < (this.state.bookmarkRev ?? 0)) return
+      this.state = { ...next, bookmarks: marks, bookmarkRev: rev }
     } else {
       const { bookmarks, bookmarkRev, ...playback } = next
       this.state = playback
     }
+    if (restoring) conn.relay('watch', { k: 'state', state: this.state } satisfies Packet)
     this.onChange(this.state, from)
   }
   dispose() { this.offs.forEach((off) => off()) }

@@ -15,7 +15,7 @@ function why(s: IncanState, seat: Seat, go: boolean): string {
   if (!hand && !rest && !prize) return '手上和路上都没有宝石，回去也是空手'
   if (!chance) return '还没有陷阱能凑成一对，再翻一张不会塌方'
   const behind = Math.max(0, ...seatsOf(s).filter((i) => i !== seat).map((i) => totalOf(s, i))) - totalOf(s, seat) - hand
-  if (s.round === ROUNDS && behind > 0) return `最后一轮，现在回去还差第一名 ${behind} 分；${odds}，再搏一张`
+  if (s.options.openCamp && s.round === ROUNDS && behind > 0) return `最后一轮，现在回去还差第一名 ${behind} 分；${odds}，再搏一张`
   if (insiders(s).length === 1) return `洞里只剩自己，翻到的宝石全归自己；${odds}`
   return hand ? `${odds}，手上只有 ${hand} 颗，继续走更划算` : `${odds}，手上还没有宝石，没什么可丢的`
 }

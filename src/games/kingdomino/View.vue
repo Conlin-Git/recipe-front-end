@@ -318,8 +318,8 @@ const tip = computed<{ head: string; note: string }>(() => {
 // ---------------- 尺寸 ----------------
 /** 有键盘鼠标才提 R 键 */
 const keyboard = matchMedia('(hover: hover)').matches
-/** 7×7 在手机上格子偏小，套上可双指放大的画布 */
-const zoomable = size > 5, canvas = zoomable ? { width: 640, height: 640, padding: 2 } : {}
+/** 5×5 中局也会额外显示两侧候选格，两种尺寸都允许双指放大。 */
+const grand = size > 5
 const unit = ref(30)
 let observer: ResizeObserver | null = null
 onMounted(() => {
@@ -334,7 +334,7 @@ onBeforeUnmount(() => { alive = false; timers.forEach(clearTimeout); observer?.d
   <div ref="root" class="kingdom">
     <ArtDefs />
     <Scenery :kingdom="kingdom" />
-    <div class="layout" :class="[`n${shown.kingdoms.length}`, { grand: zoomable }]" :style="{ '--n': shown.opening.length }">
+    <div class="layout" :class="[`n${shown.kingdoms.length}`, { grand }]" :style="{ '--n': shown.opening.length }">
       <div class="lanes" data-tour="step-1">
         <Lane :key="`row-${shown.row[0]?.id ?? 'open'}`" kind="row" :title="shown.row.length ? '本轮' : '顺序'" :stands="stands.row" :leaving="leaving" />
         <Lane v-if="shown.next.length" :key="`next-${shown.next[0]!.id}`" kind="next" :title="shown.row.length ? '下轮' : '选地'" :stands="stands.next" :ready="picking" :picked="picked" @hover="hovered = $event" @press="pick" />
@@ -354,7 +354,7 @@ onBeforeUnmount(() => { alive = false; timers.forEach(clearTimeout); observer?.d
       </header>
 
       <section :key="main" v-anchor.main="session.players[main]?.id" class="field" data-tour="step-2">
-        <component :is="zoomable ? PanZoom : 'div'" v-bind="canvas" class="canvas"><RealmBoard :trade="shown.trade" :kingdom="shown.kingdoms[main]!" :size="shown.size" :seat="main" :hot="hot" :ghost="ghost" :landing="landing?.seat === main ? landing.cells : null" :fresh="fresh" :lit="count?.lit[main]" :cheer="cheers(main)" @hover="hover" @leave="hover(null)" @press="press" /></component>
+        <PanZoom :width="640" :height="640" :padding="grand ? 2 : 0" class="canvas"><RealmBoard :trade="shown.trade" :kingdom="shown.kingdoms[main]!" :size="shown.size" :seat="main" :hot="hot" :ghost="ghost" :landing="landing?.seat === main ? landing.cells : null" :fresh="fresh" :lit="count?.lit[main]" :cheer="cheers(main)" @hover="hover" @leave="hover(null)" @press="press" /></PanZoom>
       </section>
 
       <footer class="tray" data-tour="step-3">
@@ -432,6 +432,21 @@ onBeforeUnmount(() => { alive = false; timers.forEach(clearTimeout); observer?.d
   .n2 .head { align-content: center; }
   .n2 .round { display: none; }
 }
+/* 短竖桌把座位和计分并排，给五格王国留出完整的选格区域。 */
+@container (max-width: 499px) and (min-height: 461px) and (max-height: 600px) {
+  .layout { grid-template: "lanes lanes" auto "foes head" auto "field field" minmax(0, 1fr) "tray tray" auto / minmax(0, 1fr) minmax(0, 1fr); gap: 4px 8px; padding: 3px 8px max(4px, env(safe-area-inset-bottom)); }
+  .foes { gap: 4px; }
+  .foe { flex-direction: column; justify-content: center; gap: 2px; padding: 3px; }
+  .small { width: 40px; height: 40px; }
+  .who { display: flex; align-items: center; justify-content: center; gap: 3px; width: 100%; font-size: 11px; }
+  .who em { font-size: 13px; }
+  .head { align-content: center; gap: 2px; }
+  .head p { font-size: 13px; gap: 5px; }
+  .head em { font-size: 17px; }
+  .head em small { display: none; }
+  .book { grid-auto-flow: row; grid-template-columns: repeat(4, 1fr); gap: 2px; }
+  .book li { height: 19px; }
+}
 /* 桌面：两列地块在左，王国在中间，其他人在右 */
 @container (min-width: 860px) and (min-height: 461px) {
   .layout { --tw: min(13cqw, 21cqh, 168px); --from-x: 60px; --from-y: 0; grid-template: "lanes head foes" auto "lanes field foes" minmax(0, 1fr) "lanes tray foes" auto / auto minmax(0, 1fr) min(20cqw, 230px); gap: 10px 22px; padding: 8px 18px 16px; }
@@ -472,6 +487,10 @@ onBeforeUnmount(() => { alive = false; timers.forEach(clearTimeout); observer?.d
   .tray { flex-wrap: wrap; align-content: center; justify-content: center; gap: 6px 10px; padding: 6px; }
   .tray p { flex: 1 1 90px; } .tray p b { font-size: 13px; } .tray p small { font-size: 12px; line-height: 1.35; }
 }
+@container (max-height: 460px) and (max-width: 700px) {
+  .layout { --tw: min(74px, (100cqh - 46px) / 2); }
+}
+.turn-key, .tray :deep(.ui-button) { min-width: var(--tap-min, 44px); min-height: var(--tap-min, 44px); }
 /* 横屏复盘时只剩一条：收起得分明细和手边地块，看清王国与两列就好 */
 @container (max-height: 260px) {
   .book, .hand { display: none; }

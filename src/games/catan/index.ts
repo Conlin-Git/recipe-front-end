@@ -1,6 +1,6 @@
 import { extensionFields } from '../core/extensions'
 import type { GameModule } from '../core/registry'
-import { engine } from './engine'
+import { engine, MAX_ROUNDS } from './engine'
 import { explain, summarize } from './explain'
 import { guide } from './guide'
 
@@ -19,7 +19,7 @@ export default {
   undo: true,
   guide,
   rules: [
-    { title: '目标', items: ['在自己的回合里先达到目标分数（默认 10 分）就赢。村庄 1 分，城市 2 分，最长道路和最大骑士各 2 分，胜利点卡每张 1 分。'] },
+    { title: '目标', items: [`满 ${MAX_ROUNDS} 轮仍无人达标，最高分获胜，同分者共享胜利。`, '在自己的回合里先达到目标分数（默认 10 分）就赢。村庄 1 分，城市 2 分，最长道路和最大骑士各 2 分，胜利点卡每张 1 分。'] },
     { title: '开局', items: ['按顺序每人放一个村庄和一条路，再倒着来一遍。第二个村庄会立刻得到周围地块的资源。'] },
     { title: '你的回合', items: [
       '先掷两颗骰子。点数对应的地块会给旁边的村庄 1 张资源，城市 2 张。',

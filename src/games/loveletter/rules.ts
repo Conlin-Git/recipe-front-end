@@ -48,6 +48,7 @@ export interface LoveState {
   /** 赢得整场需要的徽章数 */
   goal: number
   /** 第几局，从 1 开始 */
+  scoutPeek?: { viewer: Seat; target: Seat; round: number; card: number }
   round: number
   /** 牌堆，末尾先摸；视图里始终为空，张数看 left */
   deck: number[]
@@ -124,6 +125,7 @@ export function newMatch(kinds: Array<'human' | 'ai'>, options: LoveOptions): Lo
 
 export function deal(s: LoveState, starter: Seat, rng: () => number, events: Events) {
   const n = s.badges.length, deck = shuffle(rng, DECK)
+  delete s.scoutPeek
   s.round++
   if (s.search) s.search = s.badges.map(() => true)
   s.aside = deck.pop()!
@@ -183,6 +185,7 @@ function eliminate(s: LoveState, seat: Seat, by: Seat, events: Events) {
 
 /** 打出一张并结算，然后轮到下一位或结束这一局。now 用于局间计时 */
 export function play(s: LoveState, seat: Seat, a: Play, now: number, events: Events) {
+  delete s.scoutPeek
   const me = s.players[seat]!, card = a.card
   const target = targetsOf(s, seat, card).length ? a.target! : null
   me.hand.splice(me.hand.indexOf(card), 1)
@@ -198,7 +201,8 @@ export function play(s: LoveState, seat: Seat, a: Play, now: number, events: Eve
   if (card === PRINCESS) eliminate(s, seat, seat, events)
   else if (card === MAID && a.scout) {
     move.scout = true
-    // 侍女行动结束即由下家摸走堆顶。私看仅通过本人事件展示，不写入公开记录。
+    // 只保留到下家出牌，漏收一次性事件时也能在本席快照恢复。
+    s.scoutPeek = { viewer: seat, target: nextFrom(seat, s.players.length, i => !s.players[i]!.out), round: s.round, card: s.deck.at(-1)! }
     events?.push({ type: 'scout', seat, card: s.deck.at(-1)! })
   }
   else if (card === MAID) { me.safe = true; events?.push({ type: 'shield', seat }) }

@@ -57,7 +57,7 @@ const { s, mine, send, who } = useRound(props, 'step')
       <span v-else class="label">终点 40 步 · 慢跑恢复 2 力，跟跑用 1 力，冲刺用 2 力</span>
     </div>
     <template #controls>
-      <div class="strip" data-tour="step-2">
+      <div class="tactics" data-tour="step-2">
         <button
           v-for="(name, i) in tactics"
           :key="i"
@@ -159,4 +159,11 @@ const { s, mine, send, who } = useRound(props, 'step')
   .road, .road svg { height: 19px; }
   .road svg { top: 0; }
 }
+@container (min-width: 500px) and (max-height: 400px) {
+  .tactics { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .tactics .piece { display: flex; align-items: center; justify-content: space-between; width: 100%; gap: 6px; }
+  .piece small { white-space: normal; }
+}
+.tactics { display: flex; width: 100%; gap: 7px; }
+@container (min-width: 500px) and (max-height: 400px) { .tactics { flex-direction: column; } .tactics .piece { flex: none; } }
 </style>

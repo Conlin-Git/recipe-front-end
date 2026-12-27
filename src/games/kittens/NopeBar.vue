@@ -41,7 +41,7 @@ const waitText = computed(() => {
 <template>
   <section class="nope-bar" :class="{ off: !valid }" aria-live="polite">
     <div class="what">
-      <p><b>{{ who(pending.seat) }}</b>{{ phrase(pending, who, hit) }}</p>
+      <p>{{ who(pending.seat) + ' ' + phrase(pending, who, hit) }}</p>
       <span :key="pending.nopes.length" class="state"><Check v-if="valid" :size="15" /><OctagonX v-else :size="15" />{{ valid ? (pending.nopes.length ? '又有效了' : '现在有效') : '已被否决' }}</span>
     </div>
     <CountBar v-if="!replay" :key="pending.until" class="clock" :until="pending.until" :total="WINDOW" :now="now" label="否决倒计时" />
@@ -80,4 +80,5 @@ const waitText = computed(() => {
   .nope-bar { grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px 8px; padding: 5px 9px; border-radius: 13px; } .what { display: contents; } .what p { grid-column: 1 / 3; font-size: 13px; line-height: 1.3; } .state { grid-row: 2; padding: 1px 7px; font-size: 12px; } .clock { grid-column: 2; grid-row: 2; gap: 5px; } .ops { grid-column: 3; gap: 5px; max-width: 178px; min-height: 0; }
   .ops :deep(.ui-button) { min-height: 42px; padding: 0 12px; } .big { min-width: 0; min-height: 42px; padding: 0 12px; font-size: 15px; } .big small, .chain { display: none; } .none { max-width: 150px; font-size: 11.5px; line-height: 1.3; }
 }
+.what p { flex: 1; overflow-wrap: anywhere; }
 </style>

@@ -63,8 +63,9 @@ export const engine: GameEngine<LoveState, LoveAction, LoveOptions> = {
     const each = s.winners.length > 1 ? '同时' : ''
     return { winners: s.winners, scores: s.badges, reason: `${s.round} 局之后，${each}集齐 ${s.goal} 枚好感徽章` }
   },
-  view: (s, seat) => ({
+  view: ({ scoutPeek, ...s }, seat) => ({
     ...s,
+    ...(scoutPeek && seat === scoutPeek.viewer && scoutPeek.target === s.turn && scoutPeek.round === s.round && s.phase === 'play' ? { scoutPeek } : {}),
     deck: [],
     aside: null,
     players: s.players.map((p, i) => (i === seat ? p : { ...p, hand: [] })),

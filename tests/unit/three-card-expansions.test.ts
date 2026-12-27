@@ -71,9 +71,15 @@ describe('掼蛋', () => {
     expect(back.relay?.declared).toBe(false)
     const final = table()
     final.hands[0] = [1]
-    const wind = play(play(play(play(final, 1, RELAY))))
+    // 走完最后一张时禁止声明让先，普通出牌赢墩仍由队友接风且不扣机会。
+    expect(gd.validate(final, 0, { type: 'play', cards: [1], at: RELAY }, ctx)).toBeTruthy()
+    const out = play(final, 1)
+    expect(out.relay).toEqual({ left: [true, true], declared: false })
+    expect(out.news).not.toContain('让先')
+    const wind = play(play(play(out)))
     expect(wind.turn).toBe(2)
     expect(wind.relay?.left[0]).toBe(true)
+    expect(wind.news).toContain('接风')
   })
   it('限贡按牌面值和本人余牌找候选，跳过级牌，无候选只能还最小牌', () => {
     const s = table()

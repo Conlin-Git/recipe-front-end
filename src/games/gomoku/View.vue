@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Flag, Undo2 } from 'lucide-vue-next'
 import { computed, ref } from 'vue'
+import BaseDialog from '../../components/common/BaseDialog.vue'
 import UiButton from '../../components/ui/UiButton.vue'
 import { play, vibrate } from '../../design-system/sound'
 import type { GameSession } from '../core/types'
@@ -9,6 +10,12 @@ import { SIZE, tooNear, type GomokuAction, type GomokuState } from './engine'
 const props = defineProps<{ session: GameSession<GomokuState, GomokuAction> }>()
 const STEP = 40, PAD = 30, FULL = PAD * 2 + STEP * (SIZE - 1)
 const xy = (at: number) => ({ x: PAD + (at % SIZE) * STEP, y: PAD + Math.floor(at / SIZE) * STEP })
+const resignOpen = ref(false)
+function resign() {
+  if (!resignOpen.value) return
+  resignOpen.value = false
+  if (!props.session.result && !props.session.busy && props.session.mySeat !== null) props.session.dispatch({ type: 'resign' })
+}
 const hover = ref<number | null>(null)
 /** 触屏先点出虚影再确认，避免手指遮挡点错 */
 const armed = ref<number | null>(null)
@@ -25,7 +32,7 @@ const fence = computed(() => {
 const stones = computed(() => s.value.moves.map((at, i) => ({ at, n: i + 1, color: s.value.board[at], ...xy(at) })))
 const lineEnds = computed(() => { const l = s.value.line; return l.length ? { a: xy(l[0]!), b: xy(l.at(-1)!) } : null })
 /** 联机时只能收回自己刚下、对方还没应的那一手 */
-const canUndo = computed(() => !props.session.previewing && s.value.moves.length >= (s.value.solo ? 2 : 1) && (s.value.solo || !!s.value.hotseat || !props.session.isMyTurn))
+const canUndo = computed(() => !props.session.previewing && s.value.moves.length >= (s.value.solo ? 2 : 1) && (s.value.solo ? props.session.isMyTurn : !!s.value.hotseat || !props.session.isMyTurn))
 const names = computed(() => props.session.players.map((p) => p.name))
 /** 榧木板上的年轮弧线，压在格线下面 */
 const RINGS = 'M18 74Q230 116 602 52M18 196q250 -34 584 26M18 338q214 44 584 -16M18 470q300 -40 584 22M18 566q236 26 584 -12'
@@ -83,10 +90,17 @@ function onUp(e: PointerEvent) {
       <small v-if="s.outer && s.moves.length <= 2" tabindex="0" data-tip-tap data-tip="远近开局|黑方第二子须在框外，横向或纵向距首子至少四格。">{{ fence ? '落框外' : '远近' }}</small>
       <p data-tour="step-2"><i :class="s.board && s.turn === s.black ? 'b' : 'w'" />{{ session.result ? '对局结束' : armed !== null ? '再点一次确认落子' : session.isMyTurn ? `轮到你，执${myColor === 1 ? '黑' : '白'}` : `等 ${names[s.turn]} 落子` }}</p>
       <template v-if="session.mySeat !== null && !session.result && session.mode !== 'replay'">
-        <UiButton v-if="s.undo" size="sm" :disabled="!canUndo" @click="session.dispatch({ type: 'undo' })"><Undo2 :size="15" />悔棋</UiButton>
-        <UiButton size="sm" variant="ghost" @click="session.dispatch({ type: 'resign' })"><Flag :size="15" />认输</UiButton>
+        <UiButton v-if="s.undo" size="sm" :disabled="!canUndo" :title="s.solo && !session.isMyTurn ? '等电脑落子后再悔棋' : undefined" @click="session.dispatch({ type: 'undo' })"><Undo2 :size="15" />悔棋</UiButton>
+        <UiButton size="sm" variant="ghost" :disabled="session.busy" @click="resignOpen = true"><Flag :size="15" />认输</UiButton>
       </template>
     </footer>
+    <BaseDialog :open="resignOpen && !session.result" title="确定认输吗？" @close="resignOpen = false">
+      <p>确认后本局结束，对方获胜。</p>
+      <template #footer>
+        <UiButton @click="resignOpen = false">继续对局</UiButton>
+        <UiButton variant="ghost" :disabled="session.busy" @click="resign">确认认输</UiButton>
+      </template>
+    </BaseDialog>
   </div>
 </template>
 
@@ -118,4 +132,10 @@ p { display: flex; align-items: center; gap: 8px; font-size: 15px; color: var(--
 i { width: 17px; height: 17px; border-radius: 50%; background: #332b25; border: 1.5px solid var(--ink); box-shadow: 0 1.5px 0 var(--edge-3d); }
 [data-theme='dark'] i.b { border-color: #8c7d6c; }
 i.w { background: var(--ivory); }
+.gomoku footer :deep(.ui-button.sm) { min-height: var(--tap-min, 44px); }
+@container (min-width: 540px) and (max-height: 470px) {
+  .gomoku .board { width: min(100cqh - 20px, 100cqw - 210px); }
+  footer { flex-direction: column; }
+}
+@media (orientation: landscape) and (max-height: 520px) { .gomoku { flex-direction: row; } }
 </style>

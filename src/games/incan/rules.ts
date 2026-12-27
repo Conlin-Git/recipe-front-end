@@ -38,6 +38,7 @@ export interface IncanOptions {
   limit: number
   /** 新版遗物房规：分值跟着遗物走，不看先后。更新前开的局没有这个字段 */
   fixed?: boolean
+  openCamp?: boolean
 }
 export interface IncanState {
   bridgeUsed?: boolean

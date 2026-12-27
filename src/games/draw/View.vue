@@ -9,7 +9,8 @@ import { play } from '../../design-system/sound'
 import { holdToSave, inWeChat } from '../../design-system/wechat'
 import type { RoomConnection } from '../core/connection'
 import type { GameSession } from '../core/types'
-import { canAssist, drawerOf, type DrawAction, type DrawState } from './engine'
+import { galleryStore } from './gallery'
+import { HINT_PERCENT, canAssist, drawerOf, type DrawAction, type DrawState } from './engine'
 import { eraserSize, H, Ink, PAPER, W } from './ink'
 
 const props = defineProps<{ session: GameSession<DrawState, DrawAction>; conn: RoomConnection | null }>()
@@ -40,24 +41,51 @@ const size = ref(SIZES[1]!)
 const erasing = ref(false)
 const empty = ref(true)
 const text = ref('')
-const gallery = ref<Array<{ url: string; word: string; name: string }>>([])
+const gallery = ref<Array<{ turn: number; url: string; word: string; name: string }>>([])
+const partial = ref(false)
+const room = props.conn?.room
+const key = room?.info?.code && props.session.mode === 'online'
+  ? JSON.stringify([room.you, room.info.code, room.info.round, s.value.galleryId]) : ''
+const archive = key ? galleryStore(key) : null
+function retain() {
+  const { phase, turn, word } = s.value
+  if (phase !== 'reveal' || !word || ink?.turn !== turn || !ink.strokes.length) return
+  const item = { turn, url: ink.image(), word: word.text, name: nameOf(drawer.value) }
+  gallery.value = [...gallery.value.filter(g => g.turn !== turn), item].slice(-32)
+  if (!archive?.keep(turn, ink.strokes)) partial.value = true
+}
+function restoreGallery() {
+  if (!archive || !ink || !canvas.value?.width || !canvas.value?.height) return
+  for (const row of archive.entries()) {
+    const item = s.value.history[row?.turn]
+    if (!item || gallery.value.some(g => g.turn === row.turn)) continue
+    try {
+      const url = ink.picture(row.strokes)
+      if (url) gallery.value.push({ turn: row.turn, url, word: item.word, name: nameOf(item.seat) })
+      else partial.value = true
+    } catch { partial.value = true }
+  }
+}
 let ink: Ink | null = null
 let observer: ResizeObserver | null = null
 
 onMounted(() => {
   if (!props.conn) return
   ink = new Ink(canvas.value!, props.conn, { drawing: () => isDrawer.value, drawerId: () => drawerInfo.value?.id })
-  ink.onChange = () => { empty.value = !ink!.strokes.length }
-  observer = new ResizeObserver(([e]) => ink?.resize(e!.contentRect.width))
+  ink.onChange = () => { empty.value = !ink!.strokes.length; if (s.value.phase === 'reveal') retain() }
+  observer = new ResizeObserver(([e]) => { ink?.resize(e!.contentRect.width); restoreGallery() })
   observer.observe(paper.value!)
   ink.reset(s.value.turn, s.value.phase === 'draw' || s.value.phase === 'reveal')
 })
-onBeforeUnmount(() => { observer?.disconnect(); ink?.dispose() })
+onBeforeUnmount(() => {
+  observer?.disconnect(); ink?.dispose()
+  if (room?.info?.status === 'waiting' || props.conn?.status?.gone) archive?.clear()
+})
 watch(() => s.value.turn, (turn) => { ink?.reset(turn, false); empty.value = true; erasing.value = false; text.value = '' })
 // 揭晓时把画留进画廊
 watch(() => s.value.phase, (phase) => {
-  if (phase === 'reveal' && ink?.strokes.length && s.value.word) gallery.value.push({ url: ink.image(), word: s.value.word.text, name: nameOf(drawer.value) })
-  if (phase === 'reveal') ink?.end()
+  if (phase === 'reveal') { ink?.end(); retain() }
+  if (phase === 'over') restoreGallery()
 })
 watch(() => s.value.lines.length, () => nextTick(() => { if (feed.value) feed.value.scrollTop = feed.value.scrollHeight }))
 watch(seconds, (n, old) => { if (s.value.phase === 'draw' && n < old && n <= 10 && n > 0) play('tick') })
@@ -113,13 +141,13 @@ const status = computed(() => {
   if (s.value.phase === 'over') return '画完了，看看大家的作品'
   if (s.value.phase === 'choose') return isDrawer.value ? '挑一个词来画' : `${nameOf(drawer.value)}正在挑词`
   if (s.value.phase === 'reveal') return s.value.solved.length ? `${s.value.solved.length} 个人猜中了` : '没有人猜中'
-  if (isDrawer.value) return '画出来，别写字'
+  if (isDrawer.value) return s.value.category ? '画出来，别写字' : `用时 ${HINT_PERCENT.category}% 提示类别`
   return solved.value ? '你猜中了，等其他人' : `${nameOf(drawer.value)}在画，猜猜是什么`
 })
 </script>
 
 <template>
-  <div class="draw">
+  <div class="draw" :class="{ drawing: canDraw }">
     <div class="head" data-tour="step-1">
       <div class="word" :class="{ open: !!s.word }"><template v-if="s.phase === 'choose' || s.phase === 'over'"><b>{{ status }}</b></template><template v-else><span v-for="(c, i) in mask" :key="i" class="cell">{{ c }}</span></template></div>
       <p v-if="s.phase === 'draw' || s.phase === 'reveal'">{{ s.options.xSprintSec && s.solved.length && s.phase === 'draw' ? '冲刺 · ' : '' }}{{ status }}<template v-if="s.category && !s.word">，类别是{{ s.category }}</template></p>
@@ -137,6 +165,7 @@ const status = computed(() => {
         <Transition name="pop"><div v-if="s.phase === 'reveal'" class="answer"><small>答案</small><strong>{{ s.word?.text }}</strong><ul><li v-for="(g, i) in s.gained" v-show="g" :key="i">{{ nameOf(i) }} <b class="num">+{{ g }}</b></li></ul></div></Transition>
         <div v-if="s.phase === 'over'" class="gallery">
           <p v-if="!gallery.length">这台设备上没有留下画作</p>
+          <p v-else-if="partial || gallery.length < s.history.length">仅显示本机留存的作品，空白画布不会保存</p>
           <figure v-for="(g, i) in gallery" :key="i"><img :src="g.url" :alt="`${g.name}画的${g.word}`" /><figcaption><span><b>{{ g.word }}</b>{{ g.name }}</span><button class="icon-button" type="button" :aria-label="`保存${g.word}`" @click="save(g)"><Download :size="17" /></button></figcaption></figure>
         </div>
       </div>
@@ -226,4 +255,24 @@ figure img { background: #fff; }
   .colors button { width: 28px; height: 28px; }
 }
 @media (max-width: 640px) { .draw { padding-inline: 12px; } .head { gap: 10px; } .cell { width: 30px; height: 34px; font-size: 17px; } .head p { font-size: 13px; } .ops .icon-button { width: 36px; } .ops .ui-button { padding: 0 10px; } }
+.tools .colors { display: grid; grid-template-columns: repeat(6, var(--tap-min, 44px)); gap: 6px; }
+.tools .colors button { width: var(--tap-min, 44px); height: var(--tap-min, 44px); }
+.tools .colors [aria-checked='true'] { transform: none; }
+@media (orientation: landscape) and (max-height: 530px) {
+  .draw { padding: 3px 8px 5px; gap: 6px; }
+  .draw.drawing { display: grid; grid-template: "title title" auto "pad tools" minmax(0, 1fr) / minmax(0, 1fr) 46%; }
+  .drawing .head { grid-area: title; }
+  .drawing .main { grid-area: pad; }
+  .drawing .tools { grid-area: tools; align-content: center; overflow-y: auto; }
+  .drawing .colors { grid-template-columns: repeat(4, var(--tap-min, 44px)); }
+  .drawing .ops { flex-wrap: wrap; justify-content: center; }
+}
+@container (min-width: 500px) and (max-height: 470px) {
+  .main { flex-direction: row; }
+  .paper { width: min(64cqw, (100cqh - 110px) * 4 / 3); }
+  .drawing .paper { width: min(52cqw, (100cqh - 60px) * 4 / 3); }
+  .drawing .feed { display: none; }
+  .choices { padding: 5px; gap: 5px; overflow-y: auto; }
+  .choices button { padding: 6px 8px; min-width: 98px; }
+}
 </style>

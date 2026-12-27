@@ -19,6 +19,7 @@ export default {
           : a.type === 'settle' ? '对手先出局，到点自动结算' : '离开了对局',
   }),
   summarize: (s: State) => {
+    if (s.over?.unranked) return { breakdown: [] }
     const row = (label: string, pick: (r: NonNullable<State['reports'][number]>) => number, plain = false) => ({ label, values: s.reports.map((r) => (r ? pick(r) : 0)), ...(plain ? { plain } : {}) })
     return { breakdown: [
       row('消行与旋转', (r) => r.parts[0]), row('连击', (r) => r.parts[1]), row('全清', (r) => r.parts[2]), row('软降硬降', (r) => r.parts[3]),

@@ -7,7 +7,7 @@ import { ambient } from '../../design-system/lively'
 import { play, vibrate } from '../../design-system/sound'
 import type { GameEvent, GameSession, Seat } from '../core/types'
 import { useWin } from '../shared/moments'
-import { canChoose, canRecolor, cardName, type Color, COLOR_NAMES, COLORS, faceOf, isWild, nextSeat, playable, type UnoAction, type UnoState } from './model'
+import { canChoose, canRecolor, cardName, type Color, COLOR_NAMES, COLORS, faceOf, isWild, nextSeat, mustPlay, playable, type UnoAction, type UnoState } from './model'
 import Picnic from './Picnic.vue'
 import UnoCard from './UnoCard.vue'
 
@@ -46,10 +46,10 @@ onMounted(() => {
   observer.observe(box.value!)
 })
 onBeforeUnmount(() => observer?.disconnect())
-const MIN_GAP = 30
+const MIN_GAP = 50
 const fan = computed(() => {
   const n = slots.value.length
-  const width = Math.round(Math.min(size.value.w * 0.215, size.value.h * 0.165, size.value.h < 420 ? 62 : 104))
+  const width = Math.max(MIN_GAP, Math.round(Math.min(size.value.w * 0.215, size.value.h * 0.165, size.value.h < 420 ? 62 : 104)))
   const room = size.value.hand - width - 28
   const step = Math.min(3.2, 22 / Math.max(1, n))
   // 扇形两端的牌绕下方旋转会向外甩出一截，先把这段留出来；放不下就改成平铺，再放不下才横向滑动
@@ -105,7 +105,7 @@ function pressUno() {
   else { shout.value = !shout.value; play('pop') }
 }
 const mustColor = computed(() => canAct.value && s.value.phase === 'color')
-const canDraw = computed(() => canAct.value && s.value.phase === 'play')
+const canDraw = computed(() => canAct.value && s.value.phase === 'play' && !mustPlay(s.value, s.value.turn))
 const canCatch = computed(() => live.value && s.value.open !== null && s.value.open !== me.value)
 
 const hint = computed(() => {
@@ -118,6 +118,7 @@ const hint = computed(() => {
   if (st.phase === 'color') return '首张是变色牌，选一种颜色开局'
   if (armed.value) return isWild(armed.value) ? '再点一次，选颜色' : '再点一次出牌'
   if (st.phase === 'choice') return '留一张，另一张放到牌堆底'
+  if (st.phase === 'play' && mustPlay(st, st.turn)) return '牌堆已空，请出牌'
   if (st.phase === 'drawn') return '摸到能出的了，打出还是留着？'
   if (st.pending) return usable.value.size ? `叠上去，或认罚摸 ${st.pending} 张` : `接不上，摸 ${st.pending} 张`
   return usable.value.size ? '轮到你出牌' : '没有能出的，点牌堆摸牌'

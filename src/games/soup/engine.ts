@@ -5,6 +5,8 @@ export type SoupVerdict = 'yes' | 'no' | 'both' | 'irrelevant' | 'close' | 'solv
 export interface SoupPuzzle { id: string; title: string; surface: string; level: string }
 export interface SoupLine { seat: Seat; question: string; guess: boolean; verdict: SoupVerdict; label: string; note: string; refunded?: boolean }
 export interface SoupState {
+  judge?: number
+  menu?: SoupPuzzle[]
   seats: number
   budget?: { left: number; finalUsed: boolean; refunds: string[] | null }
   phase: 'pick' | 'ask' | 'over'
@@ -62,7 +64,7 @@ export const engine: GameEngine<SoupState, SoupAction, object> = {
     return '无法识别的操作'
   },
   reduce(s, seat, a) {
-    if (a.type === 'pick') return { state: { ...s, phase: 'ask', puzzle: { id: a.puzzle.id, title: a.puzzle.title, surface: a.puzzle.surface, level: a.puzzle.level } }, events: [{ type: 'serve' }] }
+    if (a.type === 'pick') return { state: { ...s, ...(s.menu ? { menu: [] } : {}), phase: 'ask', puzzle: { id: a.puzzle.id, title: a.puzzle.title, surface: a.puzzle.surface, level: a.puzzle.level } }, events: [{ type: 'serve' }] }
     if (a.type === 'line') {
       const { question, guess, verdict, label, note } = a.line
       const line: SoupLine = { seat, question, guess: !!guess, verdict, label, note }

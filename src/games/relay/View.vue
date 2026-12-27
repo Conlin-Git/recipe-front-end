@@ -295,4 +295,14 @@ function play() {
     gap: 4px;
   }
 }
+.rack .wire:enabled { min-height: var(--tap-min, 44px); }
+@container (max-height: 370px) {
+  .workbench { gap: 2px; }
+  .rack { padding-block: 1px; border-bottom-width: 1px; }
+}
+@container (max-width: 499px) and (max-height: 550px) {
+  .workbench { gap: 3px; }
+  .rack { padding-block: 2px; border-bottom-width: 1px; }
+  .rack .wire:disabled { height: 31px; }
+}
 </style>

@@ -427,4 +427,10 @@ onBeforeUnmount(() => { alive = false; clearTimeout(due); timers.forEach(clearTi
   .tray { grid-template: "tip" minmax(0, 1fr) "keys" auto / minmax(0, 1fr); padding: 4px 8px; } .keys:empty { display: none; }
 }
 @container (max-height: 150px) { .tip small { display: none; } .folks li { min-height: 26px; } }
+@container (max-width: 519px) and (max-height: 610px) {
+  .tray { height: 102px; gap: 3px 6px; padding: 5px 8px; }
+  .hand { width: 68px; height: 68px; }
+  .deck { padding: 0 4px; }
+  .deck span, .tip small { display: none; }
+}
 </style>

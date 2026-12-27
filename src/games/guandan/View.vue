@@ -9,7 +9,7 @@ import UiButton from '../../components/ui/UiButton.vue'
 import type { State } from './engine'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { faces, label, rank, suit, wild, identify } from './cards'
-import { canRelay, check, RELAY, returnable } from './engine'
+import { mayDeclare, check, RELAY, returnable } from './engine'
 import { arranged, suggestions } from './hand'
 import { ambient } from '../../design-system/lively'
 import { covered } from '../../design-system/rest'
@@ -32,7 +32,7 @@ const combo = computed(() =>
   !error.value && cards.value.length && !returning.value ? identify(cards.value, s.value.level, s.value.last)?.kind : '',
 )
 const eligible = computed(() => returning.value && mine.value ? returnable(s.value, me.value) : [])
-const offerRelay = computed(() => mine.value && !!combo.value && cards.value.length < hand.value.length && canRelay(s.value, me.value))
+const offerRelay = computed(() => mine.value && !!combo.value && mayDeclare(s.value, me.value, cards.value.length))
 watch(offerRelay, available => { if (!available) relay.value = false })
 const ideas = computed(() => {
   if (!mine.value || !hand.value.length) return { hints: [], flushes: [] }

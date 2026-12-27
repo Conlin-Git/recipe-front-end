@@ -153,4 +153,5 @@ const labels: Record<string, string> = { march: '进驻', hit: '突袭', fire: '
   .post { height: 45px; }
   .tinfort-layout { gap: 5px; }
 }
+.field .post { min-height: var(--tap-min, 44px); min-width: var(--tap-min, 44px); }
 </style>

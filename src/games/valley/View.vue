@@ -13,6 +13,7 @@ import Tile from './Tile.vue'
 const props = defineProps<{ session: GameSession<State, Move>; conn: unknown }>()
 const { s, mine, send, who, me } = useRound(props, 'ceramic')
 
+const target = ref<number | null>(null)
 const page = ref(false),
   token = ref(0),
   animal = ref(-1),
@@ -56,6 +57,7 @@ const description = computed(
     cards.value.reduce((a, c) => a + value(c, field.value), 0),
 )
 const hint = computed(() => {
+  if (target.value !== null) return `第 ${target.value + 1} 格，再点一次放置，点别格改选`
   if (picking.value) return '选择一位自然之灵'
   if (!own.value) return '点自己的名字返回'
   if (page.value) return '图案首格为落点，数字是高度'
@@ -69,7 +71,9 @@ const hint = computed(() => {
   if (!s.value.taken) return '取一组三枚地形，也可先收养动物'
   return terrain.value != null ? '点格子放「' + names[terrain.value] + '」，可换顺序' : '可安置动物或结束回合'
 })
+watch([seat, terrain, species, page, token], () => { target.value = null })
 function reset() {
+  target.value = null
   page.value = false
   animal.value = looking.value = -1
   token.value = 0
@@ -94,6 +98,8 @@ function can(i: number) {
 }
 function place(i: number) {
   if (!can(i)) return
+  if (target.value !== i) { target.value = i; return }
+  target.value = null
   if (species.value) send('settle', animal.value * 32 + i)
   else send('place', token.value * 32 + i)
 }
@@ -159,7 +165,7 @@ function reward(id: number) {
               v-for="i in column"
               :key="i"
               class="plot"
-              :class="{ legal: can(i), locked: field[i]!.cube }"
+              :class="{ legal: can(i), chosen: target === i, locked: field[i]!.cube }"
               :aria-label="i + 1 + ' 格 ' + (names[surface(field[i]!)] ?? '空地') + (changes[i] ? ' 奖励' + changes[i] : '')"
               :disabled="!can(i)"
               @click="place(i)"
@@ -491,4 +497,6 @@ function reward(id: number) {
     line-height: 14px;
   }
 }
+.players button { min-height: var(--tap-min, 44px); min-width: var(--tap-min, 44px); }
+.island .plot.chosen { outline: 3px solid var(--accent); background: var(--accent-bg); }
 </style>

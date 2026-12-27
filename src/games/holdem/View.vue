@@ -4,7 +4,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch 
 import RollingNumber from '../../components/ui/RollingNumber.vue'
 import UiButton from '../../components/ui/UiButton.vue'
 import { flyTo, reducedMotion } from '../../design-system/motion'
-import { play, vibrate } from '../../design-system/sound'
+import { play as sound, vibrate } from '../../design-system/sound'
 import { tableNow } from '../core/clock'
 import type { RoomConnection } from '../core/connection'
 import type { GameEvent, GameSession, Seat } from '../core/types'
@@ -43,11 +43,20 @@ const mucked = ref<Seat[]>([])
 interface Item { events: GameEvent[]; state: HoldemState }
 const queue: Item[] = []
 let on = true, serial = 0
+const play: typeof sound = (name, ...args) => { if (on && !document.hidden) sound(name, ...args) }
 /** 真人都出局后，剩下的手数加快演 */
 const lonely = computed(() => !alive(shown.value).some((i) => shown.value.humans[i]))
 const pace = () => (queue.length > 1 ? 0.45 : queue.length ? 0.75 : 1) * (lonely.value ? 0.5 : 1)
 const sleeping = new Set<() => void>()
+const scheduled = new Set<ReturnType<typeof setTimeout>>()
+function later(fn: () => void, ms: number) {
+  if (!on || document.hidden) return
+  const timer = setTimeout(() => { scheduled.delete(timer); if (on && !document.hidden) fn() }, ms)
+  scheduled.add(timer)
+}
+function clearScheduled() { scheduled.forEach(clearTimeout); scheduled.clear() }
 function wait(ms: number) {
+  if (!on) return Promise.resolve()
   if (document.hidden) return Promise.resolve()
   return new Promise<void>((done) => {
     const finish = () => { clearTimeout(timer); sleeping.delete(finish); done() }
@@ -56,7 +65,7 @@ function wait(ms: number) {
   })
 }
 /** 切到后台时不再等，直接追上 */
-const onHide = () => { if (!document.hidden) return; splash.value = null; [...sleeping].forEach((finish) => finish()) }
+const onHide = () => { if (!document.hidden) return; clearScheduled(); floats.value = []; splash.value = null; [...sleeping].forEach((finish) => finish()) }
 let ticker: ReturnType<typeof setInterval> | undefined
 const now = ref(0)
 const clock = () => tableNow(props.session, props.conn)
@@ -68,7 +77,7 @@ onMounted(() => {
   const s = props.session.state
   if (s.hand === 1 && !s.log.length && s.phase === 'bet' && !replaying.value && !queue.length) push(opening(s), s)
 })
-onBeforeUnmount(() => { on = false; document.removeEventListener('visibilitychange', onHide); clearInterval(ticker); [...sleeping].forEach((finish) => finish()) })
+onBeforeUnmount(() => { on = false; clearScheduled(); document.removeEventListener('visibilitychange', onHide); clearInterval(ticker); [...sleeping].forEach((finish) => finish()) })
 
 // ---------------- 搓河牌：第五张先盖着，只在自己屏幕上；弃了牌的直接看 ----------------
 const { state: peel, closed: sealed, cover, open: uncover, drop: bare } = usePeel(() => seated.value && !replaying.value && !props.session.result && !props.session.players[me.value]?.autopilot)
@@ -128,12 +137,12 @@ function opening(s: HoldemState): GameEvent[] {
 function float(seat: Seat, amount: number) {
   const id = ++serial
   floats.value = [...floats.value, { id, seat, amount }]
-  setTimeout(() => { floats.value = floats.value.filter((f) => f.id !== id) }, 1150)
+  later(() => { floats.value = floats.value.filter((f) => f.id !== id) }, 1150)
 }
 function flash(text: string, note: string, hot: boolean) {
   const key = ++serial
   splash.value = { key, text, note, hot }
-  setTimeout(() => { if (splash.value?.key === key) splash.value = null }, 1500)
+  later(() => { if (splash.value?.key === key) splash.value = null }, 1500)
 }
 /** 筹码从名牌推到面前 */
 async function stake(seat: Seat, amount: number) {
@@ -196,7 +205,7 @@ async function perform(e: GameEvent, final: HoldemState) {
       if (e.street === 3 && live(shown.value.players[me.value]!)) cover()
       edit((s) => { s.board.push(...(e.cards as string[])) })
       await nextTick()
-      for (let i = 0; i < e.cards.length; i++) { arrive(find(`[data-board="${from + i}"] .pc`), i * 130, !sealed.value); setTimeout(() => play('card'), i * 130 * pace()) }
+      for (let i = 0; i < e.cards.length; i++) { arrive(find(`[data-board="${from + i}"] .pc`), i * 130, !sealed.value); later(() => play('card'), i * 130 * pace()) }
       await wait(e.cards.length * 130 + (tense ? 760 : 460))
       if (tense && sealed.value) await squeeze()
       break

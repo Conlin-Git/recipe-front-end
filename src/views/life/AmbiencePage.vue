@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { CloudRain, Coffee, Flame, Keyboard, Pause, Play, RotateCcw, SkipForward, Trees, TreePalm, Waves } from 'lucide-vue-next'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
-import { ambience, PRESETS, setPlaying, setTrack, TRACKS, usePreset, type TrackId } from '../../components/toys/ambience'
+import { ambience, flushMix, PRESETS, setPlaying, setTrack, TRACKS, usePreset, type TrackId } from '../../components/toys/ambience'
 import { LENGTHS, pause, pomodoro, reset, setMinutes, start, total } from '../../components/toys/pomodoro'
 import SegmentedControl from '../../components/ui/SegmentedControl.vue'
 import UiButton from '../../components/ui/UiButton.vue'
@@ -39,7 +39,8 @@ function onKey(id: TrackId, e: KeyboardEvent) {
 const clock = computed(() => { const s = Math.ceil(pomodoro.left / 1000); return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}` })
 const part = computed(() => 1 - pomodoro.left / total.value)
 const stop = watch(clock, (text) => { document.title = pomodoro.running ? `${text} ${pomodoro.phase === 'focus' ? '专注中' : '休息中'}` : '白噪音调音台 · 方桌' })
-onBeforeUnmount(stop)
+document.addEventListener('visibilitychange', flushMix)
+onBeforeUnmount(() => { stop(); document.removeEventListener('visibilitychange', flushMix); flushMix() })
 /** 只有又窄又矮的屏幕推子是横着的，和样式里的条件一致 */
 const media = matchMedia('(max-width: 640px) and (max-height: 599px), (orientation: landscape) and (max-height: 500px)')
 const flat = ref(media.matches)
@@ -56,7 +57,7 @@ onBeforeUnmount(() => media.removeEventListener('change', syncTrack))
         <div class="presets"><button v-for="p in PRESETS" :key="p.name" type="button" class="chip" :aria-pressed="active(p.mix)" data-silent @click="usePreset(p.mix); play('stamp')">{{ p.name }}</button></div>
         <div class="tracks">
           <div v-for="t in TRACKS" :key="t.id" class="track" :style="{ '--v': ambience.mix[t.id], '--c': HUES[t.id] }" :class="{ live: ambience.playing && ambience.mix[t.id] > 0 }">
-            <div class="fader" :title="t.name + ' · ' + Math.round(ambience.mix[t.id] * 100) + '%'" role="slider" tabindex="0" :aria-label="t.name" :aria-orientation="flat ? 'horizontal' : 'vertical'" aria-valuemin="0" aria-valuemax="100" :aria-valuenow="Math.round(ambience.mix[t.id] * 100)" @pointerdown="drag(t.id, $event)" @pointermove="drag(t.id, $event)" @keydown="onKey(t.id, $event)"><i class="fill" /><component :is="ICONS[t.id]" class="icon" :size="24" :stroke-width="1.8" /></div>
+            <div class="fader" :title="t.name + ' · ' + Math.round(ambience.mix[t.id] * 100) + '%'" role="slider" tabindex="0" :aria-label="t.name" :aria-orientation="flat ? 'horizontal' : 'vertical'" aria-valuemin="0" aria-valuemax="100" :aria-valuenow="Math.round(ambience.mix[t.id] * 100)" @pointerdown="drag(t.id, $event)" @pointermove="drag(t.id, $event)" @lostpointercapture="flushMix" @keydown="onKey(t.id, $event)"><i class="fill" /><component :is="ICONS[t.id]" class="icon" :size="24" :stroke-width="1.8" /></div>
             <b>{{ t.name }}</b>
           </div>
         </div>

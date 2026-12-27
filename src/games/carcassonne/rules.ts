@@ -140,17 +140,21 @@ export function leaders(men: Man[]): Seat[] {
   const top = Math.max(0, ...count.values())
   return [...count].filter(([, n]) => n === top).map(([seat]) => seat).sort((a, b) => a - b)
 }
-export function claimProblem(s: CcState, seat: Seat, feat: number): string | null {
+export function claimProblem(s: CcState, seat: Seat, feat: number, graph?: Board): string | null {
   const last = s.tiles.length - 1, f = TYPES[s.tiles[last]!.t]!.feats[feat]
   if (!f) return '这一块上没有这个地方'
   if (f.kind === 'field' && s.noFarmers) return '这一局不放农夫，草地不能占'
   if (!freeMen(s, seat)) return '手上没有米宝了，等闭合后收回来再放'
-  const board = boardOf(s.tiles), there = menIn(board, s.men, board.of[last]![feat]!)
+  const board = graph ?? boardOf(s.tiles), there = menIn(board, s.men, board.of[last]![feat]!)
   if (there.length) return f.kind === 'cloister' ? '修道院里已经有米宝了' : `和它相连的${KIND_NAMES[f.kind]}上已经有米宝了`
   return null
 }
 /** 刚放下的这块上还能占哪些地方 */
-export const claimable = (s: CcState, seat: Seat) => TYPES[s.tiles[s.tiles.length - 1]!.t]!.feats.map((_, i) => i).filter((i) => !claimProblem(s, seat, i))
+export function claimable(s: CcState, seat: Seat) {
+  if (!freeMen(s, seat)) return []
+  const board = boardOf(s.tiles)
+  return TYPES[s.tiles[s.tiles.length - 1]!.t]!.feats.map((_, i) => i).filter(i => !claimProblem(s, seat, i, board))
+}
 
 export function adjacencies(tiles: Placed[], spot: Pick<Spot, 'x' | 'y'>) {
   const board = boardOf(tiles)

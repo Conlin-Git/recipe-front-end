@@ -323,7 +323,7 @@ const clock = () => tableNow(props.session, props.conn)
           <path d="M0 152l50-18 80 26 76-24 70 24 74-26 50 18v48H0Z" class="z3" /><path d="m50 134 80 26-90 40H0v-48Zm156 2 70 24-60 40h-90Zm144-2 50 18v48h-70Z" class="z4" />
         </svg>
         <div class="info"><span class="chip-round">第 {{ shown.round }} 局<small>{{ shown.goal }} 分获胜</small></span><span v-if="shown.options.xTide && !status" class="chip-round" data-table-keep data-tip-tap tabindex="0" data-tip="双堆赶潮|两堆有牌时，从潮标堆开始各拿一张，直接结束回合，每局全桌一次。">{{ shown.tideUsed ? '潮已过' : tidePile(shown) ? '右潮' : '左潮' }}</span><span v-if="status" class="status" :class="status.tone" role="status">{{ status.text }}</span>
-          <button type="button" class="peek" aria-label="翻看弃牌堆" @click="peeking = true"><Layers :size="16" /><span>翻看弃牌</span></button></div>
+          <button type="button" class="peek" aria-label="翻看弃牌堆" @click="peeking = true"><Layers :size="16" /><span>看弃牌</span></button></div>
         <div class="stock" :class="{ choosing: shown.phase === 'choose' }" data-tour="step-1">
           <button type="button" class="heap deck" data-deck :class="{ hot: phase === 'draw' && shown.left, empty: !shown.left }" :aria-label="`牌堆，剩 ${shown.left} 张${phase === 'draw' && shown.left ? '，点一下摸 2 张' : ''}`" @click="draw">
             <span class="slot"><SeaCard v-if="shown.left" lift /><em v-else>空</em></span><small>牌堆 {{ shown.left }}</small>
@@ -489,5 +489,10 @@ const clock = () => tableNow(props.session, props.conn)
 @container sea (min-width: 520px) and (max-height: 210px) {
   .quiet { grid-template: 'rivals bay hand' minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.200fr); } .quiet .rivals { grid-auto-flow: row; align-content: center; gap: 4px; } .quiet :is(.tip, .deeds, .info, .sum) { display: none; }
   .quiet .stock { padding-top: 0; --cw: min(22cqw, (100cqh - 32px) * 8 / 11); } .quiet .hand { align-self: center; overflow: hidden; }
+}
+.info .peek { min-height: var(--tap-min, 44px); min-width: var(--tap-min, 44px); }
+@container sea (max-width: 560px) {
+  .info .peek { display: grid; place-items: center; gap: 0; padding: 2px; }
+  .info .peek span { display: block; font-size: 11px; }
 }
 </style>

@@ -2,7 +2,7 @@ import { pick, rngFrom } from '../core/rng'
 import type { GameEngine, GameEvent, Seat } from '../core/types'
 import { decide } from './ai'
 import { CARDS, kindOf, WANTED } from './data'
-import { bombOdds, bury, drawCard, give, type KittensAction, type KittensOptions, type KittensState, LATE, lastActor, moveOf, needsTarget, newGame, aliveSeats, pileKinds, playCards, playNope, settle, SLACK, waiting, WINDOW } from './rules'
+import { bombOdds, bury, drawCard, give, type KittensAction, type KittensOptions, type KittensState, LATE, lastActor, moveOf, needsTarget, newGame, aliveSeats, pileKinds, playCards, playNope, settle, waiting, WINDOW } from './rules'
 
 const clone = (s: KittensState): KittensState => JSON.parse(JSON.stringify(s)) as KittensState
 const isCard = (v: unknown): v is number => Number.isInteger(v) && (v as number) >= 0 && (v as number) < CARDS.length
@@ -27,7 +27,7 @@ export const engine: GameEngine<KittensState, KittensAction, KittensOptions> = {
     if (!Number.isInteger(seat) || seat < 0 || seat >= s.hands.length) return '座位不对'
     if (action.type === 'settle') {
       const until = s.pending?.until ?? s.ask?.until ?? null
-      return until !== null && ctx.now >= until - SLACK ? null : '还没到时间，再等等大家'
+      return until !== null && ctx.now >= until ? null : '还没到时间，再等等大家'
     }
     if (!s.alive[seat]) return '你已经出局了'
     const hand = s.hands[seat]!

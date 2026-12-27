@@ -9,7 +9,7 @@ import type { TypingMode } from '../../games/typing/texts'
 
 export interface TypingProgress { index: number; correct: number; keys: number; wrong: number }
 const props = defineProps<{ text: string; mode: TypingMode; disabled?: boolean; rival?: number }>()
-const emit = defineEmits<{ begin: []; progress: [value: TypingProgress] }>()
+const emit = defineEmits<{ begin: []; edit: [keep: number, added: string]; progress: [value: TypingProgress] }>()
 
 const typed = ref('')
 const composing = ref('')
@@ -34,10 +34,16 @@ const stateOf = (i: number) => (i >= cursor.value ? '' : typed.value[i] === prop
 
 function accept(next: string) {
   if (props.disabled) return sync()
+  next = next.slice(0, props.text.length)
   const before = typed.value
+  if (next === before) return sync()
+  let keep = 0
+  while (keep < before.length && before[keep] === next[keep]) keep++
+  const added = next.slice(keep).split('').map((c, i) => c === props.text[keep + i] ? c : '□').join('')
   if (!started && next.length) { started = true; emit('begin') }
-  if (next.length > before.length) {
-    for (let i = before.length; i < next.length; i++) {
+  emit('edit', keep, added)
+  if (added.length) {
+    for (let i = keep; i < next.length; i++) {
       keys++
       const good = next[i] === props.text[i]
       if (!good) wrong++
@@ -64,7 +70,10 @@ function onKeydown(e: KeyboardEvent) {
 watch(currentLine, () => nextTick(() => view.value?.querySelector('.now')?.scrollIntoView?.({ block: 'nearest' })))
 const focus = () => field.value?.focus({ preventScroll: true })
 function reset() { typed.value = ''; composing.value = ''; keys = wrong = 0; started = false; sync() }
-defineExpose({ focus, reset })
+function restore(receipt: { text: string; keys: number; wrong: number }) {
+  typed.value = receipt.text; keys = receipt.keys; wrong = receipt.wrong; started = true; sync()
+}
+defineExpose({ focus, reset, restore })
 onMounted(() => { if (matchMedia('(pointer: fine)').matches) focus() })
 </script>
 

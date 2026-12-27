@@ -25,6 +25,7 @@ export function useStanding(source: () => { meta: GameMeta; session: LocalSessio
   watch(() => source().session.result, async (result) => {
     const own = ++run
     standing.value = null
+    if (result?.unranked) return
     const { meta, session, realtime } = source(), seat = session.mySeat
     if (result && isExtensionGame(session instanceof LocalSession ? session.replay.options : session.roomOptions)) {
       standing.value = { fresh: false, text: '扩展局 · 不计入经典排行榜' }

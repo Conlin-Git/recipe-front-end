@@ -429,4 +429,5 @@ onBeforeUnmount(() => { stop(); clearTimeout(timer) })
   .round-seal { display: none; }
   .round-actions :deep(.piece) { min-height: 32px; padding: 3px 5px; }
 }
+.round-table .round-actions :deep(.piece) { min-height: var(--tap-min, 44px); min-width: var(--tap-min, 44px); }
 </style>

@@ -100,7 +100,9 @@ const shape = computed(() => { const { w, h } = size.value; if (w < 520 && h < 4
 const pad = computed(() => (shape.value === 'desk' ? 12 : 6))
 /** 牌面大小的上下限与组间距；tiny、mini 只用来看，不用点，可以更小 */
 const SCALE = { desk: { max: 50, min: 34, gap: 9, row: 14 }, phone: { max: 40, min: 32, gap: 6, row: 11 }, short: { max: 36, min: 30, gap: 6, row: 11 }, mini: { max: 34, min: 22, gap: 5, row: 6 }, tiny: { max: 32, min: 19, gap: 5, row: 5 } }
-const board = computed(() => layTable(table.value, area.value.w - pad.value * 2, area.value.h - pad.value * 2, SCALE[shape.value], canAct.value))
+const board = computed(() => layTable(table.value, area.value.w - pad.value * 2, area.value.h - pad.value * 2, canAct.value
+  ? { ...SCALE[shape.value], min: 50, max: 50 }
+  : SCALE[shape.value], canAct.value))
 const rail = computed(() => {
   const { h } = size.value, count = rack.value.length || covered.value
   if (shape.value === 'desk') return layRack(count, shelfW.value, h * 0.27, { max: 54, min: 42 })
@@ -376,8 +378,13 @@ const blocked = computed(() => (!canAct.value ? '还没轮到你' : problem.valu
 // ---------------- 限时 ----------------
 const clock = () => tableNow(props.session, props.conn)
 const now = ref(clock())
-const beat = props.session.mode !== 'replay' ? setInterval(() => { now.value = clock() }, 250) : undefined
-onBeforeUnmount(() => clearInterval(beat))
+watch(() => !replaying.value && !props.session.result && (s.value.dueAt != null || !!s.value.restUntil),
+  (running, _before, cleanup) => {
+    if (!running) return
+    now.value = clock()
+    const beat = setInterval(() => { now.value = clock() }, 250)
+    cleanup(() => clearInterval(beat))
+  }, { immediate: true })
 const seconds = computed(() => (s.value.dueAt === null || replaying.value || props.session.result ? null : Math.min(s.value.options.limit, Math.max(0, Math.ceil((s.value.dueAt - now.value) / 1000)))))
 watch(seconds, (n, old) => { if (canAct.value && n !== null && old !== null && n < old && n <= 10 && n > 0) play('tick') })
 

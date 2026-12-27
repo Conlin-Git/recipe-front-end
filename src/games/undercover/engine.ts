@@ -16,6 +16,8 @@ export interface UndercoverState {
   words: { civilian: string; undercover: string } | null
   /** 视角字段：自己的词；白板为空字符串，观战为 null */
   mine: string | null
+  idleRounds?: number
+  droppedSays?: number
   round: number
   order: Seat[]
   turn: number
@@ -32,7 +34,7 @@ export interface UndercoverState {
   endsAt: number
   winner: 'civilian' | 'undercover' | 'blank' | null
 }
-export type UndercoverAction = { type: 'words'; civilian: string; undercover: string } | { type: 'say'; text: string } | { type: 'vote'; target: number } | { type: 'guess'; text: string } | { type: 'pass' } | { type: 'time' }
+export type UndercoverAction = { type: 'deal' } | { type: 'words'; civilian: string; undercover: string } | { type: 'say'; text: string } | { type: 'vote'; target: number } | { type: 'guess'; text: string } | { type: 'pass' } | { type: 'time' }
 
 const GAG_SAY = '（禁言中，没有发言）'
 const DEAL_MS = 25_000, REVEAL_MS = 7_000, GUESS_MS = 25_000
@@ -54,11 +56,16 @@ function count(s: UndercoverState, now: number): UndercoverState {
   const tally = s.alive.map((_, i) => s.votes.filter((v) => v === i).length)
   const top = Math.max(...tally)
   const leaders = top > 0 ? tally.flatMap((n, i) => (n === top ? [i] : [])) : []
+  if ((s.idleRounds ?? 0) >= 3 && s.votes.filter(v => v === -3).length * 2 > seatsAlive(s).length)
+    return { ...s, phase: 'over', out: null, tally, endsAt: now }
   // 第一次平票加赛一轮；再平票则本轮无人出局
   if (leaders.length > 1 && !s.tie) return { ...vote(s, now, leaders), tally }
   const seat = leaders.length === 1 ? leaders[0]! : null
-  if (seat === null) return { ...s, phase: 'reveal', out: null, tally, endsAt: now + REVEAL_MS }
-  const next: UndercoverState = { ...s, phase: 'reveal', alive: s.alive.map((a, i) => a && i !== seat), out: { seat, role: s.roles[seat]! }, tally, endsAt: now + REVEAL_MS }
+  if (seat === null) {
+    const idleRounds = (s.idleRounds ?? 0) + 1
+    return { ...s, idleRounds, phase: 'reveal', out: null, tally, endsAt: now + REVEAL_MS }
+  }
+  const next: UndercoverState = { ...s, idleRounds: 0, phase: 'reveal', alive: s.alive.map((a, i) => a && i !== seat), out: { seat, role: s.roles[seat]! }, tally, endsAt: now + REVEAL_MS }
   // 先让白板猜，猜完再论胜负；这时不能把结果写进状态，不然词就公开了
   return s.options.blankGuess && s.roles[seat] === 'blank' ? { ...next, phase: 'guess', endsAt: now + GUESS_MS } : { ...next, winner: winnerOf(next) }
 }
@@ -98,7 +105,8 @@ export const engine: GameEngine<UndercoverState, UndercoverAction, UndercoverOpt
   },
   validate(s, seat, action, ctx) {
     switch (action?.type) {
-      // 由谁的浏览器去要词都行：通常是房主，他掉线时换别人，先到的算数
+      case 'deal': return s.phase === 'deal' ? null : '已经发过词了'
+      // 仅本地和旧复盘保留手动发词，联机裁判拒绝该请求。
       case 'words': return s.phase !== 'deal' ? '已经发过词了' : word(action.civilian) && word(action.undercover) && action.civilian.trim() !== action.undercover.trim() ? null : '词语不合适'
       case 'say': {
         if (s.phase !== 'describe' || speaker(s) !== seat) return '还没轮到你描述'
@@ -111,7 +119,7 @@ export const engine: GameEngine<UndercoverState, UndercoverAction, UndercoverOpt
       case 'vote': {
         if (s.phase !== 'vote' || !s.alive[seat]) return '现在不能投票'
         if (s.votes[seat] !== null) return '你已经投过了'
-        if (action.target === -1) return null
+        if (action.target === -1 || (action.target === -3 && (s.idleRounds ?? 0) >= 3)) return null
         if (!Number.isInteger(action.target) || !candidates(s).includes(action.target)) return '不能投给他'
         return action.target === seat ? '不能投自己' : null
       }
@@ -128,7 +136,8 @@ export const engine: GameEngine<UndercoverState, UndercoverAction, UndercoverOpt
   },
   reduce(s, seat, action, ctx) {
     const speak = (state: UndercoverState, text: string) => {
-      const next = { ...state, says: [...state.says, { round: state.round, seat: speaker(state)!, text }], turn: state.turn + 1, endsAt: ctx.now + state.options.seconds * 1000 }
+      const history = [...state.says, { round: state.round, seat: speaker(state)!, text }]
+      const next = { ...state, says: history.slice(-80), droppedSays: (state.droppedSays ?? 0) + Math.max(0, history.length - 80), turn: state.turn + 1, endsAt: ctx.now + state.options.seconds * 1000 }
       return next.turn >= next.order.length ? vote(next, ctx.now, null) : next
     }
     const settle = (state: UndercoverState) => ({ state, events: [{ type: state.phase === 'vote' ? 'tie' : 'out', seat: state.out?.seat ?? null }] })
@@ -141,6 +150,7 @@ export const engine: GameEngine<UndercoverState, UndercoverAction, UndercoverOpt
       }
       case 'guess': return guessed(s, action.text.trim(), ctx.now)
       case 'pass': return guessed(s, '', ctx.now)
+      case 'deal':
       case 'time': {
         if (s.phase === 'deal') { const [a, b] = pickPair(rngFrom(ctx.rand), s.options.theme); return { state: describe({ ...s, words: { civilian: a, undercover: b } }, ctx.now, ctx.rand), events: [{ type: 'deal' }] } }
         if (s.phase === 'describe') return { state: speak(s, '……'), events: [{ type: 'say', seat: speaker(s)! }] }
@@ -154,6 +164,7 @@ export const engine: GameEngine<UndercoverState, UndercoverAction, UndercoverOpt
   result(s) {
     if (s.phase !== 'over' || !s.words) return null
     const words = `平民词「${s.words.civilian}」，卧底词「${s.words.undercover}」`
+    if (!s.winner) return { winners: [], reason: '连续无人出局，过半玩家同意和局。' + words }
     if (s.winner === 'blank') return { winners: [s.guess!.seat], reason: `白板猜中了平民词，独自获胜。${words}` }
     const winners = s.roles.flatMap((r, i) => ((r === 'civilian') === (s.winner === 'civilian') ? [i] : []))
     return { winners, reason: words }

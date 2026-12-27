@@ -463,10 +463,11 @@ describe('隐藏信息与回合上限', () => {
     const s = setup()
     for (const seat of [0, 1, null]) expect(engine.view!(s, seat)).toMatchObject({ piles: [[], []], left: [16, 16] })
   })
-  it('出狱卡在玩家手里时，重洗的牌堆里没有它', () => {
+  it('旧存档补齐其余牌，持有的出狱卡不归底，普通牌抽后归底', () => {
     const free = CHANCE.findIndex((c) => c.effect.do === 'free')
     const s = roll(setup(2, (d) => { d.piles[0] = []; d.players[1]!.pardons = [0]; own(d, 0, ...LOTS) }), 3, 4).state
-    expect(s.left[0]).toBe(14)
+    expect(s.left[0]).toBe(15)
+    expect(new Set(s.piles[0]).size).toBe(15)
     expect(s.piles[0]).not.toContain(free)
   })
   it('到回合上限按总资产排名', () => {

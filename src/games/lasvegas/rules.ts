@@ -17,7 +17,7 @@ export const CHIP_VALUE = 1
 /** 大骰子押下去、比数量时顶几颗 */
 export const BIG_WORTH = 2
 
-export type LvOptions = { neutral: boolean; chips: boolean; big: boolean; extVersion?: 1; xSmallFirst?: 0 | 1 | 2; xSwapNight?: boolean; xNudge?: boolean }
+export type LvOptions = { secretCash?: boolean; neutral: boolean; chips: boolean; big: boolean; extVersion?: 1; xSmallFirst?: 0 | 1 | 2; xSwapNight?: boolean; xNudge?: boolean }
 export type LvAction = { type: 'roll' } | { type: 'place'; face: number; nudgeFrom?: number } | { type: 'pass' }
 
 export interface CasinoState {
@@ -44,6 +44,7 @@ export interface CasinoResult extends CasinoState {
   back: number[]
 }
 export interface LvState {
+  secretCash?: boolean
   n: number
   /** 仅完整局面保存未来轮次的小队台号，玩家只见当前台标。 */
   smallPlan?: number[][]

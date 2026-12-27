@@ -309,6 +309,8 @@ const say = computed<{ step: string; text: string }>(() => {
   if (!acting.value) {
     const turn = nameOf(s.turn), mine = s.players[me.value]!
     if (replaying.value || !seated.value) return plain(`第 ${s.round} 局，${turn}的回合`)
+    if (s.scoutPeek?.viewer === me.value && s.scoutPeek.round === s.round && s.scoutPeek.target === s.turn)
+      return plain('仅你可见，' + turn + '摸到了' + nameOfCard(s.scoutPeek.card))
     if (mine.out) return plain(`你这一局已经出局，看${turn}出牌`)
     if (s.turn === me.value) return plain(animating.value ? '正在结算…' : '等待确认…')
     return plain(mine.safe ? `侍女保护着你，等${turn}出牌` : `等${turn}出牌`)

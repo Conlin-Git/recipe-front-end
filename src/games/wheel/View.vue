@@ -98,12 +98,17 @@ function spin(state: WheelState) {
 }
 /** 盘面变了（有人加减选项）：重新对准上次的结果 */
 function settle() {
-  const info = s.value.spin, index = disc.value.findIndex((i) => i.id === winner.value?.id)
-  if (info && index >= 0) angle.value = rest(index, info.offset)
+  const info = s.value.spin, index = disc.value.findIndex(i => i.id === info?.id)
+  if (!info || index < 0) { winner.value = null; return }
+  winner.value = disc.value[index]!
+  angle.value = rest(index, info.offset)
 }
 /** 只剩一个，不再转：上一次还没播完的直接收掉 */
 function halt() { cancelAnimationFrame(raf); spinning.value = false; winner.value = frozen.value = null; flap.value = 0 }
-watch(() => s.value.items, () => { if (!spinning.value) settle() })
+watch(() => s.value.items, () => {
+  if (!s.value.spin) halt()
+  else if (!spinning.value) settle()
+})
 props.session.onEvents((events, state) => {
   for (const e of events) {
     if (e.type === 'spin') spin(state)
@@ -139,13 +144,13 @@ function add(value: string) { const v = value.trim(); if (!v || full.value) retu
     </div>
 
     <section class="panel">
-      <p class="verdict" aria-live="polite"><template v-if="winner"><small>就它了</small><strong>{{ winner.text }}</strong></template><template v-else-if="spinning"><small>转起来了</small><strong>…</strong></template><template v-else-if="lone"><small>抽完了</small><strong>只剩 {{ lone.text }} 了</strong></template><template v-else><small>{{ s.items.length < 2 ? '至少放两个选项才能转' : '准备好了就转' }}</small><strong>{{ s.items.length }} 个选项</strong></template></p>
+      <p class="verdict" aria-live="polite"><template v-if="winner"><small>就它了</small><strong>{{ winner.text }}</strong></template><template v-else-if="spinning"><small>{{ s.history.length > 1 ? '上一轮 · 本轮转动中' : '转起来了' }}</small><strong>{{ s.history.at(-2) ?? '…' }}</strong></template><template v-else-if="lone"><small>抽完了</small><strong>只剩 {{ lone.text }} 了</strong></template><template v-else><small>{{ s.items.length < 2 ? '至少放两个选项才能转' : '准备好了就转' }}</small><strong>{{ s.items.length }} 个选项</strong></template></p>
       <form v-if="seated" data-tour="step-2" @submit.prevent="add(text)"><input v-model="text" class="input" maxlength="14" :disabled="full" :placeholder="full ? `你的 ${quota(s)} 个都投好了` : '餐厅、电影、想去的地方'" aria-label="新增选项" enterkeyhint="done" /><UiButton type="submit" variant="primary" :disabled="full || !text.trim()" aria-label="加入"><Plus :size="18" /></UiButton></form>
       <div v-if="seated && !full" class="ideas"><button v-for="t in ideas" :key="t" type="button" class="chip" data-silent @click="add(t)">{{ t }}</button></div>
       <TransitionGroup tag="ul" name="item">
         <li v-for="p in list" :key="p.item.id" :class="{ win: winner?.id === p.item.id }"><i :style="{ background: p.color }" /><span>{{ p.item.text }}</span><small v-if="s.options.xEqualSeats || s.options.xSkipLast">{{ p.share }}</small><small v-if="s.seats > 1">{{ session.players[p.item.seat]?.name }}</small><button v-if="seated && !spinning && (p.item.seat === session.mySeat || session.mySeat === hostOf(s))" class="icon-button" type="button" :aria-label="`拿掉 ${p.item.text}`" @click="session.dispatch({ type: 'remove', id: p.item.id })"><X :size="16" /></button></li>
       </TransitionGroup>
-      <p v-if="s.history.length > 1" class="history">之前转到：{{ s.history.slice(0, -1).join('、') }}</p>
+      <p v-if="s.history.length > 1 || (!s.spin && !lone && s.history.length)" class="history">历史结果 · {{ (s.spin || lone ? s.history.slice(0, -1) : s.history).join('、') }}</p>
     </section>
   </div>
 </template>
@@ -170,4 +175,13 @@ li i { width: 12px; height: 12px; border-radius: 4px; } li span { flex: 1; min-w
 .history { font-size: 13px; color: var(--text-faint); }
 .item-enter-active { transition: transform .34s var(--ease-spring), opacity .2s; } .item-enter-from { opacity: 0; transform: scale(.85); } .item-leave-active { display: none; }
 @media (max-width: 760px) { .wheel { grid-template-columns: minmax(0, 1fr); align-items: start; align-content: start; gap: 16px; padding: 16px 14px; } .disc { width: min(86%, 46dvh); } .verdict { text-align: center; } ul { max-height: none; } .ideas { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } .ideas .chip { flex: none; } }
+.ideas .chip { min-height: var(--tap-min, 44px); min-width: var(--tap-min, 44px); }
+@media (min-width: 540px) and (max-height: 500px) {
+  .wheel { grid-template-columns: minmax(0, 1fr) minmax(0, 55%); align-items: center; align-content: center; gap: 10px; padding: 10px; }
+  .disc { width: min(90%, 65dvh); }
+  .panel { align-content: start; gap: 7px; max-height: 100%; overflow-y: auto; }
+  .ideas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+  .ideas .chip { padding: 0 2px; }
+  ul { max-height: 110px; }
+}
 </style>

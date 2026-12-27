@@ -12,7 +12,8 @@ import type { RoomConnection } from '../core/connection'
 import type { GameSession } from '../core/types'
 import { lineCount, needed, voters, type SoupAction, type SoupState } from './engine'
 
-const props = defineProps<{ session: GameSession<SoupState, SoupAction>; conn: RoomConnection | null }>()
+type SoupRequest = SoupAction | { type: 'pick' | 'reveal'; id: string } | { type: 'line'; id: string; line: { question: string; guess: boolean } }
+const props = defineProps<{ session: GameSession<SoupState, SoupRequest>; conn: RoomConnection | null }>()
 const s = computed(() => props.session.state)
 const seated = computed(() => props.session.mySeat !== null && props.session.mode !== 'replay')
 /** 被管理员禁言了：名单在房间信息里，到期或解除时服务端会重新发 */
@@ -27,20 +28,29 @@ const mode = ref<'ask' | 'guess'>('ask')
 watch(() => s.value.budget?.left, left => { if (left === 0) mode.value = 'guess' }, { immediate: true })
 const log = ref<HTMLElement | null>(null)
 
-onMounted(async () => { if (s.value.phase === 'pick') try { menu.value = await listSoups() } catch (e) { toast.error(e instanceof Error ? e.message : '汤单加载失败') } })
+onMounted(async () => { if (s.value.phase === 'pick') try { menu.value = s.value.menu ?? await listSoups() } catch (e) { toast.error(e instanceof Error ? e.message : '汤单加载失败') } })
 const bottom = () => nextTick(() => log.value?.scrollTo({ top: log.value.scrollHeight, behavior: 'smooth' }))
 watch(() => lineCount(s.value), bottom)
 
 /** 判定返回时可能正好有别的动作在途，等它确认后再提交 */
 let live = true
-async function send(action: SoupAction, current = () => true) {
+async function send(action: SoupRequest, current = () => true) {
   for (let i = 0; i < 40 && live && props.session.busy && current(); i++) await new Promise((r) => setTimeout(r, 100))
-  if (live && current()) props.session.dispatch(action)
+  if (!live || !current() || props.session.busy || !seated.value || props.session.result) return false
+  props.session.dispatch(action)
+  return true
 }
-const pick = (puzzle: SoupPuzzle) => { play('stamp'); void send({ type: 'pick', puzzle }) }
+const pick = (puzzle: SoupPuzzle) => { play('stamp'); void send(props.session.mode === 'online' ? { type: 'pick', id: puzzle.id } : { type: 'pick', puzzle }) }
 async function cook() {
   cooking.value = true
-  try { pick(await generateSoup(theme.value.trim())) } catch (e) { toast.error(e instanceof Error ? e.message : '没熬成，再试一次') } finally { cooking.value = false }
+  try {
+    const key = theme.value.trim()
+    if (props.session.mode === 'online') {
+      const options = menu.value.filter(p => [p.title, p.level, p.surface].some(v => v.includes(key)))
+      if (!options.length) throw Error('没有合适的题，请换个关键词')
+      pick(options[Math.floor(Math.random() * options.length)]!)
+    } else pick(await generateSoup(key))
+  } catch (e) { toast.error(e instanceof Error ? e.message : '没熬成，再试一次') } finally { cooking.value = false }
 }
 async function ask() {
   const question = text.value.trim(), puzzle = s.value.puzzle
@@ -48,10 +58,24 @@ async function ask() {
   asking.value = true
   const guess = mode.value === 'guess'
   try {
-    const reply = await askSoup(puzzle.id, question, guess)
-    const answer = reply.verdict === 'solved' ? (await revealSoup(puzzle.id)).answer : undefined
-    await send({ type: 'line', line: { question, guess, ...reply }, ...(answer ? { answer } : {}) })
-    text.value = ''
+    const current = () => s.value.phase === 'ask' && s.value.puzzle?.id === puzzle.id && !s.value.budget?.finalUsed
+    let action: SoupRequest = { type: 'line', id: puzzle.id, line: { question, guess } }
+    if (props.session.mode !== 'online') {
+      const reply = await askSoup(puzzle.id, question, guess)
+      const answer = reply.verdict === 'solved' ? (await revealSoup(puzzle.id)).answer : undefined
+      action = { type: 'line', line: { question, guess, ...reply }, ...(answer ? { answer } : {}) }
+    }
+    const before = lineCount(s.value)
+    if (!await send(action, current)) {
+      if (live && current()) toast.error('上一条还未确认，问题已保留，请稍后重试')
+      return
+    }
+    // 仅在本人问题确实进入记录后清空。网络拒绝、超时和揭晓均保留输入。
+    for (let i = 0; live && props.session.busy && current() && i < 40; i++) await new Promise(r => setTimeout(r, 100))
+    if (!live || text.value.trim() !== question) return
+    const n = lineCount(s.value) - before
+    if (n > 0 && s.value.lines.slice(-n).some(l => l.seat === props.session.mySeat && l.guess === guess && l.question === question)) text.value = ''
+    else if (current()) toast.error('暂未确认提问，问题已保留')
   } catch (e) { toast.error(e instanceof Error ? e.message : '主持人走神了，再问一次') } finally { asking.value = false }
 }
 const yes = computed(() => voters(s.value))
@@ -62,6 +86,10 @@ async function reveal() {
   const puzzle = s.value.puzzle
   if (!puzzle || !agreed.value) return
   try {
+    if (props.session.mode === 'online') {
+      await send({ type: 'reveal', id: puzzle.id }, () => s.value.phase === 'ask' && s.value.puzzle?.id === puzzle.id && agreed.value)
+      return
+    }
     const { answer } = await revealSoup(puzzle.id)
     await send({ type: 'reveal', answer }, () => s.value.phase === 'ask' && s.value.puzzle?.id === puzzle.id && agreed.value)
   } catch (e) { toast.error(e instanceof Error ? e.message : '汤底没有取到') }
@@ -110,7 +138,7 @@ props.session.onEvents((events) => {
   <div class="soup">
     <section v-if="s.phase === 'pick'" class="menu" data-tour="step-1">
       <h2>选一碗汤</h2>
-      <form v-if="seated" class="cook" @submit.prevent="cook"><input v-model="theme" class="input" maxlength="20" placeholder="主题，比如 校园、旅行（可不填）" aria-label="主题" /><UiButton type="submit" variant="primary" :loading="cooking"><Sparkles v-if="!cooking" :size="16" />{{ cooking ? '正在熬' : '让 AI 现编' }}</UiButton></form>
+      <form v-if="seated" class="cook" @submit.prevent="cook"><input v-model="theme" class="input" maxlength="20" placeholder="主题，比如 校园、旅行（可不填）" aria-label="主题" /><UiButton type="submit" variant="primary" :loading="cooking"><Sparkles v-if="!cooking" :size="16" />{{ cooking ? '正在熬' : session.mode === 'online' ? '按关键词抽题' : '让 AI 现编' }}</UiButton></form>
       <ul><li v-for="p in menu" :key="p.id"><button type="button" class="press" :disabled="!seated || cooking" @click="pick(p)"><span><b>{{ p.title }}</b><small>{{ p.level }}</small></span><p>{{ p.surface }}</p></button></li></ul>
     </section>
 

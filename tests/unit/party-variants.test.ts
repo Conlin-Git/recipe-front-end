@@ -218,14 +218,26 @@ describe('行动代号：限时', () => {
     expect([s.phase, s.endsAt]).toEqual(['guess', 90_000])
     expect(act(s, 0, { type: 'time' }, 90_000).state).toMatchObject({ phase: 'guess', turn: 1 - s.turn, endsAt: 180_000 })
   })
-  it('没人动、全靠超时也不会卡住，隐藏信息照样遮着；各人数三档 AI 都能打完', () => {
+  it('连续四轮没有翻牌暂停，真人恢复后继续超时，隐藏信息照样遮着；各人数三档 AI 都能打完', () => {
     for (const n of [2, 3, 5, 8]) {
       let s = open(90, n)
+      let pauses = 0
       for (let i = 0; i < 40; i++) {
         const due = codenames.deadline!(s)!, { state, events } = act(s, due.seat, due.action, due.at, i * 7919)
         for (let seat = 0; seat < n; seat++) if (!state.seats[seat]!.master) { expect(codenames.view!(state, seat).key.every((c, at) => c === null || state.open[at])).toBe(true); expect(json(codenames.viewEvents!(events, seat, state))).not.toMatch(/color|key/) }
         s = state
+        if (s.paused) {
+          expect(s.history).toHaveLength(4 * ++pauses)
+          expect(codenames.deadline!(s)).toBeNull()
+          expect(codenames.active(s)).toEqual([])
+          const now = due.at + 300_000
+          expect(codenames.validate(s, due.seat, due.action, { rand: 1, now })).toMatch(/暂停/)
+          s = act(s, i % n, { type: 'resume' }, now).state
+          expect(s.endsAt).toBe(now + 90_000)
+          expect(s.idleTurns).toBe(0)
+        }
       }
+      expect(pauses).toBeGreaterThanOrEqual(5)
       expect(s.history.length).toBeGreaterThanOrEqual(20)
     }
     for (const n of [2, 3, 4, 5, 6, 7, 8]) for (const difficulty of LEVELS) playToEnd(codenames, n, { seeds: 2, difficulty, maxSteps: 120, options: { seconds: 180 } })

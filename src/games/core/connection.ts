@@ -9,6 +9,7 @@ import type { GameResult, PlayerInfo, Seat } from './types'
 
 export interface RoomInfo {
   code: string
+  stamp?: string
   kind: RoomKind
   title: string
   status: 'waiting' | 'playing' | 'finished'
@@ -212,6 +213,19 @@ export class RoomConnection {
     const current = this.room.info
     switch (message.t) {
       case 'welcome':
+        if (current?.stamp && current.stamp !== message.room.stamp) {
+          this.fail('房间已变更，请向朋友索取新邀请')
+          this.socket?.close()
+          return
+        }
+        if (current && (message.room.round < current.round ||
+            message.room.round === current.round && message.room.status !== 'waiting' && (
+              !Number.isSafeInteger(message.version) || message.version < this.version ||
+              current.status === 'waiting' || current.status === 'finished' && message.room.status !== 'finished'))) {
+          this.fail('恢复进度落后，已暂停同步，请稍后重新加入')
+          this.socket?.close()
+          return
+        }
         clearTimeout(this.retryTimer)
         this.startHeartbeat()
         this.attempt = 0

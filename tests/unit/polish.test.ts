@@ -225,17 +225,26 @@ describe('谁是卧底内置词库', () => {
 describe('谁是卧底发词', () => {
   const fetchMock = vi.fn()
   beforeEach(() => { setActivePinia(createPinia()); localStorage.clear(); fetchMock.mockReset(); vi.stubGlobal('fetch', fetchMock) })
-  function open(llm: boolean) {
+  function open(llm: boolean, mode: 'local' | 'online' = 'local') {
     const players = [0, 1, 2].map((seat) => ({ seat, id: `u${seat}`, name: `P${seat}`, kind: 'human' as const, avatar: null, connected: true, autopilot: false }))
     const state = undercoverEngine.init(players, 1, { blank: false, seconds: 60, theme: '动物', llm }, Date.now())
     const dispatch = vi.fn()
-    const session = { mode: 'online', state: undercoverEngine.view!(state, 0), players, mySeat: 0, active: [0], isMyTurn: true, busy: false, result: null, dispatch, onEvents: () => () => {} }
-    const host = mount(UndercoverView, { session, conn: { clockOffset: 0, now: () => Date.now(), room: { info: { host: 'u0' } } } })
+    const session = { mode, state: undercoverEngine.view!(state, 0), players, mySeat: 0, active: [0], isMyTurn: true, busy: false, result: null, dispatch, onEvents: () => () => {} }
+    const conn = mode === 'online' ? { clockOffset: 0, now: () => Date.now(), room: { info: { host: 'u0' } } } : null
+    const host = mount(UndercoverView, { session, conn })
     return { dispatch, hint: () => host.querySelector('.status strong')!.textContent }
   }
   const animals = PAIRS['动物']!.flat()
 
-  it('默认进场就从内置词库发词，不请求接口，并记下用过的词', () => {
+  it.each([true, false])('联机等待裁判，不在房主端生成或记录双方词，现编开关 %s', async (llm) => {
+    const { dispatch, hint } = open(llm, 'online')
+    await nextTick()
+    expect(hint()).toBe('正在发词')
+    expect(fetchMock).not.toHaveBeenCalled()
+    expect(dispatch).not.toHaveBeenCalled()
+    expect(localStorage.getItem('afu_undercover_used')).toBeNull()
+  })
+  it('本地默认进场就从内置词库发词，不请求接口，并记下用过的词', () => {
     const { dispatch, hint } = open(false)
     expect(hint()).toBe('正在发词')
     expect(fetchMock).not.toHaveBeenCalled()
@@ -246,7 +255,7 @@ describe('谁是卧底发词', () => {
     expect(animals).toContain(spy)
     expect(JSON.parse(localStorage.getItem('afu_undercover_used')!)).toEqual([civilian, spy])
   })
-  it('打开现编开关才请求；请求失败用内置词', async () => {
+  it('本地打开现编开关才请求；请求失败用内置词', async () => {
     fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ code: 0, data: { civilian: '甲词', undercover: '乙词', source: 'ai' }, msg: '' })))
     const first = open(true)
     expect(first.hint()).toBe('AI 正在现编词语')

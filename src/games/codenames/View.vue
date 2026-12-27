@@ -17,7 +17,7 @@ const clue = computed(() => currentClue(s.value))
 const over = computed(() => s.value.phase === 'over')
 const live = computed(() => props.session.mode !== 'replay' && !over.value && me.value !== null)
 const myTeamTurn = computed(() => live.value && me.value!.team === s.value.turn)
-const canClue = computed(() => live.value && s.value.phase === 'clue' && props.session.mySeat === clueGiver(s.value))
+const canClue = computed(() => live.value && !s.value.paused && s.value.phase === 'clue' && props.session.mySeat === clueGiver(s.value))
 const canFlip = computed(() => myTeamTurn.value && s.value.phase === 'guess' && !me.value!.master)
 /** 有权看到身份的视角（队长、复盘、终局）：未翻开的格子只画色条，不画成已翻开 */
 const sees = computed(() => s.value.key.some((k, at) => k !== null && !s.value.open[at]))
@@ -66,7 +66,7 @@ watch(canClue, (on) => { if (on) { word.value = ''; count.value = 2 } })
 
 // ---------------- 限时 ----------------
 const now = useNow(() => tableNow(props.session, props.conn ?? null) - Date.now(), 500)
-const seconds = computed(() => (s.value.seconds && !over.value && props.session.mode !== 'replay' ? Math.max(0, Math.ceil((s.value.endsAt! - now.value) / 1000)) : null))
+const seconds = computed(() => (s.value.seconds && !s.value.paused && !over.value && props.session.mode !== 'replay' ? Math.max(0, Math.ceil((s.value.endsAt! - now.value) / 1000)) : null))
 watch(seconds, (n, old) => { if ((canClue.value || canFlip.value) && n !== null && old !== null && n < old && n <= 10 && n > 0) play('tick') })
 /** 刚刚超时：说一声发生了什么，过一会儿收起来 */
 const late = ref('')
@@ -100,6 +100,7 @@ const guesses = computed(() => (s.value.left === UNLIMITED ? '不限次数' : `�
 const hint = computed(() => {
   const team = TEAM_NAME[s.value.turn]
   if (over.value) return s.value.reason
+  if (s.value.paused) return '连续四轮未翻牌，等待玩家继续'
   if (late.value) return late.value
   if (s.value.phase === 'clue') {
     if (canClue.value) return gagged.value ? '轮到你出线索：词会写成「禁言中」，选好相关的张数' : '轮到你出线索：一个词，加上相关的张数'
@@ -156,7 +157,8 @@ const agentOf = (color: number, at: number) => `codenames/agents/${color === 0 ?
 
       <footer class="foot" data-tour="step-3">
         <p class="tip"><em :class="me ? `t${me.team}` : ''">{{ identity }}</em><span>{{ hint }}</span></p>
-        <form v-if="canClue" class="give" @submit.prevent="send">
+        <UiButton v-if="s.paused && live" variant="primary" :disabled="session.busy" @click="session.dispatch({ type: 'resume' })">继续游戏</UiButton>
+        <form v-else-if="canClue" class="give" @submit.prevent="send">
           <p v-if="gagged" class="hush">禁言中，不能打字</p>
           <input v-else v-model="word" class="input" maxlength="20" placeholder="线索词" aria-label="线索词" autocomplete="off" enterkeyhint="send" />
           <div class="count" role="group" aria-label="相关张数">
@@ -339,4 +341,5 @@ const agentOf = (color: number, at: number) => `codenames/agents/${color === 0 ?
   .back { grid-template-rows: 1fr; }
   .log { display: none; }
 }
+.count button { min-height: var(--tap-min, 44px); min-width: var(--tap-min, 44px); }
 </style>

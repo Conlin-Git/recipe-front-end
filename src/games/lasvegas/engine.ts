@@ -64,12 +64,13 @@ function ranking(s: LvState) {
 }
 
 export const engine: GameEngine<LvState, LvAction, LvOptions> = {
-  defaultOptions: { neutral: true, chips: true, big: false },
+  defaultOptions: { secretCash: false, neutral: true, chips: true, big: false },
   init(players, seed, options) {
     const rng = rngFrom(seed)
     const n = players.length
     const first = randInt(rng, n)
     const s: LvState = {
+      ...(options.secretCash === true ? { secretCash: true } : {}),
       n, neutral: neutralEach(n, options.neutral !== false), round: 1, first, turn: first, phase: 'roll',
       deck: shuffle(rng, BILLS.flatMap(([value, count]) => Array<number>(count).fill(value))), deckLeft: 0, discard: [],
       casinos: [], hands: [], roll: null, wallets: Array.from({ length: n }, () => []), income: [], last: null,
@@ -153,6 +154,16 @@ export const engine: GameEngine<LvState, LvAction, LvOptions> = {
   },
   ai: chooseAction,
   /** 牌堆顺序谁都不知道，只告诉还剩几张；事件里没有秘密 */
-  view: ({ smallPlan: _plan, ...s }) => ({ ...s, deck: [] }),
-  score: (s, seat) => `${cash(s, seat)} 万`,
+  view: ({ smallPlan: _plan, ...s }, seat) => ({
+    ...s, deck: [],
+    ...(s.secretCash && s.phase !== 'over' ? {
+      wallets: s.wallets.map((w, i) => i === seat ? w : []),
+      income: s.income.map(row => row.map((v, i) => i === seat ? v : 0)),
+      last: null,
+    } : {}),
+  }),
+  // 各台当轮派彩过程公开，历史账本、累计金额和张数只发给本人。
+  viewEvents: (events, seat, s) => !s.secretCash || s.phase === 'over' ? events : events.map(e =>
+    e.type === 'settle' ? { ...e, income: e.income.map((v: number, i: number) => i === seat ? v : 0) } : e),
+  score: (s, seat) => s.secretCash && s.phase !== 'over' ? '现金保密' : `${cash(s, seat)} 万`,
 }

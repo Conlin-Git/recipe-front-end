@@ -346,7 +346,7 @@ const fanGap = computed(() => low.value ? 0 : box.value.w >= 540 ? 27 : 26)
 const handHeight = computed(() => {
   const card = Math.round(Math.min(fanSize.value, Math.max(48, room.value * .19)))
   const extraRow = (room.value - card - 4) / 19 < fanGap.value
-  return Math.round(card * 1.4) + (extraRow ? Math.round(card * .62) : 0) + (low.value ? 19 : 24)
+  return Math.round(card * 1.4) + (extraRow ? Math.round(card * .78) : 0) + (low.value ? 19 : 24)
 })
 let observer: ResizeObserver | null = null, measuring = 0
 onMounted(() => {

@@ -43,7 +43,7 @@ const hidden = computed(() => props.players.filter((p) => !shown.value.includes(
 
 const now = useNow(() => props.clock ?? 0, 1000)
 const mark = (p: PlayerInfo) => (p.autopilot ? 'ai' : awayShown(p.away, now.value) ? 'away' : !p.connected ? 'lost' : '')
-const moodOf = (p: PlayerInfo): PalMood => (props.result ? (props.result.winners.includes(p.seat) ? 'win' : 'lose') : props.said?.seat === p.seat ? (props.said.glad ? 'win' : 'lose') : props.active.includes(p.seat) ? 'think' : 'calm')
+const moodOf = (p: PlayerInfo): PalMood => (props.result?.unranked ? 'calm' : props.result ? (props.result.winners.includes(p.seat) ? 'win' : 'lose') : props.said?.seat === p.seat ? (props.said.glad ? 'win' : 'lose') : props.active.includes(p.seat) ? 'think' : 'calm')
 const label = computed(() => {
   const who = props.players.filter((p) => props.active.includes(p.seat)).map((p) => (p.seat === props.me ? '你' : p.name))
   const gone = props.players.filter((p) => mark(p) === 'away').map((p) => `${p.name}${awayText(p.away!)}`)

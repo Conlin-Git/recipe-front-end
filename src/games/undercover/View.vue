@@ -32,7 +32,7 @@ const canVote = computed(() => s.value.phase === 'vote' && me.value !== null && 
 const lastSay = (seat: number) => s.value.says.filter((x) => x.seat === seat).at(-1)
 const roundSays = (seat: number) => s.value.says.filter((x) => x.seat === seat)
 
-// 由房主的浏览器从内置词库抽词；房主没入座或掉线时换成第一个在线的玩家，都不在时到点由引擎抽
+// 联机只消费本席的词，词对由裁判按独立随机数抽取。
 const USED = 'afu_undercover_used'
 const dealer = computed(() => {
   const online = props.session.players.filter((p) => p.kind === 'human' && p.connected && !p.autopilot)
@@ -40,7 +40,7 @@ const dealer = computed(() => {
 })
 let dealing = false
 async function deal() {
-  if (props.session.mode === 'replay' || s.value.phase !== 'deal' || me.value === null || me.value !== dealer.value || dealing) return
+  if (props.session.mode !== 'local' || s.value.phase !== 'deal' || me.value === null || me.value !== dealer.value || dealing) return
   dealing = true
   let used: string[] = []
   try { used = JSON.parse(localStorage.getItem(USED) ?? '[]') } catch { /* 首次使用 */ }
@@ -93,12 +93,16 @@ function guess() { if (text.value.trim()) props.session.dispatch({ type: 'guess'
 watch(() => talking.value === me.value || guessing.value, (mine) => { if (!mine) text.value = '' })
 const hint = computed(() => {
   const x = s.value
-  if (x.phase === 'deal') return x.options.llm ? 'AI 正在现编词语' : '正在发词'
+  if (x.phase === 'deal') {
+    if (props.session.mode !== 'local') return '正在发词'
+    return x.options.llm ? 'AI 正在现编词语' : '正在发词'
+  }
   if (x.phase === 'describe') return talking.value === me.value ? '轮到你了，用一句话描述你的词' : `${nameOf(talking.value)}正在描述`
   if (x.phase === 'vote') return x.tie ? `${x.tie.map(nameOf).join('、')}平票，再投一次` : canVote.value ? '谁最可疑？选一个人投票' : '等其他人投票'
   if (x.phase === 'guess') return guessing.value ? '你被投出去了，还能猜一次平民词，猜中就独赢' : `${nameOf(x.out!.seat)}是白板，正在猜平民词`
   if (x.phase === 'reveal' && x.guess) return x.guess.hit ? `${nameOf(x.guess.seat)}猜中了平民词，白板独赢` : x.guess.text ? `${nameOf(x.guess.seat)}猜的是「${x.guess.text}」，没猜中` : `${nameOf(x.guess.seat)}是白板，没有猜`
   if (x.phase === 'reveal') return x.out ? `${nameOf(x.out.seat)}出局，身份是${ROLE_NAME[x.out.role]}` : '又平票了，这一轮没有人出局'
+  if (x.phase === 'over' && !x.winner) return '过半玩家同意和局'
   if (x.winner === 'blank') return '白板猜中了平民词，独自获胜'
   if (x.winner === 'civilian') return x.roles.includes('blank') ? '卧底和白板全部出局，平民获胜' : '卧底全部出局，平民获胜'
   const last = (['undercover', 'blank'] as const).filter((role) => x.roles.some((r, i) => r === role && x.alive[i]))
@@ -136,7 +140,7 @@ const hint = computed(() => {
       <form v-else-if="s.phase === 'describe' && talking === me && session.mode !== 'replay'" @submit.prevent="say"><input v-model="text" class="input" maxlength="40" autocomplete="off" enterkeyhint="send" placeholder="别太直白，也别太离谱" aria-label="描述" :aria-invalid="overLimit" /><small v-if="s.options.xSayLimit" class="num" :class="{ hurry: overLimit }">{{ length }}/{{ s.options.xSayLimit }}</small><UiButton type="submit" variant="primary" :disabled="!text.trim() || overLimit || session.busy"><SendHorizontal :size="17" />说</UiButton></form>
       <div v-if="guessing && gagged" class="ballot"><p class="hush">禁言中，不能打字</p><UiButton :disabled="session.busy" @click="session.dispatch({ type: 'pass' })">不猜了</UiButton></div>
       <form v-else-if="guessing" data-act="guess" @submit.prevent="guess"><input v-model="text" class="input" maxlength="8" autocomplete="off" enterkeyhint="send" placeholder="平民的词是什么" aria-label="猜平民词" /><UiButton type="submit" variant="primary" :disabled="!text.trim() || session.busy">猜</UiButton><UiButton :disabled="session.busy" @click="session.dispatch({ type: 'pass' })">不猜了</UiButton></form>
-      <div v-if="canVote" class="ballot"><UiButton @click="session.dispatch({ type: 'vote', target: -1 })">弃票</UiButton><UiButton variant="primary" :disabled="choice === null || session.busy" @click="session.dispatch({ type: 'vote', target: choice! })">{{ choice === null ? '先选一个人' : `投给 ${nameOf(choice)}` }}</UiButton></div>
+      <div v-if="canVote" class="ballot"><UiButton v-if="(s.idleRounds ?? 0) >= 3" :disabled="session.busy" @click="session.dispatch({ type: 'vote', target: -3 })">同意和局</UiButton><UiButton @click="session.dispatch({ type: 'vote', target: -1 })">弃票</UiButton><UiButton variant="primary" :disabled="choice === null || session.busy" @click="session.dispatch({ type: 'vote', target: choice! })">{{ choice === null ? '先选一个人' : `投给 ${nameOf(choice)}` }}</UiButton></div>
     </div>
 
     <Transition name="verdict"><div v-if="verdict" :key="verdict.key" class="verdict" aria-hidden="true"><div class="plate">
@@ -188,4 +192,9 @@ const hint = computed(() => {
 form { flex: 1; min-width: 240px; display: flex; gap: 8px; }
 .ballot { display: flex; gap: 8px; margin-left: auto; } .hush { align-self: center; margin-right: 6px; font-size: 14px; color: var(--text-faint); }
 @media (max-width: 640px) { .undercover { padding-inline: 12px; } .players { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } .players button { min-height: 96px; padding: 10px; } .who { gap: 7px; } .secret { flex: 1 1 100%; justify-content: space-between; min-height: 50px; } form, .ballot { flex: 1 1 100%; } .ballot .ui-button:last-child { flex: 1; } }
+@media (max-height: 610px) {
+  .players { gap: 5px; }
+  .players button { min-height: 68px; padding: 5px 8px; gap: 3px; }
+  .players .say { font-size: 13px; line-height: 1.3; }
+}
 </style>

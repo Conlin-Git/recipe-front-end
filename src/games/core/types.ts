@@ -27,6 +27,8 @@ export interface PlayerInfo {
 }
 
 export interface ActionContext {
+  /** 只由本机会话在校验时设置，不通过动作消息传递 */
+  local?: boolean
   /** 服务端（或本机 crypto）给出的 32 位随机数，每个动作各不相同 */
   rand: number
   /** 毫秒时间戳，联机时为服务端时间 */
@@ -38,6 +40,8 @@ export interface ActionContext {
 export interface GameEvent { type: string; [key: string]: any }
 
 export interface GameResult {
+  /** 证据不完整的对局只显示结果说明，不写战绩，也不展示胜负。 */
+  unranked?: boolean
   /** 全员获胜时，区分共同通关与并列平局 */
   cooperative?: boolean
   /** 获胜座位，平局可为多个。共同获胜包含全员，无胜者为空数组。 */

@@ -1,11 +1,11 @@
 import { randInt, rngFrom, shuffle } from '../core/rng'
 import type { GameEngine, GameEvent, Seat } from '../core/types'
 import { decide } from './ai'
-import { canChoose, canRecolor, cardName, type Color, colorOf, DECK, faceOf, isColor, isWild, nextSeat, playable, pointsOf, type UnoAction, type UnoOptions, type UnoState } from './model'
+import { canChoose, canRecolor, cardName, type Color, colorOf, DECK, faceOf, isColor, isWild, nextSeat, mustPlay, playable, pointsOf, type UnoAction, type UnoOptions, type UnoState } from './model'
 
 const HAND = 7
 /** 回合数上限，正常对局远远用不到，只防止换牌规则下无限循环 */
-const MAX_TURNS = 1500
+export const MAX_TURNS = 1500
 export const MAX_WAITS = 2
 
 type Rng = () => number
@@ -46,6 +46,7 @@ function finish(s: UnoState, winner: Seat | null) {
   const total = points.reduce((a, b) => a + b, 0)
   s.winner = winner
   s.halted = winner === null
+  if (s.halted) s.haltReason = s.turns >= MAX_TURNS ? 'turnLimit' : 'blocked'
   s.open = null
   // 正常获胜收下其他人的剩牌点数；卡死时手牌点数最少者胜，收下差额
   const least = Math.min(...points)
@@ -102,7 +103,7 @@ export const engine: GameEngine<UnoState, UnoAction, UnoOptions> = {
       return s.four && s.pending ? null : '只能质疑刚打出的变色 +4'
     }
     if (action.type === 'pass') return s.phase === 'drawn' ? null : '先摸一张牌才能跳过'
-    if (action.type === 'draw') return s.phase === 'drawn' ? '这回合已经摸过牌了' : null
+    if (action.type === 'draw') return s.phase === 'drawn' ? '这回合已经摸过牌了' : mustPlay(s, seat) ? '牌堆已空，请打出手中可出的牌' : null
     if (action.type !== 'play') return '现在不能这样做'
     const { card } = action
     if (typeof card !== 'string' || !s.hands[seat]!.includes(card)) return '这张牌不在你手里'
@@ -123,7 +124,10 @@ export const engine: GameEngine<UnoState, UnoAction, UnoOptions> = {
     const s = clone(state)
     const rng = rngFrom(ctx.rand)
     const events: GameEvent[] = []
-    const done = () => ({ state: s, events })
+    const done = () => {
+      if (s.winner === null && !s.halted && s.turns >= MAX_TURNS) finish(s, null)
+      return { state: s, events }
+    }
 
     if (action.type === 'uno') { s.open = null; events.push({ type: 'uno', seat }); return done() }
     if (action.type === 'wait') { s.waits++; return done() }
@@ -188,7 +192,7 @@ export const engine: GameEngine<UnoState, UnoAction, UnoOptions> = {
       const last = cards.at(-1)
       if (last && s.options.playDrawn && playable(s, last)) { s.phase = 'drawn'; s.drawn = last } else pass(s)
       s.stuck = cards.length ? 0 : s.stuck + 1
-      if (s.stuck >= s.hands.length || s.turns >= MAX_TURNS) finish(s, null)
+      if (s.stuck >= s.hands.length && !s.hands.some(hand => hand.some(card => playable(s, card)))) finish(s, null)
       return done()
     }
     if (action.type === 'pass') { pass(s); events.push({ type: 'pass', seat }); return done() }
@@ -260,14 +264,13 @@ export const engine: GameEngine<UnoState, UnoAction, UnoOptions> = {
         pass(s)
       }
     }
-    if (s.turns >= MAX_TURNS) finish(s, null)
     return done()
   },
   result(s) {
     if (s.winner === null && !s.halted) return null
     if (s.winner !== null) return { winners: [s.winner], scores: s.scores, reason: `${cardName(s.pile.at(-1)!)}收尾，收下其他人剩牌共 ${s.scores[s.winner]} 分` }
     const top = Math.max(...s.scores)
-    return { winners: s.scores.flatMap((v, i) => (v === top ? [i] : [])), scores: s.scores, reason: '无牌可摸也无牌可出，手牌点数最少者胜' }
+    return { winners: s.scores.flatMap((v, i) => (v === top ? [i] : [])), scores: s.scores, reason: s.haltReason === 'turnLimit' ? '达到 ' + MAX_TURNS + ' 回合上限，手牌点数最少者胜' : '无牌可摸也无牌可出，手牌点数最少者胜' }
   },
   view: (s, seat) => ({
     ...s,

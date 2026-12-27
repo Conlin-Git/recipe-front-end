@@ -322,7 +322,7 @@ const tip = computed(() => {
             <template v-else><i>在洞里</i></template>
           </span>
           <span class="sum num" :data-hand="seat" :data-tip="`${nameOf(seat)}本轮未落袋|塌方就会全部丢掉`"><Gem /><RollingNumber :value="shown.hand[seat]!" /><FloatingDelta class="puff" :items="floatsOf(seat, 'hand')" /></span>
-          <span class="sum safe num" :data-camp-of="seat" :data-tip="`${nameOf(seat)}营地里的宝石|已经落袋，不会再丢${shown.relics[seat]!.length ? `。另有遗物 ${relicScore(shown, seat)} 分` : ''}`"><Tent :size="14" /><RollingNumber :value="shown.camp[seat]!" /><em v-if="shown.relics[seat]!.length">+{{ relicScore(shown, seat) }}</em><FloatingDelta class="puff" :items="floatsOf(seat, 'camp')" /></span>
+          <span class="sum safe num" :data-camp-of="seat" :data-tip="`${nameOf(seat)}营地里的宝石|已经落袋，不会再丢${shown.relics[seat]!.length ? `。另有遗物 ${relicScore(shown, seat)} 分` : ''}`"><Tent :size="14" /><RollingNumber v-if="shown.phase === 'over' || shown.options.openCamp || seat === me" :value="shown.camp[seat]!" /><span v-else aria-label="营地保密">?</span><em v-if="shown.relics[seat]!.length">+{{ relicScore(shown, seat) }}</em><FloatingDelta v-if="shown.options.openCamp || seat === me" class="puff" :items="floatsOf(seat, 'camp')" /></span>
         </div>
       </section>
 

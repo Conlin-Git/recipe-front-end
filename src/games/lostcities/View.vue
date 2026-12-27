@@ -385,7 +385,7 @@ const clock = () => tableNow(props.session, props.conn)
 
 /* 手机横屏：探险线转成横排，每种地貌一行，左边对手、右边自己；手牌收成两排放在右侧。双方总分外壳的玩家条上有，这里不重复 */
 @container lostcities (max-height: 430px) and (min-aspect-ratio: 5/4) {
-  .felt { --gap: 25px; --strip: 14px; --card-w: 34px; --line-num: 14px; --net: 14px; --chip-h: 100%; --hand-num: 17px; grid-template: 'board foe foe' auto 'board deck bar' auto 'board hand hand' minmax(0, 1fr) / minmax(0, 1fr) auto minmax(132px, 23%); gap: 4px 8px; padding: 0 8px 4px; }
+  .felt { --gap: 25px; --strip: 14px; --card-w: 34px; --line-num: 14px; --net: 14px; --chip-h: 100%; --hand-num: 17px; grid-template: 'board foe foe' auto 'board deck bar' auto 'board hand hand' minmax(0, 1fr) / minmax(0, 1fr) auto minmax(146px, 27%); gap: 4px 8px; padding: 0 8px 4px; }
   .board { grid-template: repeat(5, minmax(0, 1fr)) / none; gap: 3px; } .lane { grid-template: minmax(0, 1fr) / minmax(0, 1fr) 58px 44px 58px minmax(0, 1fr); gap: 4px; padding: 2px 3px; border-radius: 9px; }
   .bar.survey { gap: 3px; padding-inline: 3px; }
   .bar.survey p { display: none; }
@@ -403,5 +403,10 @@ const clock = () => tableNow(props.session, props.conn)
 @container lostcities (max-height: 200px) {
   .felt { --card-w: 28px; --line-num: 13px; --net: 13px; grid-template: 'board deck' minmax(0, 1fr) / minmax(0, 1fr) auto; }
   .lane { padding-block: 0; } .bar, .hand, .seat-panel, .stock { display: none; }
+}
+@container lostcities (max-width: 580px) and (min-height: 431px) {
+  .hand { gap: 0; padding-inline: 0; }
+  .hand .hold, .hand .hold:last-child { width: 12.5%; flex: 1 1 0; }
+  .hand .hold > .lost-card { width: 100%; }
 }
 </style>

@@ -385,7 +385,7 @@ const labelOf = (card: string) => `${card}，${headsOf(Number(card))} 个牛头`
 
       <section v-if="holder !== null" class="hand" data-tour="step-2" :class="{ idle: !canPick && !replaying }">
         <span v-if="replaying" class="whose">{{ nameOf(holder) }}的手牌</span>
-        <CardFan v-if="hand.length" v-model="selected" :cards="hand" :disabled="!canPick" :label-of="labelOf" :size="fanSize" @confirm="submit"><template #card="{ card }"><NimmtCard :card="Number(card)" held :lift="canPick" /></template></CardFan>
+        <CardFan v-if="hand.length" v-model="selected" :cards="hand" :disabled="!canPick" :label-of="labelOf" :size="Math.min(62, fanSize)" :min-gap="46" :row-step=".85" @confirm="submit"><template #card="{ card }"><NimmtCard :card="Number(card)" held :lift="canPick" /></template></CardFan>
         <p v-else class="empty">手牌出完了</p>
       </section>
     </div>

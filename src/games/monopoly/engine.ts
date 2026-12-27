@@ -74,16 +74,24 @@ function land(g: Game, boost = false) {
   else if (space.kind === 'police') toJail(g, seat)
   else if (space.kind === 'chance' || space.kind === 'fate') draw(g, space.kind === 'chance' ? 0 : 1)
 }
+function returnPardon(s: MonopolyState, deck: number) {
+  const id = DECKS[deck]!.findIndex(c => c.effect.do === 'free')
+  if (!s.piles[deck]!.includes(id)) s.piles[deck]!.push(id)
+  s.left[deck] = s.piles[deck]!.length
+}
 function draw(g: Game, deck: 0 | 1) {
   const { s } = g, seat = s.turn, p = s.players[seat]!
-  if (!s.piles[deck].length) {
-    // 抽完重洗；还在玩家手里的出狱卡不放回
-    const held = s.players.some((q) => q.pardons.includes(deck))
-    s.piles[deck] = shuffle(g.rng, DECKS[deck].flatMap((c, i) => (held && c.effect.do === 'free' ? [] : [i])))
+  // 旧存档可能只有未抽过的牌，按原顺序保留队首，仅补回缺少的非持有卡。
+  const pile = s.piles[deck]
+  const held = s.players.some(q => q.pardons.includes(deck))
+  if (pile.length < DECKS[deck].length - Number(held)) {
+    const missing = DECKS[deck].flatMap((c, i) => pile.includes(i) || (held && c.effect.do === 'free') ? [] : [i])
+    pile.push(...shuffle(g.rng, missing))
   }
-  const id = s.piles[deck].shift()!
-  s.left = [s.piles[0].length, s.piles[1].length]
+  const id = pile.shift()!
   const { text, effect } = DECKS[deck][id]!
+  if (effect.do !== 'free') pile.push(id)
+  s.left[deck] = pile.length
   g.events.push({ type: 'card', seat, deck, id })
   note(g, seat, `抽到${DECK_NAME[deck]}：${text}`)
   const others = alive(s).filter((o) => o !== seat)
@@ -181,6 +189,7 @@ function bankrupt(g: Game, seat: Seat) {
   pay(g, null, seat, refund, '变卖房屋')
   pay(g, seat, heir, p.cash, '破产清算')
   if (heir !== null) s.players[heir]!.pardons.push(...p.pardons)
+  else p.pardons.forEach(deck => returnPardon(s, deck))
   p.pardons = []
   p.out = true
   p.jail = 0
@@ -292,7 +301,7 @@ export const engine: GameEngine<MonopolyState, MonopolyAction, MonopolyOptions> 
     switch (action.type) {
       case 'roll': roll(g); break
       case 'bail': pay(g, seat, null, BAIL, '出狱罚款'); p.jail = 0; g.events.push({ type: 'free', seat }); note(g, seat, `付 ${BAIL} 元出狱`); break
-      case 'pardon': p.pardons.shift(); p.jail = 0; g.events.push({ type: 'free', seat }); note(g, seat, '用出狱卡出狱'); break
+      case 'pardon': returnPardon(s, p.pardons.shift()!); p.jail = 0; g.events.push({ type: 'free', seat }); note(g, seat, '用出狱卡出狱'); break
       case 'buy': {
         const at = s.forSale!
         pay(g, seat, null, lotAt(at).price, '买地')

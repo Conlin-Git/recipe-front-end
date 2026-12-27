@@ -6,6 +6,7 @@ import { WORDS, type DrawWord } from './words'
 export interface DrawOptions { rounds: number; seconds: number; extVersion?: number; xEarlyHint?: boolean; xSprintSec?: number }
 export interface GuessLine { seat: Seat; text: string; hit: boolean; close: boolean }
 export interface DrawState {
+  galleryId?: number
   options: DrawOptions
   seats: number
   /** 第几位画手，从 0 开始；总数 = 人数 × 轮数 */
@@ -53,11 +54,12 @@ function reveal(s: DrawState, now: number): DrawState {
   gained[drawer] = Math.max(0, Math.min(12, s.solved.length * 4) - (s.assisted ? 2 : 0))
   return { ...s, phase: 'reveal', gained, opened: [...s.word!.text], category: s.word!.hint, scores: s.scores.map((v, i) => v + gained[i]!), endsAt: now + REVEAL_MS, history: [...s.history, { seat: drawer, word: s.word!.text, solved: s.solved.length }] }
 }
-/** 过半时给类别，剩四分之一时翻开一个字（两字以上）。 */
+export const HINT_PERCENT = { category: 35, char: 70 } as const
+/** 按已用时比例给类别，随后翻开一个字（两字以上）。 */
 function hintDue(s: DrawState): { at: number; kind: 'category' | 'char' } | null {
   const span = s.options.seconds * 1000
-  if (s.category === null) return { at: s.startedAt + span * 0.35, kind: 'category' }
-  if (s.length > 1 && s.opened.every((c) => c === null)) return { at: s.startedAt + span * 0.7, kind: 'char' }
+  if (s.category === null) return { at: s.startedAt + span * HINT_PERCENT.category / 100, kind: 'category' }
+  if (s.length > 1 && s.opened.every((c) => c === null)) return { at: s.startedAt + span * HINT_PERCENT.char / 100, kind: 'char' }
   return null
 }
 
@@ -77,7 +79,7 @@ export const engine: GameEngine<DrawState, DrawAction, DrawOptions> = {
     const zero = players.map(() => 0)
     const base: DrawState = {
       options: { rounds: Math.min(4, Math.max(1, Number(options.rounds) || 2)), seconds: Math.min(180, Math.max(40, Number(options.seconds) || 80)) },
-      seats: players.length, turn: 0, phase: 'choose', choices: [], word: null, length: 0, category: null, opened: [], solved: [], away: [], lines: [], scores: zero, gained: zero, startedAt: now, endsAt: now, used: [], history: [],
+      galleryId: now, seats: players.length, turn: 0, phase: 'choose', choices: [], word: null, length: 0, category: null, opened: [], solved: [], away: [], lines: [], scores: zero, gained: zero, startedAt: now, endsAt: now, used: [], history: [],
     }
     if (options.extVersion === 1 && options.xEarlyHint === true) base.options.xEarlyHint = true
     if (options.extVersion === 1 && (options.xSprintSec === 10 || options.xSprintSec === 15)) base.options.xSprintSec = options.xSprintSec

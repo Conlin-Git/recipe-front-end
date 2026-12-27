@@ -6,6 +6,7 @@ import { play } from '../../design-system/sound'
 import type { RoomConnection } from '../core/connection'
 import type { GameSession } from '../core/types'
 import { accuracy, blindAt, netScore, type TypingAction, type TypingState } from './engine'
+import { blankReceipt, replayEdits, type Edit } from './proof'
 import { buildText, speedOf, unitOf } from './texts'
 
 const props = defineProps<{ session: GameSession<TypingState, TypingAction>; conn: RoomConnection | null }>()
@@ -30,33 +31,61 @@ const rows = computed(() => props.session.players.map((p) => {
 }))
 const rival = computed(() => blind.value ? undefined : rows.value.find((r) => !r.me)?.index)
 
+const edits: Edit[] = []
+let offset = 0, previous = 0, lastSend = 0
+const clock = () => (typeof props.conn?.now === 'function' ? props.conn.now() : Date.now() + (props.conn?.clockOffset ?? 0))
+function recordEdit(keep: number, added: string) {
+  previous = Math.max(previous, Math.min(s.value.endAt - s.value.startAt, Math.round(clock() - s.value.startAt)))
+  edits.push([previous, keep, added])
+}
+const receipt = computed(() => s.value.receipts?.[props.session.mySeat ?? -1])
+function restore() {
+  const r = receipt.value
+  if (!r || !r.n) return
+  offset = r.n; previous = r.at
+  board.value?.restore(r)
+  Object.assign(mine, { index: r.text.length, correct: r.correct, keys: r.keys, wrong: r.wrong })
+}
+function flush(final: boolean) {
+  const seat = props.session.mySeat
+  if (seat === null || !playing.value || props.session.busy || s.value.done[seat] || props.session.result ||
+      (props.conn && props.conn.status.phase !== 'open')) return
+  const prev = receipt.value ?? blankReceipt()
+  if (prev.n > offset) {
+    if (prev.n > offset + edits.length) { edits.length = 0; restore() }
+    else { edits.splice(0, prev.n - offset); offset = prev.n }
+  }
+  if (!final && !edits.length) return
+  let n = 0, keys = 0
+  while (n < edits.length && keys + edits[n]![2].length <= 128) keys += edits[n++]![2].length
+  if (!n && edits.length) return
+  const batch = edits.slice(0, n)
+  const r = replayEdits(text.value, prev, batch, s.value.endAt - s.value.startAt)
+  if (!r) return
+  lastSend = clock()
+  props.session.dispatch({ type: final && n === edits.length ? 'finish' : 'batch', correct: r.correct, keys: r.keys,
+    wrong: r.wrong, offset, edits: batch })
+}
 let timer: ReturnType<typeof setInterval> | undefined
 let last = ''
 onMounted(() => {
+  restore()
   if (!props.conn) return
+  lastSend = clock()
   const off = props.conn.onRelay('typing', (data, from) => {
     if (blindAt(s.value, Date.now() + (props.conn?.clockOffset ?? 0))) return
     const d = data as TypingProgress
     if ([d?.index, d?.correct, d?.keys, d?.wrong].every((n) => Number.isInteger(n) && n >= 0 && n < 5000)) rivals[from] = { index: d.index, correct: d.correct, keys: d.keys, wrong: d.wrong }
   })
-  timer = setInterval(() => { const key = JSON.stringify(mine); if (playing.value && !blindAt(s.value, Date.now() + (props.conn?.clockOffset ?? 0)) && phase.value !== 'ready' && key !== last) { last = key; props.conn!.relay('typing', { ...mine }) } }, 250)
+  timer = setInterval(() => {
+    if (phase.value === 'end') flush(true)
+    else if (phase.value === 'run' && clock() - lastSend >= 2000) flush(false)
+    const key = JSON.stringify(mine); if (playing.value && !blindAt(s.value, Date.now() + (props.conn?.clockOffset ?? 0)) && phase.value !== 'ready' && key !== last) { last = key; props.conn!.relay('typing', { ...mine }) } }, 250)
   onBeforeUnmount(off)
 })
 onBeforeUnmount(() => clearInterval(timer))
 watch(count, (n) => { if (n > 0 && n <= 3) play('tick'); if (n === 0) { play('notify'); board.value?.focus() } })
-let submitted = false
-async function submit() {
-  if (submitted || !playing.value || s.value.done[props.session.mySeat!]) return
-  submitted = true
-  const seat = props.session.mySeat!
-  const score = { type: 'finish' as const, correct: mine.correct, keys: mine.keys, wrong: mine.wrong }
-  // 两人几乎同时交卷时先等手头的动作；刚好在重连就等连上再发。约 2.5 秒后仍没交上会按 0 分算，所以要确认记上了
-  for (let i = 0, tries = 0; i < 40 && tries < 3 && !s.value.done[seat]; i++) {
-    if (!props.session.busy && (!props.conn || props.conn.status.phase === 'open')) { props.session.dispatch(score); tries++ }
-    await new Promise((r) => setTimeout(r, 60))
-  }
-}
-watch(phase, (p) => { if (p === 'end') { play('success'); void submit() } })
+watch(phase, p => { if (p === 'end') { play('success'); flush(true) } })
 /** 双方都交卷后，标出胜者；彩带和胜利音效由对局外壳负责 */
 const leaders = computed(() => {
   const winners = props.session.result?.winners ?? []
@@ -68,7 +97,7 @@ const leaders = computed(() => {
   <div class="duel">
     <ul class="lanes" data-tour="step-1"><li v-for="r in rows" :key="r.seat" :class="{ me: r.me, won: leaders.includes(r.seat) }"><b>{{ r.name }}</b><small v-if="r.hidden">{{ s.received?.[r.seat] ? '已交卷' : '盲冲中' }}</small><template v-else><span class="track"><i :style="{ transform: `scaleX(${r.part})` }" /></span><em class="num">{{ r.speed }}<small>{{ unitOf(s.options.mode) }}</small></em><small class="num acc">{{ r.accuracy }}%</small><small v-if="s.options.xMistakeCost" class="num">净分 {{ r.points }}</small></template></li></ul>
     <div class="arena" data-tour="step-2">
-      <TypingBoard ref="board" :text="text" :mode="s.options.mode" :disabled="phase !== 'run' || !playing" :rival="rival" @progress="Object.assign(mine, $event)" />
+      <TypingBoard ref="board" :text="text" :mode="s.options.mode" :disabled="phase !== 'run' || !playing" :rival="rival" @edit="recordEdit" @progress="Object.assign(mine, $event)" />
       <Transition name="count" mode="out-in"><div v-if="phase === 'ready'" :key="count" class="count num">{{ count > 3 ? '准备' : count }}</div></Transition>
       <p v-if="phase === 'end' && !session.result && session.mode !== 'replay'" class="count small">时间到，正在比对成绩</p>
     </div>

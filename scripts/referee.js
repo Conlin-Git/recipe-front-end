@@ -1,4 +1,5 @@
 import { createInterface } from 'node:readline'
+import { soupTable, soupAction } from './party-judge.js'
 import { GAMES } from '../src/games/catalog'
 import { rngFrom } from '../src/games/core/rng'
 import { extensionError } from '../src/games/core/extensions'
@@ -6,6 +7,7 @@ import { rulesOnly } from '../src/games/social/handZones'
 import { Tetris, STEP } from '../src/games/tetris/sim'
 import { replayJumps } from '../src/games/jump/rules'
 import { speedOf, buildText } from '../src/games/typing/texts'
+import { blankReceipt, replayEdits } from '../src/games/typing/proof'
 import { accuracy } from '../src/games/typing/engine'
 
 const engines = import.meta.glob('../src/games/*/engine.ts', { eager: true, import: 'engine' })
@@ -29,11 +31,11 @@ function blocks({ seed, moves }, { ms, lines, level }, score) {
 }
 
 function typing(p, d, score) {
-  const { correct, keys, wrong, seed } = p
-  return ['poem', 'code'].includes(d.mode) && [15, 30, 60].includes(d.seconds) &&
-    uint(keys) && keys > 0 && uint(wrong) && wrong <= keys && uint(correct) &&
-    correct <= keys + (d.mode === 'code' ? 200 : 0) && correct <= buildText(d.mode, seed).length &&
-    score === speedOf(d.mode, correct, d.seconds * 1000) && accuracy(p) === d.accuracy
+  if (!['poem', 'code'].includes(d.mode) || ![15, 30, 60].includes(d.seconds)) return false
+  const elapsed = d.seconds * 1000
+  const r = replayEdits(buildText(d.mode, p.seed), blankReceipt(), p.edits, elapsed)
+  return !!r && r.keys > 0 && r.correct === p.correct && r.keys === p.keys && r.wrong === p.wrong &&
+    score <= 260 && score === speedOf(d.mode, r.correct, elapsed) && accuracy(r) === d.accuracy
 }
 
 function verify({ kind, proof: p, score, won, detail: d }, engine) {
@@ -74,16 +76,29 @@ function rule(q) {
     if (op === 'options') return { valid: true }
   }
   if (op === 'verify') return { valid: verify(q, engine) }
-  const plan = s => ({ active: engine.active(s), due: engine.deadline?.(s) ?? null })
+  const plan = s => kind === 'undercover' && s.phase === 'deal'
+    ? { active: [], due: { at: 0, seat: 0, action: { type: 'deal' } } }
+    : { active: engine.active(s), due: engine.deadline?.(s) ?? null }
   if (op === 'plan') return plan(state)
   const ctx = { rand: q.rand, now: q.now }
   const view = (s, i) => engine.view ? engine.view(s, i) : s
   let action = q.action, next
-  if (op === 'init') {
+  if (op === 'restore') {
+    // 仅服务端持久化日志可用此入口。复用开局逻辑与已判定的动作，hub 再比对原局面的指纹。
+    let restored = state
+    if (restored == null) {
+      restored = rule({ ...q, op: 'init' }).state
+      for (const entry of q.log) restored = engine.reduce(restored, entry.seat, entry.action, entry).state
+    }
+    next = { state: restored, events: [] }
+  } else if (op === 'init') {
     const [min, max] = GAMES.find(g => g.id === kind).players
     if (!Array.isArray(players) || players.length < min || players.length > max) return { error: '开局人数不符' }
     const options = rulesOnly({ ...engine.defaultOptions, ...q.options })
     next = { state: engine.init(players, q.seed, options, q.now), events: [] }
+    if (kind === 'tetris' && players.length === 2) next.state.verified = true
+    if (kind === 'soup') Object.assign(next.state, soupTable())
+    if (kind === 'typing') next.state.verified = true
   } else if (op === 'ai') {
     for (let i = 0; i < 3; i++) {
       try {
@@ -93,6 +108,8 @@ function rule(q) {
     }
     if (!next) return { error: '暂时无法代打' }
   } else {
+    if (kind === 'undercover' && (action?.type === 'words' || (state.phase === 'deal' && op !== 'due'))) return { error: '联机由裁判发词' }
+    if (kind === 'soup' && !(action = soupAction(state, action))) return { error: '请重新选择当前题库中的题目或检查提问格式' }
     const error = engine.validate(state, seat, action, ctx)
     if (error) return { error }
     next = engine.reduce(state, seat, action, ctx)

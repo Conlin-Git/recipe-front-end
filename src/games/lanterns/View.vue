@@ -195,4 +195,5 @@ const hint = computed(() => {
   .lanterns-layout { gap: 3px; }
   .paper { height: 36px; }
 }
+.string .paper:enabled { min-height: var(--tap-min, 44px); }
 </style>

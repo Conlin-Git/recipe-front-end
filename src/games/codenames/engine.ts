@@ -40,8 +40,10 @@ export interface CodenamesState {
   seconds?: number
   /** 这一步的截止时间，不限时为 0 */
   endsAt?: number
+  idleTurns?: number
+  paused?: boolean
 }
-export type CodenamesAction = { type: 'clue'; word: string; count: number } | { type: 'flip'; at: number } | { type: 'mark'; at: number } | { type: 'stop' } | { type: 'time' }
+export type CodenamesAction = { type: 'clue'; word: string; count: number } | { type: 'flip'; at: number } | { type: 'mark'; at: number } | { type: 'stop' } | { type: 'time' } | { type: 'resume' }
 export interface CodenamesOptions { aiSpymaster: boolean; llm?: boolean; seconds?: number; extVersion?: number; xCarryGuess?: boolean; xRelayCells?: number }
 const LIMITS = [0, 90, 180]
 
@@ -106,7 +108,7 @@ export const engine: GameEngine<CodenamesState, CodenamesAction, CodenamesOption
     return beginTurn(state, first, rng, now, [])
   },
   active(s) {
-    if (s.phase === 'over') return []
+    if (s.phase === 'over' || s.paused) return []
     if (s.phase === 'clue') { const seat = clueGiver(s); return seat === null ? [] : [seat] }
     const agents = s.seats.map((_, seat) => seat).filter((seat) => isAgent(s, seat))
     // 队里有真人时由真人决定，AI 队员不抢着翻
@@ -116,6 +118,8 @@ export const engine: GameEngine<CodenamesState, CodenamesAction, CodenamesOption
   validate(s, seat, action, ctx) {
     if (s.phase === 'over') return '对局已经结束'
     if (!action || typeof action !== 'object' || !s.seats[seat]) return '无法识别的操作'
+    if (s.paused) return action.type === 'resume' && !s.seats[seat]!.ai ? null : '已暂停，请在座玩家继续'
+    if (action.type === 'resume') return '当前未暂停'
     if (action.type === 'time') return !s.seconds ? '这一局不限时' : ctx.now >= s.endsAt! - 50 ? null : '时间还没到'
     if (action.type === 'clue') {
       if (s.phase !== 'clue') return '现在是猜词阶段'
@@ -131,9 +135,20 @@ export const engine: GameEngine<CodenamesState, CodenamesAction, CodenamesOption
   reduce(s, seat, action, ctx) {
     const events: GameEvent[] = []
     const foe = (1 - s.turn) as Team
+    if (action.type === 'resume') {
+      const next = { ...s, paused: false, idleTurns: 0 }
+      return { state: beginTurn(next, s.turn, rngFrom(ctx.rand), ctx.now, events), events }
+    }
     if (action.type === 'time') {
       const rng = rngFrom(ctx.rand)
       events.push({ type: 'late', phase: s.phase, team: s.turn })
+      if (s.phase === 'guess') {
+        const idleTurns = s.history.at(-1)?.picks.length ? 0 : (s.idleTurns ?? 0) + 1
+        if (idleTurns >= 4 && s.seats.some(r => !r.ai)) {
+          return { state: { ...s, paused: true, idleTurns, turn: foe, phase: 'clue', left: 0, endsAt: 0, marks: s.seats.map(() => []) }, events }
+        }
+        s = { ...s, idleTurns }
+      }
       // 出线索超时：系统替他给一条最稳的。猜词超时：翻没翻过都换边
       return { state: s.phase === 'clue' ? giveClue(s, thinkClue(s, 'hard', rng).word, 1, ctx.now, events) : beginTurn(s, foe, rng, ctx.now, events), events }
     }
@@ -153,7 +168,7 @@ export const engine: GameEngine<CodenamesState, CodenamesAction, CodenamesOption
     const color = s.key[at]!
     const clue = s.history.at(-1)!
     let next: CodenamesState = {
-      ...s,
+      ...s, ...(s.idleTurns ? { idleTurns: 0 } : {}),
       open: s.open.map((open, i) => open || i === at),
       marks: s.marks.map((list) => list.filter((i) => i !== at)),
       history: [...s.history.slice(0, -1), { ...clue, picks: [...clue.picks, { at, color }] }],
@@ -188,7 +203,7 @@ export const engine: GameEngine<CodenamesState, CodenamesAction, CodenamesOption
   viewEvents: (events, seat, s) => events.filter((e) => e.type !== 'mark' || (seat !== null && s.seats[seat]?.team === s.seats[e.seat as Seat]!.team)),
   /** 该队还没翻开的张数 */
   score: (s, seat) => remaining(s, teamOf(seat)),
-  deadline: (s) => (s.seconds && s.phase !== 'over' ? { at: s.endsAt!, seat: 0, action: { type: 'time' } } : null),
+  deadline: (s) => (s.seconds && !s.paused && s.phase !== 'over' ? { at: s.endsAt!, seat: 0, action: { type: 'time' } } : null),
   ai(s, seat, difficulty, rng) {
     if (s.phase === 'clue') return { type: 'clue', ...thinkClue(s, difficulty, rng) }
     return thinkGuess(s, seat, difficulty, rng)

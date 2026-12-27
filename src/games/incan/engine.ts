@@ -125,12 +125,12 @@ function finish(s: IncanState): GameResult | null {
 }
 
 export const engine: GameEngine<IncanState, IncanAction, IncanOptions> = {
-  defaultOptions: { limit: 0, fixed: false },
+  defaultOptions: { limit: 0, fixed: false, openCamp: false },
   init(players, seed, options, now) {
     const n = players.length, limit = Number(options.limit)
     const blank: IncanState = {
       ...(options.extVersion === 1 && options.xSafePouch === true ? { pouches: players.map(() => true) } : {}),
-      options: { ...(options.extVersion === 1 && (options.xRopeBridge === 1 || options.xRopeBridge === 2) ? { xRopeBridge: options.xRopeBridge } : {}), limit: limit === 15 || limit === 30 ? limit : 0, fixed: !!options.fixed }, phase: 'choose', round: 1, deck: [], deckLeft: 0, path: [],
+      options: { ...(options.extVersion === 1 && (options.xRopeBridge === 1 || options.xRopeBridge === 2) ? { xRopeBridge: options.xRopeBridge } : {}), limit: limit === 15 || limit === 30 ? limit : 0, fixed: !!options.fixed, ...(options.openCamp === true ? { openCamp: true } : {}) }, phase: 'choose', round: 1, deck: [], deckLeft: 0, path: [],
       inside: Array<boolean>(n).fill(true), hand: zeros(n), camp: zeros(n), relics: Array.from({ length: n }, () => []), removed: [], carried: [], picks: openPicks(n), dueAt: null, log: [],
     }
     return openRound(blank, 1, rngFrom(seed), now, [])
@@ -151,8 +151,17 @@ export const engine: GameEngine<IncanState, IncanAction, IncanOptions> = {
   },
   result: finish,
   ai: decide,
-  view: (s, seat) => ({ ...s, deck: [], picks: seal(s.picks, seat) }),
-  score: totalOf,
+  view(s, seat) {
+    const view = { ...s, deck: [], picks: seal(s.picks, seat) }
+    if (s.phase === 'over' || s.options.openCamp) return view
+    const mask = (row: number[]) => row.map((n, i) => i === seat ? n : 0)
+    return { ...view, camp: mask(s.camp), log: s.log.map(entry => ({ ...entry, gains: mask(entry.gains) })) }
+  },
+  viewEvents(events, seat, s) {
+    return s.phase === 'over' || s.options.openCamp ? events : events.map(e =>
+      e.type === 'home' ? { ...e, bank: e.bank.map((n: number, i: number) => i === seat ? n : 0) } : e)
+  },
+  score: (s, seat) => s.phase === 'over' || s.options.openCamp ? totalOf(s, seat) : '营地保密',
   deadline(s) {
     const seat = pending(s)[0]
     return s.dueAt === null || seat === undefined ? null : { at: s.dueAt, seat, action: { type: 'go' } }

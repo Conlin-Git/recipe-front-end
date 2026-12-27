@@ -413,4 +413,5 @@ p { margin: 0; }
   .field { gap: 6px 10px; grid-template: 'mid track' auto 'mid bars' auto 'mid .' minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1.1fr); }
   .extras, .foot { display: none; } .pile { --g: 4px; }
 }
+.boon { min-height: var(--tap-min, 44px); min-width: var(--tap-min, 44px); }
 </style>

@@ -343,7 +343,11 @@ async function start(size?: number) {
     if (!c.send({ t: 'start', options: ready, size, ...(optionsRev != null ? { optionsRev } : {}) })) throw new Error('网络断了，正在重连，连上后再点一次')
   } catch (e) { starting.value = false; toast.error(e instanceof Error ? e.message : '开局失败，请重试') }
 }
-function toLobby() { if (!conn.value?.send({ t: 'lobby' })) toast.error('网络断了，正在重连，连上后再点一次') }
+function toLobby() {
+  const room = conn.value?.room.info
+  if (room?.status !== 'finished') return
+  if (!conn.value?.send({ t: 'lobby', round: room.round })) toast.error('网络断了，正在重连，连上后再点一次')
+}
 /** 原班人马都在就直接开，不用先回等待室再点一次开始；有人不在，回等待室等他或者换人 */
 function again() {
   const c = conn.value, seats = c?.room.info?.seats

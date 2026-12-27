@@ -470,4 +470,9 @@ i { font-style: normal; }
 }
 /* 手机竖屏复盘：身份已经全部翻开，不用再列名单 */
 @container av (max-width: 539.98px) { .rerun .cast { display: none; } }
+@container av (max-width: 539.98px) {
+  .hall { overflow-y: auto; }
+  .hall .seats { grid-auto-rows: 46px; align-content: start; gap: 2px 8px; }
+  .hall .spot { height: 46px; }
+}
 </style>

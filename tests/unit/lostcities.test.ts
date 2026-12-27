@@ -160,7 +160,7 @@ describe('摸牌', () => {
     const own = act(s, 0, toss(card(0, 4)))
     expect(reject(own, 0, { type: 'draw', from: 1 })).toContain('要从牌堆摸')
     expect(act(own, 0, DECK).stall).toBe(0)
-    expect(act(act(s, 0, lay(card(0, 4))), 0, { type: 'draw', from: 1 }).stall).toBe(1)
+    expect(act(act(s, 0, lay(card(0, 4))), 0, { type: 'draw', from: 1 }).stall).toBe(0)
   })
 })
 

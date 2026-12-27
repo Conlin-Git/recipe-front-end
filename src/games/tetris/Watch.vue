@@ -24,6 +24,7 @@ const panels = computed(() => props.session.players.map((p) => {
   }
 }))
 const hint = computed(() => {
+  if (props.session.state.over?.unranked) return '对战待复核，本局不计胜负'
   if (props.session.mode === 'replay') return props.session.state.over ? '终局画面' : '实时对战只记录开局和收场，过程不能逐步回放'
   if (props.session.result) return '这一局已经结束'
   if (props.session.mySeat !== null) return '你的成绩已交，正在等结算'
@@ -44,7 +45,7 @@ onMounted(() => {
     <p class="line">{{ hint }}</p>
     <div class="panels">
       <section v-for="p in panels" :key="p.seat" class="panel" :class="{ won: session.state.over?.winners.includes(p.seat) }">
-        <header><b v-anchor.main="p.id">{{ p.name }}</b><small>{{ p.fate === 'play' && session.mode === 'online' && !p.live ? '正在等画面…' : FATE[p.fate] }}</small></header>
+        <header><b v-anchor.main="p.id">{{ p.name }}</b><small>{{ session.state.over?.unranked ? '待复核' : p.fate === 'play' && session.mode === 'online' && !p.live ? '正在等画面…' : FATE[p.fate] }}</small></header>
         <div class="screen">
           <MiniBoard class="field" :board="p.board" :piece="p.live && !p.dead ? p.live.piece : null" :incoming="p.live?.incoming ?? 0" :dead="p.dead" :label="`${p.name}的场地`" />
           <aside>

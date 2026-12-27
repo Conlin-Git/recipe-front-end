@@ -95,7 +95,9 @@ function decideRoute(s: IncanState, seat: Seat, difficulty: Difficulty, rng: () 
   const p: Spot = { hand: s.hand[seat]!, rest: gemsLeft(s.path), inside: insiders(s).length, chance, gems: cards.reduce((n, c) => n + (c.kind === 'gem' ? c.value : 0), 0), cards: s.deckLeft, prize: relicPrize(s) }
   // 手上和路上都没有东西：回去也是空手，不如往前走
   if (!p.hand && !p.rest && !p.prize) return { type: 'go' }
-  const totals = seatsOf(s).map((i) => totalOf(s, i))
+  // 暗分时不能把其他人的占位零值当作实际存款。按每人每轮约 3.5 颗的基准估算。
+  const expected = Math.round((s.round - 1) * 3.5)
+  const totals = seatsOf(s).map(i => totalOf(s, i) + (i !== seat && !s.options.openCamp ? expected : 0))
   if (difficulty === 'easy') {
     // 攒够一个随便想的数就走，见到的陷阱种类多了会害怕，但不会去算概率
     return { type: p.hand >= 2 + rng() * 16 || rng() < threats.length * 0.16 ? 'back' : 'go' }
@@ -103,7 +105,9 @@ function decideRoute(s: IncanState, seat: Seat, difficulty: Difficulty, rng: () 
   if (difficulty === 'normal') {
     // 最后一轮看名次：现在回去还追不上第一就再赌一把，已经领先就稳一点
     const lead = totals[seat]! + p.hand - Math.max(...totals.filter((_, i) => i !== seat))
-    const mood = s.round < ROUNDS ? 0 : lead < 0 ? 2.5 : -1
+    // 暗分只能估计领先者。以留出的 500 局四人自对弈校准，领先营地平均每轮约 7 颗。
+    const margin = s.options.openCamp || totals.length > 4 ? lead : lead - expected
+    const mood = s.round < ROUNDS ? 0 : margin < 0 ? 2.5 : -1
     return { type: edge(p, totals.length > 4 ? CROWD : BOLD) + mood + (rng() - 0.5) * NOISE >= 0 ? 'go' : 'back' }
   }
   let diff = 0

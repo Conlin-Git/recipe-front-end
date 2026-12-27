@@ -464,7 +464,9 @@ describe('限时', () => {
   it('只有一位真人时，悔棋回到早已过点的局面不会被立刻弃牌', () => {
     const s = timed(20)
     s.humans = [true, false, false]
-    expect(engine.validate(s, 0, { type: 'timeout' }, ctx(s.dueAt! + SLACK_MS + 1))).toContain('慢慢想')
+    const late = ctx(s.dueAt! + SLACK_MS + 1)
+    expect(engine.validate(s, 0, { type: 'timeout' }, { ...late, local: true })).toContain('慢慢想')
+    expect(engine.validate(s, 0, { type: 'timeout' }, late)).toBeNull()
     s.humans = [true, true, false]
     expect(engine.validate(s, 0, { type: 'timeout' }, ctx(s.dueAt! + 999_999))).toBeNull()
   })

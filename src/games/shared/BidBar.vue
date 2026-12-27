@@ -53,4 +53,5 @@ function set(n: number) { const next = clamp(n); if (next !== amount.value) { am
 .amount input { width: clamp(90px, 22vw, 190px); height: 40px; accent-color: var(--accent-solid); }
 .blocked { font-size: 14px; }
 .acts { display: flex; gap: 8px; }
+.amount .icon-button, .amount input { min-height: var(--tap-min, 44px); min-width: var(--tap-min, 44px); }
 </style>

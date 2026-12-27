@@ -4,7 +4,8 @@
  */
 import type { RoomConnection } from '../core/connection'
 import { encodeBoard } from './board'
-import { OFFLINE_LIMIT, reportOf, TIE_MS, type Action, type Report, type State } from './engine'
+import { DuelLog } from './duelProof'
+import { OFFLINE_LIMIT, reportOf, survived, type Action, type Report, type State } from './engine'
 import { CHANNEL, holeOf, Inbox, packAttack, packFrame, readMessage, Silence, type Frame } from './net'
 import { PREVIEW, Tetris, type Saved, type SimEvent } from './sim'
 
@@ -12,7 +13,7 @@ const STORE = 'afu_tetris_duel'
 const FRAME_MS = 100, KEEP_MS = 1000
 /** 两次推进隔了这么久，说明页面被切走或冻住过 */
 const AWAY_MS = 1500
-interface Snapshot { seed: number; seat: number; game: Saved; inbox: ReturnType<Inbox['save']>; foe: Report | null }
+interface Snapshot { trace: string | null; cursor: number; seed: number; seat: number; game: Saved; inbox: ReturnType<Inbox['save']>; foe: Report | null }
 
 export interface DuelOptions { preview?: number; holdWait?: number; conn: RoomConnection; seat: number; /** 对手的成员编号；房间里只有我一个人时为 null */ foe: string | null; seed: number; startAt: number }
 
@@ -28,6 +29,8 @@ export class Duel {
   onHit: (lines: number) => void = () => {}
 
   private readonly o: DuelOptions
+  private readonly log: DuelLog
+  private recovered?: Snapshot
   private inbox = new Inbox()
   private readonly silence = new Silence(performance.now())
   private readonly off: () => void
@@ -42,6 +45,8 @@ export class Duel {
     this.o = options
     const saved = this.restore()
     this.game = saved ?? new Tetris(options.seed, options.foe !== null, options)
+    this.log = new DuelLog(this.game, this.recovered?.trace)
+    if (this.recovered) this.log.resume(this.recovered.cursor)
     this.base = options.conn.now() - performance.now()
     this.ticked = this.game.time
     this.off = options.conn.onRelay(CHANNEL, (data, from) => { if (from === options.foe) this.receive(data) })
@@ -77,11 +82,11 @@ export class Duel {
     this.silence.heard(performance.now())
     if (m.k === 'a') return this.hit(this.inbox.attack(m.seq, m.lines), m.seq)
     if (!this.foe || m.frame.at > this.foe.at) this.foe = m.frame
-    this.hit(this.inbox.sync(m.frame.seq, m.frame.sent), m.frame.seq)
+    this.hit(this.inbox.sync(m.frame.seq, m.frame.sent), m.frame.seq, true)
   }
-  private hit(lines: number, seq: number) {
+  private hit(lines: number, seq: number, sync = false) {
     if (!lines || this.game.dead) return
-    this.game.input({ t: this.game.time, junk: lines, hole: holeOf(this.o.seed, this.o.seat, seq) })
+    this.game.input({ t: this.game.time, junk: lines, seq, sync, hole: holeOf(this.o.seed, this.o.seat, seq) })
     this.onHit(lines)
   }
   /** 对手来不及自己上报时，用最后看到的画面顶上 */
@@ -95,16 +100,18 @@ export class Duel {
   verdict(s: State): Action | null {
     const { seat, foe: rival } = this.o, other = s.fate[1 - seat]
     if (s.over || s.fate[seat] !== 'play') return null
-    const me = reportOf(this.game), foe = rival === null ? null : this.foeReport()
-    if (this.game.dead) return { type: 'dead', me, foe }
+    if (!this.game.dead && other !== 'dead' && other !== 'quit' && this.silent < OFFLINE_LIMIT) return null
+    const me = reportOf(this.game), foe = rival === null || s.verified ? null : this.foeReport()
+    const trace = this.log.save()
+    if (this.game.dead) return { type: 'dead', me, foe, trace }
     if (rival === null) return null
-    if (other === 'quit' || (other === 'dead' && this.game.time >= s.reports[1 - seat]!.ms + TIE_MS)) return { type: 'alive', me, foe }
-    return other === 'play' && this.silent >= OFFLINE_LIMIT ? { type: 'claim', me, foe } : null
+    if (other === 'quit' || (other === 'dead' && survived(this.game.time, s.reports[1 - seat]!.ms))) return { type: 'alive', me, foe, trace }
+    return other === 'play' && this.silent >= OFFLINE_LIMIT ? { type: 'claim', me, foe, trace } : null
   }
 
   // ---------------- 刷新页面后接着打 ----------------
   private save() {
-    const data: Snapshot = { seed: this.o.seed, seat: this.o.seat, game: this.game.save(), inbox: this.inbox.save(), foe: this.foeReport() }
+    const data: Snapshot = { trace: this.log.save(), cursor: this.log.cursor(), seed: this.o.seed, seat: this.o.seat, game: this.game.save(), inbox: this.inbox.save(), foe: this.foeReport() }
     try { localStorage.setItem(STORE, JSON.stringify(data)) } catch { /* 存不下时刷新会从头追，不影响当前这局 */ }
   }
   private restore(): Tetris | null {
@@ -113,7 +120,7 @@ export class Duel {
       if (!data || data.seed !== this.o.seed || data.seat !== this.o.seat) return null
       const game = Tetris.load(data.game)
       if (game && (game.preview !== (this.o.preview ?? PREVIEW) || game.holdWait !== (this.o.holdWait ?? 0))) return null
-      if (game) { this.inbox = Inbox.load(data.inbox); this.before = data.foe }
+      if (game) { this.recovered = data; this.inbox = Inbox.load(data.inbox); this.before = data.foe }
       return game
     } catch { return null }
   }

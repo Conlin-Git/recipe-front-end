@@ -32,6 +32,8 @@ export const RELAY = 1
 const newRelay = () => ({ left: [true, true], declared: false })
 export const canRelay = (s: State, p: number) =>
   !!s.relay?.left[p % 2] && !s.returns.length && !s.end && !!s.hands[partner(p)]!.length
+export const mayDeclare = (s: State, p: number, count: number) =>
+  canRelay(s, p) && count > 0 && count < s.hands[p]!.length
 const strongest = (s: State, p: number) => s.hands[p]!.find((c) => !wild(c, s.level))!
 function transfer(s: State, from: number, to: number, c: number) {
   s.hands[from] = s.hands[from]!.filter((v) => v !== c)
@@ -69,7 +71,7 @@ export function returnable(s: State, p: number) {
   return small.length ? small : s.hands[p]!.slice(-1)
 }
 export function check(s: State, p: number, a: Move) {
-  if (a.at !== 0 && !(a.at === RELAY && a.type === 'play' && canRelay(s, p))) return '操作有误'
+  if (a.at !== 0 && !(a.at === RELAY && a.type === 'play' && mayDeclare(s, p, a.cards?.length ?? 0))) return '操作有误'
   if (a.type === 'pass') return s.returns.length || !s.last || a.cards !== undefined ? '此时不能过牌' : null
   const hand = s.hands[p]!,
     cards = a.cards
@@ -91,8 +93,8 @@ export function check(s: State, p: number, a: Move) {
 export function options(s: State, p: number) {
   if (s.returns.length) return returnable(s, p).map((c) => ({ type: 'return', at: 0, cards: [c] }))
   const combos = patterns(s.hands[p]!, s.level).filter((x) => beats(x, s.last))
-  const declarations = canRelay(s, p) ? combos.filter(x => x.cards.length < s.hands[p]!.length)
-    .map(x => ({ ...play(x.cards), at: RELAY })) : []
+  const declarations = combos.filter(x => mayDeclare(s, p, x.cards.length))
+    .map(x => ({ ...play(x.cards), at: RELAY }))
   return [...combos.map((x) => play(x.cards)), ...declarations, ...(s.last ? [pass] : [])]
 }
 function roundOver(s: State, rng: Rng) {

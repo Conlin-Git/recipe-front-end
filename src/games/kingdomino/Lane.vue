@@ -53,4 +53,5 @@ ol { display: flex; gap: 6px; margin: 0; padding: 0; list-style: none; }
 }
 @keyframes turn-up { from { opacity: 0; transform: perspective(500px) rotateY(88deg); } }
 @keyframes move-in { from { opacity: 0; transform: translate(var(--from-x, 0), var(--from-y, 40px)); } }
+button.spot { min-height: var(--tap-min, 44px); min-width: var(--tap-min, 44px); }
 </style>

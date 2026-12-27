@@ -39,7 +39,14 @@ try {
   if (saved && SIZES.includes(saved.size) && saved.palette in PALETTES && saved.cells?.length === saved.size ** 2) { size.value = saved.size; palette.value = saved.palette; cells.value = Int16Array.from(saved.cells) }
 } catch { /* 没有可恢复的画 */ }
 let saver: ReturnType<typeof setTimeout> | undefined
-watch([cells, size, palette], () => { draw(); clearTimeout(saver); saver = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify({ size: size.value, palette: palette.value, cells: [...cells.value] })) } catch { /* 空间不足时只是不自动保存 */ } }, 400) })
+function saveDraft() {
+  if (saver === undefined) return
+  clearTimeout(saver)
+  saver = undefined
+  try { localStorage.setItem(KEY, JSON.stringify({ size: size.value, palette: palette.value, cells: [...cells.value] })) } catch { /* 空间不足时只是不自动保存 */ }
+}
+watch([cells, size, palette], () => { clearTimeout(saver); saver = setTimeout(saveDraft, 400) }, { flush: 'sync' })
+watch([cells, size, palette], draw)
 
 // ---- 画布 ----
 let hover = -1
@@ -195,7 +202,7 @@ function onKey(e: KeyboardEvent) {
   if (next) tool.value = next
 }
 onMounted(() => { draw(); addEventListener('resize', up); addEventListener('keydown', onKey) })
-onBeforeUnmount(() => { removeEventListener('resize', up); clearTimeout(saver); removeEventListener('keydown', onKey); photo.value?.close() })
+onBeforeUnmount(() => { removeEventListener('resize', up); saveDraft(); removeEventListener('keydown', onKey); photo.value?.close() })
 const TOOLS = [{ id: 'pen', icon: Pencil, name: '画笔 B' }, { id: 'erase', icon: Eraser, name: '橡皮 E' }, { id: 'fill', icon: PaintBucket, name: '填充 G' }, { id: 'pick', icon: Pipette, name: '取色 I' }] as const
 </script>
 

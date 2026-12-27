@@ -56,8 +56,11 @@ const layout = computed(() => {
     // 一排读起来最顺：牌已经够大时，折行要明显更大才值得
     if (width > best.width * (best.width >= 44 ? 1.4 : 1.02)) best = { width, per }
   }
-  const width = Math.max(24, Math.floor(best.width))
-  return { width, style: { '--w': `${width}px`, width: `${best.per * width + (best.per - 1) * GAP + side.value * 2}px`, gap: `${LINE}px ${GAP}px`, padding: `${PAD.top}px ${side.value}px ${PAD.bottom}px` } }
+  // 可猜的牌优先保证独立触点，长牌列横滑查看。
+  const target = props.tiles.some(props.usable)
+  const width = Math.max(target ? 50 : 24, Math.floor(best.width))
+  const height = Math.max(target ? 50 : 32, Math.min(width * RATIO, h - PAD.top - PAD.bottom))
+  return { width, style: { '--w': `${width}px`, '--cell-height': `${height}px`, width: `${best.per * width + (best.per - 1) * GAP + side.value * 2}px`, gap: `${LINE}px ${GAP}px`, padding: `${PAD.top}px ${side.value}px ${PAD.bottom}px` } }
 })
 const label = (t: Tile, i: number) => `${props.own ? '我' : props.name}的第 ${i + 1} 块，${tileName(t.c, t.n)}${t.up ? '，已亮出' : ''}`
 function tip(t: Tile, i: number) {
@@ -118,7 +121,7 @@ i, em { font-style: normal; }
 [data-theme='dark'] .tray { --tray-a: #8c6239; --tray-b: #6e4a28; --tray-c: #4a2e19; }
 .on .tray { box-shadow: inset 0 1.5px 0 #f0cd97aa, inset 0 -5px 0 var(--tray-c), 0 0 0 1.5px var(--ink), 0 0 0 4px var(--accent), 0 7px 18px -5px #26180c80; }
 .fallen .tray { filter: saturate(.45) brightness(.86); }
-.cell { position: relative; flex: none; width: var(--w); height: calc(var(--w) * 1.36); }
+.cell { position: relative; flex: none; width: var(--w); height: var(--cell-height); }
 .landing { opacity: 0; }
 .shift-move { transition: transform .38s var(--ease-spring); }
 .shift-leave-active { display: none; }
@@ -150,4 +153,7 @@ i, em { font-style: normal; }
 .gap i { width: 8px; height: 82%; border: 2px solid var(--ivory); border-radius: 6px; background: var(--accent-solid); box-shadow: 0 0 0 1.5px var(--ink), 0 0 10px #f6d365; animation: beckon .7s ease-in-out infinite alternate; }
 .gap:hover i { width: 13px; }
 @keyframes beckon { to { transform: scale(1.12, 1.05); } }
+.area, .aside .area { display: flex; align-items: center; overflow: auto; }
+.area .tray { flex: none; margin: auto; }
+.cell .spot > * { max-height: 100%; }
 </style>

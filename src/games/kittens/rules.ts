@@ -5,8 +5,8 @@ import { CARDS, idsOf, isBomb, type Kind, kindOf, WANTED } from './data'
 
 /** 否决窗口 */
 export const WINDOW = 3500
-/** 到点结算时允许的时钟误差 */
-export const SLACK = 800
+/** 保留常量兼容旧调用，未全员放弃时不得提前结算 */
+export const SLACK = 0
 /** 比截止时间晚这么多才来结算，说明房主切了后台或刚悔棋：再给一次完整的窗口，每个窗口只补一次 */
 export const LATE = 1200
 /** 桌上不止一位真人时，被索取的人最多想这么久 */

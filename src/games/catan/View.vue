@@ -2,6 +2,7 @@
 import { Dices, Handshake, Landmark, Layers, Milestone, Shield, Swords, X } from 'lucide-vue-next'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import AssetImage from '../../components/games/AssetImage.vue'
+import { mids, verts } from './layout'
 import PanZoom from '../../components/games/PanZoom.vue'
 import UiButton from '../../components/ui/UiButton.vue'
 import { flyTo } from '../../design-system/motion'
@@ -10,7 +11,7 @@ import type { GameSession } from '../core/types'
 import { useAlive } from '../shared/moments'
 import Board, { type Pick } from './Board.vue'
 import { BUILD_NAME, CARDS, COST, KNIGHT, LAND_NAME, LIMIT, MAX_OFFERS, MONOPOLY, PLENTY, POINT, RES_NAME, ROADS, type Build } from './data'
-import { CONTRACT_COST, longestRoad, visitingPort, buildReason, buildSpots, built, covers, playReason, rate, robberSpots, sum, waiting, type CatanAction, type CatanState } from './engine'
+import { MAX_ROUNDS, CONTRACT_COST, longestRoad, visitingPort, buildReason, buildSpots, built, covers, playReason, rate, robberSpots, sum, waiting, type CatanAction, type CatanState } from './engine'
 import { SEAT_COLOR, SEAT_INK } from './palette'
 import ResIcon from './ResIcon.vue'
 
@@ -53,6 +54,16 @@ const mode = computed<Pick>(() => {
 const spots = computed(() => {
   if (!mode.value || me.value === null) return []
   return mode.value === 'robber' ? robberSpots(s.value) : buildSpots(s.value, me.value, mode.value)
+})
+const construction = computed(() => {
+  if (!props.session.isMyTurn || (mode.value !== 'town' && mode.value !== 'road') || !spots.value.length) return null
+  const points = mode.value === 'road' ? mids : verts
+  const choice = armed.value !== null ? points[armed.value] : null
+  // 先看全岛，点中候选后再放大。首路只有两三处合法边，直接定位。
+  if (spots.value.length <= 4) return { ...points[spots.value[0]!]!, width: 300, height: 300 }
+  if (!choice) return null
+  const center = choice
+  return { x: center.x, y: center.y, width: 300, height: 300, pin: !!choice }
 })
 watch(mode, () => { armed.value = null })
 function choose(at: number, touch: boolean) {
@@ -255,7 +266,7 @@ const showTray = computed(() => me.value !== null && hand.value !== null && prop
     </ul>
 
     <div class="sea" data-tour="step-1">
-      <PanZoom :width="680" :height="628" :padding="4">
+      <PanZoom :region="construction" :width="680" :height="628" :padding="4">
         <Board data-open-zone="board" :state="s" :mode="mode" :spots="spots" :armed="armed" :color="SEAT_COLOR[me ?? 0]!" :pulse="pulse" :idle="idle" @choose="choose" />
       </PanZoom>
       <div v-if="s.dice" class="dice" :class="{ rolling }" :aria-label="`掷出 ${s.dice[0]! + s.dice[1]!}`">
@@ -276,7 +287,7 @@ const showTray = computed(() => me.value !== null && hand.value !== null && prop
     <TransitionGroup name="log" tag="ol" class="log" aria-label="最近动态"><li v-for="l in log" :key="l.id">{{ l.text }}</li></TransitionGroup>
 
     <section class="panel">
-      <p class="prompt" :class="{ hot: session.isMyTurn && !session.result }" aria-live="polite"><span v-if="visitingPort(s) >= 0" data-tip-tap data-table-keep tabindex="0" data-tip="流动商港|商船两端有村庄或城市，首次用普通资源可 2 换 1。专港不耗优惠，下轮移至标「下港」处。">{{ s.portUsed ? '船已用' : '船 2:1' }} · </span>{{ prompt }}</p>
+      <p class="prompt" :class="{ hot: session.isMyTurn && !session.result }" aria-live="polite"><span v-if="visitingPort(s) >= 0" data-tip-tap data-table-keep tabindex="0" data-tip="流动商港|商船两端有村庄或城市，首次用普通资源可 2 换 1。专港不耗优惠，下轮移至标「下港」处。">{{ s.portUsed ? '船已用' : '船 2:1' }} · </span><span v-if="s.phase !== 'over' && Math.ceil(s.turns / s.hands.length) > MAX_ROUNDS - 3">含本轮余 {{ MAX_ROUNDS + 1 - Math.ceil(s.turns / s.hands.length) }} 轮 · </span>{{ prompt }}</p>
       <template v-if="showTray && hand">
         <div v-if="trade && (asked || proposing)" class="deal">
           <div class="swap">
@@ -414,7 +425,7 @@ button.res:active { transform: translateY(2px) scale(.95); box-shadow: 0 0 0 var
 .legend i { width: 18px; height: 18px; }
 
 /* 桌面与手机横屏：岛在左，右栏从上到下是玩家、动态、操作，动态占剩余高度 */
-@container (min-width: 700px) {
+@container (min-width: 560px) {
   .layout { grid-template: 'sea seats' auto 'sea log' minmax(0, 1fr) 'sea panel' auto / minmax(0, 1fr) min(352px, 45cqw); }
   .sea { border-radius: 0 18px 18px 0; box-shadow: inset 0 0 0 1.5px var(--ink), inset 0 0 26px rgba(107, 78, 56, .32); }
   .seats { flex-wrap: wrap; padding: 6px 10px; }
@@ -425,7 +436,7 @@ button.res:active { transform: translateY(2px) scale(.95); box-shadow: 0 0 0 var
   .prompt { white-space: normal; font-size: 15px; }
   .build { min-height: 56px; }
 }
-@container (min-width: 700px) and (max-height: 430px) {
+@container (min-width: 560px) and (max-height: 430px) {
   .seats { flex-wrap: nowrap; gap: 4px; padding: 2px 6px; }
   .seats li { flex: 1 1 0; padding: 1px 5px; font-size: 11px; }
   .stat { gap: 3px; }

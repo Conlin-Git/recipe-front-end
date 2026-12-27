@@ -45,7 +45,7 @@ type Task =
   | { t: 'bird'; row: number; col: number }
   | { t: 'op'; seat: Seat; at: At; op: Op }
   | { t: 'end' }
-export interface WingOptions { goals: 'rank' | 'count'; extVersion?: number; xFlockSupply?: boolean; xReverseFlight?: number }
+export interface WingOptions { goals: 'rank' | 'count' | 'average'; extVersion?: number; xFlockSupply?: boolean; xReverseFlight?: number }
 export interface WingState {
   supplyRow?: number
   options: WingOptions
@@ -130,7 +130,14 @@ export function goalCount(side: Side, goal: Goal): number {
  */
 export function goalPoints(round: number, counts: number[], mode: WingOptions['goals'] = 'rank'): number[] {
   if (mode === 'count') return counts.map((n) => Math.min(5, n))
-  return counts.map((n) => (n ? GOAL_POINTS[round]![counts.filter((x) => x > n).length] ?? 0 : 0))
+  const awards = GOAL_POINTS[round]!
+  return counts.map(n => {
+    if (!n) return 0
+    const first = counts.filter(x => x > n).length
+    if (mode !== 'average') return awards[first] ?? 0
+    const tied = counts.filter(x => x === n).length
+    return Math.floor(sum(awards.slice(first, first + tied)) / tied)
+  })
 }
 /** 一张奖励卡现在达成了几个 */
 export function bonusCount(side: Side, id: number): number {

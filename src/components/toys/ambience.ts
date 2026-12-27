@@ -178,12 +178,18 @@ export function setTrack(id: TrackId, value: number) {
   // 从暂停状态推起一条音轨：之前留着音量的其他音轨也要一起响，否则显示在播却没有声音
   if (value > 0 && !ambience.playing) setPlaying(true)
   else apply(id)
-  save()
+  clearTimeout(mixTimer)
+  mixTimer = setTimeout(flushMix, 200)
 }
 export function setMaster(value: number) { ambience.master = value; if (bus) bus.gain.setTargetAtTime(value, audioContext().currentTime, 0.05) }
 export function setPlaying(on: boolean) { ambience.playing = on; TRACKS.forEach((t) => apply(t.id)); session(on) }
 export function usePreset(mix: Partial<Mix>) { ambience.mix = { ...SILENT, ...mix }; ambience.playing = true; TRACKS.forEach((t) => apply(t.id)); session(true); save() }
-function save() { try { localStorage.setItem(KEY, JSON.stringify(ambience.mix)) } catch { /* 仅本次生效 */ } }
+let mixTimer: ReturnType<typeof setTimeout> | undefined
+export function flushMix() { if (mixTimer !== undefined) save() }
+function save() {
+  clearTimeout(mixTimer)
+  mixTimer = undefined
+  try { localStorage.setItem(KEY, JSON.stringify(ambience.mix)) } catch { /* 仅本次生效 */ } }
 /** 锁屏和系统媒体键也能暂停 */
 function session(on: boolean) {
   keepAudioAlive('ambience', on)

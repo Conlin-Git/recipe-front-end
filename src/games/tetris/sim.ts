@@ -12,7 +12,7 @@ export const DAS = 150, ARR = 35, LOCK_DELAY = 500, MAX_RESETS = 15, SOFT = 20
 export const JUNK_DELAY = 1000, JUNK_CAP = 8, PREVIEW = 5
 
 export type Key = 'left' | 'right' | 'soft' | 'hard' | 'cw' | 'ccw' | 'hold'
-export type Input = { t: number; key: Key; down: boolean } | { t: number; junk: number; hole: number }
+export type Input = { t: number; key: Key; down: boolean } | { t: number; junk: number; hole: number; seq?: number; sync?: boolean }
 export interface Junk { lines: number; hole: number; at: number }
 /** 计分明细：消行与旋转、连击、全清、下落。相加就是总分 */
 export type Parts = [clear: number, combo: number, perfect: number, drop: number]
@@ -69,6 +69,8 @@ export class Tetris {
   version = 0
   events: SimEvent[] = []
 
+  onInput?: (event: Input, time: number) => void
+  onAttack?: (lines: number, time: number) => void
   private inputs: Input[] = []
   private left = false
   private right = false
@@ -122,6 +124,7 @@ export class Tetris {
     this.sink()
   }
   private apply(e: Input) {
+    this.onInput?.(e, this.time)
     if ('junk' in e) { this.pending.push({ lines: e.junk, hole: e.hole, at: this.time }); this.version++; return }
     const { key, down } = e
     if (this.moves) {
@@ -260,6 +263,7 @@ export class Tetris {
     if (left < attack) this.events.push({ type: 'block', lines: attack - left })
     if (!left) return
     this.sent += left
+    this.onAttack?.(left, this.time)
     this.events.push({ type: 'attack', seq: ++this.attacks, lines: left })
   }
   private rise() {
@@ -298,6 +302,7 @@ export class Tetris {
     const out: Saved = { v: 1, seed: this.seed, versus: this.versus, board: encodeBoard(this.board) }
     if (this.preview !== PREVIEW) out.preview = this.preview
     if (this.holdWait) Object.assign(out, { holdWait: this.holdWait, cooldown: this.cooldown })
+    if (this.versus && (this.left || this.right || this.soft)) out.held = [this.left, this.right, this.soft, this.dir, this.das]
     for (const key of FIELDS) out[key] = this[key as keyof this]
     return JSON.parse(JSON.stringify(out)) as Saved
   }
@@ -310,6 +315,12 @@ export class Tetris {
       game.cooldown = data.cooldown
     }
     Object.assign(game, Object.fromEntries(FIELDS.map((key) => [key, data[key]])), { board })
+    if (data.versus && Array.isArray(data.held)) {
+      const [left, right, soft, dir, das] = data.held
+      if (![left, right, soft].every(v => typeof v === 'boolean') || ![-1, 0, 1].includes(dir) || !Number.isSafeInteger(das)) return null
+      Object.assign(game, { left, right, soft, dir, das })
+      game.release()
+    }
     return game
   }
 }

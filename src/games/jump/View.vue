@@ -18,7 +18,7 @@ import { reach } from '../../utils/trophies'
 import type { GameMeta } from '../catalog'
 import type { RoomConnection } from '../core/connection'
 import type { CustomModule, GameGuide } from '../core/registry'
-import { JumpChallenge, type JumpOptions } from './rules'
+import { checkpointDue, JumpChallenge, type JumpOptions } from './rules'
 import { JumpWorld } from './world'
 
 const props = defineProps<{ options?: JumpOptions; conn: RoomConnection | null; meta: GameMeta; rules: CustomModule['rules']; guide?: GameGuide }>()
@@ -59,7 +59,14 @@ let top = 0
 function know(mine = 0) { top = Math.max(top, mine); if (world) world.best = top }
 async function loadBoard() { try { const got = await getLeaderboard('jump'); board.value = got.items; know(got.me?.score) } catch { /* 榜单取不到不影响游玩 */ } }
 /** 这一局的编号。边跳边存，中途离开也按已经跳到的分数记 */
-let run = newScoreId()
+let run = newScoreId(), savedJumps = -1, landed = 0
+function checkpoint(force = false) {
+  if (!world || practice || over.value || !score.value || savedJumps >= landed) return
+  if (!force && !checkpointDue(landed, savedJumps)) return
+  draftScore({ id: run, game: 'jump', proof: auth.user?.id ? world.proof(landed) : undefined, score: capped(score.value), detail: { jumps: landed } })
+  savedJumps = landed
+}
+const hidden = () => { if (document.hidden) checkpoint(true) }
 /** 榜上最高记到 100 万，超出的按这个数交 */
 const MAX_SCORE = 1_000_000
 const capped = (n: number) => Math.min(MAX_SCORE, n)
@@ -71,7 +78,7 @@ async function finish(final: number, jumps: number) {
   know(final)
   if (!final) return void loadBoard()
   reach('jump', final)
-  const result = await settleScore({ id: run, game: 'jump', proof: world?.proof?.(), score: capped(final), detail: { jumps } })
+  const result = await settleScore({ id: run, game: 'jump', proof: auth.user?.id ? world?.proof?.() : undefined, score: capped(final), detail: { jumps } })
   if (result.ok) {
     best.value = result.best
     know(result.best)
@@ -83,7 +90,7 @@ async function finish(final: number, jumps: number) {
 }
 /** 正跳着：外壳据此先问一句 */
 defineExpose({ busy: computed(() => score.value > 0 && !over.value) })
-function restart() { over.value = false; run = newScoreId(); world?.reset() }
+function restart() { savedJumps = -1; landed = 0; over.value = false; run = newScoreId(); world?.reset() }
 function down(e: Event) { if (over.value) return; e.preventDefault(); hint.value = false; world?.press() }
 function up() { world?.release() }
 function onKey(e: KeyboardEvent) {
@@ -93,8 +100,9 @@ function onKey(e: KeyboardEvent) {
   if (e.type === 'keyup') up()
 }
 onMounted(() => {
+  document.addEventListener('visibilitychange', hidden)
   ui.immersive = true
-  world = new JumpWorld(canvas.value!, { score: (s, c) => { score.value = s; combo.value = c; syncChallenge(); if (s && !practice) draftScore({ id: run, game: 'jump', proof: world?.proof?.(), score: capped(s), detail: { jumps: world?.jumps } }) }, over: finish }, challengeOptions)
+  world = new JumpWorld(canvas.value!, { score: (s, c) => { score.value = s; combo.value = c; syncChallenge(); if (s && world) { landed = world.jumps; checkpoint() } }, over: finish }, challengeOptions)
   world.setDark(theme.value === 'dark')
   observer = new ResizeObserver(([e]) => { cancel(); world?.resize(e!.contentRect.width, e!.contentRect.height) })
   observer.observe(box.value!)
@@ -103,7 +111,8 @@ onMounted(() => {
 })
 watch(theme, (t) => world?.setDark(t === 'dark'))
 onBeforeUnmount(() => {
-  if (!practice && !over.value && score.value) { reach('jump', score.value); void leaveWithScore({ id: run, game: 'jump', proof: world?.proof?.(), score: capped(score.value), detail: { jumps: world?.jumps } }, '跳一跳') }
+  if (!practice && !over.value && score.value) { reach('jump', score.value); void leaveWithScore({ id: run, game: 'jump', proof: auth.user?.id ? world?.proof?.(landed) : undefined, score: capped(score.value), detail: { jumps: landed } }, '跳一跳') }
+  document.removeEventListener('visibilitychange', hidden)
   ui.immersive = false
   world?.destroy(); observer?.disconnect()
   removeEventListener('keydown', onKey); removeEventListener('keyup', onKey); removeEventListener('pointerup', up); removeEventListener('pointercancel', cancel); removeEventListener('blur', cancel)

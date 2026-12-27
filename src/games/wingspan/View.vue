@@ -446,7 +446,7 @@ const perch = (row: number, col: number): Perch | null => side.value.rows[row]![
       </template>
     </BaseDialog>
     <BaseDialog :open="dialog?.kind === 'goals'" title="轮次目标" wide @close="dialog = null">
-      <ol class="goal-list"><li v-for="g in goalRows" :key="g.r" :class="{ now: g.now }"><header><Flag :size="15" /><b>第 {{ g.r + 1 }} 轮：{{ g.name }}</b><small>{{ g.done ? '已结算' : g.now ? '本轮比这个' : '' }}</small></header><p>{{ g.text }}。{{ shown.options.goals === 'count' ? '每个 1 分，最多 5 分' : `第一、二、三名得 ${GOAL_POINTS[g.r]!.slice(0, 3).join(' / ')} 分，并列都拿该名次` }}。</p><div class="lines num"><span v-for="seat in order" :key="seat" :style="{ '--seat': SEAT_COLORS[seat] }"><u />{{ nameOf(seat) }}<b>{{ goalNow(seat, g.r) }}</b><em v-if="g.done">+{{ shown.sides[seat]!.goals[g.r] }} 分</em></span></div></li></ol>
+      <ol class="goal-list"><li v-for="g in goalRows" :key="g.r" :class="{ now: g.now }"><header><Flag :size="15" /><b>第 {{ g.r + 1 }} 轮：{{ g.name }}</b><small>{{ g.done ? '已结算' : g.now ? '本轮比这个' : '' }}</small></header><p>{{ g.text }}。{{ shown.options.goals === 'count' ? '每个 1 分，最多 5 分' : `第一、二、三名得 ${GOAL_POINTS[g.r]!.slice(0, 3).join(' / ')} 分，${shown.options.goals === 'average' ? '并列取平均向下取整' : '方桌并列同分'}` }}。</p><div class="lines num"><span v-for="seat in order" :key="seat" :style="{ '--seat': SEAT_COLORS[seat] }"><u />{{ nameOf(seat) }}<b>{{ goalNow(seat, g.r) }}</b><em v-if="g.done">+{{ shown.sides[seat]!.goals[g.r] }} 分</em></span></div></li></ol>
     </BaseDialog>
     <BaseDialog :open="dialog?.kind === 'bonus'" :title="`${nameOf(main)}的奖励卡`" @close="dialog = null">
       <ul v-if="myBonus.length" class="bonus-list"><li v-for="b in myBonus" :key="b"><b>{{ BONUSES[b - 1]!.name }}</b><p>{{ BONUSES[b - 1]!.text }}</p><small class="num">现在达成 {{ bonusCount(side, b) }}，值 {{ bonusPoints(side, b) }} 分</small></li></ul>
@@ -566,7 +566,8 @@ const perch = (row: number, col: number): Perch | null => side.value.rows[row]![
 /* 手机：高度不够把骰塔和明牌同时摆出来 */
 @container (max-width: 499px) and (max-height: 575px) {
   .supply { grid-template-columns: minmax(0, 1fr) auto; } .flip { display: grid; } .at-tower .market, .at-market .tower { display: none; }
-  .tower { min-height: 60px; } .market { grid-template-columns: repeat(3, minmax(0, 1fr)) 40px; gap: 5px; } .tray, .deck { height: 60px; }
+  .tower { min-height: 60px; justify-content: center; padding: 1px 5px; } .cap { display: none; } .dice { gap: 0; }
+  .market { grid-template-columns: repeat(3, minmax(0, 1fr)) 40px; gap: 5px; } .tray, .deck { height: 60px; }
   .go svg { display: none; } .hand { height: 90px; padding-top: 5px; } .say { min-height: 42px; }
 }
 /* 桌面与平板 */
@@ -590,7 +591,8 @@ const perch = (row: number, col: number): Perch | null => side.value.rows[row]![
 @container (min-width: 700px) and (min-height: 720px) { .tray, .deck { height: 96px; } .hand { height: 146px; } .held { flex-basis: 132px; } }
 /* 手机横屏：左边棋盘，右边一栏 */
 @container (min-width: 500px) and (max-height: 459px) {
-  .layout { grid-template: "board seats" 42px "board supply" 60px "stock hand" 30px "say hand" 42px / minmax(0, 1fr) 256px; grid-template-rows: 42px minmax(60px, 1fr) 30px 42px; gap: 4px 8px; padding: 1px 8px 4px; }
+  /* 五枚骰子和切换键各占一个独立触区，另留塔边框、内边距及栏间隙。 */
+  .layout { --shelf-width: calc(6 * var(--tap-min, 44px) + 20px); grid-template: "board seats" 42px "board supply" 60px "stock hand" 30px "say hand" 42px / minmax(0, 1fr) var(--shelf-width); grid-template-rows: 42px minmax(60px, 1fr) 30px 42px; gap: 4px 8px; padding: 1px 8px 4px; }
   .goals { display: none; } .seat { flex: 1 1 0; }
   .supply { grid-template-columns: minmax(0, 1fr) auto; gap: 5px; align-content: start; } .flip { display: grid; width: 42px; } .at-tower .market, .at-market .tower { display: none; }
   .tower { justify-content: center; padding: 1px 5px; min-height: 60px; --die: 33px; } .cap { display: none; } .dice { gap: 0; } .die-btn { width: 39px; }
@@ -610,7 +612,8 @@ const perch = (row: number, col: number): Perch | null => side.value.rows[row]![
   .review .hand { display: none; } .review .layout { grid-template-rows: auto auto minmax(0, 1fr) auto; }
 }
 @container (max-width: 699px) and (max-height: 640px) { .review .say { display: none; } }
-@container (min-width: 500px) and (max-height: 459px) { .review .layout { grid-template: "board seats" 42px "board supply" minmax(0, 1fr) "stock supply" 30px / minmax(0, 1fr) 256px; } }
+@container (min-width: 500px) and (max-height: 459px) { .review .layout { grid-template: "board seats" 42px "board supply" minmax(0, 1fr) "stock supply" 30px / minmax(0, 1fr) var(--shelf-width); } }
 @container (min-width: 500px) and (max-height: 190px) { .review .layout { grid-template: "board" minmax(0, 1fr) "stock" 24px / minmax(0, 1fr); } }
 .flight { display: grid; gap: .6rem; }
+.die-btn, .flip { min-height: var(--tap-min, 44px); min-width: var(--tap-min, 44px); }
 </style>

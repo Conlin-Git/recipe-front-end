@@ -10,9 +10,9 @@ import { gameById } from '../../src/games/catalog'
 import { useAuthStore } from '../../src/stores/auth'
 
 const api = vi.hoisted(() => ({ submit: vi.fn(), get: vi.fn() }))
-const world = vi.hoisted(() => ({ on: null as any }))
+const world = vi.hoisted(() => ({ on: null as any, jumps: 7 }))
 vi.mock('../../src/api/rooms', async (load) => ({ ...(await load<object>()), submitScore: api.submit, getLeaderboard: api.get }))
-vi.mock('../../src/games/jump/world', () => ({ JumpWorld: class { jumps = 7; constructor(_: unknown, on: object) { world.on = on } setDark() {} resize() {} reset() {} press() {} release() {} destroy() {} } }))
+vi.mock('../../src/games/jump/world', () => ({ JumpWorld: class { get jumps() { return world.jumps } constructor(_: unknown, on: object) { world.on = on; world.jumps = 7 } setDark() {} resize() {} reset() {} press() {} release() {} destroy() {} } }))
 vi.mock('../../src/games/tetris/render', () => ({ Stage: class { calm = true; [k: string]: unknown; constructor() { return new Proxy(this, { get: (t, k) => (k in t ? t[k as string] : () => false) }) } } }))
 vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} })
 vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
@@ -181,12 +181,24 @@ describe('中途离开也记分', () => {
   }
   it('跳一跳：跳到 80 分点返回，80 分照记，不出声', async () => {
     await jump()
-    world.on.score(30, 1); world.on.score(80, 3)
+    world.jumps = 6; world.on.score(30, 1)
+    expect(box()).toMatchObject([{ score: 30 }])
+    world.jumps = 7; world.on.score(80, 3)
     expect(box()).toMatchObject([{ score: 80 }])
     app!.unmount(); app = null
     await settle()
     expect(api.submit.mock.calls).toEqual([['jump', 80, { jumps: 7 }, undefined, expect.any(String)]])
     expect([await toasts(), box()]).toEqual([[], []])
+  })
+  it('跳一跳：自动存档间隙退出，按最后一次落地记分', async () => {
+    await jump()
+    world.jumps = 9; world.on.score(90, 1)
+    world.jumps = 10; world.on.score(100, 1)
+    expect(box()).toMatchObject([{ score: 90 }])
+    app!.unmount(); app = null
+    await settle()
+    expect(api.submit.mock.calls).toEqual([['jump', 100, { jumps: 10 }, undefined, expect.any(String)]])
+    expect(box()).toEqual([])
   })
   it('跳一跳：离开时断网也不出声，会自动补交；真的记不上才说', async () => {
     api.submit.mockRejectedValueOnce(new TypeError())

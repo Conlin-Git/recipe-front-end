@@ -31,7 +31,7 @@ const palette = ['#fbcc64', '#a9d6ce', '#f8ac99', '#bdd7e9', '#f5d9af']
       <path d="M20 34q1-3 4-3" stroke="#fffdf7" stroke-width="2.5" />
     </template>
 
-    <div class="sea" data-tour="step-1">
+    <div class="sea" :class="{ targeting: mine && effect }" data-tour="step-1">
       <div class="deck" :class="{ expanded: s.fourStop || s.risk }">
         <svg viewBox="0 0 55 50" width="46" height="42" stroke="#30231b" stroke-width="2" stroke-linejoin="round">
           <path d="M1 10 29 2 40 40 13 48Z" fill="#f9d36f" />
@@ -284,4 +284,8 @@ const palette = ['#fbcc64', '#a9d6ce', '#f8ac99', '#bdd7e9', '#f5d9af']
   .deck.expanded { gap: 4px; flex-wrap: wrap; }
   .deck.expanded svg { display: none; }
 }
+.targeting .line, .targeting .deck, .targeting .chips, .targeting .seat:disabled { display: none; }
+.targeting .fleet { overflow-y: auto; align-content: start; }
+.targeting .seat.pick { min-height: var(--tap-min, 44px); flex: none; }
+.targeting .seat.pick small { display: block; white-space: normal; overflow: visible; }
 </style>

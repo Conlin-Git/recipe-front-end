@@ -43,10 +43,21 @@ const root = ref<HTMLElement | null>(null)
 const queue: Array<{ events: GameEvent[]; state: LvState }> = []
 let alive = true
 let gainId = 0
-onBeforeUnmount(() => { alive = false })
+const delays = new Map<ReturnType<typeof setTimeout>, () => void>()
+function later(ms: number, fn: () => void, cancel = () => {}) {
+  if (!alive) return cancel()
+  const timer = setTimeout(() => { delays.delete(timer); if (alive) fn() }, ms)
+  delays.set(timer, cancel)
+}
+onBeforeUnmount(() => {
+  alive = false
+  queue.length = 0
+  for (const [timer, cancel] of delays) { clearTimeout(timer); cancel() }
+  delays.clear()
+})
 /** 积压的回合加快演出，不让人干等 */
 const pace = () => (queue.length > 4 ? 0.4 : queue.length > 2 ? 0.65 : 1)
-const wait = (ms: number) => new Promise((r) => setTimeout(r, ms * pace()))
+const wait = (ms: number) => new Promise<void>(resolve => later(ms * pace(), resolve, resolve))
 /** 后台标签页里动画可能迟迟不结束，超时就继续，不让牌局卡住 */
 const fly = (from: Element | null, to: Element | null, duration: number) => Promise.race([flyTo(from, to, { duration: duration * pace(), catcher: to?.closest('[data-wallet]') }), wait(duration + 160)])
 const find = (selector: string) => root.value?.querySelector(selector) ?? null
@@ -77,7 +88,7 @@ function edit(change: (s: LvState) => void) { const s = JSON.parse(JSON.stringif
 function gain(seat: Seat, amount: number) {
   const id = ++gainId
   gains.value = [...gains.value, { id, seat, amount }]
-  setTimeout(() => { gains.value = gains.value.filter((g) => g.id !== id) }, 1100)
+  later(1100, () => { gains.value = gains.value.filter((g) => g.id !== id) })
 }
 
 async function perform(e: GameEvent, state: LvState) {
@@ -92,6 +103,7 @@ async function perform(e: GameEvent, state: LvState) {
       play('dice')
       if (mine) vibrate([10, 60, 10])
       await wait(1000)
+      if (!alive) return
       rolling.value = false
       spin.value = 0
       break
@@ -99,10 +111,12 @@ async function perform(e: GameEvent, state: LvState) {
       picked.value = 0
       stage.value = e.face
       await wait(mine ? 60 : 320)
+      if (!alive) return
       play('slide')
       const landing = fly(find(`[data-group="${e.face}"] .pile`), find(`[data-casino="${e.face}"] [data-pit]`), 520)
       leaving.value = e.face
       await landing
+      if (!alive) return
       play('wood')
       if (mine) vibrate(10)
       edit((s) => {
@@ -122,6 +136,7 @@ async function perform(e: GameEvent, state: LvState) {
       })
       leaving.value = 0
       await wait(260)
+      if (!alive) return
       stage.value = 0
       break
     }
@@ -130,6 +145,7 @@ async function perform(e: GameEvent, state: LvState) {
       passed.value = `${e.pair[0]} 号与 ${e.pair[1]} 号换了头钞`
       play('card')
       await wait(700)
+      if (!alive) return
       passed.value = ''
       break
     case 'pass':
@@ -140,6 +156,7 @@ async function perform(e: GameEvent, state: LvState) {
       edit((s) => { s.chips[e.seat]!--; s.roll = null; s.phase = 'roll' })
       gain(e.seat, -CHIP_VALUE)
       await wait(900)
+      if (!alive) return
       passed.value = ''
       break
     case 'settle': await settle(e.casinos, e.round); break
@@ -148,6 +165,7 @@ async function perform(e: GameEvent, state: LvState) {
       banner.value = `第 ${e.round} 轮 · ${nameOf(e.seat)}先手`
       play('card')
       await wait(1300)
+      if (!alive) return
       banner.value = ''
       break
     case 'over': shown.value = state; play('combo', 6); await wait(500); break
@@ -167,11 +185,13 @@ async function settle(casinos: CasinoResult[], round: number) {
       stage.value = face
       news.value = report(face, c)
       await wait(STEP.open * k)
+      if (!alive) return
       if (c.tied.length) {
         clash.value = face
         play('stamp')
         if (props.session.mySeat !== null && c.tied.includes(props.session.mySeat)) vibrate([20, 40, 20])
         await wait(STEP.clash * k)
+        if (!alive) return
         edit((s) => { for (const party of c.tied) s.casinos[i]!.dice[party] = 0 })
         clash.value = 0
       }
@@ -180,6 +200,7 @@ async function settle(casinos: CasinoResult[], round: number) {
     } else {
       returning.value = face
       await wait(STEP.empty * k)
+      if (!alive) return
     }
     edit((s) => { s.casinos[i] = { bills: [], dice: c.dice.map(() => 0) }; s.deckLeft += c.back.length })
     returning.value = 0
@@ -187,6 +208,7 @@ async function settle(casinos: CasinoResult[], round: number) {
   stage.value = 0
 }
 async function payOut(face: number, rank: number, { party, bill }: Payout, ms: number) {
+  if (!alive) return
   const discard = party === shown.value.n
   const landing = fly(find(`[data-casino="${face}"] [data-bill="${rank}"] .note`), find(discard ? '[data-discard]' : `[data-wallet="${party}"] .cash`), ms * 0.8)
   gone.value = [...gone.value, rank]
@@ -196,6 +218,7 @@ async function payOut(face: number, rank: number, { party, bill }: Payout, ms: n
   if (discard) play('slide')
   else { play('coin'); gain(party, bill) }
   await wait(ms * 0.2)
+  if (!alive) return
 }
 
 // ---------------- 称呼 ----------------
@@ -268,7 +291,9 @@ const rules = computed(() => {
 })
 const settling = computed(() => !!news.value)
 const standingOf = (seat: Seat) => shown.value.income.map((round) => round[seat]!)
+const privateCash = (seat: Seat) => shown.value.secretCash && shown.value.phase !== 'over' && (shared.value || seat !== me.value)
 const walletTip = (seat: Seat) => {
+  if (privateCash(seat)) return nameOf(seat) + ' · 现金保密|四轮结束后一起公开账本'
   const rounds = standingOf(seat), h = shown.value.hands[seat]!
   return `${nameOf(seat)} · ${cash(shown.value, seat)} 万|手上还有 ${h.own} 颗骰子${h.big ? '（大骰子还在）' : ''}${h.neutral ? `和 ${h.neutral} 颗搅局骰` : ''}，共 ${shown.value.wallets[seat]!.length} 张钞票${shown.value.chips?.length ? `、${chipsOf(shown.value, seat)} 枚筹码（每枚算 1 万）` : ''}。${rounds.length ? rounds.map((v, i) => `第 ${i + 1} 轮 ${v} 万`).join('，') : '还没有进账'}`
 }
@@ -299,13 +324,13 @@ const roundCells = (seat: Seat) => Array.from({ length: ROUNDS }, (_, i) => show
             <span v-if="shown.nudgeLeft" class="tag step-token" tabindex="0" data-table-keep data-tip-tap
               :data-tip="`借一步 · ${nameOf(seat)}|先选目标堆，再点「借」从相邻点数挪 1 颗自己的普通骰。押下时花 1 筹码，整局一次。${!shown.nudgeLeft[seat] ? '已使用。' : !chipsOf(shown, seat) ? '筹码不足。' : ''}`">{{ shown.nudgeLeft[seat] && chipsOf(shown, seat) ? '借 1' : '借 0' }}</span>
           </b>
-          <span class="cash num"><RollingNumber :value="cash(shown, seat)" /><small>万</small><FloatingDelta class="gain" :items="gains.filter((g) => g.seat === seat)" /></span>
+          <span v-if="privateCash(seat)" class="cash num">?</span><span v-else class="cash num"><RollingNumber :value="cash(shown, seat)" /><small>万</small><FloatingDelta class="gain" :items="gains.filter((g) => g.seat === seat)" /></span>
           <span class="left num" :class="{ out: !handLeft(shown.hands[seat]!) }">
             <FlatDie :value="5" :big="shown.hands[seat]!.big" />{{ shown.hands[seat]!.own }}
             <span v-if="shown.neutral" class="white" :style="diceVars(shown.n, shown.n)"><FlatDie :value="5" />{{ shown.hands[seat]!.neutral }}</span>
             <span v-if="shown.chips?.length" class="chips"><RoyalChip :size="14" />{{ chipsOf(shown, seat) }}</span>
           </span>
-          <span class="rounds num" aria-hidden="true"><i v-for="(v, i) in roundCells(seat)" :key="i" :class="{ now: v === null && i === shown.round - 1 }"><small>{{ i + 1 }} 轮</small>{{ v ?? '·' }}</i></span>
+          <span v-if="!privateCash(seat)" class="rounds num" aria-hidden="true"><i v-for="(v, i) in roundCells(seat)" :key="i" :class="{ now: v === null && i === shown.round - 1 }"><small>{{ i + 1 }} 轮</small>{{ v ?? '·' }}</i></span>
         </div>
       </section>
 
@@ -574,4 +599,5 @@ const roundCells = (seat: Seat) => Array.from({ length: ROUNDS }, (_, i) => show
   .group { min-height: 20px; padding-block: 0; }
   .act, .act.borrowing { gap: 2px; }
 }
+.act :deep(button), .act .pass :deep(button) { min-height: var(--tap-min, 44px); min-width: var(--tap-min, 44px); }
 </style>

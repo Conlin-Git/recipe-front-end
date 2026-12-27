@@ -3,7 +3,7 @@ import type { GameModule } from '../core/registry'
 import type { Move } from '../shared/round'
 import { engine, type State } from './engine'
 import { name, stopScore } from './engine'
-const goal = 'Flip 7 · 先达到 200 分触发最后一次结算。要牌多拿分，或停牌锁定本轮得分。'
+const goal = 'Flip 7 · 轮末最高分达到 200 分即胜，最高分并列则全员加赛。要牌多拿分，或停牌锁定本轮得分。'
 const flow = [
   { title: '目标', text: goal },
   {

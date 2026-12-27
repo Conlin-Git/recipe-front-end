@@ -74,8 +74,12 @@ function tally(s: State) {
   s.scores = s.scores.map((v, i) => v + s.previous[i]!)
   const flip = s.rows.findIndex((r, i) => s.status[i] !== '爆牌' && numbers(r).length === 7)
   s.news = (flip >= 0 ? flip + 1 + ' 号集齐七张！' : '第 ' + s.lap + ' 轮结算') + ' · 最高 ' + Math.max(...s.scores) + ' 分'
-  if (Math.max(...s.scores) >= 200) finish(s, s.news)
-  else begin(s)
+  const best = Math.max(...s.scores)
+  if (best >= 200 && s.scores.filter(x => x === best).length === 1) finish(s, s.news)
+  else {
+    if (best >= 200) s.news += ' · 最高分并列，全员加赛'
+    begin(s)
+  }
 }
 // 连翻时立即消费护身牌，先翻完本批，再处理冻结与后续连翻。
 function draw(s: State, p: number, count: number, rng: Rng) {

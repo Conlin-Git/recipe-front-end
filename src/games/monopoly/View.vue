@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { X } from 'lucide-vue-next'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
+import BaseDialog from '../../components/common/BaseDialog.vue'
 import PanZoom from '../../components/games/PanZoom.vue'
 import { flyTo, reducedMotion } from '../../design-system/motion'
 import { play, vibrate } from '../../design-system/sound'
@@ -138,6 +139,8 @@ const me = computed(() => props.session.mySeat)
 const positions = computed(() => s.value.players.map((p, seat) => walking.value[seat] ?? p.pos))
 const playable = computed(() => props.session.mode !== 'replay' && me.value !== null && s.value.phase !== 'over')
 const can = computed(() => playable.value && settled.value && props.session.isMyTurn)
+const directory = ref(false)
+const deeds = BOARD.flatMap((space, at) => isLot(space) ? [{ at, name: space.name }] : [])
 const inspect = ref<number | null>(null)
 const act = (action: MonopolyAction) => { if (can.value && !props.session.busy) { inspect.value = null; props.session.dispatch(action) } }
 const viewing = ref<Seat>(me.value ?? 0)
@@ -198,7 +201,13 @@ const consoleProps = computed(() => ({ s: s.value, me: me.value, names: names.va
       </PanZoom>
       <Transition name="pop"><div v-if="inspect !== null" class="peek"><Deed :at="inspect" :s="s" :names="names" :ops="lotOps(s, me, can, inspect)" :trade="dealable" :busy="session.busy" :compact="boardPx < 430" @op="operate" @trade="openTrade(inspect)" /><button class="icon-button close" type="button" aria-label="关闭地契" @click="inspect = null"><X :size="18" /></button></div></Transition>
     </div>
+    <BaseDialog :open="directory" title="按棋盘顺序查看地契" @close="directory = false">
+      <div class="deeds">
+        <button v-for="d in deeds" :key="d.at" type="button" @click="directory = false; inspect = d.at">{{ d.at }} · {{ d.name }}</button>
+      </div>
+    </BaseDialog>
     <div class="panel">
+      <button type="button" class="deed-index" @click="directory = true">全部地契</button>
       <Console v-if="!roomy" v-bind="consoleProps" :roomy="false" @act="act" @trade="openTrade(null)" />
       <Assets data-tour="step-3" v-model="viewing" :s="s" :me="me" :names="names" :can="can" :busy="session.busy" :floats="floats" @act="act" @inspect="inspect = $event" />
     </div>
@@ -243,4 +252,6 @@ const consoleProps = computed(() => ({ s: s.value, me: me.value, names: names.va
 .pop-leave-active { transition: opacity .12s; }
 .pop-enter-from { transform: translate(-50%, -44%) scale(.86); opacity: 0; }
 .pop-leave-to { opacity: 0; }
+.deeds { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.deeds button, .deed-index { flex: none; min-height: var(--tap-min, 44px); border: 1px solid var(--border-strong); border-radius: 10px; background: var(--surface); color: var(--text-h); }
 </style>

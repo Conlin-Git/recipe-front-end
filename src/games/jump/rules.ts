@@ -1,3 +1,6 @@
+/** 前两跳立即保存，以后最多落后已保存轨迹的八分之一。后台、退出和结算另做完整保存。 */
+export const checkpointDue = (jumps: number, saved: number) => jumps >= saved + Math.max(1, Math.ceil(saved / 8))
+
 export const MAX_CHARGE = 1500
 /** 蓄力毫秒 → 水平距离 */
 export const REACH = 0.235

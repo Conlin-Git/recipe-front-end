@@ -148,6 +148,7 @@ const ranking = computed(() => {
     .sort((a, b) => Number(b.win) - Number(a.win) || (b.score ?? 0) - (a.score ?? 0))
 })
 const headline = computed(() => {
+  if (props.session.result?.unranked) return '对战待复核'
   if (props.session.result?.cooperative) return winners.value.length ? '合作成功' : '挑战失败'
   if (!winners.value.length) return '这一局结束了'
   if (tied.value) return '平局'
@@ -183,6 +184,7 @@ watch(() => props.session.result, (result, old) => {
   if (outro <= 1500) unveiled.value = result; else reveal = setTimeout(() => { unveiled.value = result }, outro - 600)
   finale = setTimeout(() => {
     showResult.value = true
+    if (result.unranked) return
     if (tied.value) { play('success'); return }
     if (won.value || (props.session.mode === 'local' && winners.value.some((s) => props.session.players[s]?.kind === 'human'))) { play('win'); void celebrate(); if (won.value) confettiRain(season.value === 'spring' ? ['#ffb8ce', '#ffd1e0', '#e66487'] : undefined) } else play('lose')
   }, props.module.outro ?? 900)
@@ -502,9 +504,9 @@ onBeforeUnmount(() => { replayRequest++; ui.immersive = false; clearInterval(tim
     <BaseDialog v-if="conn" :open="chat" title="聊天" @close="chat = false"><div class="sheet"><ChatPanel :conn="conn" /></div></BaseDialog>
     <BaseDialog :open="showResult" :title="headline" :wide="breakdown.length > 0" @close="showResult = false">
       <div class="bill" :class="{ shaken: standing?.fresh }">
-        <header><MascotFigure :size="58" :mood="won ? 'happy' : watching ? 'calm' : 'cheer'" :wear="wearOf(meta.id)" /><div><small>方桌对局账单 · {{ meta.name }}</small><p v-if="session.result?.reason" class="reason">{{ session.result.reason }}</p><p v-else class="reason">{{ won ? '漂亮的一局，方糖给你撒花。' : '收拾桌面，下一局再来。' }}</p></div><span v-if="standing?.fresh" class="cinnabar-stamp">新<br />纪录</span></header>
+        <header><MascotFigure :size="58" :mood="won ? 'happy' : watching || session.result?.unranked ? 'calm' : 'cheer'" :wear="wearOf(meta.id)" /><div><small>方桌对局账单 · {{ meta.name }}</small><p v-if="session.result?.reason" class="reason">{{ session.result.reason }}</p><p v-else class="reason">{{ won ? '漂亮的一局，方糖给你撒花。' : '收拾桌面，下一局再来。' }}</p></div><span v-if="standing?.fresh" class="cinnabar-stamp">新<br />纪录</span></header>
         <p v-if="standing" class="standing" :class="{ fresh: standing.fresh }" aria-live="polite"><Trophy :size="15" />{{ standing.text }}</p>
-        <ol class="rank"><li v-for="(p, i) in ranking" :key="p.seat" :class="{ win: p.win, me: p.seat === session.mySeat }"><i class="num" :class="i < 3 && ranking.length > 1 ? `medal-wax wax-${i + 1}` : 'plain'">{{ i + 1 }}</i><PlayerFace :player="p" :size="30" :mood="p.win ? 'win' : 'lose'" /><b>{{ p.name }}</b><Crown v-if="p.win" class="crown" :size="16" /><em v-if="p.score !== undefined" class="num">{{ p.score }}</em></li></ol>
+        <ol v-if="!session.result?.unranked" class="rank"><li v-for="(p, i) in ranking" :key="p.seat" :class="{ win: p.win, me: p.seat === session.mySeat }"><i class="num" :class="i < 3 && ranking.length > 1 ? `medal-wax wax-${i + 1}` : 'plain'">{{ i + 1 }}</i><PlayerFace :player="p" :size="30" :mood="p.win ? 'win' : 'lose'" /><b>{{ p.name }}</b><Crown v-if="p.win" class="crown" :size="16" /><em v-if="p.score !== undefined" class="num">{{ p.score }}</em></li></ol>
       </div>
       <div v-if="breakdown.length" class="detail"><table><caption>得分构成</caption>
         <thead><tr><th scope="col">项目</th><th v-for="p in session.players" :key="p.seat" scope="col">{{ p.name }}</th></tr></thead>

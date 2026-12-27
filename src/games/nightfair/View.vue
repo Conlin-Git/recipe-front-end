@@ -243,4 +243,5 @@ const colors = ['#bddec5', '#f4d3ab', '#ffd3d8', '#edd2eb', '#ffe2a2']
     height: 56px;
   }
 }
+.strip button.peek { min-height: var(--tap-min, 44px); min-width: var(--tap-min, 44px); }
 </style>

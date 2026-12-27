@@ -15,7 +15,6 @@ import { visibleMeld, waitsAfter } from './preview'
 import { choices, discardable, nameOf, quads, remaining, scoreText, suit, suits, wallLit, winds, winning, type Action, type Meld, type Reply, type State } from './rules'
 import Tile from './Tile.vue'
 import { landscapeLayout } from './landscapeLayout'
-import { toast } from '../../composables/useToast'
 
 const props = defineProps<{ session: GameSession<State, Action> }>()
 const s = computed(() => props.session.state)
@@ -103,14 +102,19 @@ const panorama = computed(() => {
 const playMarks = computed(() => panorama.value?.playMarks ?? (illustrated.value && gangs.value.length < 2))
 const seats = computed(() => s.value.players.map((p, i) => panorama.value?.seat(position(i), p.melds.length, p.hand.length)))
 let coached = false
+const coaching = ref(false)
+let coachTimer: ReturnType<typeof setTimeout> | undefined
+onBeforeUnmount(() => clearTimeout(coachTimer))
 watch(() => !!panorama.value && can.value && s.value.phase === 'play' && !hu.value && !gangs.value.length, active => {
-  if (!active || coached) return
+  if (!active) { coaching.value = false; return }
+  if (coached) return
   coached = true
   try {
     if (localStorage.getItem('afu_mahjong_discard')) return
     localStorage.setItem('afu_mahjong_discard', '1')
   } catch { /* 禁止本地存储时只在当前桌提示一次。 */ }
-  toast.success('点选手牌，再点打出', { duration: 1800 })
+  coaching.value = true
+  coachTimer = setTimeout(() => { coaching.value = false }, 2600)
 })
 const twoRows = computed(() => !wide.value && slots.value > 7)
 const rackHeight = computed(() => twoRows.value ? handHeight.value * 2 + 10 : handHeight.value)
@@ -166,6 +170,7 @@ const preview = computed(() => {
   return '听牌上限 ' + sample + (list.length > limit ? ' 等' + list.length + '种' : '') + (list.every(t => t.selfOnly) ? ' · 仅自摸' : '') + ' ›'
 })
 const prompt = computed(() => {
+  if (coaching.value && !picked.value.length) return '点选手牌，再点打出'
   if (s.value.phase === 'end') return s.value.horses.length ? '马牌 · ' + s.value.horses.map(nameOf).join(' ') : ''
   if (!can.value) return ''
   if (swap.value) return '同一门 · 已选 ' + selected.value.length + ' / 3'
@@ -233,12 +238,16 @@ const stopEvents = props.session.onEvents((events, state, previous) => {
   const win = events.some(e => e.type === 'win')
   play(win ? 'success' : 'ceramic')
   if (!win || !previous || !ambient()) return
-  const i = state.players.findIndex((p, j) => p.wins > (previous.players[j]?.wins ?? 0))
+  const winners = state.players.flatMap((p, j) => p.wins > (previous.players[j]?.wins ?? 0) ? [j] : [])
+  const i = winners[0] ?? -1
   const r = state.players[i]?.win
   if (!r) return
   hideSeal()
   const tag = r.tags.find(t => /十三幺|九莲|清一色|清七对|杠上开花|七对|大三元|海底|抢杠/.test(t))
-  seal.value = winds[i] + ' · ' + (tag ?? (r.from === i ? '自摸' : '胡牌'))
+  const n = state.players.length
+  const distance = (j: number) => (j - r.from + n) % n
+  winners.sort((a, b) => distance(a) - distance(b))
+  seal.value = winners.length > 1 ? winners.map(j => winds[j]).join('、') + ' · 一炮' + (winners.length === 2 ? '双' : '三') + '响' : winds[i] + ' · ' + (tag ?? (r.from === i ? '自摸' : '胡牌'))
   timer = setTimeout(hideSeal, 760)
 })
 onBeforeUnmount(stopEvents)
@@ -574,4 +583,8 @@ header b { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .panorama .piece.drawn { left: 0; transform: translateX(var(--draw-offset)); }
 .panorama .piece.chosen { transform: translateY(var(--select-offset)); }
 .panorama .piece.drawn.chosen { transform: translate(var(--draw-offset), var(--select-offset)); }
+@container (max-width: 350px) {
+  .compact .actions.crowded { gap: 2px; }
+  .compact .actions.crowded .ui-button { min-width: 40px; padding-inline: 1px; }
+}
 </style>

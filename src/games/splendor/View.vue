@@ -463,4 +463,5 @@ button.keep { cursor: pointer; }
   .bar.claiming { flex-wrap: wrap; }
   .bar.claiming p { flex-basis: 100%; }
 }
+.deck.back { min-height: var(--tap-min, 44px); min-width: var(--tap-min, 44px); }
 </style>

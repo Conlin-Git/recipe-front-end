@@ -242,3 +242,35 @@ it('可见页面长时间休眠，迟到的心跳会先确认连接是否还活�
   expect(Wire.current).toBe(wire)
   expect(wire.messages.filter(m => m.t === 'ping')).toHaveLength(1)
 })
+
+it('裁判重试或其他消息报错不能取消待确认的动作，拒绝必须匹配编号', () => {
+  wire.push({ ...welcome, features: ['dedupe', 'actionAck'] })
+  table.dispatch('go')
+  wire.push({ t: 'error', code: 'busy', retrying: true, message: '正在重试' })
+  wire.push({ t: 'error', code: 'changed', message: '其他消息' })
+  table.dispatch('go')
+  expect(wire.actions).toHaveLength(1)
+  expect(table.busy).toBe(true)
+  wire.push({ t: 'reject', cid: wire.actions[0]!.cid, message: '操作积压' })
+  expect(table.busy).toBe(false)
+})
+
+it('重连同局恢复版本落后时保留已确认桌面并暂停输入', () => {
+  wire.push(state)
+  conn.reconnect()
+  const next = Wire.current
+  next.onopen!()
+  next.push(welcome)
+  expect(conn.status.fatal).toBe(true)
+  expect(table.state.n).toBe(1)
+  expect(next.readyState).toBe(3)
+  expect(conn.send({ t: 'action' })).toBe(false)
+})
+
+it('同一局已结算后回到等待室允许版本归零', () => {
+  wire.push(state)
+  wire.push({ t: 'room', room: { ...room, status: 'finished' } })
+  wire.push({ ...welcome, version: 0, room: { ...room, status: 'waiting' }, view: null })
+  expect(conn.status.fatal).toBe(false)
+  expect(table.state).toBeNull()
+})

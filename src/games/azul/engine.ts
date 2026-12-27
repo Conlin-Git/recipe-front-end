@@ -5,7 +5,7 @@ import { bandCol, cleanFloor, cleanReady } from './rules'
 import { bonuses, CENTER, COLORS, colOf, FACTORIES, FLOOR, floorPenalty, fullRows, MARKER, placeScore, rowReason, type AzulAction, type AzulState } from './rules'
 
 /** 正常对局 5–9 轮结束；人人都往地板扔时靠它兜底 */
-const ROUND_LIMIT = 20
+export const ROUND_LIMIT = 20
 
 /** 从袋中随机抽砖补满工厂；袋空就把弃砖盒倒回去，两边都空则工厂不满也照常开始。 */
 function deal(s: AzulState, rng: () => number): boolean {
@@ -117,7 +117,7 @@ export const engine: GameEngine<AzulState, AzulAction> = {
       board.lost = (board.lost ?? 0) + before - board.score
       for (const c of board.floor) if (c !== MARKER) discard(c)
       board.floor = []
-      events.push({ type: 'floor', seat: i, points, score: board.score })
+      events.push({ type: 'floor', seat: i, points, penalty: points, delta: board.score - before, score: board.score })
     })
     const finish = () => {
       s.over = true
@@ -145,7 +145,8 @@ export const engine: GameEngine<AzulState, AzulAction> = {
     const most = Math.max(...leaders.map((i) => rows[i]!))
     const winners = leaders.filter((i) => rows[i] === most)
     const reason = leaders.length > 1 && winners.length < leaders.length ? `同为 ${top} 分，完整横行更多（${most} 行）` : winners.length > 1 ? `同为 ${top} 分，并列获胜` : `第 ${s.round} 轮结束，${top} 分领先`
-    return { winners, scores, reason }
+    const capped = s.round >= ROUND_LIMIT && !s.boards.some(b => fullRows(b.wall))
+    return { winners, scores, reason: capped ? `达到 ${ROUND_LIMIT} 轮上限，${reason}` : reason }
   },
   score: (s, seat) => s.boards[seat]!.score,
   // 袋子与弃砖盒的颜色构成对玩家不可见，只给数量

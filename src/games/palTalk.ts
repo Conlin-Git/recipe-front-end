@@ -48,7 +48,7 @@ export function usePalTalk(kind: () => string, session: () => GameSession, score
   })
   watch(shown, (result, old) => {
     if (!result) { told = 0; last = -Infinity; leader = null; said.value = null; clearTimeout(fade); return }
-    if (old || result.winners.length === session().players.length) return
+    if (old || result.unranked || result.winners.length === session().players.length) return
     clearTimeout(settle)
     const pals = session().players.filter((p) => pal(p.seat)), best = pals.find((p) => result.winners.includes(p.seat)), who = best ?? pals[Math.floor(Math.random() * pals.length)]
     if (who) say(who.seat, best ? pal(who.seat)!.win : pal(who.seat)!.lose, !!best)

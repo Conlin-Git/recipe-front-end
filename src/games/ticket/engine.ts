@@ -46,13 +46,25 @@ function refill(s: RailState, rng: Rng, events: GameEvent[]) {
       events.push({ type: 'reveal', slot: i, card })
     }
     const open = s.market.filter((c) => c !== null)
-    if (open.filter((c) => c === LOCO).length < FLUSH || round >= MAX_FLUSH) return
+    if (open.filter((c) => c === LOCO).length < FLUSH) return
     const plain = [...open, ...s.deck].filter((c) => c !== LOCO).length + sum(COLORS.map((c) => s.discard[c]!))
     // 五张里最多两张机车，至少要有三张普通牌；一张都没得换也没必要弃
     if (plain < MARKET - FLUSH + 1 || s.deck.length + sum(s.discard) === 0) return
     for (const c of open) s.discard[c]!++
     s.market = Array<null>(MARKET).fill(null)
     events.push({ type: 'flush', cards: open })
+    if (round >= MAX_FLUSH) {
+      // 极端牌序下从同一牌池保底取三张普通牌，再随机补足并打乱市场。
+      const pool = shuffle(rng, [...s.deck, ...s.discard.flatMap((n, i) => Array<number>(n).fill(i))])
+      const required: number[] = []
+      while (required.length < MARKET - FLUSH + 1) required.push(pool.splice(pool.findIndex(c => c !== LOCO), 1)[0]!)
+      const row = shuffle(rng, [...required, ...pool.splice(0, MARKET - required.length)])
+      s.deck = pool
+      s.discard.fill(0)
+      events.push({ type: 'shuffle', count: pool.length + row.length })
+      row.forEach((card, slot) => { s.market[slot] = card; events.push({ type: 'reveal', slot, card }) })
+      return
+    }
   }
 }
 

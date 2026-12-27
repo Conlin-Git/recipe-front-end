@@ -1,6 +1,6 @@
 import { extensionFields } from '../core/extensions'
 import type { GameModule } from '../core/registry'
-import { engine } from './engine'
+import { engine, TURN_LIMIT, MARK_VALUE } from './engine'
 import { explain } from './explain'
 import { guide } from './guide'
 
@@ -20,7 +20,7 @@ export default {
   undo: true,
   guide,
   rules: [
-    { title: '目标', items: ['掷骰子收租、买建筑，最先建成全部地标的人立刻获胜。基础版 4 个地标，港口扩展 6 个。'] },
+    { title: '目标', items: [`打满 ${TURN_LIMIT} 轮仍无人达标时，按地标数 × ${MARK_VALUE} 金加现金取最高值，同值并列。`, '掷骰子收租、买建筑，最先建成全部地标的人立刻获胜。基础版 4 个地标，港口扩展 6 个。'] },
     { title: '一个回合', items: ['掷骰子，按点数结算收入，然后买一张建筑或建一座地标，也可以不买。', '建成火车站后可以选择掷 1 颗或 2 颗。'] },
     { title: '四种颜色', items: ['按红、蓝、绿、紫的顺序结算。', '红色：别人掷出时，向掷骰的人收钱。从掷骰者开始逆时针依次收，付不起就能付多少付多少。', '蓝色：任何人掷出都有收入。', '绿色：只有自己掷出才有收入。', '紫色：只有自己掷出才生效，每种限一张。'] },
     { title: '地标', items: ['火车站：可以掷两颗。购物中心：餐饮和商店每张收入多 1 块。', '游乐场：掷出两颗相同再来一回合。广播塔：每回合可以重掷一次，颗数不变。'] },

@@ -26,6 +26,11 @@ const board = ref<InstanceType<typeof TypingBoard> | null>(null)
 const phase = ref<'idle' | 'run' | 'done'>('idle')
 const now = ref(0)
 const startAt = ref(0)
+const edits: Array<[number, number, string]> = []
+function recordEdit(keep: number, added: string) {
+  const ms = Math.min(seconds.value * 1000, Math.max(edits.at(-1)?.[0] ?? 0, Math.round(performance.now() - startAt.value)))
+  edits.push([ms, keep, added])
+}
 const progress = reactive<TypingProgress>({ index: 0, correct: 0, keys: 0, wrong: 0 })
 /** 每秒一个采样点：累计速度与准确率 */
 const samples = ref<Array<{ t: number; speed: number; acc: number }>>([])
@@ -55,7 +60,7 @@ async function finish() {
   phase.value = 'done'
   play('win')
   if (!progress.correct) return
-  const r = await settleScore({ id: newScoreId(), game: 'typing', score: speed.value, proof: { seed: seed.value, correct: progress.correct, keys: progress.keys, wrong: progress.wrong }, detail: { mode: mode.value, seconds: seconds.value, accuracy: accuracy.value } })
+  const r = await settleScore({ id: newScoreId(), game: 'typing', score: speed.value, proof: { seed: seed.value, edits: edits.slice(), correct: progress.correct, keys: progress.keys, wrong: progress.wrong }, detail: { mode: mode.value, seconds: seconds.value, accuracy: accuracy.value } })
   if (!r.ok) { if (!r.kept) toast.error(r.message); return } // 会自动补交的不用说
   outcome.value = r
   if (r.record) void celebrate()
@@ -65,6 +70,7 @@ async function finish() {
 function restart(next = true) {
   clearInterval(timer)
   phase.value = 'idle'
+  edits.length = 0
   samples.value = []
   outcome.value = null
   Object.assign(progress, { index: 0, correct: 0, keys: 0, wrong: 0 })
@@ -95,7 +101,7 @@ const chart = computed(() => {
     <div class="opts"><SegmentedControl v-model="mode" label="内容" :options="MODES" /><SegmentedControl v-model="seconds" label="时长" :options="[15, 30, 60].map((n) => ({ value: n, label: `${n} 秒` }))" />
       <div class="live num"><span><b>{{ phase === 'idle' ? seconds : Math.max(0, left) }}</b>秒</span><span><b>{{ speed }}</b>{{ unitOf(mode) }}</span><span><b>{{ accuracy }}</b>%</span></div></div>
 
-    <div v-show="phase !== 'done'" class="arena"><TypingBoard ref="board" :text="text" :mode="mode" :disabled="phase === 'done'" @begin="begin" @progress="Object.assign(progress, $event)" /></div>
+    <div v-show="phase !== 'done'" class="arena"><TypingBoard ref="board" :text="text" :mode="mode" :disabled="phase === 'done'" @begin="begin" @edit="recordEdit" @progress="Object.assign(progress, $event)" /></div>
     <section v-if="phase === 'done'" class="card result">
       <div class="big"><div><strong class="num">{{ speed }}</strong><span>{{ unitOf(mode) }}</span></div><div><strong class="num">{{ accuracy }}%</strong><span>准确率</span></div><p v-if="outcome">{{ outcome.record ? '新纪录！' : `个人最好 ${outcome.best}` }}</p></div>
       <svg v-if="chart" viewBox="0 0 600 176" role="img" aria-label="速度与准确率变化">

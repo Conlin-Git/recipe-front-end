@@ -159,6 +159,19 @@ export class Ink {
     ctx.lineTo(...at(p.length - 2))
     ctx.stroke()
   }
+  /** 从已揭晓的本机笔迹恢复缩略图。微信快照是 Canvas，不能把它直接写入存储。 */
+  picture(strokes: Stroke[]) {
+    if (!Array.isArray(strokes) || !strokes.length || !strokes.every(validStroke)) return null
+    const before = this.strokes
+    try {
+      this.strokes = strokes
+      this.redraw()
+      return this.image()
+    } finally {
+      this.strokes = before
+      this.redraw()
+    }
+  }
   image() { return this.canvas.toDataURL('image/webp', 0.85) }
   dispose() { clearTimeout(this.timer); this.offs.forEach((off) => off()) }
 }

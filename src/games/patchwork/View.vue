@@ -225,15 +225,19 @@ function aim([r, c]: Cell, kind: 'hover' | 'press' | 'drag', touch: boolean) {
   placing.aim(r, c)
 }
 const unaim = () => { if (!pinned.value) placing.anchor.value = null }
+function adjust(step: readonly number[]) {
+  if (hand.value === null) return
+  const { h, w } = sizeOf(placing.cells.value), from = placing.origin.value, clamp = (v: number) => Math.min(SIZE - 1, Math.max(0, v))
+  pinned.value = true
+  if (from) placing.aim(clamp(from[0] + Math.floor((h - 1) / 2) + step[0]!), clamp(from[1] + Math.floor((w - 1) / 2) + step[1]!))
+  else placing.aim(4, 4)
+}
 function onKey(e: KeyboardEvent) {
   if (hand.value === null || e.metaKey || e.ctrlKey || e.altKey || (e.target as HTMLElement).closest?.('input, textarea, select') || document.querySelector('[aria-modal="true"]')) return
   const step = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] }[e.key]
   const key = e.key.toLowerCase()
   if (step) {
-    const { h, w } = sizeOf(placing.cells.value), from = placing.origin.value, clamp = (v: number) => Math.min(SIZE - 1, Math.max(0, v))
-    pinned.value = true
-    if (from) placing.aim(clamp(from[0] + Math.floor((h - 1) / 2) + step[0]!), clamp(from[1] + Math.floor((w - 1) / 2) + step[1]!))
-    else placing.aim(4, 4)
+    adjust(step)
   } else if (key === 'r' || key === 'f') { play('tick'); turnIt(key === 'r' ? 'rotate' : 'mirror') }
   else if (key === 'escape' && chosen.value !== null) chosen.value = null
   // 用 Tab 停在按钮上时，回车归那个按钮
@@ -371,7 +375,11 @@ onBeforeUnmount(() => { alive = false; observer?.disconnect(); clearTimeout(sett
           </div>
         </div>
 
-        <p class="tip" :class="{ bad: !!nudge || !!trouble, shake: !!nudge }" aria-live="polite">{{ nudge || tip }}</p>
+        <div v-if="hand !== null && pinned" class="tip adjust">
+          <button v-for="(step, i) in [[0,-1],[-1,0],[1,0],[0,1]]" :key="i" type="button" :aria-label="['左移一格','上移一格','下移一格','右移一格'][i]" @click="adjust(step)">{{ ['←','↑','↓','→'][i] }}</button>
+          <small>{{ nudge || trouble || '微调一格' }}</small>
+        </div>
+        <p v-else class="tip" :class="{ bad: !!nudge || !!trouble, shake: !!nudge }" aria-live="polite">{{ nudge || tip }}</p>
         <section class="tools" aria-label="摆放">
           <template v-if="hand !== null">
             <TilePreview :shape="cellsOf(hand)" :turn="placing.turn.value" :flipped="placing.flipped.value" :unit="hand === LEATHER ? 30 : 12" :controls="hand !== LEATHER" class="preview" @rotate="turnIt('rotate')" @mirror="turnIt('mirror')">
@@ -548,4 +556,7 @@ onBeforeUnmount(() => { alive = false; observer?.disconnect(); clearTimeout(sett
   .pw:not(.placing) .tools { border-style: dashed; border-color: var(--border); background: none; box-shadow: none; }
   .idle-keys { width: 100%; color: var(--text); font-size: 13px; text-align: center; }
 }
+.tip.adjust { display: flex; align-items: center; gap: 4px; justify-content: center; min-height: var(--tap-min, 44px); }
+.adjust button { flex: none; width: var(--tap-min, 44px); height: var(--tap-min, 44px); border: 1px solid var(--border-strong); border-radius: 10px; background: var(--surface); color: var(--text-h); font-size: 18px; }
+.adjust small { min-width: 0; }
 </style>
