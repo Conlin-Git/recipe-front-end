@@ -324,14 +324,22 @@ const tiny = computed(() => low.value && box.value.h < 245)
 const illustrated = computed(() => box.value.w >= 340 && (!low.value || (box.value.w >= 600 && box.value.h >= 250)))
 const sideActions = computed(() => tiny.value && seated.value && box.value.w >= 560 && box.value.h >= 200)
 const wide = computed(() => box.value.w >= 760 && box.value.h >= 480)
+// 常规横桌给 20 张牌留出 19 个大于半牌宽的间距，点牌面中心仍选中本张。
+// 只按满手计算上限，出牌后手牌不会突然长高。极矮屏另有并排操作区。
+const fullRow = computed(() => low.value && !tiny.value && box.value.w >= 500)
 const fanSize = computed(() => {
   const { w, h } = box.value
+  if (fullRow.value) {
+    // 牌桌刚够上下排布时先留出座签、操作栏、选牌上移和双排出牌区。
+    const maxHeight = h - 184
+    return Math.min(68, Math.round(h * .21), Math.floor((w - 14) / 11), Math.floor(maxHeight / 1.4))
+  }
   if (low.value) return Math.round(Math.max(36, Math.min(68, h * .19, (w - 24) / 8.8)))
   return wide.value ? (h >= 700 ? 100 : 86) : h < 480 ? 48 : h < 600 ? 58 : 70
 })
 const perRow = computed(() => low.value ? { left: 10, mid: 10, right: 10 } :
   box.value.w < 540 ? { left: 7, mid: 14, right: 7 } : { left: 9, mid: 12, right: 9 })
-const room = computed(() => box.value.w - (low.value ? 20 : wide.value ? 48 : 16))
+const room = computed(() => box.value.w - (fullRow.value ? 10 : low.value ? 20 : wide.value ? 48 : 16))
 // 矮横屏已按 20 张限制牌宽，间距由 CardFan 自适应。强设最小间距会把宽而矮的牌桌误分两排。
 const fanGap = computed(() => low.value ? 0 : box.value.w >= 540 ? 27 : 26)
 /** 始终按满手留高度，轮到自己或手牌变少时操作按钮不跳动。 */
@@ -467,7 +475,7 @@ const signed = (n: number) => `${n > 0 ? '+' : ''}${n} 分`
 <template>
   <div ref="root" class="ddz" @click="blank">
     <CompactBoard v-if="compact" :s="s" :order="[left, me, right]" :name-of="nameOf" :said="speech" :tip="tip" />
-    <div v-else class="layout" :class="{ replaying, low, sideActions, reading: counting && !flashBottom }">
+    <div v-else class="layout" :class="{ replaying, low, sideActions, fullRow, reading: counting && !flashBottom }">
       <SeatPanel v-for="p in [{ seat: left, right: false }, { seat: right, right: true }]" :key="p.seat" v-anchor.main="anchorId(p.seat)" :class="p.right ? 'at-right' : 'at-left'" :seat="p.seat" :name="nameOf(p.seat)" :landlord="roleOf(p.seat)" :count="s.counts[p.seat]!" :total="totals[p.seat]!" :active="due(p.seat)" :twice="twice(p.seat)" :right="p.right" :left="due(p.seat) ? seconds : null" :quiet="replaying" />
 
       <button class="mid toggle" type="button" data-tour="step-1" data-table-keep aria-label="底牌、倍数和记牌器"
@@ -495,7 +503,7 @@ const signed = (n: number) => `${n > 0 ? '+' : ''}${n} 分`
       <div v-if="open" class="opened"><MiniCards :cards="s.hands[left]!" /><MiniCards class="flip" :cards="s.hands[right]!" /></div>
 
       <section class="felt" aria-label="牌桌">
-        <div v-for="z in zones" :key="z.seat" class="zone" :class="[`z-${z.side}`, { top: z.top }]" :data-zone="z.seat">
+        <div v-for="z in zones" :key="z.seat" class="zone" :class="[`z-${z.side}`, { top: z.top, brief: z.cards.length <= 6 }]" :data-zone="z.seat">
           <template v-if="z.cards.length"><MiniCards v-if="tiny && !sideActions" :cards="z.cards" /><PlayedCards v-else :key="z.cards.join()" :cards="z.cards" :combo="z.combo" :per="perRow[z.side]" /><small v-if="z.rest">剩 {{ z.cards.length }} 张</small><small v-else-if="z.combo && z.cards.length > 3">{{ comboName(z.combo) }}</small></template>
           <em v-else-if="z.text" :key="z.text" class="say">{{ z.text }}</em>
         </div>
@@ -723,4 +731,21 @@ const signed = (n: number) => `${n > 0 ? '+' : ''}${n} 分`
 .low .act { gap: 4px; }
 .low .act .action-mark { width: 18px; height: 18px; }
 .mid.toggle .action-mark { width: 17px; height: 17px; }
+/* 手机横桌：用可用宽度分摊手牌，牌角仍沿用原手写点数和花色。 */
+.layout.fullRow {
+  padding-inline: 5px;
+  --finger: calc(1.1 * var(--tap-min, 40px));
+  --laid: clamp(29px, min(5.5cqw, 12.5cqh), 46px);
+}
+.fullRow .mid.toggle, .fullRow .fold, .fullRow .acts .act { min-height: var(--finger); min-width: var(--finger); }
+.fullRow .at-left, .fullRow .at-right { align-self: center; gap: 12px; }
+.fullRow .act { padding-inline: 8px; }
+.fullRow .controls { padding-inline: 3px; }
+.fullRow .hand :deep(.covered .corner .face) { width: 135%; height: 135%; }
+.fullRow .felt { padding-inline: 8px; }
+.fullRow .zone.brief { --lap: -.37; }
+.fullRow .zone.brief :deep(.played .one + .gap) { margin-left: calc(var(--laid) * -.12); }
+@container ddz (min-height: 270px) {
+  .fullRow .zone.brief small { display: block; }
+}
 </style>

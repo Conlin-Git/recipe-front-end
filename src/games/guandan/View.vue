@@ -123,8 +123,20 @@ const illustrated = ref(false)
 const small = ref(false)
 const compact = ref(false)
 const low = ref(false)
+const palm = ref(false)
+const room = ref(0)
+const doubleSize = ref(56)
+const expanded = ref(false)
+const canExpand = computed(() => palm.value && mine.value && hand.value.length > 14)
+watch([canExpand, me, () => s.value.step, () => s.value.deal], () => { expanded.value = false })
 const size = ref(56)
 const gap = ref(17)
+// 单排让牌心落在可见部分，放大的手写点数（含 10）和花色不被下张牌压住。
+const fanSize = computed(() => {
+  if (!palm.value) return size.value
+  if (expanded.value) return doubleSize.value
+  return Math.min(size.value, Math.floor(room.value / (1 + 0.59 * Math.max(0, hand.value.length - 1))))
+})
 let observer: ResizeObserver | undefined
 onMounted(() => {
   window.addEventListener('keydown', shortcut)
@@ -137,6 +149,10 @@ onMounted(() => {
     small.value = w < 420 || (w < 500 && h >= 400)
     compact.value = !small.value && h <= 430
     low.value = compact.value && (h <= 330 || w < 500)
+    palm.value = compact.value && w >= 540 && w <= 1000 && h >= 252 && w > h * 1.45
+    room.value = w - 12 // 左右内边距各 4，加 CardFan 预留的 4
+    // 桌面留出两行操作和座签；双排每行至多 14 张，留足右侧的配牌标志。
+    doubleSize.value = Math.floor(Math.min(70, (h - 148) / 2.53, room.value / (1 + 13 * 0.73)))
     const n = small.value ? 14 : 28
     size.value = Math.round(Math.min(114, h * (small.value ? 0.119 : h < 330 ? 0.192 : 0.218), small.value ? w * 0.163 : w * 0.084))
     gap.value = Math.max(12, Math.min(29, Math.floor((w - 28 - size.value) / (n - 1))))
@@ -167,7 +183,7 @@ const instruction = computed(() => {
 })
 </script>
 <template>
-  <div class="round-table guandan" ref="root" :class="{ small, compact, low }">
+  <div class="round-table guandan" ref="root" :class="{ small, compact, low, palm, expanded }">
     <div class="layout">
       <div class="round-board felt" @click="choose([])">
         <div class="levels">
@@ -234,6 +250,9 @@ const instruction = computed(() => {
             <b v-if="s.relay?.declared && pl.seat === s.lead" class="seal declared" data-tip-tap :data-tip="relayTip" tabindex="0" @click.stop>让先</b>
           </div>
         </template>
+        <UiButton v-if="canExpand" class="tool expand" size="sm" :aria-pressed="expanded"
+          :title="expanded ? '收回单排，查看四家出牌' : '双排放大手牌，保留当前要跟的牌'"
+          @click.stop="expanded = !expanded">{{ expanded ? '单排' : '双排' }}</UiButton>
         <div v-if="mine" class="round-actions" data-tour="step-2" data-table-keep @click.stop>
           <div class="turn-line">
             <UiButton class="tool sort" size="sm" :aria-pressed="bySuit" aria-keyshortcuts="R"
@@ -264,13 +283,14 @@ const instruction = computed(() => {
           :multiple="!returning"
           :disabled="!mine"
           :usable="returning ? id => eligible.includes(+id) : undefined"
-          :size="size"
-          :min-gap="gap"
-          :row-step="1.02"
+          :size="fanSize"
+          :min-gap="expanded ? doubleSize : gap"
+          :row-step="expanded ? 1.13 : 1.02"
           :label-of="describe"
         >
           <template #card="{ card, covered }">
-            <PlayingCard :class="{ wild: wild(+card, s.level), covered }" :dim="returning && mine && !eligible.includes(+card)" :card="code(+card)" :label="describe(card)" />
+            <PlayingCard :class="{ wild: wild(+card, s.level), covered }" :large-index="palm && covered"
+              :dim="returning && mine && !eligible.includes(+card)" :card="code(+card)" :label="describe(card)" />
             <b v-if="wild(+card, s.level)" class="wild-mark" aria-hidden="true">配</b>
           </template>
         </CardFan>
@@ -899,6 +919,62 @@ const instruction = computed(() => {
 .low .turn-line .tool { padding: 0 3px; }
 .low .turn-line .selection { padding: 0 2px; font-size: 11px; }
 .low .choices, .low .turn-line { gap: 4px; }
+
+/* 手机横屏按桌内可用高度布局，避让由外层处理。 */
+.palm .layout { padding: 4px; }
+.palm.low .play.west, .palm.low .play.east {
+  top: 30%;
+  height: 39%;
+}
+.palm .hand :deep(.card-fan) { padding: 19px 0 3px; }
+.palm .hand :deep(.held.on) { transform: translateY(-16px); }
+.palm .hand .wild-mark { top: 72%; }
+.palm .turn-line .tool, .palm .turn-line .selection, .palm .choices .act,
+.palm .expand { min-height: calc(var(--tap-min, 40px) * 1.1); }
+.palm .turn-line .tool, .palm .expand { min-width: calc(var(--tap-min, 40px) * 1.1); }
+.palm .expand {
+  position: absolute;
+  top: 7px;
+  left: 26%;
+  width: 10%;
+  padding: 0 3px;
+  font-size: 13px;
+}
+/* 主动放大时，中央保留要跟的牌，三家手牌张数和级牌信息仍可见。 */
+.expanded .seat.east, .expanded .seat.west {
+  top: 33px;
+  width: 22%;
+  max-width: 124px;
+  transform: none;
+  flex-direction: row;
+  justify-content: center;
+  gap: 4px;
+}
+.expanded .seat .nameplate { flex-direction: row; gap: 4px; }
+.expanded .seat.north .portrait, .expanded .seat.west .portrait,
+.expanded .seat.east .portrait { width: 18px; height: 18px; }
+.expanded .meta { top: 7px; }
+.expanded .meta b, .expanded .seal { padding: 2px 4px; }
+.expanded .seat.north { width: 124px; }
+.expanded .round-actions { bottom: 7px; }
+.expanded .hand .wild-mark {
+  top: 41%;
+  left: 47%;
+  width: 22%;
+  height: 16%;
+  font-size: 10px;
+}
+.expanded .hand :deep(.held.on) { transform: translateY(-6px); }
+.expanded .play { display: none; }
+.palm.expanded .play.latest {
+  display: flex;
+  top: 36px;
+  left: 38%;
+  width: 24%;
+  height: calc(100% - 45px);
+}
+.expanded .play.latest .trail { --laid: min(6.2cqw, 13cqh, 43px); }
+.expanded .play.latest .trail.long { --laid: min(6cqw, 9cqh, 27px); }
 
 @container (max-height:257px) {
   .low .seat.east .portrait, .low .seat.west .portrait { display: none; }

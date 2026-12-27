@@ -108,6 +108,9 @@ const replay = shallowRef<ReplaySession | null>(null)
 const table = ref(0)
 watch(() => props.session, () => { table.value++ }, { flush: 'sync' })
 const current = computed(() => replay.value ?? props.session)
+// 麻将手机横桌的四个座位由牌桌自己画，沿用横排工具和向下弹出的聊天气泡。
+const panorama = computed(() => props.meta.id === 'mahjong' && form.value === 'rail' && !replay.value)
+const edgeForm = computed(() => panorama.value ? 'bar' : form.value)
 /** 大棋盘在手机竖屏下提示横过来看：浮在棋盘上，几秒自己收，只出现这一次。横屏时由样式隐藏 */
 const TIP_KEY = 'afu_tip_landscape'
 const rotateTip = ref(!!props.meta.wide && !seenTip())
@@ -422,7 +425,8 @@ const tryExit = () => {
 const extensionLines = computed(() => extensionNotes(props.meta.id, props.session instanceof LocalSession
   ? props.session.replay.options : props.session.roomOptions))
 const acting = computed(() => ({
-  extensions: extensionLines.value,
+  // 悬浮桌沿右侧最多四个入口（含名册）。扩展说明仍在「更多 → 规则」里。
+  extensions: panorama.value ? undefined : extensionLines.value,
   undo: !!local.value && !!props.module.undo && !props.session.result, canUndo: !!local.value?.canUndo, hint: canHint.value, hinting: !!hint.value, pondering: pondering.value, myTurn: props.session.isMyTurn,
   voice: props.voice, chat: !!props.conn && !sidebar.value, unread: unread.value,
 }))
@@ -442,8 +446,8 @@ onBeforeUnmount(() => { replayRequest++; ui.immersive = false; clearInterval(tim
 </script>
 
 <template>
-  <div class="table" :class="[`at-${form}`, { fit, sidebar }]" :style="{ '--hue': meta.hue }">
-    <TableEdge v-if="!sidebar" :form="form" :slim="form !== 'side' && slim.edge" :players="current.players" :active="current.active" :me="session.mySeat" :scores="scores" :speaking="speaking" :result="replay ? null : unveiled" :said="replay ? null : said" :mine="session.isMyTurn && !replay" :clock="conn?.clockOffset" @out="tryExit" @people="people = true">
+  <div class="table" :class="[`at-${edgeForm}`, { fit, sidebar, panorama }]" :style="{ '--hue': meta.hue }">
+    <TableEdge v-if="!sidebar" :form="edgeForm" :floating="panorama" :slim="!panorama && form !== 'side' && slim.edge" :players="current.players" :active="current.active" :me="session.mySeat" :scores="scores" :speaking="speaking" :result="replay ? null : unveiled" :said="replay ? null : said" :mine="session.isMyTurn && !replay" :clock="conn?.clockOffset" @out="tryExit" @people="people = true">
       <EdgeActs ref="tools" v-bind="acting" @rules="rules = true" @undo="undo" @hint="askHint" @chat="chat = true" @more="more = true" />
     </TableEdge>
 
@@ -491,9 +495,9 @@ onBeforeUnmount(() => { replayRequest++; ui.immersive = false; clearInterval(tim
     <OnboardingTour v-if="module.guide && !replay" ref="tour" :id="meta.id" :steps="module.guide.tour" :auto="!watching && !session.result && !(conn && module.realtime)" />
     <HintOverlay v-if="hint" :hint="hint" :root="stage" @close="hint = null" />
     <TipLayer />
-    <PalBubble v-if="said && !replay && !sidebar" :line="said" :pin="vTableBubble" :player="session.players[said.seat]" :form="form" />
-    <ChatPeek v-if="conn && !sidebar" :conn="conn" :form="form" :quiet="chat" @open="chat = true" />
-    <TableMore :open="more" :form="form === 'side' && !rosterSpace ? undefined : form" rules :board="hasBoard" :voice="talking" :keeps="canStay ? (conn ? 'seat' : 'pause') : ''" @close="more = false" @rules="rules = true" @board="board = true" :invite="!!conn && !conn.status.fatal" @voice="tools?.voiceSettings()" @invite="invite" />
+    <PalBubble v-if="said && !replay && !sidebar" :line="said" :pin="vTableBubble" :player="session.players[said.seat]" :form="edgeForm" />
+    <ChatPeek v-if="conn && !sidebar" :conn="conn" :form="edgeForm" :quiet="chat" @open="chat = true" />
+    <TableMore :open="more" :form="panorama || (form === 'side' && !rosterSpace) ? undefined : form" rules :board="hasBoard" :voice="talking" :keeps="canStay ? (conn ? 'seat' : 'pause') : ''" @close="more = false" @rules="rules = true" @board="board = true" :invite="!!conn && !conn.status.fatal" @voice="tools?.voiceSettings()" @invite="invite" />
     <BaseDialog :open="people" :title="`${current.players.length} 位玩家`" @close="people = false"><PlayerStrip v-bind="roster" @select="pick" @nudge="call" /></BaseDialog>
     <BaseDialog v-if="conn" :open="chat" title="聊天" @close="chat = false"><div class="sheet"><ChatPanel :conn="conn" /></div></BaseDialog>
     <BaseDialog :open="showResult" :title="headline" :wide="breakdown.length > 0" @close="showResult = false">
@@ -544,6 +548,10 @@ onBeforeUnmount(() => { replayRequest++; ui.immersive = false; clearInterval(tim
 }
 .fit :deep(.edge.at-rail) { margin-left: 0; padding-left: 0; }
 .fit :deep(.edge.at-rail.slim .deck) { left: 0; }
+/* 同一网格内叠放，棋盘和悬浮按钮共用 .fit 内侧的安全矩形。 */
+.table.panorama { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
+.panorama > .edge, .panorama > .body { grid-area: 1 / 1; }
+.panorama > .edge { align-self: start; }
 /* 收薄的桌沿只接收边内点击，不拦截紧挨着它的手牌或座位。 */
 .fit :deep(.edge .thin::before) { inset: 0; }
 /* 矮横屏桌沿过长时只滚动按钮，不推动棋盘。 */
@@ -571,6 +579,14 @@ onBeforeUnmount(() => { replayRequest++; ui.immersive = false; clearInterval(tim
 .banner { position: absolute; z-index: 20; top: 6px; left: 50%; padding: 7px 16px; border: 0; border-radius: 99px; background: var(--danger); color: #fff; font-size: 13px; white-space: nowrap; transform: translateX(-50%); box-shadow: var(--shadow-2); }
 .mending { display: flex; align-items: center; gap: 9px; padding: 5px 17px 5px 10px; }
 .calm { background: var(--text-h); color: var(--surface); }
+/* 临时状态借用左上方的房间信息区，避开对家和右侧操作。 */
+.panorama .banner {
+  top: 0; left: 44px; transform: none; width: calc(34% - 44px); height: 44px;
+  display: grid; place-items: center; padding: 2px 5px; border-radius: 10px;
+  font-size: 12px; line-height: 1.2; white-space: normal; text-align: center;
+}
+.panorama .mending > :first-child { display: none; }
+.table.panorama .stage:has(> .banner) :deep(.mj.panorama header) { visibility: hidden; }
 .replay { position: absolute; z-index: 20; left: 50%; bottom: max(12px, var(--board-safe-bottom, env(safe-area-inset-bottom))); display: grid; gap: 2px; width: min(600px, calc(100% - 20px)); padding: 9px 12px 7px; border-radius: 18px; box-shadow: var(--shadow-3); transform: translateX(-50%); }
 .replay input { flex: 1; min-width: 0; height: 26px; margin: 0; appearance: none; -webkit-appearance: none; border: 1.5px solid var(--ink); border-radius: 5px; background: repeating-linear-gradient(90deg, #fffdf7 0 5px, transparent 5px 11px) 0 3px / 100% 3px no-repeat, repeating-linear-gradient(90deg, #fffdf7 0 5px, transparent 5px 11px) 0 calc(100% - 3px) / 100% 3px no-repeat, #3a312a; }
 /* 进度条画成一格格的胶片，滑块是取景框 */

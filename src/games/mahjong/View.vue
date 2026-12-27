@@ -14,6 +14,8 @@ import { joker, tableName } from './settings'
 import { visibleMeld, waitsAfter } from './preview'
 import { choices, discardable, nameOf, quads, remaining, scoreText, suit, suits, wallLit, winds, winning, type Action, type Meld, type Reply, type State } from './rules'
 import Tile from './Tile.vue'
+import { landscapeLayout } from './landscapeLayout'
+import { toast } from '../../composables/useToast'
 
 const props = defineProps<{ session: GameSession<State, Action> }>()
 const s = computed(() => props.session.state)
@@ -25,6 +27,7 @@ const revealed = (seat: number | null) => seat !== null && (seat === props.sessi
   (props.session.mode === 'replay' && props.session.mySeat === null))
 const viewport = ref<HTMLElement>()
 const width = ref(390), height = ref(700), turned = ref(false)
+const screenW = ref(0), screenH = ref(0)
 let observer: ResizeObserver
 onMounted(() => {
   const measure = () => {
@@ -32,6 +35,8 @@ onMounted(() => {
     if (!el?.clientWidth || !el.clientHeight) return
     width.value = el.clientWidth
     height.value = el.clientHeight
+    screenW.value = window.visualViewport?.width || window.innerWidth
+    screenH.value = window.visualViewport?.height || window.innerHeight
     if (width.value >= height.value) turned.value = false
   }
   measure()
@@ -84,6 +89,29 @@ const handHeight = computed(() => Math.floor(wide.value
   : Math.min(w.value * .18, h.value * .115, 86)))
 // 每组副露让出三个手牌位。按组数预留摸牌位，避免一摸一打时反复换行。
 const slots = computed(() => revealed(me.value) ? 14 - mine.value.melds.length * 3 : 14)
+// 竖桌上的手动旋转也用同一套布局，工具栏仍由宿主负责。
+const panorama = computed(() => {
+  if (w.value < 480 || w.value <= h.value ||
+    props.session.mode === 'replay' || h.value > 500 || h.value < 260) return null
+  const sw = turned.value ? screenH.value : screenW.value
+  const sh = turned.value ? screenW.value : screenH.value
+  const plays = s.value.phase === 'play' ? gangs.value.length + Number(!!hu.value) + Number(!!picked.value.length) : 0
+  const responses = replies.value.length ? 1 + replies.value.length : 0
+  return landscapeLayout(w.value, h.value, sw || w.value, sh || h.value, slots.value, plays, responses)
+})
+// 多个杠与自摸可同屏。只有格宽足够时才在四字按钮里加图章。
+const playMarks = computed(() => panorama.value?.playMarks ?? (illustrated.value && gangs.value.length < 2))
+const seats = computed(() => s.value.players.map((p, i) => panorama.value?.seat(position(i), p.melds.length, p.hand.length)))
+let coached = false
+watch(() => !!panorama.value && can.value && s.value.phase === 'play' && !hu.value && !gangs.value.length, active => {
+  if (!active || coached) return
+  coached = true
+  try {
+    if (localStorage.getItem('afu_mahjong_discard')) return
+    localStorage.setItem('afu_mahjong_discard', '1')
+  } catch { /* 禁止本地存储时只在当前桌提示一次。 */ }
+  toast.success('点选手牌，再点打出', { duration: 1800 })
+})
 const twoRows = computed(() => !wide.value && slots.value > 7)
 const rackHeight = computed(() => twoRows.value ? handHeight.value * 2 + 10 : handHeight.value)
 const rackStyle = computed(() => {
@@ -117,6 +145,7 @@ const lane = computed(() => {
   return { mid, flank, center, sample }
 })
 const rivers = computed(() => s.value.players.map((p, i) => {
+  if (panorama.value) return { tiles: p.river, style: panorama.value.river(position(i), p.river.length) }
   const zone = side(i) ? lane.value.flank : lane.value.mid
   return { tiles: p.river.slice(-zone.limit), style: zone.style }
 }))
@@ -131,6 +160,7 @@ const waits = computed(() => can.value && s.value.phase === 'play' && selected.v
 const showWaits = ref(false)
 const preview = computed(() => {
   const list = waits.value
+  if (panorama.value) return '听 ' + list.length + ' 种 · 查看余张 ›'
   const limit = desktop.value ? 5 : wide.value ? 2 : 3
   const sample = list.slice(0, limit).map(t => nameOf(t.tile) + '×' + t.unseen).join(' ')
   return '听牌上限 ' + sample + (list.length > limit ? ' 等' + list.length + '种' : '') + (list.every(t => t.selfOnly) ? ' · 仅自摸' : '') + ' ›'
@@ -144,7 +174,7 @@ const prompt = computed(() => {
     : '选一门定缺，先打完这一门'
   if (s.value.phase === 'reply') {
     const win = winning(s.value, me.value)
-    return win ? '胡' + nameOf(s.value.last!.tile) + ' · ' + win.tags.join('·') + ' ' + scoreText(win) : '接' + nameOf(s.value.last!.tile) + '吗？'
+    return win ? (s.value.last!.rob ? '抢杠胡' : '胡') + nameOf(s.value.last!.tile) + ' · ' + win.tags.join('·') + ' ' + scoreText(win) : '接' + nameOf(s.value.last!.tile) + '吗？'
   }
   if (hu.value) return hu.value.tags.join('·') + ' ' + scoreText(hu.value)
   return ''
@@ -198,7 +228,7 @@ watch([() => s.value.phase, me, can, () => mine.value.hand.join(',')], () => { s
 const seal = ref('')
 let timer: ReturnType<typeof setTimeout>
 function hideSeal() { clearTimeout(timer); seal.value = '' }
-props.session.onEvents((events, state, previous) => {
+const stopEvents = props.session.onEvents((events, state, previous) => {
   if (props.session.mode === 'replay' || document.hidden) return
   const win = events.some(e => e.type === 'win')
   play(win ? 'success' : 'ceramic')
@@ -211,25 +241,27 @@ props.session.onEvents((events, state, previous) => {
   seal.value = winds[i] + ' · ' + (tag ?? (r.from === i ? '自摸' : '胡牌'))
   timer = setTimeout(hideSeal, 760)
 })
+onBeforeUnmount(stopEvents)
 </script>
 
 <template>
   <div ref="viewport" class="viewport">
-    <div class="mj" :class="{ wide, short, compact, desktop, turned, tight, tiny: middleHeight < 122 }" :style="turned ? { width: height + 'px', height: width + 'px' } : undefined">
+    <div class="mj" :class="{ wide, short, compact, desktop, turned, panorama: !!panorama, tight: !panorama && tight, tiny: !panorama && middleHeight < 122 }" :style="turned ? { width: height + 'px', height: width + 'px' } : undefined">
       <TableScene :won="won">
         <g fill="none" stroke="#c98f4c" stroke-width="3" opacity=".2">
           <path v-for="y in 14" :key="y" :d="'M0 ' + y*62 + 'q240 -28 540 0t660 -12'" />
         </g>
       </TableScene>
       <div class="layout">
-        <header data-tour="step-1" :class="{ snug: wide && w < 635 }" :style="{ height: (wide ? badge : headerHeight) + 'px' }">
+        <div v-if="panorama" class="ribbon" :style="{ height: panorama.header + 'px' }" aria-hidden="true" />
+        <header data-tour="step-1" :class="{ snug: wide && w < 635 }" :style="{ height: (panorama?.header ?? (wide ? badge : headerHeight)) + 'px' }">
           <strong>{{ tableName(o) }}</strong>
           <span v-if="cross" class="mark" data-tip-tap :data-tip="crossTip" tabindex="0">{{ cross }}</span>
-          <span v-if="o.jokerTile >= 0" class="red">{{ s.indicator !== null ? '翻' + nameOf(s.indicator) + ' · ' : '' }}赖{{ nameOf(o.jokerTile) }}</span>
-          <b class="num">{{ o.multiplier }}倍 · {{ o.cap }}番{{ wide && w < 635 ? '' : '封顶' }}</b>
+          <span v-if="o.jokerTile >= 0" class="red" :data-tip="s.indicator !== null ? '翻' + nameOf(s.indicator) + ' · 赖' + nameOf(o.jokerTile) : undefined" data-tip-tap>{{ s.indicator !== null && (!panorama || w >= 700) ? '翻' + nameOf(s.indicator) + ' · ' : '' }}赖{{ nameOf(o.jokerTile) }}</span>
+          <b class="num">{{ o.multiplier }}倍 · {{ o.cap }}番{{ !panorama && wide && w < 635 ? '' : '封顶' }}</b>
         </header>
         <button v-if="turned || height > width" class="rotate-table" type="button" @click="turned = !turned">{{ turned ? '竖屏' : '横屏' }}</button>
-        <section class="felt" data-tour="step-2" aria-label="牌桌和牌河" :style="{ top: headerHeight + 'px', bottom: railBottom + railHeight + 'px' }">
+        <section class="felt" data-tour="step-2" aria-label="牌桌和牌河" :style="panorama ? { top: 0, bottom: 0 } : { top: headerHeight + 'px', bottom: railBottom + railHeight + 'px' }">
           <svg class="cloth" viewBox="0 0 400 400" fill="none" stroke="#e8c788" aria-hidden="true">
             <circle cx="200" cy="200" r="173" stroke-width="2"/>
             <circle cx="200" cy="200" r="167" />
@@ -239,7 +271,7 @@ props.session.onEvents((events, state, previous) => {
           </svg>
           <template v-for="(p, i) in s.players" :key="i">
             <button type="button" class="place" :class="[position(i), { lit: s.pending.includes(i) }]"
-              :style="{ height: (badge - 2) + 'px', ...(side(i) ? { top: (badge + 3) + 'px' } : {}) }"
+              :style="seats[i]?.place ?? { height: (badge - 2) + 'px', ...(side(i) ? { top: (badge + 3) + 'px' } : {}) }"
               :aria-label="winds[i] + '家 ' + name(i) + '，查看副露和牌河'" @click="focus = i">
               <b class="wind">{{ winds[i] }}</b><strong>{{ name(i) }}</strong>
               <b v-if="p.win" class="mark">胡{{ p.wins }}</b>
@@ -248,20 +280,21 @@ props.session.onEvents((events, state, previous) => {
               <span class="num">{{ p.score > 0 ? '+' : '' }}{{ p.score }}</span>
             </button>
             <button v-if="p.melds.length" type="button" class="sets" :class="position(i)"
-              :style="{ height: badge + 'px', ...(side(i) ? { bottom: (tight ? 0 : badge + 3) + 'px' } : {}) }"
+              :style="seats[i]?.sets ?? { height: badge + 'px', ...(side(i) ? { bottom: (tight ? 0 : badge + 3) + 'px' } : {}) }"
               :aria-label="winds[i] + '家副露，' + p.melds.map(m => meld(m, revealed(i))).join('，')" @click="focus = i">
               <span v-for="(m, n) in p.melds" :key="n" class="meld">
-                <span v-for="(tile, j) in visibleMeld(m, revealed(i))" :key="j" class="micro" :style="setsStyle(i)">
+                <span v-for="(tile, j) in visibleMeld(m, revealed(i))" :key="j" class="micro" :style="seats[i]?.micro ?? setsStyle(i)">
                   <i v-if="tile < 0" class="back" /><Tile v-else :tile="tile" />
                 </span>
               </span>
             </button>
-            <span v-else-if="i !== me && !tight" class="stack" :class="position(i)" aria-hidden="true"
-              :style="{ height: badge + 'px', bottom: side(i) ? badge + 3 + 'px' : undefined }">
-              <i v-for="j in p.hand.length" :key="j" />
+            <span v-if="i !== me && (panorama || (!tight && !p.melds.length))" class="stack" :class="position(i)" aria-hidden="true"
+              :style="seats[i]?.stack ?? { height: badge + 'px', bottom: side(i) ? badge + 3 + 'px' : undefined }">
+              <b v-if="panorama && side(i)" class="back-count num">{{ p.hand.length }}</b>
+              <template v-else><i v-for="j in p.hand.length" :key="j" /></template>
             </span>
           </template>
-          <div class="lanes" :style="{ top: badge + 3 + 'px', bottom: badge + 3 + 'px' }">
+          <div class="lanes" :style="panorama?.lanes ?? { top: badge + 3 + 'px', bottom: badge + 3 + 'px' }">
             <template v-for="(p, i) in s.players" :key="i">
               <button v-if="p.river.length" type="button" class="river" :class="position(i)" :style="rivers[i]!.style"
                 :aria-label="winds[i] + '家牌河，' + p.river.length + '张'" @click="focus = i">
@@ -270,53 +303,62 @@ props.session.onEvents((events, state, previous) => {
                 </span>
               </button>
             </template>
-            <div class="middle" :style="{ height: lane.center + 'px' }" :data-tour="!choice && !prompt ? 'step-3' : undefined">
+            <div class="middle" :style="panorama?.middle ?? { height: lane.center + 'px' }" :data-tour="!choice && !prompt ? 'step-3' : undefined">
               <span v-if="!swap" class="compass" :class="{ marked: !!wallTip, glowing: lit }" :data-tip="wallTip" data-tip-tap :tabindex="wallTip ? 0 : undefined">
                 <b v-for="(wind,i) in winds" :key="wind" :class="[position(i), { current: s.pending.includes(i) }]">{{ wind }}</b>
                 <strong class="num">{{ lit ? '尾灯 ' : '' }}{{ Math.max(0, remaining(s)) }}</strong>
               </span>
               <div v-if="swap" class="trade">
-                <span v-for="j in 3" :key="j" class="sample" :style="lane.sample"><Tile v-if="j <= picked.length" :tile="picked[j-1]!" /><i v-else class="back" /></span>
+                <span v-for="j in 3" :key="j" class="sample" :style="panorama?.sample ?? lane.sample"><Tile v-if="j <= picked.length" :tile="picked[j-1]!" /><i v-else class="back" /></span>
               </div>
-              <span v-else-if="s.last" class="sample" :style="lane.sample"><Tile :tile="s.last.tile" :ghost="joker(o, s.last.tile)" /></span>
+              <span v-else-if="s.last && !panorama" class="sample" :style="lane.sample"><Tile :tile="s.last.tile" :ghost="joker(o, s.last.tile)" /></span>
               <b v-if="seal" class="seal">{{ seal }}</b>
             </div>
           </div>
         </section>
-        <div class="rail" :style="{ bottom: railBottom + 'px', height: railHeight + 'px' }" data-table-keep>
-          <div v-if="choice || prompt" class="controls" data-tour="step-3">
-            <button v-if="waits.length" type="button" class="prompt preview" aria-label="查看听牌上限" @click="showWaits = true">{{ preview }}</button>
-            <strong v-else-if="prompt" class="prompt" role="status">{{ prompt }}</strong>
-            <div v-if="choice" class="actions" :class="{ crowded: replies.length >= 4 || gangs.length >= 2 }">
+        <template v-if="panorama">
+          <button v-if="waits.length" type="button" class="prompt preview" :style="panorama.prompt" aria-label="查看听牌上限" @click="showWaits = true">{{ preview }}</button>
+          <strong v-else-if="prompt" class="prompt" :style="panorama.prompt" role="status">{{ prompt }}</strong>
+          <span v-else-if="!can" class="news" :style="panorama.prompt">{{ s.note }}</span>
+        </template>
+        <div class="rail" :style="panorama?.rail ?? { bottom: railBottom + 'px', height: railHeight + 'px' }" data-table-keep>
+          <div v-if="choice || (!panorama && prompt)" class="controls" :style="panorama?.controls" data-tour="step-3">
+            <button v-if="!panorama && waits.length" type="button" class="prompt preview" aria-label="查看听牌上限" @click="showWaits = true">{{ preview }}</button>
+            <strong v-else-if="!panorama && prompt" class="prompt" role="status">{{ prompt }}</strong>
+            <div v-if="choice" class="actions" :class="{ crowded: replies.length >= 4 || gangs.length >= 2, many: panorama?.grid }" :style="panorama?.grid">
               <template v-if="swap">
-                <UiButton class="suggest" @click="suggest"><ActionMark v-if="illustrated" kind="hint" />推荐</UiButton>
+                <UiButton class="suggest" @click="suggest"><ActionMark v-if="panorama || illustrated" kind="hint" />推荐</UiButton>
                 <UiButton :disabled="!picked.length" @click="selected = []">重选</UiButton>
-                <UiButton variant="primary" class="swap" :disabled="picked.length !== 3" @click="send({ type: 'exchange', tiles: picked })"><ActionMark v-if="illustrated" kind="swap" />换三张</UiButton>
+                <UiButton variant="primary" class="swap" :disabled="picked.length !== 3" @click="send({ type: 'exchange', tiles: picked })"><ActionMark v-if="panorama || illustrated" kind="swap" />换三张</UiButton>
               </template>
               <template v-else-if="s.phase === 'lack'">
                 <UiButton v-for="(v, k) in suits" :key="v" class="lack" @click="send({ type: 'lack', suit: k })">缺{{ v }} · {{ mine.hand.filter(t => suit(t) === k).length }}张</UiButton>
               </template>
               <template v-else-if="s.phase === 'reply'">
-                <UiButton size="sm" @click="send({ type: 'pass' })">过</UiButton>
-                <UiButton v-for="a in replies" :key="label(a)" size="sm" :variant="a.type === 'hu' ? 'primary' : 'secondary'" @click="send(a)"><ActionMark v-if="illustrated && replies.length < 4 && a.type !== 'pass'" :kind="a.type" />{{ label(a) }}</UiButton>
+                <UiButton size="sm" @click="send({ type: 'pass' })">
+                  <svg v-if="panorama" class="skip" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 10Q9 9 16 10M10 4L16 10L10 16" fill="none" stroke="#724427" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" /></svg>过
+                </UiButton>
+                <UiButton v-for="a in replies" :key="label(a)" size="sm" :variant="a.type === 'hu' ? 'primary' : 'secondary'" @click="send(a)">
+                  <ActionMark v-if="a.type !== 'pass' && (panorama ? !panorama.grid || a.type !== 'chi' : illustrated && replies.length < 4)" :kind="a.type" />{{ label(a) }}
+                </UiButton>
               </template>
               <template v-else>
-                <UiButton v-for="t in gangs" :key="t" @click="send({ type: 'quad', tile: t })"><ActionMark v-if="illustrated && gangs.length < 2" kind="kong" />{{ mine.hand.filter(v => v === t).length === 4 ? '暗杠' : '补杠' }}{{ nameOf(t) }}</UiButton>
-                <UiButton v-if="hu" variant="primary" @click="send({ type: 'hu' })"><ActionMark v-if="illustrated" kind="hu" />自摸胡</UiButton>
-                <UiButton v-if="picked.length" class="discard" :variant="hu ? 'secondary' : 'primary'" @click="send({ type: 'discard', tile: picked[0]! })"><ActionMark v-if="illustrated && gangs.length < 2" kind="discard" />打出{{ nameOf(picked[0]!) }}</UiButton>
+                <UiButton v-for="t in gangs" :key="t" @click="send({ type: 'quad', tile: t })"><ActionMark v-if="playMarks" kind="kong" />{{ mine.hand.filter(v => v === t).length === 4 ? '暗杠' : '补杠' }}{{ nameOf(t) }}</UiButton>
+                <UiButton v-if="hu" variant="primary" @click="send({ type: 'hu' })"><ActionMark v-if="playMarks || (!panorama && illustrated)" kind="hu" />自摸胡</UiButton>
+                <UiButton v-if="picked.length" class="discard" :variant="hu ? 'secondary' : 'primary'" @click="send({ type: 'discard', tile: picked[0]! })"><ActionMark v-if="playMarks" kind="discard" />打出{{ nameOf(picked[0]!) }}</UiButton>
               </template>
             </div>
           </div>
           <div v-else-if="can && s.phase === 'play'" class="help">
-            <span>{{ desktop ? '左右键选牌 · 回车打出 · Esc 取消' : '点选手牌，再点打出' }}</span>
-            <UiButton class="hint" size="sm" @click="suggest"><ActionMark v-if="illustrated" kind="hint" />提示</UiButton>
+            <span v-if="!panorama">{{ desktop ? '左右键选牌 · 回车打出 · Esc 取消' : '点选手牌，再点打出' }}</span>
+            <UiButton class="hint" size="sm" @click="suggest"><ActionMark v-if="panorama || illustrated" kind="hint" />提示</UiButton>
           </div>
-          <span v-else class="news">{{ s.note }}</span>
+          <span v-else-if="!panorama" class="news">{{ s.note }}</span>
         </div>
-        <div class="rack" data-tour="step-4" data-table-keep :style="rackStyle">
+        <div class="rack" data-tour="step-4" data-table-keep :style="panorama ? { ...panorama.rack, '--draw-offset': panorama.drawn, '--select-offset': panorama.lift } : rackStyle">
           <template v-if="revealed(me) && mine.hand[0] !== -1">
             <button v-for="(t, j) in mine.hand" :key="j" type="button" class="piece" data-silent
-              :style="{ height: handHeight + 'px' }" :class="{ chosen: selected.includes(j), muted: can && (swap || s.phase === 'play') && !playable(t), drawn: s.drawn !== null && me === s.turn && j === mine.hand.length - 1 }"
+              :style="{ height: (panorama?.hand ?? handHeight) + 'px' }" :class="{ chosen: selected.includes(j), muted: can && (swap || s.phase === 'play') && !playable(t), drawn: s.drawn !== null && me === s.turn && j === mine.hand.length - 1 }"
               :disabled="!playable(t)" :aria-label="nameOf(t) + (s.drawn !== null && me === s.turn && j === mine.hand.length - 1 ? '，新摸' : '')" :aria-pressed="selected.includes(j)" @click="select(j)">
               <Tile :tile="t" :ghost="joker(o, t)" />
             </button>
@@ -495,4 +537,41 @@ header b { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 @keyframes stamp { from { opacity: .1; transform: scale(1.55) rotate(-18deg); } }
 
 .wide .actions .ui-button, .wide .help .ui-button { gap: 5px; }
+
+/* 麻将 · 手机横桌。边距和牌槽由同一份安全区几何数据驱动。 */
+.panorama .ribbon { position: absolute; top: 0; left: 0; width: 100%; background: #092e29a6; border-bottom: 1px solid #e8c78847; }
+.panorama header { left: 44px; width: calc(39% - 48px); gap: clamp(3px, 1.7cqh, 8px); font-size: clamp(10px, 3.15cqh, 15px); }
+.panorama header strong { flex: none; font-size: clamp(12px, 3.9cqh, 18px); }
+.panorama .felt { left: 0; right: 0; }
+.panorama .cloth { opacity: .1; }
+.panorama .place { background: #10392fc9; border-radius: 4cqh 3.6cqh 4.5cqh 3.5cqh; font-size: clamp(11px, 3.6cqh, 16px); gap: clamp(2px, 1.2cqh, 6px); }
+.panorama .place.lit { border-color: var(--gold); background: #22583f; }
+.panorama .wind { width: clamp(17px, 5.8cqh, 26px); height: clamp(17px, 5.8cqh, 26px); }
+.panorama .sets.left, .panorama .sets.right { flex-direction: column; }
+.panorama .sets .micro { flex: none; }
+.panorama .stack.across i { max-width: none; height: 100%; border-radius: 1cqh; background: linear-gradient(170deg, #fcf4d7 8%, #9bc978 12%, #3e8d4c 75%, #31714c); border-top-width: .6cqh; box-shadow: 0 .5cqh 0 #113629; }
+.panorama .back-count { display: grid; place-items: center; width: 100%; height: 100%; background: linear-gradient(175deg, #fff4d7 8%, #569953 12%, #256244); color: var(--ivory); font-size: clamp(12px, 3.8cqh, 17px); font-weight: 800; border: 1px solid #173d30; border-top: 1cqh solid #f8eed4; border-radius: 1.2cqh; box-shadow: 0 .65cqh 0 #194c38; }
+.panorama .river, .panorama .middle, .panorama .rack { transform: none; }
+.panorama .river { align-content: start; }
+.panorama .recent :deep(.tile) { background: #ffdf94; box-shadow: 0 0 0 .55cqh var(--gold); }
+.panorama .compass { width: 100%; height: 100%; border-radius: 3cqh 2.6cqh 3.2cqh 2.8cqh; }
+.panorama .compass b { font-size: clamp(9px, 3cqh, 14px); }
+.panorama .compass strong { font-size: clamp(13px, 4.5cqh, 20px); }
+.panorama .compass.glowing strong { font-size: clamp(10px, 3.1cqh, 14px); }
+.panorama .trade { flex: none; gap: 1cqh; }
+.panorama .trade .sample { flex: none; }
+.panorama .rail { justify-content: flex-end; pointer-events: none; }
+.panorama .controls { width: auto; }
+.panorama .rail button { pointer-events: auto; }
+.panorama .prompt, .panorama .news { position: absolute; left: 0; text-align: left; white-space: normal; padding: 1cqh; font-size: clamp(11px, 3.4cqh, 16px); max-height: 12cqh; overflow: hidden; }
+.panorama .actions { gap: clamp(3px, 1.25cqh, 7px); }
+.panorama .actions .ui-button, .panorama .help .ui-button, .panorama .preview { height: clamp(44px, 12cqh, 50px); min-width: 44px; gap: 1cqh; padding: 0 2cqh; font-size: clamp(12px, 3.8cqh, 17px); }
+.panorama .actions .ui-button.secondary, .panorama .help .ui-button { color: #412e1e; background: var(--ivory); border-color: #865b37; }
+.panorama .hint { min-width: 21cqh; }
+.panorama .actions.many { display: grid; width: 100%; height: 100%; grid-template-rows: repeat(2, minmax(0, 1fr)); }
+.panorama .actions.many .ui-button { width: 100%; height: 100%; min-height: 40px; min-width: 40px; padding: 0; gap: .45cqh; font-size: clamp(11px, 3.1cqh, 13px); }
+.panorama .skip, .panorama :deep(.action-mark) { width: clamp(14px, 5cqh, 22px); height: clamp(14px, 5cqh, 22px); }
+.panorama .piece.drawn { left: 0; transform: translateX(var(--draw-offset)); }
+.panorama .piece.chosen { transform: translateY(var(--select-offset)); }
+.panorama .piece.drawn.chosen { transform: translate(var(--draw-offset), var(--select-offset)); }
 </style>

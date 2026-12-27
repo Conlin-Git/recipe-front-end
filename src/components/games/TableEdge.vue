@@ -3,7 +3,7 @@
  * 桌沿：对局里唯一的一条栏，左边离开，中间是大家的头像和分数，右边三个按钮从插槽传进来。
  * 手机竖屏横着放在上面，横屏和电脑收起侧栏时竖着放在边上。收薄后只剩一条细边，点一下展开四秒，展开时盖在棋盘上，棋盘不跳。
  */
-import { Bot, ChevronLeft, Coffee, WifiOff } from 'lucide-vue-next'
+import { Bot, ChevronLeft, Coffee, Users, WifiOff } from 'lucide-vue-next'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useNow } from '../../composables/useCountdown'
 import { play } from '../../design-system/sound'
@@ -15,7 +15,7 @@ import { vAnchor } from '../../games/social/anchor'
 import PlayerFace from './PlayerFace.vue'
 import type { TableForm } from './tableForm'
 
-const props = defineProps<{ form: TableForm; slim: boolean; players: PlayerInfo[]; active: Seat[]; me: Seat | null; scores?: Record<Seat, number | string>; speaking?: Set<string>; result?: GameResult | null; said?: PalLine | null; mine: boolean; clock?: number }>()
+const props = defineProps<{ form: TableForm; slim: boolean; floating?: boolean; players: PlayerInfo[]; active: Seat[]; me: Seat | null; scores?: Record<Seat, number | string>; speaking?: Set<string>; result?: GameResult | null; said?: PalLine | null; mine: boolean; clock?: number }>()
 const emit = defineEmits<{ out: []; people: [] }>()
 
 // ---- 放得下几个头像就放几个，正在行动的人一定在里面 ----
@@ -60,18 +60,24 @@ onBeforeUnmount(() => { observer?.disconnect(); clearTimeout(timer) })
 </script>
 
 <template>
-  <header class="edge" :class="[`at-${form}`, { mine, slim, peek }]">
+  <header class="edge" :class="[`at-${form}`, { mine, slim, peek, floating }]">
     <button v-if="slim" class="thin" type="button" data-silent :aria-expanded="peek" aria-label="展开桌沿" @click="open"><i v-for="p in players" :key="p.seat" :class="{ on: active.includes(p.seat), talk: speaking?.has(p.id), me: p.seat === me }" /><span v-if="mine && form === 'bar'">轮到你</span></button>
     <div v-show="!slim || peek" class="deck" @pointerdown="hold">
       <button class="icon-button" type="button" aria-label="离开对局" @click="emit('out')"><ChevronLeft :size="21" /></button>
-      <button ref="row" class="seats" type="button" :aria-label="label" aria-haspopup="dialog" @click="emit('people')">
-        <span v-for="p in shown" :key="p.seat" v-anchor="p.id" class="pearl" :class="{ on: active.includes(p.seat), talk: speaking?.has(p.id), dim: mark(p), self: p.seat === me }">
-          <PlayerFace :player="p" :size="SIZE" :mood="moodOf(p)" />
-          <i v-if="mark(p)" class="mark" :class="mark(p)"><Bot v-if="mark(p) === 'ai'" :size="10" /><Coffee v-else-if="mark(p) === 'away'" :size="10" /><WifiOff v-else :size="10" /></i>
-          <b v-if="scores" class="num">{{ scores[p.seat] }}</b>
-        </span>
-        <!-- 收起来的人也留个落点：丢过来的道具飞到这里 -->
-        <span v-if="hidden.length" class="rest num">+{{ hidden.length }}<i v-for="p in hidden" :key="p.seat" v-anchor="p.id" /></span>
+      <button ref="row" class="seats" type="button" :aria-label="label" :title="floating ? '玩家与分数' : undefined" aria-haspopup="dialog" @click="emit('people')">
+        <template v-if="floating">
+          <Users :size="19" />
+          <i v-for="p in players" :key="p.seat" v-anchor="p.id" class="seat-anchor" />
+        </template>
+        <template v-else>
+          <span v-for="p in shown" :key="p.seat" v-anchor="p.id" class="pearl" :class="{ on: active.includes(p.seat), talk: speaking?.has(p.id), dim: mark(p), self: p.seat === me }">
+            <PlayerFace :player="p" :size="SIZE" :mood="moodOf(p)" />
+            <i v-if="mark(p)" class="mark" :class="mark(p)"><Bot v-if="mark(p) === 'ai'" :size="10" /><Coffee v-else-if="mark(p) === 'away'" :size="10" /><WifiOff v-else :size="10" /></i>
+            <b v-if="scores" class="num">{{ scores[p.seat] }}</b>
+          </span>
+          <!-- 收起来的人也留个落点：丢过来的道具飞到这里 -->
+          <span v-if="hidden.length" class="rest num">+{{ hidden.length }}<i v-for="p in hidden" :key="p.seat" v-anchor="p.id" /></span>
+        </template>
       </button>
       <slot />
     </div>
@@ -114,4 +120,27 @@ onBeforeUnmount(() => { observer?.disconnect(); clearTimeout(timer) })
 /* 刘海在左边时，竖条把那一截也用上 */
 .at-rail { margin-left: calc(-1 * max(12px, env(safe-area-inset-left))); padding-left: env(safe-area-inset-left); background: var(--surface); } .at-rail.slim .deck { left: env(safe-area-inset-left); }
 @media (max-height: 370px) { .at-rail .icon-button, .at-rail :deep(.icon-button) { min-height: 34px; height: 34px; } }
+/* 留出中间的座位和房间信息，只让按键本身接收触摸。 */
+.edge.floating { pointer-events: none; }
+.floating .deck {
+  padding: 0 0 0 66%; gap: 0; justify-content: flex-end; background: transparent;
+}
+.floating .deck::after { content: none; }
+.floating .deck > .icon-button:first-child { position: absolute; top: 0; left: 0; }
+.floating :deep(.deck > .voice), .floating :deep(.deck > .icon-button), .floating .seats {
+  flex: 0 1 44px; min-width: 0; width: 44px; height: 44px;
+}
+.floating :deep(.voice .mic) { width: 100%; }
+.floating :deep(.deck .icon-button), .floating .seats {
+  position: relative; isolation: isolate; pointer-events: auto; height: 44px; min-width: 0;
+  padding: 0; color: var(--text-h); background: transparent;
+}
+.floating :deep(.deck .icon-button)::before, .floating .seats::before {
+  content: ''; position: absolute; z-index: -1; inset: 5px min(5px, 10%);
+  border: 1px solid var(--border-strong); border-image: var(--nib-sm); border-radius: 10px;
+  background: var(--surface); box-shadow: 0 2px 0 var(--edge-3d);
+}
+.floating.mine .seats, .floating :deep(.bulb[aria-pressed='true']) { color: var(--accent); }
+.floating :deep(.mic[aria-pressed='true']) { color: var(--cyan); }
+.floating .seat-anchor { position: absolute; inset: 6px; pointer-events: none; }
 </style>
