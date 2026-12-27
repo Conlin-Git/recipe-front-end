@@ -1,5 +1,6 @@
+import { extensionFields } from '../core/extensions'
 import type { GameModule } from '../core/registry'
-import { engine, type UndercoverAction } from './engine'
+import { engine, type UndercoverAction, type UndercoverState } from './engine'
 import { guide } from './guide'
 import { THEMES } from './words'
 
@@ -13,8 +14,9 @@ export default {
     { key: 'blankGuess', label: '白板猜词', hint: '要加入白板才有用。白板被投出后有 25 秒猜平民词，猜中就独赢', type: 'switch' },
     { key: 'holdout', label: '坚持到底', hint: '卧底要撑到平民只剩 1 人才赢，5 人和 7 人局不会一轮就结束', type: 'switch' },
     { key: 'llm', label: 'AI 现编词语', hint: '实验功能，出词要等几秒；没编出来就用内置词库', type: 'switch' },
+    ...extensionFields('undercover'),
   ],
-  explain: (_s, _seat, a: UndercoverAction) => ({ text: a.type === 'words' ? '主持人发词' : a.type === 'say' ? `描述「${a.text}」` : a.type === 'vote' ? (a.target < 0 ? '弃票' : `投给 @${a.target}`) : a.type === 'guess' ? `猜平民词是「${a.text}」` : a.type === 'pass' ? '不猜平民词了' : '时间到，进入下一步' }),
+  explain: (s: UndercoverState, _seat, a: UndercoverAction) => ({ text: a.type === 'words' ? '主持人发词' : a.type === 'say' ? (s.options.xRevealTogether ? '已提交描述' : `描述「${a.text}」`) : a.type === 'vote' ? (a.target < 0 ? '弃票' : `投给 @${a.target}`) : a.type === 'guess' ? `猜平民词是「${a.text}」` : a.type === 'pass' ? '不猜平民词了' : '时间到，进入下一步' }),
   guide,
   rules: [
     { title: '身份', items: ['大多数人拿到同一个词，卧底拿到一个很像的词。卧底并不知道自己是卧底。', '3–6 人一名卧底，7–8 人两名。'] },

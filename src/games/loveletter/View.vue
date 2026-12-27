@@ -11,7 +11,7 @@ import { useWin } from '../shared/moments'
 import { usePeel } from '../shared/PeelCard'
 import PeelCard from '../shared/PeelCard.vue'
 import { unseen } from './belief'
-import { BARON, COPIES, COUNTESS, GUARD, KING, nameOfCard, PRIEST, PRINCE, PRINCESS, roleOf, ROLES } from './data'
+import { BARON, COPIES, COUNTESS, GUARD, KING, MAID, nameOfCard, PRIEST, PRINCE, PRINCESS, roleOf, ROLES } from './data'
 import Desk from './Desk.vue'
 import { outcome } from './explain'
 import GuessSheet from './GuessSheet.vue'
@@ -142,8 +142,16 @@ async function perform(e: GameEvent, final: LoveState) {
       await wait(850)
       fx.value = null
       break
+    case 'public':
+      note(nameOf(e.seat) + '公开留牌' + nameOfCard(e.card))
+      await wait(900)
+      break
+    case 'scout':
+      if (mine && e.card != null) await reveal('侍女探路，牌堆顶是', [{ card: e.card, label: '' }], '仅你可见，下家将摸走这张牌')
+      else { note(nameOf(e.seat) + '放弃保护并探路'); await wait(500) }
+      break
     case 'guess':
-      if (spot.value) spot.value = { ...spot.value, guess: e.guess, note: `猜${nameOf(e.target)}是${nameOfCard(e.guess)}…` }
+      if (spot.value) spot.value = { ...spot.value, guess: e.guess, note: `猜${nameOf(e.target)}是${nameOfCard(e.guess)}${e.second ? '或' + nameOfCard(e.second) : ''}…` }
       play('tick')
       await wait(760)
       if (spot.value) spot.value = { ...spot.value, verdict: e.hit ? 'hit' : 'miss', note: e.hit ? `猜中了，${nameOf(e.target)}出局` : `没猜中，${nameOf(e.target)}不是${nameOfCard(e.guess)}` }
@@ -279,12 +287,14 @@ function target(seat: Seat) {
   play('tick')
   if (card.value !== GUARD) submit()
 }
-function submit(guess: number | null = null) {
+function submit(guess: number | null = null, second?: number, scout = false) {
   const c = card.value
   if (!acting.value || c === null) return
   const action: LoveAction = { type: 'play', card: c }
   if (aim.value !== null) action.target = aim.value
   if (guess !== null) action.guess = guess
+  if (second !== undefined) action.second = second
+  if (scout) action.scout = true
   props.session.dispatch(action)
   reset()
 }
@@ -353,6 +363,7 @@ const clock = () => tableNow(props.session, props.conn)
           <template v-if="acting && card !== null">
             <UiButton @click="stepBack"><X :size="16" />取消</UiButton>
             <UiButton v-if="aiming && targets.includes(me)" @click="target(me)">选自己</UiButton>
+            <UiButton v-if="armed && card === MAID && shown.scout && shown.left" size="sm" data-tip="侍女探路|放弃保护，私看下家将摸走的牌。" @click="submit(null, undefined, true)">探路</UiButton>
             <UiButton v-if="armed" :variant="card === PRINCESS ? 'danger' : 'primary'" @click="submit()">{{ card === PRINCESS ? '仍要打出' : '打出' }}</UiButton>
           </template>
         </div>
@@ -386,7 +397,7 @@ const clock = () => tableNow(props.session, props.conn)
       <p>{{ duel.note }}</p>
     </div>
 
-    <GuessSheet v-if="guessing" :name="nameOf(aim!)" :left="left" :known="shown.known[me]![aim!] ?? null" :played="shown.players[aim!]!.pile.map((d) => d.card)" @guess="submit" @cancel="stepBack" />
+    <GuessSheet v-if="guessing" :kept="shown.search?.[me] ? kept : null" :name="nameOf(aim!)" :left="left" :known="shown.known[me]![aim!] ?? null" :played="shown.players[aim!]!.pile.map((d) => d.card)" @guess="submit" @cancel="stepBack" />
     <Recap v-if="shown.recap && !folded" :key="shown.round" :s="shown" :name-of="nameOf" :can-go="canGo" :clock="clock" :waiting="waiting" @go="session.dispatch({ type: 'ready' })" @fold="folded = true" />
 
     <Letter v-if="won && sent" />

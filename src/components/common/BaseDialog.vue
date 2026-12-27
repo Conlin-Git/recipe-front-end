@@ -9,7 +9,7 @@ import { useCover } from '../../design-system/rest'
 import HandIcon from '../ui/HandIcon.vue'
 import type { IconName } from '../ui/handIcons'
 
-const props = withDefaults(defineProps<{ title: string; /** 标题前的手绘图标，纯装饰 */ icon?: IconName; open: boolean; wide?: boolean; persistent?: boolean }>(), {})
+const props = withDefaults(defineProps<{ title: string; /** 标题前的手绘图标，纯装饰 */ icon?: IconName; open: boolean; wide?: boolean; roomLayout?: boolean; persistent?: boolean }>(), {})
 const emit = defineEmits<{ close: [] }>()
 const card = ref<HTMLElement | null>(null)
 const titleId = useId()
@@ -51,7 +51,7 @@ useCover(() => props.open, () => (props.persistent ? undefined : () => emit('clo
 <template>
   <Teleport to="body">
     <Transition name="dialog">
-      <div v-if="open" class="overlay" @click.self="!persistent && emit('close')" @keydown="onKeydown">
+      <div v-if="open" class="overlay" :class="{ 'room-layout': roomLayout }" @click.self="!persistent && emit('close')" @keydown="onKeydown">
         <div ref="card" class="dialog" :class="{ wide }" role="dialog" aria-modal="true" :aria-labelledby="titleId" tabindex="-1">
           <header>
             <h2 :id="titleId"><HandIcon v-if="icon" class="mark" :name="icon" :size="20" />{{ title }}</h2>
@@ -86,5 +86,25 @@ footer { flex: none; padding: 14px 20px 18px; border-top: 1px solid var(--border
   .dialog { max-width: none; max-height: 86dvh; }
   .dialog-enter-from .dialog, .dialog-leave-to .dialog { transform: translateY(60%); }
   .body { padding: 16px 16px 18px; } header { padding-left: 16px; } footer { padding: 12px 16px 14px; }
+}
+/* 房规由 Teleport 挂在 body 下，避让安全区和限宽都从本层开始。 */
+.room-layout { padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); }
+.room-layout .dialog { position: relative; max-height: min(86dvh, 100%); }
+.room-layout .body { flex: 0 1 auto; }
+@media (orientation: portrait) {
+  .room-layout { place-items: end center; }
+  .room-layout .dialog { max-width: 560px; }
+}
+@media (orientation: landscape) and (min-width: 1024px) {
+  .room-layout .wide { max-width: 880px; }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  .room-layout { place-items: center; padding: max(4px, env(safe-area-inset-top)) max(4px, env(safe-area-inset-right)) max(4px, env(safe-area-inset-bottom)) max(4px, env(safe-area-inset-left)); }
+  .room-layout .dialog { max-width: 880px; max-height: 100%; }
+  .room-layout header { height: 44px; padding: 0 8px 0 12px; }
+  .room-layout h2 { padding-right: 110px; }
+  .room-layout footer { position: absolute; top: 2px; right: 52px; width: 102px; border: 0; padding: 0; }
+  .room-layout footer :deep(.ui-button) { min-height: 38px; padding-inline: 8px; }
+  .room-layout .body { padding: clamp(4px, 1.5vmin, 8px) clamp(8px, 3vmin, 16px); }
 }
 </style>

@@ -23,9 +23,11 @@ export interface PlayerState {
 }
 export interface Bundle { lots: number[]; cash: number; pardons: number }
 export interface Debt { from: Seat; to: Seat | null; amount: number; why: string }
-export interface Auction { at: number; bid: number; bidder: Seat | null; queue: Seat[] }
+export interface Auction { signed?: Seat; at: number; bid: number; bidder: Seat | null; queue: Seat[] }
 export interface Trade { from: Seat; to: Seat; give: Bundle; want: Bundle; back: Phase }
 export interface MonopolyState {
+  renewal?: { first: number; amount: number; paidRound: number }
+  signatures?: boolean[]
   players: PlayerState[]
   owner: Array<Seat | null>
   /** 1–4 为房屋数，5 为酒店 */
@@ -65,7 +67,7 @@ export interface MonopolyState {
   reason: string
 }
 export type MonopolyAction =
-  | { type: 'roll' } | { type: 'bail' } | { type: 'pardon' } | { type: 'buy' } | { type: 'decline' } | { type: 'bid'; amount: number } | { type: 'pass' }
+  | { type: 'roll' } | { type: 'bail' } | { type: 'pardon' } | { type: 'buy' } | { type: 'decline' } | { type: 'bid'; amount: number; sign?: boolean } | { type: 'pass' }
   | { type: 'build' | 'sell' | 'mortgage' | 'redeem'; at: number } | { type: 'offer'; to: Seat; give: Bundle; want: Bundle }
   | { type: 'accept' } | { type: 'reject' } | { type: 'hold' } | { type: 'bankrupt' } | { type: 'end' }
 
@@ -104,6 +106,10 @@ export function liquid(s: MonopolyState, seat: Seat): number {
 /** 酒店拆掉后剩几栋房。银行房子不够时直接拆到够为止 */
 export const levelAfterSale = (s: MonopolyState, at: number) => (s.houses[at] === HOTEL ? Math.min(4, s.bank.houses) : s.houses[at]! - 1)
 export const debtor = (s: MonopolyState) => (s.phase === 'debt' ? s.debts[0]!.from : null)
+export const renewalGroup = (s: MonopolyState) => s.renewal ? (s.renewal.first + s.round - 1) % STATION : -1
+export const renewalRefund = (s: MonopolyState, at: number) => s.renewal && s.renewal.paidRound !== s.round && lotAt(at).group === renewalGroup(s) && s.houses[at]! < HOTEL - 1 ? s.renewal.amount : 0
+export const canSign = (s: MonopolyState, seat: Seat) => !!s.signatures?.[seat] && s.phase === 'auction' && s.auction?.bidder === null && s.auction.queue[0] === seat
+export const signRefund = (bid: number) => Math.min(40, Math.floor(bid / 4))
 export const minBid = (a: Auction) => a.bid + MIN_RAISE
 
 const own = (s: MonopolyState, seat: Seat, at: number) => Number.isInteger(at) && isLot(BOARD[at]) && s.owner[at] === seat

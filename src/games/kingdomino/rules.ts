@@ -3,14 +3,16 @@ import type { Seat } from '../core/types'
 import { moveTo, neighbors, orient, placements, regions, type Cell, type Shape } from '../shared/polyomino'
 import { CASTLE, dominoOf, TERRAINS, type Terrain } from './data'
 
-export interface KdOptions { middle: boolean; harmony: boolean; grand: boolean; quests: boolean }
+export interface KdOptions { middle: boolean; harmony: boolean; grand: boolean; quests: boolean; extVersion?: number; xTradeGate?: number; xRoyalPost?: boolean }
 /** 地块的放法：row / col 是占地左上角，turn 是顺时针转了几个 90°（0 时第一格在左、第二格在右） */
 export interface Spot { row: number; col: number; turn: number }
 export interface Laid extends Spot { id: number }
-export interface Kingdom { tiles: Laid[]; dropped: number[] }
+export interface Kingdom { tiles: Laid[]; dropped: number[]; post?: number }
 /** 一列里的一块；seat 是站在上面的国王，null 表示还没人选 */
 export interface Slot { id: number; seat: Seat | null }
 export interface KdState {
+  trade?: number
+  royal?: boolean
   /** 王国边长：5，双人大王国为 7 */
   size: number
   middle: boolean
@@ -34,7 +36,8 @@ export interface KdState {
   stage: 'pick' | 'place' | 'over'
   kingdoms: Kingdom[]
 }
-export type KdAction = { type: 'pick'; id: number } | ({ type: 'place' } & Spot) | { type: 'drop' }
+export type KdAction = { type: 'pick'; id: number; post?: boolean } | ({ type: 'place' } & Spot) | { type: 'drop' }
+export const mayPost = (s: KdState, seat: Seat, id: number) => !!s.royal && s.stage === 'pick' && s.next[0]?.id === id && s.next[0].seat === null && !s.kingdoms[seat]!.post
 
 /** 2 人各两个国王，其余各一个 */
 export const kingsOf = (players: number) => (players === 2 ? 4 : players)
@@ -98,7 +101,19 @@ export function spotsFor(g: Grid, id: number): Array<Spot & { cells: Cell[] }> {
 }
 export const canPlace = (g: Grid, id: number) => spotsFor(g, id).length > 0
 /** 放上去之后的王国（副本） */
-export const withTile = (k: Kingdom, id: number, { row, col, turn }: Spot): Kingdom => ({ tiles: [...k.tiles, { id, row, col, turn }], dropped: k.dropped })
+export const withTile = (k: Kingdom, id: number, { row, col, turn }: Spot): Kingdom => ({ ...k, tiles: [...k.tiles, { id, row, col, turn }] })
+
+export const matches = (g: Grid, id: number, spot: Spot) => cellsOf(spot).map((cell, i) =>
+  neighbors(cell).some(([r,c]) => g.kind[at(g,r,c)] === dominoOf(id).halves[i]!.kind))
+
+/** 截断到驿站落地前，之后补上的邻格不能补发奖励。 */
+function postPoints(k: Kingdom, size: number) {
+  if (!k.post) return 0
+  const index = k.tiles.findIndex(t => t.id === k.post)
+  if (index < 0) return 0
+  const before = gridOf({ ...k, tiles: k.tiles.slice(0, index) }, size)
+  return matches(before, k.post, k.tiles[index]!).every(Boolean) ? 6 : 0
+}
 
 // ---------------- 计分 ----------------
 
@@ -139,6 +154,8 @@ export const questText = ({ id, terrain }: Quest, size: number) => {
 /** 一片连通的领地 */
 export interface Realm { kind: Terrain; cells: Cell[]; crowns: number; points: number }
 export interface Tally {
+  trade?: number
+  post?: number
   realms: Realm[]
   /** 六种地形各得多少分 */
   terrain: number[]
@@ -175,14 +192,26 @@ function answer({ id, terrain }: Quest, g: Grid, k: Kingdom, realms: readonly Re
     case 'bleak': { const wild = realms.filter((r) => r.kind < 4 && !r.crowns && r.cells.length >= BLEAK_SIZE); return each(wild.flatMap((r) => r.cells), wild.length) }
   }
 }
-export function tally(k: Kingdom, rules: Pick<KdState, 'size' | 'middle' | 'harmony' | 'quests'>): Tally {
+export function distinctNeighbors(g: Grid, realm: Realm) {
+  const seen = new Set<number>()
+  for (const cell of realm.cells) for (const [r,c] of neighbors(cell)) {
+    const kind = g.kind[at(g,r,c)]!
+    if (kind >= 0 && kind !== CASTLE && kind !== realm.kind) seen.add(kind)
+  }
+  return seen.size
+}
+export const gates = (g: Grid, realms = realmsOf(g)) => realms.filter(r => distinctNeighbors(g, r) >= 3).slice(0, 2)
+export function tally(k: Kingdom, rules: Pick<KdState, 'size' | 'middle' | 'harmony' | 'quests' | 'trade' | 'royal'>): Tally {
   const g = gridOf(k, rules.size), realms = realmsOf(g), terrain = Array<number>(6).fill(0)
   for (const realm of realms) terrain[realm.kind]! += realm.points
   const middle = rules.middle && isMiddle(g) ? MIDDLE_BONUS : 0, harmony = rules.harmony && isFull(k, rules.size) ? HARMONY_BONUS : 0
   const quests = (rules.quests ?? []).map((q) => answer(q, g, k, realms))
+  const trade = rules.trade ? gates(g, realms).length * rules.trade : 0
+  const post = rules.royal ? postPoints(k, rules.size) : 0
   return {
     realms, terrain, middle, harmony, quests,
-    total: terrain.reduce((a, b) => a + b, middle + harmony) + quests.reduce((sum, q) => sum + q.points, 0),
+    ...(rules.royal ? { post } : {}), ...(rules.trade ? { trade } : {}),
+    total: terrain.reduce((a, b) => a + b, middle + harmony + trade + post) + quests.reduce((sum, q) => sum + q.points, 0),
     largest: Math.max(0, ...realms.map((r) => r.cells.length)),
     crowns: realms.reduce((sum, r) => sum + r.crowns, 0),
   }

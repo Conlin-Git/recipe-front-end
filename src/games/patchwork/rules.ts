@@ -1,18 +1,21 @@
 /** 拼布艺术的规则：状态、合法性与每一步的结算。纯函数，引擎、AI、界面、解说共用。 */
 import { rngFrom, randInt, shuffle } from '../core/rng'
 import type { GameEvent, Seat } from '../core/types'
-import { fullSquare, moveTo, orient, placements, type Cell } from '../shared/polyomino'
+import { fullSquare, moveTo, neighbors, orient, placements, type Cell } from '../shared/polyomino'
 import { CELLS, END, HOLE_COST, INCOME_AT, LEATHER, LEATHER_AT, PATCHES, SIZE, SQUARE, SQUARE_BONUS, START_BUTTONS, TINY } from './data'
 
 /** 缝在被子上的一块布；皮补丁的 id 是 LEATHER */
 export interface Sewn { id: number; turn: number; flipped: boolean; row: number; col: number }
 export interface PwPlayer {
+  rushed?: boolean
   /** 时间轨位置，0 起步，END 为终点 */
   at: number
   buttons: number
   sewn: Sewn[]
 }
 export interface PwState {
+  rebate?: number
+  quick?: boolean
   /** 圆环上还没被买走的布。中立指示物永远停在第 0 块前面，所以前 3 块就是可选的 */
   ring: number[]
   players: PwPlayer[]
@@ -29,7 +32,7 @@ export interface PwState {
 }
 export type PwAction =
   | { type: 'advance' }
-  | { type: 'buy'; pick: number; turn: number; flipped: boolean; row: number; col: number }
+  | { type: 'buy'; pick: number; turn: number; flipped: boolean; row: number; col: number; quick?: boolean }
   | { type: 'leather'; row: number; col: number }
 
 /** 皮补丁的形状。固定同一个数组，界面靠引用是否变化来判断换没换布 */
@@ -47,11 +50,13 @@ export const emptyOf = (player: PwPlayer) => player.sewn.reduce((n, p) => n - ce
 export const incomeOf = (player: PwPlayer) => player.sewn.reduce((n, p) => n + (p.id === LEATHER ? 0 : PATCHES[p.id]!.income), 0)
 export const scoreOf = (s: PwState, seat: Seat) => { const p = s.players[seat]!; return p.buttons - emptyOf(p) * HOLE_COST + (s.square === seat ? SQUARE_BONUS : 0) }
 
-export function init(seed: number): PwState {
+export function init(seed: number, options: Record<string, unknown> = {}): PwState {
   const rng = rngFrom(seed)
   const mixed = shuffle(rng, PATCHES.map((p) => p.id))
   const after = mixed.indexOf(TINY) + 1
   return {
+    ...(options.extVersion === 1 && (options.xSeamRebate === 1 || options.xSeamRebate === 2) ? { rebate: options.xSeamRebate } : {}),
+    ...(options.extVersion === 1 && options.xQuickStitch === true ? { quick: true } : {}),
     ring: [...mixed.slice(after), ...mixed.slice(0, after)],
     players: [0, 1].map(() => ({ at: 0, buttons: START_BUTTONS, sewn: [] })),
     top: randInt(rng, 2),
@@ -88,6 +93,15 @@ export function buyReason(s: PwState, seat: Seat, pick: number, grid = gridOf(s.
   return canFit(grid, id) ? null : '被子上没有放得下它的位置'
 }
 const inside = ([r, c]: Cell) => r >= 0 && c >= 0 && r < SIZE && c < SIZE
+export function seam(s: PwState, seat: Seat, piece: Sewn) {
+  const edge = new Set(sewnCells(piece).flatMap(c => neighbors(c)).filter(inside).map(([r,c]) => r * SIZE + c))
+  const count = s.players[seat]!.sewn.filter(old => old.id !== LEATHER && sewnCells(old).some(([r,c]) => edge.has(r * SIZE + c))).length
+  return { count, refund: count >= 2 ? Math.min(s.rebate ?? 0, PATCHES[piece.id]!.price) : 0 }
+}
+export function canRush(s: PwState, seat: Seat, id: number) {
+  const patch = PATCHES[id], player = s.players[seat]!
+  return !!(s.quick && patch && !player.rushed && patch.time >= 2 && player.buttons >= patch.price + 2)
+}
 export function placeReason(grid: readonly boolean[], cells: readonly Cell[]): string | null {
   if (!cells.every(inside)) return '有一部分伸到被子外面了'
   return cells.some(([r, c]) => grid[r * SIZE + c]) ? '和已经缝好的布重叠了' : null
@@ -108,6 +122,7 @@ export function validate(s: PwState, seat: Seat, action: PwAction): string | nul
   if (action.type === 'leather') return '现在没有皮补丁要放'
   if (action.type !== 'buy') return '不认识的动作'
   if (!isInt(action.pick, 0, 2)) return '只能选指示物前面的三块布'
+  if (action.quick !== undefined && (typeof action.quick !== 'boolean' || (action.quick && !canRush(s, seat, s.ring[action.pick]!)))) return '赶工每人一次，须有额外两枚纽扣，布的时间至少两格'
   if (!isInt(action.turn, 0, 3) || typeof action.flipped !== 'boolean') return '布的朝向不正确'
   if (!isInt(action.row, 0, SIZE - 1) || !isInt(action.col, 0, SIZE - 1)) return '布要放在被子里面'
   const grid = gridOf(s.players[seat]!)
@@ -165,11 +180,13 @@ export function reduce(s: PwState, seat: Seat, action: PwAction): Draft {
   } else {
     const id = s.ring[action.pick]!, { price, time } = PATCHES[id]!
     const piece: Sewn = { id, turn: action.turn, flipped: action.flipped, row: action.row, col: action.col }
+    const refund = s.rebate ? seam(s, seat, piece).refund : 0
+    const cost = price + (action.quick ? 2 : 0)
     // 指示物移到被买走那块的位置：跳过的布排到队尾
-    d.state = { ...patch(s, seat, { buttons: me.buttons - price }), ring: [...s.ring.slice(action.pick + 1), ...s.ring.slice(0, action.pick)] }
-    d.events.push({ type: 'buy', seat, id, price, piece })
+    d.state = { ...patch(s, seat, { buttons: me.buttons - cost + refund, ...(action.quick ? { rushed: true } : {}) }), ring: [...s.ring.slice(action.pick + 1), ...s.ring.slice(0, action.pick)] }
+    d.events.push({ type: 'buy', seat, id, price: cost, piece, ...(refund ? { refund } : {}), ...(action.quick ? { quick: true } : {}) })
     sew(d, seat, piece)
-    move(d, seat, time)
+    move(d, seat, time - Number(!!action.quick))
   }
   return d
 }

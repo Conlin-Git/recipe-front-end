@@ -1,3 +1,4 @@
+import { extensionFields } from '../core/extensions'
 import type { GameModule } from '../core/registry'
 import { engine } from './engine'
 import { explain, summarize } from './explain'
@@ -5,6 +6,7 @@ import { guide } from './guide'
 
 export default {
   engine,
+  options: extensionFields('patchwork'),
   view: () => import('./View.vue'),
   hotseat: true,
   explain,
@@ -16,6 +18,7 @@ export default {
   outro: 2400,
   guide,
   rules: [
+    { title: '可选扩展', items: ['连片缝要求新布与至少两块不同的旧布共边，皮补丁除外。返款不超过布价。','赶工针每人一次，时间至少两格的布可多付两枚纽扣少走一格。必须付足全价和赶工费，再返款。'] },
     { title: '目标', items: ['两个人各拼一床 9×9 的被子。结束时每枚纽扣算 1 分，每个空格扣 2 分，分高者胜。', '开局每人 5 枚纽扣和一床空被子。'] },
     { title: '轮到谁', items: ['时间轨共 53 格，永远由落后的人行动，所以一个人可能连走好几步。', '两人在同一格时，后到的人叠在上面，由他先走。开局由谁先走是随机的。'] },
     { title: '买布', items: ['布围成一圈，只能买指示物前面的三块。付纽扣，指示物移到那块布的位置，跳过的布排到队尾。', '布的形状、价格、时间和收入是本站自己配平的，和实体版不同。', '布可以旋转、翻面，要整块放在被子里，不能盖住别的布，放好就不能再动。', '放好后按这块布的时间代价往前走。'] },

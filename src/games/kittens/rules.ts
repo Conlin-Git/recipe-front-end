@@ -16,12 +16,16 @@ const LOG = 40
 
 type Rng = () => number
 export interface KittensOptions {
+  extVersion?: 1
+  xBroadcast?: boolean
+  xBottomDraw?: 0 | 1 | 2
   /** 快速局：开局暗中移走三分之一的牌 */
   quick: boolean
 }
 /** 一次可以被否决的行动 */
 export type Move = 'attack' | 'favor' | 'shuffle' | 'skip' | 'future' | 'pair' | 'triple' | 'five'
 export interface Pending {
+  broadcast?: boolean
   seat: Seat
   what: Move
   cards: number[]
@@ -49,6 +53,8 @@ export interface LogEntry {
   nopes: number
 }
 export interface KittensState {
+  bottom?: number[]
+  publicTop?: number | null
   hands: number[][]
   counts: number[]
   /** 末尾是牌堆顶 */
@@ -83,8 +89,8 @@ export interface KittensState {
   stats: { defused: number[]; noped: number[]; played: number[] }
 }
 export type KittensAction =
-  | { type: 'play'; cards: number[]; target?: Seat | null; want?: Kind | null }
-  | { type: 'draw' }
+  | { type: 'play'; broadcast?: boolean; cards: number[]; target?: Seat | null; want?: Kind | null }
+  | { type: 'draw'; bottom?: boolean }
   /** on：按下时桌上已有几张否决。用来识别「和别人同时按」 */
   | { type: 'nope'; card: number; on: number }
   | { type: 'pass'; on: number }
@@ -106,7 +112,7 @@ export const bombsIn = (s: KittensState) => Math.max(0, aliveSeats(s).length - 1
 /** 牌堆里从上数第 depth + 1 张是炸弹猫的概率；seat 给了就算上他自己知道的 */
 export function bombOdds(s: KittensState, seat: Seat | null, depth = 0): number {
   if (depth >= s.left) return 0
-  const known = seat === null ? [] : s.known[seat] ?? []
+  const known = seat === null ? (s.publicTop != null ? [s.publicTop] : []) : s.known[seat] ?? []
   const it = known[depth]
   if (it !== null && it !== undefined) return isBomb(it) ? 1 : 0
   const sure = known.filter((c) => c !== null)
@@ -186,9 +192,9 @@ export function playCards(s: KittensState, seat: Seat, a: PlayAction, now: numbe
   const what = (moveOf(a.cards) as { what: Move }).what
   toPile(s, seat, a.cards)
   s.stats.played[seat]! += a.cards.length
-  s.pending = { seat, what, cards: [...a.cards], target: needsTarget(what) ? a.target! : null, want: what === 'triple' || what === 'five' ? a.want! : null, nopes: [], until: now + WINDOW, passed: s.alive.map(() => false), renewed: false }
+  s.pending = { ...(a.broadcast ? { broadcast: true } : {}), seat, what, cards: [...a.cards], target: needsTarget(what) ? a.target! : null, want: what === 'triple' || what === 'five' ? a.want! : null, nopes: [], until: now + WINDOW, passed: s.alive.map(() => false), renewed: false }
   s.phase = 'nope'
-  events.push({ type: 'play', seat, what, cards: [...a.cards], target: s.pending.target, want: s.pending.want })
+  events.push({ type: 'play', ...(a.broadcast ? { broadcast: true } : {}), seat, what, cards: [...a.cards], target: s.pending.target, want: s.pending.want })
 }
 export function playNope(s: KittensState, seat: Seat, card: number, now: number, events: GameEvent[]) {
   const p = s.pending!
@@ -219,14 +225,19 @@ export function settle(s: KittensState, now: number, rng: Rng, events: GameEvent
     }
     case 'skip': endTurn(s); break
     case 'shuffle':
+      if (s.publicTop !== undefined) s.publicTop = null
       s.deck = shuffle(rng, s.deck)
       s.known = s.known.map(() => [])
       events.push({ type: 'shuffle', seat: p.seat })
       break
     case 'future': {
-      const top = s.deck.slice(-3).reverse()
+      const top = s.deck.slice(p.broadcast ? -4 : -3).reverse()
+      if (p.broadcast) {
+        s.publicTop = top[0]!
+        for (const row of s.known) row[0] = top[0]!
+      }
       s.known[p.seat] = [...top, ...s.known[p.seat]!.slice(top.length)]
-      events.push({ type: 'peek', seat: p.seat, cards: top })
+      events.push({ type: 'peek', seat: p.seat, cards: top, ...(p.broadcast ? { publicTop: top[0] } : {}) })
       break
     }
     case 'favor':
@@ -269,20 +280,26 @@ export function give(s: KittensState, card: number, events: GameEvent[]) {
   moveCard(s, target, seat, card, 'give', events)
 }
 
-export function drawCard(s: KittensState, events: GameEvent[]) {
-  const seat = s.turn, card = s.deck.pop()!
-  for (const row of s.known) row.shift()
+export function drawCard(s: KittensState, events: GameEvent[], bottom = false) {
+  const seat = s.turn, card = bottom ? s.deck.shift()! : s.deck.pop()!
+  if (bottom) {
+    s.bottom![seat]!--
+    for (const row of s.known) if (row.length > s.deck.length) { row.pop(); trim(row) }
+  } else {
+    if (s.publicTop !== undefined) s.publicTop = null
+    for (const row of s.known) row.shift()
+  }
   s.left = s.deck.length
   if (!isBomb(card)) {
     s.hands[seat]!.push(card)
     sync(s)
     note(s, seat, 'draw')
-    events.push({ type: 'draw', seat, card })
+    events.push({ type: 'draw', ...(bottom ? { bottom } : {}), seat, card })
     endTurn(s)
     return
   }
   const cure = s.hands[seat]!.find((c) => kindOf(c) === 'defuse')
-  events.push({ type: 'bomb', seat, safe: cure !== undefined })
+  events.push({ type: 'bomb', ...(bottom ? { bottom } : {}), seat, safe: cure !== undefined })
   if (cure !== undefined) {
     toPile(s, seat, [cure])
     s.stats.defused[seat]!++
@@ -307,6 +324,7 @@ export function drawCard(s: KittensState, events: GameEvent[]) {
 /** at：从上往下数第几张，0 是最上面 */
 export function bury(s: KittensState, at: number, events: GameEvent[]) {
   const seat = s.turn, bomb = s.bomb!
+  if (s.publicTop !== undefined) s.publicTop = null
   s.deck.splice(s.deck.length - at, 0, bomb)
   s.bomb = null
   // 别人不知道塞在哪里，之前看到的位置都不再可靠；自己清楚

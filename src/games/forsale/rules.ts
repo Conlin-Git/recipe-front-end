@@ -15,12 +15,13 @@ export const roundsOf = (players: number) => (HOUSES.length - removedOf(players)
 export const halfOf = (bid: number) => Math.ceil(bid / 2)
 
 export type Limit = 0 | 30 | 60
-export interface ForsaleOptions { limit: Limit }
+export interface ForsaleOptions { limit: Limit; extVersion?: 1; xExitVoucher?: boolean; xMidSale?: 0 | 2 | 3 }
 /** round 写明是第几轮选的：网络慢时，上一轮改选的请求不会被当成下一轮的选择 */
-export type ForsaleAction = { type: 'bid'; amount: number } | { type: 'pass' } | { type: 'sell'; house: number; round: number }
+export type ForsaleAction = { type: 'bid'; amount: number } | { type: 'pass'; voucher?: boolean } | { type: 'sell'; house: number; round: number }
 export interface Sale { house: number; cheque: number }
 
 export interface ForsaleState {
+  vouchers?: boolean[]
   options: ForsaleOptions
   phase: 'buy' | 'sell' | 'over'
   /** 本阶段第几轮，从 1 开始 */
@@ -76,15 +77,24 @@ export const leaderOf = (s: ForsaleState): Seat | null => { const top = topBid(s
 export const lotsLeft = (s: ForsaleState) => s.lots.slice(s.takers.length)
 export const chequesOf = (s: ForsaleState, seat: Seat) => sum(s.sales[seat]!.map((sale) => sale.cheque))
 export const totalOf = (s: ForsaleState, seat: Seat) => chequesOf(s, seat) + (s.coins[seat] ?? 0)
+export const canRedeem = (s: ForsaleState, seat: Seat) => !!s.vouchers?.[seat] && s.phase === 'buy' && s.takers.length === 0 && s.bids[seat]! > 0
+export const midSale = (s: ForsaleState, round = s.round) => !!s.options.xMidSale && round % s.options.xMidSale === 0
+export function closest(list: readonly number[]): number {
+  return list.reduce((a, b) => Math.abs(b - 15) < Math.abs(a - 15) || (Math.abs(b - 15) === Math.abs(a - 15) && b > a) ? b : a)
+}
+function orderRows<T extends { house: number }>(rows: T[], mid: boolean): T[] {
+  const best = mid && rows.length ? closest(rows.map(r => r.house)) : -1
+  return rows.sort((a, b) => Number(b.house === best) - Number(a.house === best) || b.house - a.house)
+}
 /** 上一轮卖房的结果，从高到低；刚进入卖房阶段时为空 */
 export function lastSales(s: ForsaleState): Array<Sale & { seat: Seat }> {
   const round = Math.min(...s.sales.map((list) => list.length))
-  return round ? s.sales.map((list, seat) => ({ seat, ...list[round - 1]! })).sort((a, b) => b.house - a.house) : []
+  return round ? orderRows(s.sales.map((list, seat) => ({ seat, ...list[round - 1]! })), midSale(s, round)) : []
 }
 /** 房产从高到低，依次领走从高到低的支票 */
-export function settleSale(houses: readonly number[], cheques: readonly number[]): Array<Sale & { seat: Seat }> {
+export function settleSale(houses: readonly number[], cheques: readonly number[], mid = false): Array<Sale & { seat: Seat }> {
   const pay = ascending(cheques).reverse()
-  return houses.map((house, seat) => ({ seat, house })).sort((a, b) => b.house - a.house).map((row, i) => ({ ...row, cheque: pay[i]! }))
+  return orderRows(houses.map((house, seat) => ({ seat, house })), mid).map((row, i) => ({ ...row, cheque: pay[i]! }))
 }
 /** 还没露过面的支票：全部支票减去已经兑走的和场上的。被移除的也混在里面，谁都分不出来 */
 export function unseenCheques(s: ForsaleState): number[] {

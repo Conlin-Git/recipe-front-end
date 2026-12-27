@@ -1,3 +1,4 @@
+import { extensionFields } from '../core/extensions'
 import type { GameModule, Summary } from '../core/registry'
 import { engine, seatOf, type XiangqiState } from './engine'
 import { explain } from './explain'
@@ -23,6 +24,7 @@ export default {
     { key: 'red', label: '谁执红', hint: '红方先走', type: 'select', choices: [{ value: 'host', label: '我（房主）' }, { value: 'guest', label: '对手' }, { value: 'random', label: '随机' }] },
     { key: 'odds', label: '让子', hint: '红方开局少几个子。左边按红方自己看', type: 'select', choices: (Object.keys(ODDS) as Odds[]).map((value) => ({ value, label: ODDS[value].name })) },
     { key: 'giver', label: '谁让子', hint: '让子的一方执红先走，这时不看「谁执红」', type: 'select', choices: [{ value: 'host', label: '我（房主）' }, { value: 'guest', label: '对手' }] },
+    ...extensionFields('xiangqi'),
   ],
   explain,
   hint: true,
@@ -32,6 +34,7 @@ export default {
   summarize,
   outro: 2300,
   rules: [
+    { title: '可选扩展', items: ['渡河军令在己方回合开始时检查，过河兵卒占足指定路数且未被将军则获胜。','九宫烽火由两枚不同的兵卒先后抵达对方九宫中心取胜，被吃仍计。两项互斥，原胜负与和棋优先。'] },
     { title: '目标', items: ['红方先走，双方轮流各走一步。', '把对方的将（帅）将死就赢。对方没被将军、但一步合法的棋都走不出来，叫困毙，同样判他输。'] },
     { title: '棋子走法', items: [
       '车：横竖直走，格数不限，不能越过别的子。',

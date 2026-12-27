@@ -1,3 +1,4 @@
+import { extensionFields } from '../core/extensions'
 import type { GameModule } from '../core/registry'
 import { engine } from './engine'
 import { explain, summarize } from './explain'
@@ -26,6 +27,7 @@ export default {
     { key: 'oberon', label: '奥伯伦', hint: '坏人互不认识他，默认 7、10 人局加入', type: 'select', choices: roleChoices },
     { key: 'seconds', label: '组队限时', hint: '到时间随机派人', type: 'select', choices: [{ value: 0, label: '不限' }, { value: 90, label: '90 秒' }, { value: 180, label: '180 秒' }] },
     { key: 'lady', label: '湖中仙女', hint: '7 人以上才生效。第 2、3、4 次任务后，拿着它的人悄悄查一个人是好是坏', type: 'switch' },
+    ...extensionFields('avalon'),
   ],
   aiDelay,
   // 最后一次任务或刺杀揭晓，再逐个翻开身份

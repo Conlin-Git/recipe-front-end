@@ -6,7 +6,7 @@ import RoundTable from '../shared/RoundTable.vue'
 import game from './index'
 import type { State } from './engine'
 import { computed } from 'vue'
-import { cols, top, used, routes, height } from './engine'
+import { cols, top, used, routes, height, campHeight } from './engine'
 import { campHint } from './preview'
 const props = defineProps<{ session: GameSession<State, Move>; conn: unknown }>()
 const { s, mine, send, who } = useRound(props, 'dice')
@@ -48,6 +48,8 @@ const pips = [[4], [0, 8], [0, 4, 8], [0, 2, 6, 8], [0, 2, 4, 6, 8], [0, 2, 3, 5
         </div>
       </div>
       <div class="dice">
+        <span v-if="s.soloCamp" data-tip-tap data-table-keep tabindex="0" data-tip="单道扎营|本回合只开一道且已推进至少两格，扎营多走一格，不超过顶点。">单道 +1</span>
+        <span v-if="s.rerolls" data-tip-tap data-table-keep tabindex="0" data-tip="改道重掷|有合法配对时可重掷全部四骰。若无路可走，照常撤回本回合白子。">改道 ×{{ s.rerolls[s.turn] }}</span>
         <svg v-for="(die, i) in s.dice" :key="i" viewBox="0 0 36 36" width="34" height="34" :aria-label="String(die)">
           <rect x="1" y="1" width="34" height="34" rx="8" fill="#fffaf0" stroke="#382c1d" stroke-width="2" />
           <circle
@@ -60,7 +62,7 @@ const pips = [[4], [0, 8], [0, 4, 8], [0, 2, 6, 8], [0, 2, 4, 6, 8], [0, 2, 3, 5
           />
         </svg>
         <span v-if="!s.dice.length"
-          >白子 {{ used(s).length }} / 3　·　{{ used(s).length ? '可继续掷骰或扎营' : '选择配对后开始登山' }}</span
+          >白子 {{ used(s).length }} / 3　·　{{ s.soloCamp || s.rerolls ? '' : used(s).length ? '可继续掷骰或扎营' : '选择配对后开始登山' }}</span
         >
       </div>
     </div>
@@ -76,9 +78,10 @@ const pips = [[4], [0, 8], [0, 4, 8], [0, 2, 6, 8], [0, 2, 4, 6, 8], [0, 2, 3, 5
           >
             {{ r.join(' + ') }}
           </button>
+          <button v-if="s.rerolls?.[s.turn]" class="piece path" :disabled="!mine" @click="send('reroll')">重掷</button>
         </template>
         <template v-else>
-          <button v-if="used(s).length" class="piece" :disabled="!mine" @click="send('camp')">扎营</button>
+          <button v-if="used(s).length" class="piece" :disabled="!mine" @click="send('camp')">扎营{{ used(s).some(i => campHeight(s, i) > height(s, i)) ? ' +1' : '' }}</button>
           <button class="piece commit" :disabled="!mine" @click="send('roll')">掷骰探路</button>
         </template>
       </div></template
@@ -219,5 +222,11 @@ const pips = [[4], [0, 8], [0, 4, 8], [0, 2, 6, 8], [0, 2, 4, 6, 8], [0, 2, 3, 5
     height: 24px;
     width: 24px;
   }
+}
+.dice [data-tip-tap] { background: var(--accent-bg); color: var(--accent); border-radius: 5px; padding: 1px 3px; white-space: nowrap; font-size: clamp(11px, 3vmin, 13px); }
+@container (max-height: 300px) {
+  .range { gap: 2px; }
+  .step { height: clamp(4px, 2.7cqh, 8px); }
+  .cliffs { padding-block: 1px; }
 }
 </style>

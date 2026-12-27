@@ -2,7 +2,7 @@
 import { pick, shuffle } from '../core/rng'
 import type { Difficulty, Seat } from '../core/types'
 import { CARD, CARDS, MARK, type CardId, type MarkId } from './cards'
-import { canPlus, canReroll, count, goal, has, minor, settle, total, yieldOf, type MachiAction, type MachiState, type Town } from './rules'
+import { priceOf, refundOf, canPlus, canReroll, count, goal, has, minor, settle, total, yieldOf, type MachiAction, type MachiState, type Town } from './rules'
 
 const P1 = [0, 1, 1, 1, 1, 1, 1].map((v) => v / 6)
 const P2 = [0, 0, 1, 2, 3, 4, 5, 6, 5, 4, 3, 2, 1].map((v) => v / 36)
@@ -90,13 +90,13 @@ const withCard = (t: Town, id: CardId, coins = t.coins): Town => ({ coins: coins
 const withMark = (t: Town, id: MarkId, coins = t.coins): Town => ({ coins: coins - MARK[id].cost, cards: t.cards, marks: [...t.marks, id] })
 
 type Buy = { type: 'buy'; card: CardId } | { type: 'build'; mark: MarkId } | { type: 'pass' }
-function options(t: Town, w: World, stock: Partial<Record<CardId, number>>): Buy[] {
+function options(t: Town, w: World, stock: Partial<Record<CardId, number>>, s?: MachiState): Buy[] {
   const list: Buy[] = [{ type: 'pass' }]
   for (const m of remaining(t, w)) if (m.cost <= t.coins) list.push({ type: 'build', mark: m.id })
-  for (const c of CARDS) if ((stock[c.id] ?? 0) > 0 && c.cost <= t.coins && !(c.color === 'purple' && count(t, c.id))) list.push({ type: 'buy', card: c.id })
+  for (const c of CARDS) if ((stock[c.id] ?? 0) > 0 && priceOf(s, c.id) <= t.coins && !(c.color === 'purple' && count(t, c.id))) list.push({ type: 'buy', card: c.id })
   return list
 }
-const applyBuy = (t: Town, b: Buy): Town => (b.type === 'buy' ? withCard(t, b.card) : b.type === 'build' ? withMark(t, b.mark) : has(t, 'airport') ? { ...t, coins: t.coins + 10 } : t)
+const applyBuy = (t: Town, b: Buy, s?: MachiState): Town => (b.type === 'buy' ? withCard(t, b.card, t.coins + CARD[b.card].cost - priceOf(s, b.card) + refundOf(s, b.card)) : b.type === 'build' ? withMark(t, b.mark) : has(t, 'airport') ? { ...t, coins: t.coins + 10 } : t)
 
 /** 只看自己、按期望收入推演到建完全部地标，返回用掉的回合数 */
 function project(start: Town, w: World, round: number, stock: Partial<Record<CardId, number>>): number {
@@ -175,13 +175,13 @@ export function chooseAction(s: MachiState, seat: Seat, difficulty: Difficulty, 
     default: {
       const stock = Object.fromEntries(s.piles.map((p) => [p.card, p.left])) as Partial<Record<CardId, number>>
       const round = s.turns / s.towns.length
-      if (!hard) return normalBuy(round, me, w, stock)
+      if (!hard) return normalBuy(round, me, w, stock, s)
       // 能直接赢就赢
       const left = remaining(me, w)
       if (left.length === 1 && left[0]!.cost <= me.coins) return { type: 'build', mark: left[0]!.id }
       let best: Buy = { type: 'pass' }, score = Infinity
-      for (const b of options(me, w, stock)) {
-        const next = applyBuy(me, b)
+      for (const b of options(me, w, stock, s)) {
+        const next = applyBuy(me, b, s)
         const v = project(next, w, round, b.type === 'buy' ? { ...stock, [b.card]: stock[b.card]! - 1 } : stock) + horizon(next, w) * 0.02
         if (v < score - 1e-9) { score = v; best = b }
       }
@@ -191,7 +191,7 @@ export function chooseAction(s: MachiState, seat: Seat, difficulty: Difficulty, 
 }
 
 /** normal：买得起地标就建，否则挑「每块钱带来的收入」最高的建筑，不做长远规划 */
-function normalBuy(round: number, me: Town, w: World, stock: Partial<Record<CardId, number>>): Buy {
+function normalBuy(round: number, me: Town, w: World, stock: Partial<Record<CardId, number>>, s?: MachiState): Buy {
   const affordable = remaining(me, w).filter((m) => m.cost <= me.coins).sort((a, b) => b.cost - a.cost)
   if (affordable.length) return { type: 'build', mark: affordable[0]!.id }
   const base = income(me, w).rate
@@ -199,9 +199,9 @@ function normalBuy(round: number, me: Town, w: World, stock: Partial<Record<Card
   // 后期收入够用时留钱冲地标
   const next = Math.min(...remaining(me, w).map((m) => m.cost))
   const saving = round > 12 && base * 3 + me.coins >= next
-  for (const b of options(me, w, stock)) {
+  for (const b of options(me, w, stock, s)) {
     if (b.type !== 'buy' || saving) continue
-    const v = (income(withCard(me, b.card), w).rate - base) / Math.sqrt(CARD[b.card].cost)
+    const v = (income(withCard(me, b.card), w).rate - base) / Math.sqrt(Math.max(0.5, priceOf(s, b.card) - refundOf(s, b.card)))
     if (v > score + 1e-9) { score = v; best = b }
   }
   return best
@@ -220,7 +220,7 @@ function easyAction(s: MachiState, me: Town, rivals: Seat[], rng: () => number):
     }
     default: {
       const stock = Object.fromEntries(s.piles.map((p) => [p.card, p.left])) as Partial<Record<CardId, number>>
-      const list = options(me, worldOf(s, s.turn), stock).filter((b) => b.type !== 'pass')
+      const list = options(me, worldOf(s, s.turn), stock, s).filter((b) => b.type !== 'pass')
       return list.length && rng() < 0.8 ? pick(rng, list) : { type: 'pass' }
     }
   }

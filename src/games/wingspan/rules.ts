@@ -15,6 +15,7 @@ import {
 /** 一只在栖息地里的鸟 */
 export interface Perch { card: number; eggs: number; tucked: number; stored: number; /** 粉色技能这一轮用过了 */ used: boolean }
 export interface Side {
+  flights?: number
   food: number[]
   /** 别人的手牌、奖励卡在脱敏后全部是 0，只剩张数 */
   hand: number[]
@@ -44,8 +45,9 @@ type Task =
   | { t: 'bird'; row: number; col: number }
   | { t: 'op'; seat: Seat; at: At; op: Op }
   | { t: 'end' }
-export interface WingOptions { goals: 'rank' | 'count' }
+export interface WingOptions { goals: 'rank' | 'count'; extVersion?: number; xFlockSupply?: boolean; xReverseFlight?: number }
 export interface WingState {
+  supplyRow?: number
   options: WingOptions
   sides: Side[]
   deck: number[]
@@ -73,9 +75,9 @@ export interface WingState {
 export interface Opening { birds: number[]; foods: number[]; bonus: number }
 export type WingAction =
   | { type: 'keep'; birds: number[]; foods: number[]; bonus: number }
-  | { type: 'play'; card: number; row: number; food: number[]; eggs: number[] }
+  | { type: 'play'; card: number; row: number; food: number[]; eggs: number[]; supply?: number }
   /** 激活一排；skip 是这次不用的棕色技能所在列 */
-  | { type: 'act'; row: number; skip: number[] }
+  | { type: 'act'; row: number; skip: number[]; reverseEgg?: number }
   | { type: 'dice'; take: Array<{ die: number; food: number }> }
   | { type: 'reroll' }
   | { type: 'food'; food: number }
@@ -435,6 +437,7 @@ function endTurn(s: WingState, rng: Rng, ev: GameEvent[]) {
   ev.push({ type: 'goal', round: s.round, counts, points })
   if (s.round === ROUNDS - 1) { s.phase = 'over'; s.tasks = []; ev.push({ type: 'over' }); return }
   s.round++
+  if (s.options.xFlockSupply) s.supplyRow = s.round % 3
   s.first = (s.first + 1) % s.sides.length
   s.turn = s.first
   s.discard.push(...s.tray.filter(Boolean))
@@ -450,8 +453,9 @@ export function setup(n: number, options: WingOptions, rng: Rng): WingState {
   const deck = shuffle(rng, Array.from({ length: n > 2 ? KINDS * 2 : KINDS }, (_, i) => i + 1))
   const bonusDeck = shuffle(rng, BONUSES.map((_, i) => i + 1))
   const first = Math.floor(rng() * n)
-  const sides: Side[] = Array.from({ length: n }, () => ({ food: [1, 1, 1, 1, 1], hand: deck.splice(-HAND), bonus: [], offer: bonusDeck.splice(-2), rows: [[], [], []], goals: [], left: TURNS[0]! }))
+  const sides: Side[] = Array.from({ length: n }, () => ({ ...(options.xReverseFlight ? { flights: options.xReverseFlight } : {}), food: [1, 1, 1, 1, 1], hand: deck.splice(-HAND), bonus: [], offer: bonusDeck.splice(-2), rows: [[], [], []], goals: [], left: TURNS[0]! }))
   return {
+    ...(options.xFlockSupply ? { supplyRow: 0 } : {}),
     options, sides, tray: deck.splice(-TRAY), deck, discard: [], tower: rollFaces(DICE, rng), bonusDeck, goals: shuffle(rng, GOALS.map((_, i) => i)).slice(0, ROUNDS), counts: [],
     round: 0, first, turn: first, phase: 'open', picks: openPicks<Opening>(n), tasks: [], wait: null, spot: null, did: [],
   }
@@ -481,7 +485,13 @@ export function apply(s: WingState, seat: Seat, a: WingAction, rng: Rng, ev: Gam
     s.did = [(['forage', 'lay', 'draw'] as const)[a.row]!]
     s.spot = null
     ev.push({ type: 'act', seat, row: a.row })
-    const birds = side.rows[a.row]!.flatMap((p, col) => (birdOf(p.card).tint === 'brown' && !a.skip.includes(col) ? [col] : [])).reverse()
+    const birds = side.rows[a.row]!.flatMap((p, col) => (birdOf(p.card).tint === 'brown' && !a.skip.includes(col) ? [col] : []))
+    if (a.reverseEgg === undefined) birds.reverse()
+    else {
+      perchAt(side, a.reverseEgg)!.eggs--
+      side.flights!--
+      ev.push({ type: 'reverse', seat, slot: a.reverseEgg })
+    }
     s.tasks = [{ t: 'base', row: a.row }, ...birds.map((col) => ({ t: 'bird' as const, row: a.row, col })), { t: 'end' }]
   } else if (a.type === 'play') {
     const b = birdOf(a.card), col = side.rows[a.row]!.length
@@ -494,7 +504,14 @@ export function apply(s: WingState, seat: Seat, a: WingAction, rng: Rng, ev: Gam
     side.rows[a.row]!.push({ card: a.card, eggs: 0, tucked: 0, stored: 0, used: false })
     mark(s, 'play')
     s.spot = { row: a.row, col }
-    ev.push({ type: 'play', seat, card: a.card, row: a.row, col, food: a.food, eggs: a.eggs })
+    ev.push({ type: 'play', seat, card: a.card, row: a.row, col, food: a.food, eggs: a.eggs, ...(a.supply !== undefined ? { supply: a.supply } : {}) })
+    if (s.supplyRow === a.row) {
+      s.supplyRow = -1
+      if (a.supply !== undefined) {
+        side.food[a.supply]!--
+        store(s, seat, s.spot, a.supply, 1, ev)
+      }
+    }
     if (b.tint === 'white') s.tasks.unshift({ t: 'op', seat, at: { row: a.row, col }, op: b.op })
   } else if (a.type === 'reroll') {
     rollTower(s, rng, ev)

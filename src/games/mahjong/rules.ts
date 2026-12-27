@@ -18,6 +18,8 @@ export interface Player {
   lack: number | null
   win: Win | null
   wins: number
+  usedWallLight?: boolean
+  usedCrossSuit?: boolean
   passed: number
   cover: number | null
   score: number
@@ -213,6 +215,15 @@ export function quads(s: State, p: Player) {
   return [...new Set(p.hand)].filter(t => !joker(s.options, t) && (c[t] === 4 || p.melds.some(m => m.kind === 'pong' && m.tiles[0] === t)))
 }
 
+export const wallLit = (o: Options, left: number) => !!o.xWallLight && left >= 0 && left < o.xWallLight
+/** 胡型校验通过后才计算。left 指摸后实际可摸的张数，试算不会消耗次数。 */
+export function bonusTags(p: Player, o: Options, tile: number, self: boolean, left: number) {
+  const tags: string[] = []
+  if (self && !p.usedWallLight && wallLit(o, left)) tags.push('尾灯')
+  if (o.xCrossSuit && !p.usedCrossSuit && p.win && suit(p.win.tile) !== suit(tile)) tags.push('换门连胡')
+  return tags
+}
+
 /** 统一计算自摸、接炮和抢杠，包括过手胡对比所需的实际分值。 */
 export function winning(s: State, i: number, self = false): Pattern | null {
   const p = s.players[i]!, o = s.options, last = s.last
@@ -237,6 +248,7 @@ export function winning(s: State, i: number, self = false): Pattern | null {
   if (!remaining(s) && o.sea) bonus(self ? '海底捞月' : '海底炮')
   if (self && o.heaven && s.draws[i] === 1 && !p.river.length && s.players.every(a => !a.melds.length)) bonus(i ? '地胡' : '天胡', o.cap)
   if (self && !asDiscard && selfRule(o) === 'fan') bonus('自摸')
+  for (const tag of bonusTags(p, o, self ? s.drawn! : last!.tile, self, remaining(s))) bonus(tag)
   r.points = o.multiplier * ((r.scale ?? 2 ** r.fan) + Number(self && !asDiscard && selfRule(o) === 'base'))
   if (!self && p.passed && (o.pass === 'turn' || (o.pass === 'higher' && r.points <= p.passed))) return null
   return r

@@ -14,9 +14,14 @@ type Rng = () => number
 
 export function decide(s: LoveState, seat: Seat, difficulty: Difficulty, rng: Rng): LoveAction {
   if (s.phase !== 'play') return { type: 'ready' }
-  if (difficulty === 'easy') return careless(s, seat, rng)
-  if (difficulty === 'normal') return habit(s, seat, rng)
-  return master(s, seat, rng)
+  const action = difficulty === 'easy' ? careless(s, seat, rng) : difficulty === 'normal' ? habit(s, seat, rng) : master(s, seat, rng)
+  if (action.card === GUARD && action.target != null && s.search?.[seat] && s.known[seat]![action.target] === null) {
+    const odds = infer(s, seat).odds[action.target]!
+    const second = GUESSES.filter(c => c !== action.guess).sort((a,b) => odds[b]! - odds[a]!)[0]!
+    if (odds[second]! > 0) return { ...action, second }
+  }
+  if (s.scout && action.card === MAID && s.left > 1 && s.players[seat]!.hand.includes(GUARD)) return { ...action, scout:true }
+  return action
 }
 
 const make = (card: number, target: Seat | null = null, guess: number | null = null): Play => (target === null ? { type: 'play', card } : guess === null ? { type: 'play', card, target } : { type: 'play', card, target, guess })

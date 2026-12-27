@@ -17,8 +17,8 @@ export const CHIP_VALUE = 1
 /** 大骰子押下去、比数量时顶几颗 */
 export const BIG_WORTH = 2
 
-export type LvOptions = { neutral: boolean; chips: boolean; big: boolean }
-export type LvAction = { type: 'roll' } | { type: 'place'; face: number } | { type: 'pass' }
+export type LvOptions = { neutral: boolean; chips: boolean; big: boolean; extVersion?: 1; xSmallFirst?: 0 | 1 | 2; xSwapNight?: boolean; xNudge?: boolean }
+export type LvAction = { type: 'roll' } | { type: 'place'; face: number; nudgeFrom?: number } | { type: 'pass' }
 
 export interface CasinoState {
   /** 面额从大到小 */
@@ -27,6 +27,10 @@ export interface CasinoState {
   dice: number[]
   /** 大骰子押在这里的座位；没开这条房规时没有这一项 */
   big?: Seat[]
+  smallFirst?: boolean
+  /** 对应台号，从 1 开始；结算快照仍带着开轮标记 */
+  swapWith?: number
+  swapped?: boolean
 }
 /** own 按实际颗数算，已经包含大骰子；big 是大骰子在不在里面，没开这条房规时没有这一项 */
 export interface Hand { own: number; neutral: number; big?: boolean }
@@ -41,6 +45,11 @@ export interface CasinoResult extends CasinoState {
 }
 export interface LvState {
   n: number
+  /** 仅完整局面保存未来轮次的小队台号，玩家只见当前台标。 */
+  smallPlan?: number[][]
+  swapNight?: boolean
+  swap?: { pair: [number, number]; placed: number }
+  nudgeLeft?: boolean[]
   /** 每人每轮领到的搅局骰，0 表示这局不用 */
   neutral: number
   /** 1…4 */
@@ -89,27 +98,59 @@ export function passBlock(s: LvState, seat: Seat): string | null {
   return s.passStreak >= alive - 1 ? '其他人刚刚都跳过了，这次必须押下' : null
 }
 /** 掷出的骰子里有几颗是这个点数，大骰子在不在里面 */
-export function rolled(s: LvState, face: number): Hand {
+export function rolled(s: LvState, face: number, nudgeFrom?: number): Hand {
   const count = (list: number[]) => list.filter((v) => v === face).length
-  return s.roll ? { own: count(s.roll.own), neutral: count(s.roll.neutral), ...(s.roll.big === face ? { big: true } : {}) } : { own: 0, neutral: 0 }
+  return s.roll ? { own: count(s.roll.own) + Number(nudgeFrom !== undefined), neutral: count(s.roll.neutral), ...(s.roll.big === face ? { big: true } : {}) } : { own: 0, neutral: 0 }
 }
+export function nudgeSources(s: LvState, seat: Seat, face: number): number[] {
+  if (s.turn !== seat || s.phase !== 'place' || !s.nudgeLeft?.[seat] || !chipsOf(s, seat) || !handLeft(rolled(s, face))) return []
+  return [face - 1, face + 1].filter(from => {
+    const h = rolled(s, from)
+    return h.own > Number(!!h.big)
+  })
+}
+
+/** 开轮选换票对。按台号扫描，同额保留先遇到的普通台。 */
+export function markSwap(casinos: CasinoState[]): [number, number] | undefined {
+  let high = -1, low = -1
+  casinos.forEach((c, i) => {
+    if (c.smallFirst || !c.bills.length) return
+    if (high < 0 || c.bills[0]! > casinos[high]!.bills[0]!) high = i
+    if (low < 0 || c.bills[0]! < casinos[low]!.bills[0]!) low = i
+  })
+  if (high === low) return
+  casinos[high]!.swapWith = low + 1
+  casinos[low]!.swapWith = high + 1
+  return [high + 1, low + 1]
+}
+
+/** 同一份纯投影供落子、演出、预览和 AI 使用，未换票的赌场保持原引用。 */
+export function swappedCasinos(casinos: CasinoState[]): CasinoState[] {
+  return casinos.map(c => {
+    if (!c.swapWith || c.swapped) return c
+    const bills = [casinos[c.swapWith - 1]!.bills[0]!, ...c.bills.slice(1)].sort((a, b) => b - a)
+    return { ...c, bills, swapped: true }
+  })
+}
+export const afterPlacement = (s: LvState) => s.swap?.placed === 2 ? swappedCasinos(s.casinos) : s.casinos
+
 /** 把这个点数的骰子押下去之后，那座赌场各方算几颗 */
-export function diceAfter(s: LvState, seat: Seat, face: number): number[] {
-  const put = rolled(s, face), { neutral } = put
+export function diceAfter(s: LvState, seat: Seat, face: number, nudgeFrom?: number): number[] {
+  const put = rolled(s, face, nudgeFrom), { neutral } = put
   return s.casinos[face - 1]!.dice.map((d, i) => d + (i === seat ? force(put) : 0) + (i === s.n ? neutral : 0))
 }
 
-/** 按当前骰子数的名次：数量相同的全部出局，其余从多到少各拿一张。takes[k] 是第 k 大的钞票归谁，没人拿为 null */
-export function standing(dice: readonly number[], bills: readonly number[]): { tied: number[]; order: number[]; takes: Array<number | null> } {
+/** 按当前骰子数的名次：数量相同的全部出局，其余按台标确定顺序各拿一张。takes[k] 是第 k 大的钞票归谁，没人拿为 null */
+export function standing(dice: readonly number[], bills: readonly number[], smallFirst = false): { tied: number[]; order: number[]; takes: Array<number | null> } {
   const inside = dice.map((_, i) => i).filter((i) => dice[i]! > 0)
   const tied = inside.filter((i) => inside.some((j) => j !== i && dice[j] === dice[i]))
-  const order = inside.filter((i) => !tied.includes(i)).sort((a, b) => dice[b]! - dice[a]!)
+  const order = inside.filter((i) => !tied.includes(i)).sort((a, b) => smallFirst ? dice[a]! - dice[b]! : dice[b]! - dice[a]!)
   return { tied, order, takes: bills.map((_, k) => order[k] ?? null) }
 }
-export function settleCasino({ bills, dice, big }: CasinoState): CasinoResult {
-  const { tied, takes } = standing(dice, bills)
+export function settleCasino({ bills, dice, big, ...marks }: CasinoState): CasinoResult {
+  const { tied, takes } = standing(dice, bills, marks.smallFirst)
   return {
-    bills: [...bills], dice: [...dice], ...(big ? { big: [...big] } : {}), tied,
+    ...marks, bills: [...bills], dice: [...dice], ...(big ? { big: [...big] } : {}), tied,
     pays: takes.flatMap((party, k) => (party === null ? [] : [{ party, bill: bills[k]! }])),
     back: bills.filter((_, k) => takes[k] === null),
   }

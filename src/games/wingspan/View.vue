@@ -122,6 +122,16 @@ async function perform(e: GameEvent) {
       }
       await wait(200)
       break
+    case 'reverse':
+      news.value = who + '弃 1 蛋，逆风从左到右激活'
+      edit(s => {
+        const side = s.sides[e.seat]!
+        perchAt(side, e.slot)!.eggs--
+        side.flights!--
+      })
+      play('tick')
+      await wait(200)
+      break
     case 'spend': edit((s) => { const p = perchAt(s.sides[e.seat]!, e.slot); if (p) p.eggs-- }); play('tick'); await wait(150); break
     case 'draw': {
       const from = find(e.from === TRAY ? '[data-deck]' : `[data-tray="${e.from}"]`)
@@ -172,6 +182,8 @@ async function perform(e: GameEvent) {
       await fly((mine ? find(`[data-hand="${e.card}"]`) : null) ?? cardEl(e.seat), (e.seat === main.value ? find(`[data-slot="${slotOf(e.row, e.col)}"]`) : null) ?? find(`[data-seat="${e.seat}"]`), 480)
       edit((s) => {
         const side = s.sides[e.seat]!
+        if (s.supplyRow === e.row) s.supplyRow = -1
+        if (e.supply !== undefined) side.food[e.supply]!--
         ;(e.food as number[]).forEach((n, f) => { side.food[f]! -= n })
         for (const slot of e.eggs as number[]) { const p = perchAt(side, slot); if (p) p.eggs-- }
         const i = side.hand.indexOf(e.card)
@@ -224,9 +236,15 @@ const draft = ref<number[]>([])
 const chosen = ref<number | null>(null)
 const either = ref<number | null>(null)
 const skips = ref<number[]>([])
+const flight = ref<number | null>(null)
+const paySlots = (row: number) => mySide.value?.flights ? mySide.value.rows[row]!.flatMap((p, col) => p.eggs ? [{ name: birdOf(p.card).name, slot: slotOf(row, col) }] : []) : []
+const powerOrder = computed(() => {
+  const row = flight.value
+  return row === null ? [] : mySide.value?.rows[row]!.flatMap((p, col) => birdOf(p.card).tint === 'brown' && !skips.value.includes(slotOf(row, col)) ? [birdOf(p.card).name] : []) ?? []
+})
 const dialog = ref<{ kind: 'card'; card: number; slot: number | null; from: 'hand' | 'tray' | 'field' } | { kind: 'goals' } | { kind: 'bonus' } | null>(null)
 watch(() => [shown.value.wait?.kind, shown.value.wait && 'left' in shown.value.wait ? shown.value.wait.left : 0, ready.value], () => { draft.value = []; chosen.value = null; either.value = null })
-watch(free, (on) => { if (!on) skips.value = [] })
+watch(free, (on) => { if (!on) { skips.value = []; flight.value = null } })
 
 const extraAt = (slot: number) => draft.value.filter((x) => x === slot).length
 /** 这一格现在能不能点来完成选择 */
@@ -265,8 +283,16 @@ const rowReason = (row: number) => {
   if (row === 1 && !mySide.value.rows.flat().some((p) => roomOf(p) > 0) && !mySide.value.rows[1]!.some((p) => birdOf(p.card).tint === 'brown')) return mySide.value.rows.flat().length ? '所有鸟的窝都满了' : '还没有鸟可以下蛋，先打出一只'
   return ''
 }
-const rowOpen = (row: number) => home.value && free.value && !rowReason(row)
-function activate(row: number) { if (rowOpen(row)) act({ type: 'act', row, skip: skips.value.filter((x) => Math.floor(x / COLS) === row).map((x) => x % COLS) }) }
+const rowOpen = (row: number) => home.value && free.value && (!rowReason(row) || paySlots(row).length > 0)
+function activate(row: number) {
+  if (!rowOpen(row)) return
+  if (paySlots(row).length) flight.value = row
+  else activateRow(row)
+}
+function activateRow(row: number, reverseEgg?: number) {
+  flight.value = null
+  act({ type: 'act', row, skip: skips.value.filter(x => Math.floor(x / COLS) === row).map(x => x % COLS), ...(reverseEgg !== undefined ? { reverseEgg } : {}) })
+}
 const gainOf = (row: number) => tierOf(row, side.value.rows[row]!.length)
 
 /** 矮屏上骰塔和明牌共用一格：要拿哪样就自动切到哪样，平时可以手动切 */
@@ -354,7 +380,7 @@ const perch = (row: number, col: number): Perch | null => side.value.rows[row]![
         <div v-for="row in 3" :key="row" class="row" :class="[`r${row - 1}`, { again: w?.kind === 'again' && w.row === row - 1 && home }]" :data-row="row - 1">
           <HabitatArt :row="row - 1" />
           <button type="button" class="go" :class="{ open: rowOpen(row - 1) }" :data-act="row - 1" :aria-disabled="!rowOpen(row - 1)" :aria-label="`${HABITATS[row - 1]}，${ACTIONS[row - 1]}，得 ${gainOf(row - 1)} ${UNITS[row - 1]}`" :data-tip="rowReason(row - 1) || `${HABITATS[row - 1]} · ${ACTIONS[row - 1]}|现在得 ${gainOf(row - 1)} ${UNITS[row - 1]}，然后从右到左触发这一排的棕色技能`" :data-tip-tap="rowReason(row - 1) ? '' : undefined" @click="activate(row - 1)">
-            <component :is="[Bug, Egg, Layers][row - 1]" :size="17" /><b>{{ ['食物', '下蛋', '抽卡'][row - 1] }}</b><span class="num">{{ gainOf(row - 1) }}<small>{{ UNITS[row - 1] }}</small></span>
+            <small v-if="shown.supplyRow === row - 1">补给</small><component v-else :is="[Bug, Egg, Layers][row - 1]" :size="17" /><b>{{ ['食物', '下蛋', '抽卡'][row - 1] }}</b><span class="num">{{ gainOf(row - 1) }}<small>{{ UNITS[row - 1] }}</small></span>
           </button>
           <div class="cells">
             <template v-for="col in COLS" :key="col">
@@ -403,9 +429,16 @@ const perch = (row: number, col: number): Perch | null => side.value.rows[row]![
       <div v-if="w?.kind === 'bonus' && mySide" class="offer"><h3>留下 1 张奖励卡</h3><button v-for="b in mySide.offer" :key="b" type="button" class="bonus-card" :data-bonus="b" @click="act({ type: 'bonus', card: b })"><b>{{ BONUSES[b - 1]!.name }}</b><span>{{ BONUSES[b - 1]!.text }}</span><small class="num">现在达成 {{ bonusCount(mySide, b) }}，值 {{ bonusPoints(mySide, b) }} 分</small></button></div>
     </div>
 
+    <BaseDialog :open="flight !== null" title="选择激活顺序" @close="flight = null">
+      <div v-if="flight !== null" class="flight">
+        <UiButton :disabled="!!rowReason(flight)" @click="activateRow(flight)">正常 ← {{ powerOrder.slice().reverse().join('、') || '只有基础收获' }}</UiButton>
+        <p>逆风 → {{ powerOrder.join('、') || '只有基础收获' }} · 余 {{ mySide?.flights }} 次</p>
+        <UiButton v-for="p in paySlots(flight)" :key="p.slot" @click="activateRow(flight!, p.slot)">从第 {{ p.slot % COLS + 1 }} 格{{ p.name }}弃 1 蛋</UiButton>
+      </div>
+    </BaseDialog>
     <BaseDialog :open="dialog?.kind === 'card'" :title="dialog?.kind === 'card' ? birdOf(dialog.card).name : ''" wide @close="dialog = null">
       <template v-if="dialog?.kind === 'card'">
-        <PlayPanel v-if="dialog.from === 'hand' && mySide" :card="dialog.card" :side="mySide" :blocked="blocked" :only="w?.kind === 'again' ? w.row : null" @play="submitPlay" />
+        <PlayPanel v-if="dialog.from === 'hand' && mySide" :card="dialog.card" :supply-row="shown.supplyRow" :side="mySide" :blocked="blocked" :only="w?.kind === 'again' ? w.row : null" @play="submitPlay" />
         <template v-else>
           <BirdDetail :card="dialog.card" :perch="dialog.slot === null ? null : perchAt(side, dialog.slot)" />
           <div v-if="canSkip(dialog.slot)" class="skip-line"><p>激活这一排时，它的技能会自动用上。</p><UiButton :variant="skips.includes(dialog.slot!) ? 'primary' : 'secondary'" @click="toggleSkip(dialog.slot!)">{{ skips.includes(dialog.slot!) ? '恢复使用' : '下次激活跳过它' }}</UiButton></div>
@@ -579,4 +612,5 @@ const perch = (row: number, col: number): Perch | null => side.value.rows[row]![
 @container (max-width: 699px) and (max-height: 640px) { .review .say { display: none; } }
 @container (min-width: 500px) and (max-height: 459px) { .review .layout { grid-template: "board seats" 42px "board supply" minmax(0, 1fr) "stock supply" 30px / minmax(0, 1fr) 256px; } }
 @container (min-width: 500px) and (max-height: 190px) { .review .layout { grid-template: "board" minmax(0, 1fr) "stock" 24px / minmax(0, 1fr); } }
+.flight { display: grid; gap: .6rem; }
 </style>

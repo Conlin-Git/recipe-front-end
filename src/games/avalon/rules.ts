@@ -8,6 +8,9 @@ export interface AvalonOptions extends CastOptions {
   seconds: number
   /** 湖中仙女，7 人以上才生效 */
   lady?: boolean
+  extVersion?: number
+  xMixedTeam?: boolean
+  xReviseTeam?: boolean
 }
 /** 湖中仙女 */
 export interface Lady {
@@ -70,6 +73,16 @@ export type AvalonAction =
   | { type: 'look'; seat: Seat }
   | { type: 'stab'; seat: Seat }
   | { type: 'time' }
+
+export const priorTeam = (s: AvalonState) => s.options.xMixedTeam ? s.log.slice().reverse().find(p => p.passed)?.team : undefined
+export const rejectedTeam = (s: AvalonState) => s.options.xReviseTeam && s.rejects ? s.log.at(-1)?.team : undefined
+export function teamProblem(s: AvalonState, seats: Seat[]) {
+  const old = priorTeam(s)
+  if (old && (seats.every(i => old.includes(i)) || seats.every(i => !old.includes(i)))) return '请保留至少一位上次队员，并加入至少一位新人'
+  const rejected = rejectedTeam(s)
+  if (rejected && seats.every(i => rejected.includes(i))) return '请替换至少一位刚被否决的队员'
+  return null
+}
 
 export const playersOf = (s: AvalonState) => s.roles.length
 export const isEvil = (role: Role | null | undefined) => !!role && campOf(role) === 'evil'

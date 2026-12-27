@@ -5,12 +5,33 @@ import { useRound } from '../shared/roundView'
 import game from './index'
 import RoundTable from '../shared/RoundTable.vue'
 import type { State } from './engine'
-import { signs, messages } from './engine'
-import { computed } from 'vue'
+import { signs, messages, twins } from './engine'
+import { computed, ref, watch } from 'vue'
 const props = defineProps<{ session: GameSession<State, Move>; conn: unknown }>()
 const { s, me, mine, send, chosen, who } = useRound(props, 'gem')
 const canSeeOthers = computed(() => me.value >= 0 && props.session.mode !== 'replay')
 const canMark = computed(() => mine.value ? messages(s.value, me.value) : [])
+const pairMode = ref(false), first = ref(-1)
+const pairs = computed(() => mine.value ? twins(s.value, me.value) : [])
+function togglePair() {
+  pairMode.value = !pairMode.value
+  chosen.value = first.value = -1
+}
+watch([mine, () => s.value.step], () => { pairMode.value = false; first.value = -1 })
+function lit(i: number, j: number) {
+  if (!pairMode.value) return i !== me.value ? canMark.value.includes(i * 3 + j) : true
+  return pairs.value.some(a => Math.floor(a.at / 3) === i && a.at % 3 !== j &&
+    (first.value < 0 || (Math.floor(first.value / 3) === i && first.value % 3 !== a.at % 3)))
+}
+function pick(i: number, j: number) {
+  const k = i * 3 + j
+  if (!pairMode.value) {
+    if (i === me.value) chosen.value = j
+    else send('note', k)
+  } else if (first.value === k) first.value = -1
+  else if (first.value < 0) first.value = k
+  else send('twin', 3 * i + 3 - j - first.value % 3)
+}
 // 每种灯恰好一盏。只看标记和已送出的图案，不从原始手牌补出未知信息。
 const target = computed(() => {
   if (!mine.value || chosen.value < 0) return null
@@ -21,6 +42,7 @@ const target = computed(() => {
   return remaining.length === 1 ? { sign: remaining[0]!, source: '推断' } : null
 })
 const hint = computed(() => {
+  if (pairMode.value) return '点同一位队友的两盏灯，消耗三滴油'
   if (chosen.value < 0) return '点自己的灯放飞，点队友的灯标记'
   if (!target.value) return '图案未定，可换灯或先帮队友'
   const { sign, source } = target.value
@@ -55,9 +77,9 @@ const hint = computed(() => {
           v-for="(x, j) in row"
           :key="j"
           class="paper"
-          :class="{ sent: x === -2, known: s.notes[i]![j]! >= 0, picked: i === me && j === chosen }"
-          :disabled="!mine || x === -2 || (i !== me && !canMark.includes(i * 3 + j))"
-          @click="i === me ? (chosen = j) : send('note', i * 3 + j)"
+          :class="{ sent: x === -2, known: s.notes[i]![j]! >= 0, picked: (i === me && j === chosen) || first === i * 3 + j }"
+          :disabled="!mine || x === -2 || !lit(i, j)"
+          @click="pick(i, j)"
         >
           {{ signs[s.notes[i]![j]!] || (canSeeOthers && i !== me ? signs[x] : '') || '？' }}
         </button>
@@ -66,6 +88,9 @@ const hint = computed(() => {
     </div>
     <template #controls>
       <div class="strip" data-tour="step-2">
+        <button v-if="pairs.length" class="piece" @click="togglePair">{{ pairMode ? '取消并蒂' : '并蒂 · 3油' }}</button>
+        <button v-if="mine && s.bonus && chosen >= 0 && s.notes[me]![chosen] === -1" class="piece"
+          @click="send('bonus', 3 * chosen + s.wish)">送{{ signs[s.wish] }}楼 +{{ s.bonus }} · 不回油</button>
         <button
           v-for="(x, i) in signs"
           :key="i"

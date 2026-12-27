@@ -2,7 +2,7 @@
 import type { Explained, Summary } from '../core/registry'
 import type { Seat } from '../core/types'
 import { EDGE_NAMES, KIND_NAMES, TURNED, TYPES, type FeatKind } from './data'
-import { boardOf, claimable, closed, closedPoints, closings, finalPoints, freeMen, menIn, type CcAction, type CcState, type Settled, type Spot } from './rules'
+import { infill, boardOf, claimable, closed, closedPoints, closings, finalPoints, freeMen, menIn, type CcAction, type CcState, type Settled, type Spot } from './rules'
 
 export const sizeText = (kind: FeatKind, tiles: number, shields = 0) => (kind === 'cloister' ? '修道院' : `${tiles} 块的${KIND_NAMES[kind]}${shields ? `（${shields} 面盾）` : ''}`)
 
@@ -44,7 +44,9 @@ const ROLE: Record<FeatKind, string> = { city: '城里', road: '路上', cloiste
 export function explain(s: CcState, seat: Seat, a: CcAction): Explained {
   if (a.type === 'place') return s.hand === null ? { text: '放下一块地形' } : placeText(s, seat, a)
   const board = boardOf(s.tiles), last = s.tiles.length - 1
+  if (a.type === 'recall') return { text:'召回一枚米宝', why:'放弃原占领权，留待以后派遣', targets:['[data-man="' + a.tile + '-' + a.feat + '"]'] }
   if (a.type === 'skip') {
+    if (infill(s)) return { text:'不派米宝，得补缺奖 ' + infill(s) + ' 分', targets:['[data-skip]'] }
     const free = freeMen(s, seat)
     return { text: '这回合不放米宝', why: free <= 2 ? `手上只剩 ${free} 个，留着等更好的位置` : claimable(s, seat).length ? '能占的地方不划算，先把米宝留在手上' : '没有能占的地方', targets: ['[data-skip]'] }
   }
@@ -59,6 +61,7 @@ export function explain(s: CcState, seat: Seat, a: CcAction): Explained {
 export const PARTS: Array<{ kind: FeatKind; label: string }> = [{ kind: 'city', label: '城堡' }, { kind: 'road', label: '道路' }, { kind: 'cloister', label: '修道院' }, { kind: 'field', label: '草地' }]
 export function summarize(s: CcState): Summary {
   return { breakdown: [
+    ...(s.fill ? [{ label:'补缺奖', values:s.points.map(p => p.fill ?? 0) }] : []),
     ...PARTS.map(({ kind, label }) => ({ label, values: s.points.map((p) => p[kind]) })),
     { label: '终局还在外面的米宝', values: s.points.map((_, seat) => s.men.filter((m) => m.seat === seat).length), plain: true },
   ] }

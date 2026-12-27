@@ -13,7 +13,7 @@ import { CAMP_ART, FLAME_ART, RELIC_ART, TORCH_ART, TRAP_ART } from './art'
 import CaveTile from './CaveTile.vue'
 import Gem from './Gem.vue'
 import Meeple from './Meeple.vue'
-import { endText, gemsLeft, goneBefore, insiders, pending, percent, RELIC_NAME, relicPrize, relicScore, relicsLeft, relicsTaken, relicValue, risk, ROUNDS, seatsOf, seen, TRAP_COPIES, TRAP_NAME, trapLeft, TRAPS, type Choice, type IncanAction, type IncanState, type Trap } from './rules'
+import { bridgeSupply, canPouch, endText, gemsLeft, goneBefore, insiders, pending, percent, RELIC_NAME, relicPrize, relicScore, relicsLeft, relicsTaken, relicValue, risk, ROUNDS, seatsOf, seen, TRAP_COPIES, TRAP_NAME, trapLeft, TRAPS, type Choice, type IncanAction, type IncanState, type Trap } from './rules'
 
 const props = defineProps<{ session: GameSession<IncanState, IncanAction>; conn: RoomConnection | null }>()
 
@@ -89,7 +89,22 @@ async function perform(e: GameEvent, state: IncanState) {
       play('slide')
       await wait(700)
       break
+    case 'pouch': {
+      news.value = `${namesOf(e.seats)}封袋，交 2 颗保住 1 颗`
+      edit(s => {
+        for (const seat of e.seats) {
+          s.hand[seat]! -= 2
+          s.camp[seat]!++
+          s.log.at(-1)!.gains[seat]!++
+          s.pouches![seat] = false
+        }
+      })
+      for (const seat of e.seats) { float(seat, 'hand', -2); float(seat, 'camp', 1) }
+      await wait(420)
+      break
+    }
     case 'home': {
+      if (e.bridge) { news.value = `双人绳桥，各领 ${e.bridge} 颗补给，残留留在原地`; edit(s => { s.bridgeUsed = true }) }
       const seats = e.seats as Seat[], bits = (e.from as Array<{ at: number }>).flatMap(({ at }) => [...(root.value?.querySelectorAll(`[data-tile="${at}"] [data-rest]`) ?? [])])
       const loot = [
         ...bits.slice(0, 24).map((bit, i) => fly(bit, find(`[data-hand="${seats[i % seats.length]}"]`), 420 + i * 22)),
@@ -153,7 +168,7 @@ async function perform(e: GameEvent, state: IncanState) {
       break
     case 'round':
       settle()
-      edit((s) => { s.round = e.round; s.path = []; s.deckLeft = e.cards; s.inside = s.inside.map(() => true); s.hand = s.hand.map(() => 0); s.log = state.log.slice(0, e.round) })
+      edit((s) => { s.round = e.round; if (s.options.xRopeBridge) s.bridgeUsed = false; s.path = []; s.deckLeft = e.cards; s.inside = s.inside.map(() => true); s.hand = s.hand.map(() => 0); s.log = state.log.slice(0, e.round) })
       news.value = `第 ${e.round} 轮开始，所有人重新进洞`
       sign.value = { tone: 'calm', title: `第 ${e.round} 轮`, text: e.round === ROUNDS ? '最后一轮，所有人重新进洞' : '重新洗牌，所有人进洞' }
       play('step', e.round)
@@ -231,6 +246,7 @@ const goNote = computed(() => (fallen.value ? '本轮结束' : danger.value.chan
 const backNote = computed(() => {
   const rest = gemsLeft(shown.value.path), prize = relicPrize(shown.value), alone = crew.value.length === 1, sure = alone ? myHand.value + rest : myHand.value
   if (fallen.value) return '本轮结束'
+  if (!alone && bridgeSupply(shown.value)) return `独 ${sure + rest + prize} · 双 ${sure + bridgeSupply(shown.value)}`
   if (prize) return `落袋 ${sure} 颗，${alone ? '带走遗物' : '独自得遗物'}`
   return rest && !alone ? `落袋 ${sure} 颗，再分 ${rest} 颗` : `落袋 ${sure} 颗`
 })
@@ -247,7 +263,7 @@ const tip = computed(() => {
   if (over.value) return `对局结束。${endText(s.log.at(-1)!)}`
   if (props.session.mode === 'replay') return s.path.length === 1 && s.round > 1 && !s.picks.done.some(Boolean) ? `上一轮${endText(s.log[s.round - 2]!)}。第 ${s.round} 轮开始` : `第 ${s.round} 轮，走到第 ${s.path.length} 张`
   if (me.value === null) return `等洞里的 ${s.picks.who.length} 人做决定，还差 ${left} 人`
-  if (mine.value) return `已锁定「${mine.value === 'go' ? '继续深入' : '回营地'}」，还差 ${left} 人`
+  if (mine.value) return `已锁定「${mine.value === 'go' ? '继续深入' : mine.value === 'pouch' ? '封袋深入' : '回营地'}」，还差 ${left} 人`
   if (!inCave.value) return `你在营地休息，洞里还有 ${crew.value.length} 人`
   if (props.session.busy) return '正在提交'
   const what = !last ? '' : last.kind === 'gem' ? `翻到 ${last.value} 颗宝石` : last.kind === 'relic' ? '路上有遗物' : `${TRAP_NAME[last.trap]}出现了`
@@ -275,7 +291,8 @@ const tip = computed(() => {
         <div class="camp" data-camp>
           <svg class="tent" viewBox="0 0 80 56" aria-hidden="true" v-html="CAMP_ART" />
           <TransitionGroup tag="span" name="rest" class="resting"><Meeple v-for="seat in resting" :key="seat" :seat="seat" :data-tip="`${nameOf(seat)}|已经回营`" /></TransitionGroup>
-          <small>营地</small>
+          <small v-if="shown.options.xRopeBridge" data-tip-tap data-table-keep tabindex="0" :data-tip="`双人绳桥|每轮首对主动同回者各得 ${shown.options.xRopeBridge} 颗补给，不取残留或遗物。独自回营另得 ${gemsLeft(shown.path) + relicPrize(shown)} 分。`">{{ shown.bridgeUsed ? '桥已用' : `桥 +${bridgeSupply(shown)}` }}</small>
+          <small v-else>营地</small>
         </div>
         <div ref="scroller" class="path" data-tour="step-1">
           <div class="trail">
@@ -298,7 +315,7 @@ const tip = computed(() => {
         <div v-for="seat in others" :key="seat" class="mate" :class="{ out: !shown.inside[seat] }" data-purse>
           <span class="who"><Meeple :seat="seat" /><b>{{ nameOf(seat) }}</b></span>
           <span class="state" :class="pickOf(seat) ?? { set: lockedIn(seat) }">
-            <template v-if="pickOf(seat)">{{ pickOf(seat) === 'go' ? '深入' : '回营' }}</template>
+            <template v-if="pickOf(seat)">{{ pickOf(seat) === 'go' ? '深入' : pickOf(seat) === 'pouch' ? '封袋' : '回营' }}</template>
             <template v-else-if="!shown.inside[seat]"><Tent :size="13" /><i>在营地</i></template>
             <template v-else-if="over"><i>没出来</i></template>
             <template v-else-if="lockedIn(seat)"><Check :size="13" /><i>选好了</i></template>
@@ -310,7 +327,7 @@ const tip = computed(() => {
       </section>
 
       <section v-if="me !== null" class="mine" data-purse>
-        <p class="pile" :class="{ risky: myHand && inCave }" :data-hand="me" data-tip="本轮未落袋|回到营地才算数，塌方就会全部丢掉"><Gem /><span><small>本轮未落袋</small><b class="num"><RollingNumber :value="myHand" /></b></span><FloatingDelta class="puff" :items="floatsOf(me, 'hand')" /></p>
+        <p class="pile" :class="{ risky: myHand && inCave }" :data-hand="me" data-tip="本轮未落袋|回到营地才算数，塌方就会全部丢掉"><Gem /><span><small v-if="shown.pouches" data-tip-tap data-table-keep tabindex="0" data-tip="险地封袋|本轮见两种陷阱且持有两颗宝石时，深入可交两颗保住一颗。每人整场一次">{{ shown.pouches[me] ? '可封袋 · 未落袋' : '袋已用 · 未落袋' }}</small><small v-else>本轮未落袋</small><b class="num"><RollingNumber :value="myHand" /></b></span><FloatingDelta class="puff" :items="floatsOf(me, 'hand')" /></p>
         <p class="pile" :data-camp-of="me" data-tip="营地已落袋|已经安全，不会再丢"><Tent :size="22" /><span><small>营地已落袋</small><b class="num"><RollingNumber :value="shown.camp[me]!" /></b></span>
           <span v-if="shown.relics[me]!.length" class="idols" :data-tip="`我的遗物|${shown.relics[me]!.map((r) => `${RELIC_NAME[r.id]} ${r.points} 分`).join('、')}`"><svg v-for="r in shown.relics[me]" :key="r.id" viewBox="0 0 64 64" aria-hidden="true" v-html="RELIC_ART[r.id]" /><em class="num">+{{ relicScore(shown, me) }}</em></span>
           <FloatingDelta class="puff" :items="floatsOf(me, 'camp')" />
@@ -321,9 +338,10 @@ const tip = computed(() => {
         <div class="say"><p aria-live="polite">{{ tip }}</p><span v-if="countdown !== null" class="clock num" :class="{ late: countdown <= 5 }"><Timer :size="14" />{{ countdown }} 秒</span></div>
         <template v-if="me !== null && !over">
           <div v-if="restNote" class="snug"><Tent :size="22" /><span><b>{{ restNote.title }}</b><small>{{ restNote.text }}</small></span></div>
-          <div v-else class="picks">
-            <button type="button" class="pick go" data-act="go" :class="{ chosen: mine === 'go', dropped: mine === 'back' }" :disabled="!ready" @click="choose('go')"><Lock v-if="mine === 'go'" :size="20" /><Footprints v-else :size="22" /><span><b>{{ mine === 'go' ? '已锁定：深入' : '继续深入' }}</b><small>{{ goNote }}</small></span></button>
-            <button type="button" class="pick back" data-act="back" :class="{ chosen: mine === 'back', dropped: mine === 'go' }" :disabled="!ready" @click="choose('back')"><Lock v-if="mine === 'back'" :size="20" /><Tent v-else :size="22" /><span><b>{{ mine === 'back' ? '已锁定：回营' : '回营地' }}</b><small>{{ backNote }}</small></span></button>
+          <div v-else class="picks" :class="{ three: me !== null && canPouch(shown, me) }">
+            <button type="button" class="pick go" data-act="go" :class="{ chosen: mine === 'go', dropped: mine === 'back' || mine === 'pouch' }" :disabled="!ready" @click="choose('go')"><Lock v-if="mine === 'go'" :size="20" /><Footprints v-else :size="22" /><span><b>{{ mine === 'go' ? '已锁定：深入' : '继续深入' }}</b><small>{{ goNote }}</small></span></button>
+            <button v-if="me !== null && canPouch(shown, me)" type="button" class="pick go" data-act="pouch" :class="{ chosen: mine === 'pouch', dropped: mine && mine !== 'pouch' }" :disabled="!ready" @click="choose('pouch')"><span><b>封袋深入</b><small>交 2 保 1</small></span></button>
+            <button type="button" class="pick back" data-act="back" :class="{ chosen: mine === 'back', dropped: mine === 'go' || mine === 'pouch' }" :disabled="!ready" @click="choose('back')"><Lock v-if="mine === 'back'" :size="20" /><Tent v-else :size="22" /><span><b>{{ mine === 'back' ? '已锁定：回营' : '回营地' }}</b><small>{{ backNote }}</small></span></button>
           </div>
         </template>
       </footer>
@@ -545,5 +563,12 @@ const tip = computed(() => {
   .pick b { font-size: 18px; }
   .pick small { font-size: 12.5px; }
   .say p { font-size: 15px; }
+}
+.picks.three { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(4px, 1vmin, 8px); }
+.three .pick { padding-inline: 2px; justify-content: center; text-align: center; }
+.three .pick svg { display: none; }
+.three .pick b { white-space: normal; font-size: clamp(12px, 3.4vmin, 16px); }
+@container incan (max-height: 400px) and (min-width: 520px) {
+  .three .pick small { font-size: clamp(10px, 3.4vmin, 12px); }
 }
 </style>

@@ -17,6 +17,7 @@ import ArtDefs from './ArtDefs.vue'
 import { dominoName, dominoOf } from './data'
 import { bestGain, gainOf, ledger, orderOf, signed } from './explain'
 import HalfArt from './HalfArt.vue'
+import { mayPost } from './rules'
 import Lane, { type Stand } from './Lane.vue'
 import QuestMark from './QuestMark.vue'
 import RealmBoard, { type Lit } from './RealmBoard.vue'
@@ -136,9 +137,11 @@ async function settleUp(state: KdState) {
     ...[...t.realms].filter((r) => r.points).sort((a, b) => a.kind - b.kind || a.points - b.points).map((r) => ({ index: r.kind as number, points: r.points, cells: r.cells, text: `${r.cells.length}×${r.crowns}=${r.points}` })),
     ...(t.middle ? [{ index: 6, points: MIDDLE_BONUS, cells: [[0, 0]] as Cell[], text: `居中 +${MIDDLE_BONUS}` }] : []),
     ...(t.harmony ? [{ index: 7, points: HARMONY_BONUS, cells: [[0, 0] as Cell, ...state.kingdoms[seat]!.tiles.flatMap((x) => cellsOf(x))], text: `圆满 +${HARMONY_BONUS}` }] : []),
+    ...(t.trade ? [{ index: 8, points: t.trade, cells: [] as Cell[], text: '商路 +' + t.trade }] : []),
+    ...(t.post ? [{ index: 9, points: t.post, cells: cellsOf(state.kingdoms[seat]!.tiles.find(t => t.id === state.kingdoms[seat]!.post)!), text: '驿站 +6' }] : []),
     ...t.quests.flatMap((q, i) => (q.points ? [{ index: 6 + i, points: q.points, cells: q.cells, text: `${questName(state.quests![i]!)} +${q.points}` }] : [])),
   ])
-  const rows = all.map(() => Array<number>(8).fill(0)), steps = Math.max(...plans.map((p) => p.length))
+  const rows = all.map(() => Array<number>(10).fill(0)), steps = Math.max(...plans.map((p) => p.length))
   shown.value = state
   count.value = { rows, lit: all.map(() => null) }
   play('slide')
@@ -185,10 +188,10 @@ const placingNow = computed(() => ready.value && shown.value.stage === 'place')
 const hovered = ref<number | null>(null)
 const picked = ref<number | null>(null)
 const look = computed(() => (picking.value ? hovered.value ?? picked.value : null))
-function pick(id: number, touch: boolean) {
+function pick(id: number, touch: boolean, post = false) {
   if (!picking.value) return
   if (touch && picked.value !== id) { picked.value = id; play('tick'); return }
-  props.session.dispatch({ type: 'pick', id })
+  props.session.dispatch({ type: 'pick', id, ...(post ? { post } : {}) })
   picked.value = hovered.value = null
   vibrate(10)
 }
@@ -299,12 +302,14 @@ const tip = computed<{ head: string; note: string }>(() => {
   }
   if (!ready.value) return { head: '正在确认…', note: '' }
   if (s.stage === 'pick') {
+    if (look.value !== null && mayPost(s, me.value, look.value)) return { head: look.value + ' 号 · 可设驿站', note:'再点地块普通选取，点驿站指定' }
     if (look.value === null) return { head: `轮到${who}选地块`, note: s.round === 1 && exam.value ? exam.value : '点没人占的一块，编号小的下轮先行动' }
     const best = bestGain(s, kingdom.value, look.value)
     return { head: `${look.value} 号 ${dominoName(look.value)}`, note: `${best === null ? '眼下放不进王国' : `放进王国最多 ${signed(best)} 分`}，下一轮第 ${orderOf(s, look.value)} 个行动` }
   }
   if (!spots.value.length) return { head: `${hand.value} 号地块没有地方放`, note: '只能弃掉，这块不计分' }
   if (main.value !== me.value) return { head: '先回到自己的王国再拼', note: '' }
+  if (!spot.value && hand.value === kingdom.value.post) return {head:'王室驿站 #' + hand.value,note:'两格各贴原有同类地形加六分'}
   if (!spot.value) return { head: `轮到${who}拼 ${hand.value} 号`, note: keyboard ? '点亮起的格子，按 R 旋转' : '点亮起的格子，先看能得几分' }
   if (problem.value) return { head: '这里放不了', note: problem.value }
   return { head: `这块放这里 ${signed(gain.value!.points)} 分`, note: gain.value!.notes.join('，') || '眼前不得分，先占好位置' }
@@ -345,11 +350,11 @@ onBeforeUnmount(() => { alive = false; timers.forEach(clearTimeout); observer?.d
 
       <header class="head">
         <p><b>{{ nameOf(main) }}<template v-if="nameOf(main) === '我'">的王国</template></b><button v-if="main !== me && !animating" type="button" class="back" @click="main = me"><Undo2 :size="14" />{{ session.mySeat === null ? '第一位' : '回到我的' }}</button><span v-else class="round">{{ round }}</span><em class="num"><RollingNumber :key="main" :value="scoreOf(main)" /><small>分</small><FloatingDelta :items="deltasOf(main)" /></em></p>
-        <ul class="book" aria-label="得分构成"><li v-for="r in book" :key="r.label" :class="{ zero: !r.value, exam: r.quest }" :data-tip="`${r.label}|${r.note}${r.quest && r.value ? `。已得 ${r.value} 分` : ''}`" :data-tip-tap="r.quest ? '' : undefined"><QuestMark v-if="r.quest" :quest="r.quest" /><i v-else :style="{ background: r.color ?? 'var(--amber)' }" /><span>{{ r.label }}</span><b class="num">{{ r.value }}</b></li></ul>
+        <ul class="book" aria-label="得分构成"><li v-for="r in book" :key="r.label" :class="{ zero: !r.value, exam: r.quest }" :data-tip="`${r.label}|${r.note}${r.quest && r.value ? `。已得 ${r.value} 分` : ''}`" :data-tip-tap="r.quest || r.slot >= 8 ? '' : undefined"><QuestMark v-if="r.quest" :quest="r.quest" /><strong v-else-if="r.slot >= 8">{{ r.label[0] }}</strong><i v-else :style="{ background: r.color ?? 'var(--amber)' }" /><span>{{ r.label }}</span><b class="num">{{ r.value }}</b></li></ul>
       </header>
 
       <section :key="main" v-anchor.main="session.players[main]?.id" class="field" data-tour="step-2">
-        <component :is="zoomable ? PanZoom : 'div'" v-bind="canvas" class="canvas"><RealmBoard :kingdom="shown.kingdoms[main]!" :size="shown.size" :seat="main" :hot="hot" :ghost="ghost" :landing="landing?.seat === main ? landing.cells : null" :fresh="fresh" :lit="count?.lit[main]" :cheer="cheers(main)" @hover="hover" @leave="hover(null)" @press="press" /></component>
+        <component :is="zoomable ? PanZoom : 'div'" v-bind="canvas" class="canvas"><RealmBoard :trade="shown.trade" :kingdom="shown.kingdoms[main]!" :size="shown.size" :seat="main" :hot="hot" :ghost="ghost" :landing="landing?.seat === main ? landing.cells : null" :fresh="fresh" :lit="count?.lit[main]" :cheer="cheers(main)" @hover="hover" @leave="hover(null)" @press="press" /></component>
       </section>
 
       <footer class="tray" data-tour="step-3">
@@ -359,6 +364,7 @@ onBeforeUnmount(() => { alive = false; timers.forEach(clearTimeout); observer?.d
         <p aria-live="polite"><b>{{ tip.head }}</b><small v-if="tip.note">{{ tip.note }}</small></p>
         <div v-if="placingNow && spots.length" class="keys"><button type="button" class="turn-key" aria-label="顺时针旋转" title="旋转（R）" @click="rotate(); play('tick')"><RotateCw :size="20" /></button><UiButton variant="primary" size="sm" :disabled="!ghost?.ok" @click="put"><Check :size="16" />放下</UiButton></div>
         <UiButton v-else-if="placingNow" size="sm" @click="drop"><Trash2 :size="16" />弃掉</UiButton>
+        <UiButton v-else-if="picking && (picked === null || picked === shown.next[0]!.id) && mayPost(shown, me, shown.next[0]!.id)" size="sm" data-tip="王室驿站|立即选定列首地块为驿站。两格各自贴合原有同类地形加六分，每人一次。" @click="pick(shown.next[0]!.id, false, true)">驿站 #{{ shown.next[0]!.id }}</UiButton>
         <UiButton v-else-if="picking && picked !== null" variant="primary" size="sm" @click="pick(picked, false)"><Check :size="16" />选这块</UiButton>
       </footer>
     </div>
@@ -390,6 +396,7 @@ onBeforeUnmount(() => { alive = false; timers.forEach(clearTimeout); observer?.d
 .back { position: relative; display: inline-flex; flex: none; align-items: center; gap: 4px; min-height: 28px; padding: 0 10px; border: 1.5px solid var(--border-strong); border-radius: 99px; background: var(--surface); font-size: 12.5px; color: var(--text-h); }
 /* 看着小巧，点击区仍有 40px 高 */
 .back::after { content: ''; position: absolute; inset: -7px -4px; }
+.book:has(strong) { overflow-x: auto; grid-auto-columns: minmax(30px, 1fr); }
 .book { display: grid; grid-auto-columns: 1fr; grid-auto-flow: column; gap: 3px; margin: 0; padding: 0; list-style: none; }
 .book li { display: flex; align-items: center; justify-content: center; gap: 4px; min-width: 0; height: 22px; border-radius: 7px; background: var(--surface-2); font-size: 12px; color: var(--text-h); transition: opacity .2s; }
 .book i { flex: none; width: 9px; height: 9px; border-radius: 3px; box-shadow: 0 0 0 1.2px var(--ink); }

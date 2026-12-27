@@ -1,3 +1,4 @@
+import { extensionFields } from '../core/extensions'
 import type { GameModule } from '../core/registry'
 import { engine } from './engine'
 import { explain, summarize } from './explain'
@@ -14,6 +15,7 @@ export default {
     { key: 'harmony', label: '圆满 +5', hint: '王国的格子全部填满、没有弃过地块，加 5 分。开了「王国考题」就不单独算', type: 'switch' },
     { key: 'grand', label: '双人大王国', hint: '只在 2 人时生效：用上全部 48 块地，王国扩大到 7×7', type: 'switch' },
     { key: 'quests', label: '王国考题', hint: '每局从 6 种题里抽 2 条，全桌公开，终局按题加分。居中、圆满也在题里，上面两个开关不再单独生效', type: 'switch' },
+    ...extensionFields('kingdomino'),
   ],
   explain,
   summarize,
@@ -23,6 +25,7 @@ export default {
   outro: FINALE + 900,
   guide,
   rules: [
+    { title: '可选扩展', items: ['商路关口在终局按连片领土计算，与三种以上其他地形共边即可加分，每人最多两片。','王室驿站每人可指定一次当列编号最小的地块。两格各贴合原有同类地形加六分，弃地或不匹配也消耗机会。'] },
     { title: '目标', items: ['每人从一座城堡开始，把两格一块的地块拼成王国。同种地形连成一片，格数乘以这片里的皇冠数就是得分；一个皇冠都没有的领地不得分。', '地块全部用完后总分最高的人获胜。'] },
     { title: '开局', items: ['2 人局每人两个国王，随机用 24 块地，每轮翻开 4 块，共 6 轮。', '3 人局每人一个国王，随机用 36 块地，每轮翻开 3 块，共 12 轮。', '4 人局每人一个国王，用全部 48 块地，每轮翻开 4 块，共 12 轮。', '翻开的地块按编号从小到大排成一列。第一轮随机决定谁先放国王选地。'] },
     { title: '一个回合', items: ['从第二轮起，按上一列编号从小到大的顺序，国王依次行动：先把自己选好的那块拼进王国，再到新的一列里选一块。', '选了小号地块，下一轮就能早点动手；大号地块皇冠多，但要等别人先挑。', '最后翻开的一列被选完后，再走一遍：只拼地块，不再选新的。'] },

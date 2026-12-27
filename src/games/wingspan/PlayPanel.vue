@@ -10,14 +10,18 @@ import EggIcon from './EggIcon.vue'
 import FoodIcon from './FoodIcon.vue'
 import { cheapest, owed, perchAt, pickEggs, playProblem, slotOf, sum, type Side, type WingAction } from './rules'
 
-const props = defineProps<{ card: number; side: Side; /** 现在能不能打，不能时写原因 */ blocked: string; only: number | null }>()
+const props = defineProps<{ supplyRow?: number; card: number; side: Side; /** 现在能不能打，不能时写原因 */ blocked: string; only: number | null }>()
 const emit = defineEmits<{ play: [action: WingAction] }>()
 const bird = computed(() => birdOf(props.card))
 const reasonOf = (row: number) => (props.only !== null && row !== props.only ? '这次只能打到刚才那一排' : playProblem(props.side, props.card, row))
 const row = ref<number | null>(null)
 const food = ref([0, 0, 0, 0, 0])
 const eggs = ref<number[]>([])
+const supply = ref<number | null>(null)
+const surplus = computed(() => FOODS.flatMap((name, f) => props.side.food[f]! > food.value[f]! ? [{ f, name }] : []))
+watch(food, () => { supply.value = null })
 function choose(r: number) {
+  supply.value = null
   row.value = r
   food.value = cheapest(bird.value.cost, props.side.food) ?? [0, 0, 0, 0, 0]
   eggs.value = pickEggs(props.side, EGG_COST[props.side.rows[r]!.length] ?? 0) ?? []
@@ -44,7 +48,7 @@ const problem = computed(() => {
   return eggs.value.length < need.value ? `还要选 ${need.value - eggs.value.length} 颗蛋` : ''
 })
 const swapped = computed(() => left.value === 0 && sum(food.value) > bird.value.cost.length)
-function submit() { if (!problem.value && row.value !== null) emit('play', { type: 'play', card: props.card, row: row.value, food: [...food.value], eggs: [...eggs.value] }) }
+function submit() { if (!problem.value && row.value !== null) emit('play', { type: 'play', card: props.card, row: row.value, food: [...food.value], eggs: [...eggs.value], ...(row.value === props.supplyRow && supply.value !== null ? { supply: supply.value } : {}) }) }
 </script>
 
 <template>
@@ -58,6 +62,10 @@ function submit() { if (!problem.value && row.value !== null) emit('play', { typ
       <section>
         <h3>付食物<small>{{ swapped ? '缺的食物用 2 个顶 1 个' : '已配好最省的付法，可以改' }}</small></h3>
         <div class="foods"><div v-for="(name, f) in FOODS" :key="f" class="pay" :class="{ none: !side.food[f] }"><FoodIcon :food="f" /><span class="num">{{ food[f] }}<small>/{{ side.food[f] }}</small></span><span class="keys"><button type="button" :aria-label="`少付 1 个${name}`" :disabled="!food[f]" @click="pay(f, -1)"><Minus :size="15" /></button><button type="button" :aria-label="`多付 1 个${name}`" :disabled="food[f]! >= side.food[f]!" @click="pay(f, 1)"><Plus :size="15" /></button></span></div></div>
+      </section>
+      <section v-if="row === supplyRow && left === 0">
+        <h3>迁徙补给<small>{{ surplus.length ? '从余粮里选一份储存，或直接打出' : '没有余粮，打出后移除标记' }}</small></h3>
+        <div class="rows"><UiButton v-for="x in surplus" :key="x.f" size="sm" :aria-pressed="supply === x.f" :variant="supply === x.f ? 'primary' : 'secondary'" @click="supply = supply === x.f ? null : x.f">{{ x.name }}</UiButton></div>
       </section>
       <section v-if="need">
         <h3>从谁身上取 {{ need }} 颗蛋<small class="num">已选 {{ eggs.length }} / {{ need }}</small></h3>

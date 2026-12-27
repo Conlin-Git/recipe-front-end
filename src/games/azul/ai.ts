@@ -6,7 +6,8 @@
 import type { Difficulty, Seat } from '../core/types'
 import { CENTER, COLORS, FLOOR, type AzulAction, type AzulState } from './rules'
 
-interface Side { wall: Uint8Array; color: Int8Array; count: Int8Array; floor: number; score: number }
+import { bandCol, cleanFloor } from './rules'
+interface Side { wall: Uint8Array; color: Int8Array; count: Int8Array; floor: number; score: number; band: number; reward: number; clean: boolean }
 interface Sim {
   /** 每个来源五种颜色的数量，最后一组是中央 */
   tiles: Int8Array
@@ -32,7 +33,8 @@ function toSim(s: AzulState): Sim {
   for (const c of s.center) tiles[n * COLORS + c]!++
   return {
     tiles, sources: n + 1, marker: s.marker, turn: s.turn, left: tiles.reduce((a, b) => a + b, 0),
-    sides: s.boards.map((b) => ({ wall: Uint8Array.from(b.wall), color: Int8Array.from(b.lines, (l) => l.color), count: Int8Array.from(b.lines, (l) => l.count), floor: b.floor.length, score: b.score })),
+    sides: s.boards.map((b) => ({ wall: Uint8Array.from(b.wall), color: Int8Array.from(b.lines, (l) => l.color), count: Int8Array.from(b.lines, (l) => l.count), floor: b.floor.length, score: b.score,
+      band: bandCol(s), reward: s.band ?? 0, clean: !!s.clean && cleanFloor(b) })),
   }
 }
 const cloneSim = (s: Sim): Sim => ({ ...s, tiles: s.tiles.slice(), sides: s.sides.map((p) => ({ ...p, wall: p.wall, color: p.color.slice(), count: p.count.slice() })) })
@@ -51,14 +53,16 @@ let ended = false
 /** 假设现在就铺墙，这块板子值多少分（含加分潜力）；final 时只算已经到手的加分 */
 function evaluate(p: Side, final = false): number {
   wall.set(p.wall)
-  let v = p.score, ends = false
+  let v = p.score, ends = false, count = 0
   for (let r = 0; r < 5; r++) {
     if (p.count[r]! <= r) continue
     const c = (p.color[r]! + r) % 5
     wall[r * 5 + c] = 1
-    v += points(wall, r, c)
+    count++
+    v += points(wall, r, c) + (c === p.band ? p.reward : 0)
     if (wall[r * 5]! + wall[r * 5 + 1]! + wall[r * 5 + 2]! + wall[r * 5 + 3]! + wall[r * 5 + 4]! === 5) ends = true
   }
+  if (p.clean && count >= 2) v += 2
   v = Math.max(0, v + PENALTY[Math.min(7, p.floor)]!)
   for (let i = 0; i < 5; i++) {
     let row = 0, col = 0, color = 0
@@ -87,6 +91,7 @@ function apply(s: Sim, m: { src: number; color: number; row: number }): void {
   let put = 0
   if (m.row >= 0) { put = Math.min(n, m.row + 1 - p.count[m.row]!); p.color[m.row] = m.color; p.count[m.row]! += put }
   p.floor += n - put
+  if (n > put) p.clean = false
   s.turn = (s.turn + 1) % s.sides.length
 }
 const fits = (p: Side, row: number, color: number) => (p.count[row] ? p.color[row] === color && p.count[row]! <= row : true) && !p.wall[row * 5 + ((color + row) % 5)]
@@ -101,7 +106,7 @@ function moves(s: Sim, only?: (m: Move) => void): Move[] {
     let twin = false
     for (let k = 0; k < src && src < mid && !twin; k++) { twin = true; for (let c = 0; c < COLORS; c++) if (s.tiles[k * COLORS + c] !== s.tiles[src * COLORS + c]) { twin = false; break } }
     if (twin) continue
-    const floor = p.floor
+    const floor = p.floor, clean = p.clean
     // 先拿起始标记扣 1 分，但下轮先手也有价值
     const start = src === mid && s.marker ? 1 : 0
     for (let row = -1; row < 5; row++) {
@@ -110,9 +115,11 @@ function moves(s: Sim, only?: (m: Move) => void): Move[] {
       const put = row >= 0 ? Math.min(n, row + 1 - oldCount) : 0
       if (row >= 0) { p.color[row] = color; p.count[row] = oldCount + put }
       p.floor = floor + start + n - put
+      p.clean = clean && n === put
       const m: Move = { src, color, row, value: evaluate(p) + start * 0.7 - Math.max(0, p.floor - 7) * 0.05 }
       if (row >= 0) { p.color[row] = oldColor; p.count[row] = oldCount }
       p.floor = floor
+      p.clean = clean
       if (only) only(m); else list.push(m)
     }
   }

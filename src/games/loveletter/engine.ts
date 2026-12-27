@@ -1,7 +1,7 @@
 import { randInt, rngFrom } from '../core/rng'
 import type { GameEngine, GameEvent, Seat } from '../core/types'
 import { decide } from './ai'
-import { COUNTESS, GUARD, GUESSES, nameOfCard, PRINCE } from './data'
+import { COUNTESS, GUARD, GUESSES, MAID, nameOfCard, PRINCE } from './data'
 import { deal, type LoveAction, type LoveOptions, type LoveState, mustCountess, needsTarget, newMatch, play, starterOf, targetsOf, waitingFor } from './rules'
 
 const clone = (s: LoveState): LoveState => JSON.parse(JSON.stringify(s)) as LoveState
@@ -13,6 +13,8 @@ export const engine: GameEngine<LoveState, LoveAction, LoveOptions> = {
   init(players, seed, options) {
     const rng = rngFrom(seed)
     const s = newMatch(players.map((p) => p.kind), { fast: !!options.fast })
+    if (options.extVersion === 1 && options.xOpenSearch === true) s.search = players.map(() => true)
+    if (options.extVersion === 1 && options.xScout === true) s.scout = true
     deal(s, randInt(rng, players.length), rng, null)
     return s
   },
@@ -33,6 +35,8 @@ export const engine: GameEngine<LoveState, LoveAction, LoveOptions> = {
     if (!Number.isInteger(card) || !hand.includes(card)) return '这张牌不在你手里'
     if (card !== COUNTESS && mustCountess(hand)) return '手里有国王或王子，必须打出女伯爵'
     const targets = targetsOf(s, seat, card)
+    if (action.scout !== undefined && (action.scout !== true || !s.scout || card !== MAID || !s.left)) return '侍女探路需要牌堆仍有牌'
+    if (action.second !== undefined && (!s.search?.[seat] || card !== GUARD || !targets.length || !GUESSES.includes(action.second) || action.second === guess)) return '公开搜查需要合法目标和两个不同的非卫兵角色'
     if (!targets.length) {
       if (target !== null || guess !== null) return needsTarget(card) ? '其他人都被侍女保护着，这张牌没有目标' : `${nameOfCard(card)}不需要指定目标`
       return null
@@ -75,7 +79,7 @@ export const engine: GameEngine<LoveState, LoveAction, LoveOptions> = {
 
 /** 去掉事件里不该让 seat 看到的牌 */
 function mask(e: GameEvent, seat: Seat | null): GameEvent {
-  if (e.type === 'draw' || e.type === 'peek') return e.seat === seat ? e : { ...e, card: null }
+  if (e.type === 'draw' || e.type === 'peek' || e.type === 'scout') return e.seat === seat ? e : { ...e, card: null }
   if (e.type === 'swap') return e.seat === seat || e.target === seat ? e : { ...e, gave: null, got: null }
   // 比输的人会出局亮牌，赢家和打平的牌只有双方知道
   if (e.type === 'duel') return e.seat === seat || e.target === seat ? e : { ...e, mine: e.loser === e.seat ? e.mine : null, theirs: e.loser === e.target ? e.theirs : null }

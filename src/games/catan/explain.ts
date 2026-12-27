@@ -16,7 +16,7 @@ export function explain(s: CatanState, seat: Seat, a: CatanAction): Explained {
   switch (a.type) {
     case 'town': { const x = around(s, a.at); return { text: '在这个路口建村庄', why: `挨着 ${x.text || '海岸'}，36 种掷法里有 ${x.pips} 种会产出`, targets: [spot(verts[a.at]!)] } }
     case 'city': return { text: '把村庄升级成城市', why: `${price('city')}，周围产出翻倍（${around(s, a.at).text}）`, targets: [spot(verts[a.at]!, 32)] }
-    case 'road': return { text: '在这里铺路', why: '通向更好的路口，也能争最长道路', targets: [spot(mids[a.at]!, 30)] }
+    case 'road': return { text: a.contract ? '雇工修路' : '在这里铺路', why: a.contract ? '花 1 木、2 羊毛，省下 1 砖，消耗一次雇工' : '通向更好的路口，也能争最长道路', targets: [spot(mids[a.at]!, 30)] }
     case 'card': return { text: '买一张发展卡', why: `${price('card')}，可能是骑士或胜利点`, targets: ['.cat .build:nth-child(4)'] }
     case 'roll': return { text: '掷骰子', targets: foot }
     case 'discard': return { text: `弃掉 ${list(a.cards)}`, why: '留下马上能用来建造的资源', targets: a.cards.flatMap((n, r) => (n ? [`[data-hand="${r}"]`] : [])) }

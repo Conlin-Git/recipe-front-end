@@ -24,7 +24,7 @@ export function explain(s: CamelState, seat: Seat, a: CamelAction, viewer?: Seat
       const next = legOdds({ ...s, tiles: s.tiles.map((t, i) => (i === seat ? { at: a.at, kind: a.kind } : t)) })
       return {
         text: mine?.at === a.at ? `把第 ${a.at} 格的地形板翻成${board}` : `${mine ? '把地形板挪' : `把${board}放`}到第 ${a.at} 格${mine ? `，${board}朝上` : ''}`,
-        why: `本赛段平均有 ${next.hits[a.at]!.toFixed(1)} 次骆驼停在这一格，每次你得 1 枚${a.kind < 0 ? '，还能让它退 1 格' : ''}`,
+        why: `本赛段平均有 ${next.hits[a.at]!.toFixed(1)} 次骆驼停在这一格，每次你得 1 枚${s.station === a.at ? '，首次额外得 1 枚' : ''}${a.kind < 0 ? '，还能让它退 1 格' : ''}`,
         targets: [`[data-space="${a.at}"]`, '[data-tab="tile"]'],
       }
     }

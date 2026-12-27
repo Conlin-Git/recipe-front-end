@@ -1,3 +1,4 @@
+import { extensionFields } from '../core/extensions'
 import type { GameModule } from '../core/registry'
 import { engine } from './engine'
 import { explain, summarize } from './explain'
@@ -13,6 +14,7 @@ export default {
   options: [
     { key: 'rounds', label: '打几局', hint: '多局时累计总分', type: 'select', choices: [{ value: 1, label: '1 局' }, { value: 3, label: '3 局' }] },
     { key: 'limit', label: '每回合限时', hint: '到点桌面恢复原样，自动摸一张', type: 'select', choices: [{ value: 0, label: '不限' }, { value: 60, label: '60 秒' }, { value: 120, label: '120 秒' }] },
+    ...extensionFields('rummikub'),
   ],
   aiDelay,
   // 最后一手摆完、让人看清桌面再弹结算
@@ -33,5 +35,6 @@ export default {
     { title: '计分', items: ['有人出完手牌时，其他人各记负的剩牌点数：数字牌按面值，百搭算 30。赢家得到所有输家分数之和。', '牌池摸空、所有人都过的那种结束，手里剩牌点数最少的人赢，一样少就并列。其他人各记负的「自己的点数减去赢家的点数」，赢家得到这些差值之和；并列的赢家平分，除不尽的零头从本局先手开始按座位各多得 1 分。'] },
     { title: '操作', items: ['点选：点一张或几张牌，再点桌面上的牌组就放进去，点空处就摆成新的一组。也可以按住直接拖。', '桌面牌多、需要上下滚动时，触屏上按住牌稍等一下再拖；直接滑动是滚动桌面。', '从手里新放上去的牌带蓝色标记，选中后点「收回手里」，或者拖回手牌架。', '手牌架可以一键按颜色、按数字理牌，也可以拖动换位置，别人的回合里也行。'] },
     { title: '房规', items: ['局数：1 局或 3 局。3 局时累计总分，最高的人赢。', '每回合限时：不限、60 秒或 120 秒。到点还没点「完成」，桌面恢复到回合开始时的样子，并自动摸一张。'] },
+    { title: '试摆破冰与留组', items: ['达到试摆门槛但未满 30 分也可破冰，下一回合仍只能用手牌新建牌组。', '每人每局一次，可随提交锁住一个本次用手牌新建的组，直到自己下个回合开始，其他人不得拆换或追加。'] },
   ],
 } satisfies GameModule

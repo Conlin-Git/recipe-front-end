@@ -2,7 +2,7 @@ import { randInt, rngFrom, shuffle } from '../core/rng'
 import type { GameEngine, GameEvent, Seat } from '../core/types'
 import { decide } from './ai'
 import { CARDS, cardOf, GOLD, NOBLES, nobleOf } from './cards'
-import { bonusOf, GOAL, HAND_LIMIT, pointsOf, quote, RESERVE_LIMIT, type SplendorAction, type SplendorState, sum, takeCount } from './model'
+import { canClaim, bonusOf, GOAL, HAND_LIMIT, pointsOf, quote, RESERVE_LIMIT, type SplendorAction, type SplendorState, sum, takeCount } from './model'
 
 /** 连续这么多轮没有人买卡就按当前分数结算，防止无限互相拿放筹码 */
 const STALL_ROUNDS = 20
@@ -68,12 +68,13 @@ const clone = (s: SplendorState): SplendorState => ({
   ...s,
   bank: [...s.bank], left: [...s.left], nobles: [...s.nobles], choice: [...s.choice],
   decks: s.decks.map((d) => [...d]), table: s.table.map((r) => [...r]),
-  players: s.players.map((p) => ({ gems: [...p.gems], cards: [...p.cards], nobles: [...p.nobles], reserved: p.reserved.map((r) => ({ ...r })) })),
+  players: s.players.map((p) => ({ ...p, gems: [...p.gems], cards: [...p.cards], nobles: [...p.nobles], reserved: p.reserved.map((r) => ({ ...r })) })),
 })
 
 export const engine: GameEngine<SplendorState, SplendorAction> = {
   defaultOptions: {},
-  init(players, seed) {
+  init(players, seed, options) {
+    const commission = options?.extVersion === 1 && (options.xCommission === 2 || options.xCommission === 3) ? options.xCommission : 0
     const rng = rngFrom(seed)
     const n = players.length
     const decks = [1, 2, 3].map((level) => shuffle(rng, CARDS.filter((c) => c.level === level).map((c) => c.id)))
@@ -81,7 +82,8 @@ export const engine: GameEngine<SplendorState, SplendorAction> = {
     const each = n === 2 ? 4 : n === 3 ? 5 : 7
     const start = randInt(rng, n)
     return {
-      players: players.map(() => ({ gems: [0, 0, 0, 0, 0, 0], cards: [], reserved: [], nobles: [] })),
+      ...(options?.extVersion === 1 && options.xShowcase === true ? { showcase: true } : {}),
+      players: players.map(() => ({ ...(commission ? { commission, selfBought: 0 } : {}), gems: [0, 0, 0, 0, 0, 0], cards: [], reserved: [], nobles: [] })),
       bank: [each, each, each, each, each, 5],
       decks, left: decks.map((d) => d.length), table,
       nobles: shuffle(rng, NOBLES.map((x) => x.id)).slice(0, n + 1),
@@ -112,6 +114,8 @@ export const engine: GameEngine<SplendorState, SplendorAction> = {
     if (action.type === 'buy') {
       if (typeof action.card !== 'string' || !(s.table.some((row) => row.includes(action.card)) || p.reserved.some((r) => r.id === action.card))) return '这张卡现在买不了'
       const { ok, gap } = quote(p.gems, bonusOf(p), cardOf(action.card))
+      if (action.showcase !== undefined && typeof action.showcase !== 'boolean') return '请选择是否领取展柜宝石'
+      if (ok && action.showcase && !canClaim(s, seat, action.card)) return '只有直接买展柜卡且付款后银行有同色宝石时才能领取'
       return ok ? null : `还差 ${gap} 颗宝石`
     }
     if (action.type === 'pass') return stuck(s, seat) ? null : '还有可以做的行动，不能跳过'
@@ -157,8 +161,15 @@ export const engine: GameEngine<SplendorState, SplendorAction> = {
       if (held >= 0) p.reserved.splice(held, 1)
       const from = held >= 0 ? { level: cardOf(action.card).level - 1, slot: null } : takeFromTable(s, action.card)
       p.cards.push(action.card)
+      if (held >= 0 && p.commission) p.selfBought = (p.selfBought ?? 0) + 1
+      const award = held >= 0 && p.commission && p.selfBought === p.commission
+      if (action.showcase) {
+        const color = cardOf(action.card).color
+        s.bank[color]!--
+        p.gems[color]!++
+      }
       s.idle = 0
-      events.push({ type: 'buy', seat, card: action.card, pay, held: held >= 0 ? held : null, ...from })
+      events.push({ type: 'buy', seat, card: action.card, pay, ...(action.showcase ? { showcase: true } : {}), ...(award ? { commission: true } : {}), held: held >= 0 ? held : null, ...from })
     } else events.push({ type: 'pass', seat })
     settle(s, events)
     return { state: s, events }
@@ -182,5 +193,8 @@ export const engine: GameEngine<SplendorState, SplendorAction> = {
   }),
   viewEvents: (events, seat) => events.map((e) => (e.type === 'reserve' && e.slot === null && e.seat !== seat ? { ...e, card: null } : e)),
   score: (s, seat) => pointsOf(s.players[seat]!),
-  ai: decide,
+  ai(s, seat, difficulty, rng) {
+    const action = decide(s, seat, difficulty, rng)
+    return action.type === 'buy' && canClaim(s, seat, action.card) ? { ...action, showcase: true } : action
+  },
 }

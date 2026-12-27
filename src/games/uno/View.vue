@@ -7,7 +7,7 @@ import { ambient } from '../../design-system/lively'
 import { play, vibrate } from '../../design-system/sound'
 import type { GameEvent, GameSession, Seat } from '../core/types'
 import { useWin } from '../shared/moments'
-import { type Color, COLOR_NAMES, COLORS, faceOf, isWild, nextSeat, playable, type UnoAction, type UnoState } from './model'
+import { canChoose, canRecolor, cardName, type Color, COLOR_NAMES, COLORS, faceOf, isWild, nextSeat, playable, type UnoAction, type UnoState } from './model'
 import Picnic from './Picnic.vue'
 import UnoCard from './UnoCard.vue'
 
@@ -70,7 +70,7 @@ function place(i: number) {
 const armed = ref<string | null>(null)
 const asking = ref<{ kind: 'color' | 'target'; card: string } | null>(null)
 const shout = ref(false)
-const usable = computed(() => new Set(!props.session.isMyTurn || s.value.phase === 'color' ? [] : (s.value.phase === 'drawn' ? [s.value.drawn!] : hand.value).filter((c) => playable(s.value, c))))
+const usable = computed(() => new Set(!props.session.isMyTurn || s.value.phase === 'choice' || s.value.phase === 'color' ? [] : (s.value.phase === 'drawn' ? [s.value.drawn!] : hand.value).filter((c) => playable(s.value, c))))
 watch(() => [s.value.turn, s.value.turns, s.value.phase], () => { armed.value = null; asking.value = null; if (!props.session.isMyTurn) shout.value = false })
 const canShout = computed(() => canAct.value && hand.value.length === 2 && usable.value.size > 0)
 let pointer = 'mouse'
@@ -82,7 +82,7 @@ function tap(card: string | null) {
   submit(card)
 }
 function submit(card: string) {
-  if (isWild(card)) { asking.value = { kind: 'color', card }; play('slide'); return }
+  if (isWild(card) || canRecolor(s.value, card)) { asking.value = { kind: 'color', card }; play('slide'); return }
   if (s.value.options.swap && faceOf(card) === '7' && hand.value.length > 1) {
     if (rivals.value.length > 1) { asking.value = { kind: 'target', card }; play('slide'); return }
     send({ type: 'play', card, target: rivals.value[0]!.seat, uno: shout.value })
@@ -117,6 +117,7 @@ const hint = computed(() => {
   }
   if (st.phase === 'color') return '首张是变色牌，选一种颜色开局'
   if (armed.value) return isWild(armed.value) ? '再点一次，选颜色' : '再点一次出牌'
+  if (st.phase === 'choice') return '留一张，另一张放到牌堆底'
   if (st.phase === 'drawn') return '摸到能出的了，打出还是留着？'
   if (st.pending) return usable.value.size ? `叠上去，或认罚摸 ${st.pending} 张` : `接不上，摸 ${st.pending} 张`
   return usable.value.size ? '轮到你出牌' : '没有能出的，点牌堆摸牌'
@@ -222,7 +223,7 @@ props.session.onEvents((events) => {
           <span v-for="p in pile" :key="p.id" class="tossed" :style="p.style"><UnoCard :id="p.id" /></span>
           <b v-if="s.pending" :key="s.pending" class="penalty num">+{{ s.pending }}</b>
         </div>
-        <span class="live" aria-live="polite"><svg viewBox="0 0 20 20" aria-hidden="true"><circle v-if="s.color === 'r'" cx="10" cy="10" r="7" /><path v-else-if="s.color === 'y'" d="M10 2.5 18 17H2z" /><rect v-else-if="s.color === 'g'" x="3.5" y="3.5" width="13" height="13" rx="2" /><path v-else-if="s.color === 'b'" d="M10 1.5 18 10l-8 8.5L2 10z" /></svg>{{ s.color ? `${COLOR_NAMES[s.color]}色` : '待选色' }}</span>
+        <span class="live" aria-live="polite"><small v-if="s.gate" tabindex="0" data-tip-tap data-tip="转色站|打出该数字且仍有手牌时可任选颜色，下家也能按数字接。">站{{ s.gate }}</small><svg viewBox="0 0 20 20" aria-hidden="true"><circle v-if="s.color === 'r'" cx="10" cy="10" r="7" /><path v-else-if="s.color === 'y'" d="M10 2.5 18 17H2z" /><rect v-else-if="s.color === 'g'" x="3.5" y="3.5" width="13" height="13" rx="2" /><path v-else-if="s.color === 'b'" d="M10 1.5 18 10l-8 8.5L2 10z" /></svg>{{ s.color ? `${COLOR_NAMES[s.color]}色` : '待选色' }}</span>
       </section>
 
       <section class="bar" data-tour="step-3" :class="{ turn: session.isMyTurn && !session.result }">
@@ -230,6 +231,7 @@ props.session.onEvents((events) => {
         <div v-if="live" class="acts">
           <button v-if="canCatch" type="button" class="shout grab" @click="send({ type: 'catch' })"><Hand :size="18" />抓 {{ nameOf(s.open!) }}</button>
           <button v-if="canShout || s.open === me" type="button" class="shout" :class="{ set: shout && s.open !== me }" :aria-pressed="shout" @click="pressUno"><Megaphone :size="18" />{{ shout && s.open !== me ? '会喊 UNO' : 'UNO!' }}</button>
+          <UiButton v-if="canAct && canChoose(s, me)" data-tip="留一张|私看堆顶两张，留一张，另一张放到底。" size="sm" @click="send({ type: 'chooseDraw' })">留一张 ×{{ s.choices![me] }}</UiButton>
           <UiButton v-if="canAct && s.four && s.pending && s.options.challenge" @click="send({ type: 'challenge' })">质疑</UiButton>
           <UiButton v-if="canAct && s.phase === 'drawn'" @click="send({ type: 'pass' })">留着</UiButton>
           <UiButton v-if="canAct && armed" variant="primary" @click="submit(armed)">出牌</UiButton>
@@ -252,6 +254,12 @@ props.session.onEvents((events) => {
       <span><Ban v-if="effect.kind === 'skip'" :size="96" /><RefreshCw v-else-if="effect.kind === 'reverse'" :size="96" /><ArrowRightLeft v-else-if="effect.kind === 'swap'" :size="84" /><b>{{ effect.text }}</b></span>
     </div>
 
+    <div v-if="canAct && s.phase === 'choice'" class="ask">
+      <div class="panel" role="dialog" aria-label="留一张">
+        <header>选一张留在手中，另一张放到底</header>
+        <div class="targets"><button v-for="(id,index) in s.preview" :key="id" type="button" @click="send({ type:'keep', index })">{{ cardName(id) }}<span style="width: 36px"><UnoCard :id="id" /></span></button></div>
+      </div>
+    </div>
     <div v-if="asking || mustColor" class="ask" @click.self="asking = null">
       <div class="panel" role="dialog" :aria-label="asking?.kind === 'target' ? '选择换牌对象' : '选择颜色'">
         <header><b>{{ asking?.kind === 'target' ? '和谁换手牌？' : '变成什么颜色？' }}</b><button v-if="asking" type="button" aria-label="取消" @click="asking = null"><X :size="20" /></button></header>

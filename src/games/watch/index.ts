@@ -1,8 +1,10 @@
+import { extensionFields } from '../core/extensions'
 import type { CustomModule } from '../core/registry'
 import { guide } from './guide'
 
 export default {
   custom: true,
+  options: [...extensionFields('watch')],
   view: () => import('./View.vue'),
   guide,
   rules: [

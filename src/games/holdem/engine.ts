@@ -10,9 +10,12 @@ function clean(o: HoldemOptions): HoldemOptions {
   const one = (list: number[], value: unknown, fallback: number) => (list.includes(Number(value)) ? Number(value) : fallback)
   const hands = one(HANDS, o.hands, 10)
   // 打到只剩一人时必须涨盲注，否则可能永远打不完
-  return { stack: one(STACKS, o.stack, 1000), hands, rising: !hands || o.rising !== false, clock: one(CLOCKS, o.clock, 0), ...(o.bounty === true ? { bounty: true } : {}) }
+  const open = o.extVersion === 1 && (o.xOpenEvery === 3 || o.xOpenEvery === 5)
+  const loan = o.extVersion === 1 && (o.clock === 20 || o.clock === 40) && (o.xBetClock === 1 || o.xBetClock === 2)
+  return { ...(open || loan ? { extVersion: 1 } : {}), ...(open ? { xOpenEvery: o.xOpenEvery } : {}),
+    ...(loan ? { xBetClock: o.xBetClock } : {}), stack: one(STACKS, o.stack, 1000), hands, rising: !hands || o.rising !== false, clock: one(CLOCKS, o.clock, 0), ...(o.bounty === true ? { bounty: true } : {}) }
 }
-const BETS = ['fold', 'check', 'call', 'raise', 'allin', 'timeout']
+const BETS = ['fold', 'check', 'call', 'raise', 'allin', 'timeout', 'borrow']
 
 export const engine: GameEngine<HoldemState, HoldemAction, HoldemOptions> = {
   defaultOptions: { stack: 1000, hands: 10, rising: true, clock: 0, bounty: false },
@@ -35,6 +38,10 @@ export const engine: GameEngine<HoldemState, HoldemAction, HoldemOptions> = {
     }
     if (!BETS.includes(type)) return '现在不能这样做'
     if (seat !== s.turn) return p.out ? '你已经出局' : p.folded ? '这一手你已经弃牌' : '还没轮到你'
+    if (type === 'borrow') {
+      if (!s.bank?.left[seat] || s.bank.debt[seat] || s.bank.repaying) return '这次不能再借时'
+      return s.dueAt === null || ctx.now >= s.dueAt ? '已到下注截止时间' : null
+    }
     if (type === 'timeout') {
       if (s.dueAt === null || ctx.now < s.dueAt - SLACK_MS) return '还没到时间'
       // 只有一位真人时，悔棋可能回到早就过点的局面：不再催他
@@ -53,7 +60,11 @@ export const engine: GameEngine<HoldemState, HoldemAction, HoldemOptions> = {
   },
   reduce(state, seat, action, ctx) {
     const s = clone(state), events: GameEvent[] = []
-    if (s.phase === 'bet') act(s, seat, action, ctx.now, events)
+    if (action.type === 'borrow') {
+      s.bank!.left[seat]!--
+      s.bank!.debt[seat] = true
+      s.dueAt! += 10000
+    } else if (s.phase === 'bet') act(s, seat, action, ctx.now, events)
     else if (action.type === 'show') {
       s.players[seat]!.shown = true
       events.push({ type: 'show', seat, cards: s.players[seat]!.cards, name: null, how: 'free' })

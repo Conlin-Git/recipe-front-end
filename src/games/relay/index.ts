@@ -1,3 +1,4 @@
+import { extensionFields } from '../core/extensions'
 import type { GameModule } from '../core/registry'
 import type { Move } from '../shared/round'
 import { engine, type State } from './engine'
@@ -33,7 +34,7 @@ export default {
       ' ' +
       (_viewer != null && _viewer !== seat
         ? '完成排线'
-        : a.type === 'mark'
+        : a.type === 'share' ? '交出双探测，额外标记蓝线' : a.type === 'mark'
           ? '标记一根蓝线'
           : a.type === 'solo'
             ? '独剪'
@@ -49,5 +50,6 @@ export default {
   summarize: (s: State) => ({ breakdown: [{ label: '本局得分', values: s.scores.slice() }] }),
   options: [
     { key: 'mission', label: '练习任务', type: 'select', choices: missions.map((m, value) => ({ label: m.name, value })) },
+    ...extensionFields('relay'),
   ],
 } satisfies GameModule

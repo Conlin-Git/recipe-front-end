@@ -1,3 +1,4 @@
+import { extensionFields } from '../core/extensions'
 import type { GameModule } from '../core/registry'
 import { engine } from './engine'
 import { explain, summarize } from './explain'
@@ -5,6 +6,7 @@ import { guide } from './guide'
 
 export default {
   engine,
+  options: extensionFields('azul'),
   view: () => import('./View.vue'),
   hotseat: true,
   outro: 3200,
@@ -14,6 +16,7 @@ export default {
   undo: true,
   guide,
   rules: [
+    { title: '可选扩展', items: ['流彩窗从墙的第一列起每轮向右移一列，五列后循环。新铺到该列的砖逐块加分。','留白工坊每轮铺墙至少两块且地板无彩砖，扣分前加两分。先手标记仍扣分。'] },
     { title: '目标', items: ['轮流拿砖、填满样式行，把砖铺上墙得分。有人铺满一整横行后，打完这一轮就结束，分高者胜。'] },
     { title: '拿砖', items: ['从一个工厂拿走一种颜色的全部砖，剩下的推到中央；或者从中央拿走一种颜色的全部砖。', '每轮第一个从中央拿砖的人同时拿到起始标记：占地板线一格，下一轮先手。'] },
     { title: '放砖', items: ['拿到的砖放进一条样式行。一行只能有一种颜色，墙面同一行已经铺过的颜色不能再放。', '放不下的砖掉进地板线，也可以主动全部放地板。地板线依次扣 1、1、2、2、2、3、3 分，再多不扣。'] },

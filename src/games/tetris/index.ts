@@ -1,9 +1,11 @@
+import { extensionFields } from '../core/extensions'
 import type { GameModule } from '../core/registry'
 import { clock, engine, totalOf, type Action, type State } from './engine'
 import { guide } from './guide'
 
 export default {
   engine,
+  options: [...extensionFields('tetris')],
   view: () => import('./View.vue'),
   soloSeats: [1],
   // 等顶死的动画放完再弹结算

@@ -1,3 +1,4 @@
+import { extensionFields } from '../core/extensions'
 import type { GameModule } from '../core/registry'
 import type { Move } from '../shared/round'
 import { engine, type State } from './engine'
@@ -14,6 +15,7 @@ const flow = [
 
 export default {
   engine,
+  options: [...extensionFields('werewolf')],
   view: () => import('./View.vue'),
   landscape: true,
   hint: true,

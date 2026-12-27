@@ -12,7 +12,7 @@ import CardFan from '../shared/CardFan.vue'
 import { vAnchor } from '../social/anchor'
 import { kindOf, nameOf as cardName, noteOf, PAIR_EFFECT, PAIR_NAME, type PairKind, pairKind } from './data'
 import Recap from './Recap.vue'
-import { bagOf, CALL_AT, canCall, cardsOf, DRAIN_AT, isSafe, openPiles, pairsOf, pointsIn, preyOf, scoreOf, type SeaAction, type SeaState, waitingFor } from './rules'
+import { canEarly, canTide, tidePile, bagOf, CALL_AT, canCall, cardsOf, DRAIN_AT, isSafe, openPiles, pairsOf, pointsIn, preyOf, scoreOf, type SeaAction, type SeaState, waitingFor } from './rules'
 import SeaCard from './SeaCard.vue'
 import SeaMini from './SeaMini.vue'
 import SeatPanel from './SeatPanel.vue'
@@ -160,7 +160,7 @@ async function perform(e: GameEvent, final: SeaState) {
       news.value = `${who}喊了${e.call === 'last' ? '最后机会' : '立刻停'}`
       if (e.call === 'last') {
         edit((s) => { s.call = 'last'; s.caller = e.seat; s.queue = final.queue; if (e.cards) { s.hands[e.seat] = e.cards } })
-        banner.value = { key: ++serial, tone: 'late', title: '最后机会！', text: `${who}亮出手牌，其他人各再走一个回合，走完也亮牌` }
+        banner.value = { key: ++serial, tone: 'late', title: e.early ? '抢先喊停，平手算输' : '最后机会！', text: `${who}亮出手牌，其他人各再走一个回合，走完也亮牌` }
       } else banner.value = { key: ++serial, tone: 'halt', title: '立刻停！', text: `${who}喊停，所有人马上比牌面分` }
       play('alarm')
       vibrate([30, 40, 30])
@@ -227,6 +227,7 @@ const matched = computed(() => new Set(hand.value.filter((a) => hand.value.some(
 const prey = computed(() => preyOf(shown.value, me.value))
 const aiming = computed(() => phase.value === 'act' && aim.value !== null)
 const legal = computed(() => openPiles(shown.value))
+const early = computed(() => phase.value === 'act' && canEarly(shown.value, me.value))
 const callable = computed(() => phase.value === 'act' && canCall(shown.value, me.value))
 function blockOf(seat: Seat) { return prey.value.includes(seat) ? '' : seat === shown.value.caller ? '喊了最后机会，手牌不能再被偷' : isSafe(shown.value, seat) ? '走完了最后一个回合，手牌不能再被偷' : '手里没有牌' }
 
@@ -284,6 +285,7 @@ const tip = computed(() => {
     case 'dig': return '从弃牌堆里挑 1 张拿走'
     default:
       if (aiming.value) return '点一名对手，随机偷他 1 张'
+      if (early.value) return '6 分可抢先喊最后机会，平手算输'
       if (callable.value) return `牌面 ${score.value.points} 分，可以喊停，也可以${pairs.value.length ? '打对子或' : ''}继续`
       return pairs.value.length ? '可以打出对子，或者结束回合' : s.call ? '最后一个回合，没有别的事就结束' : `没有对子可打，牌面不到 ${CALL_AT} 分，结束回合`
   }
@@ -320,7 +322,7 @@ const clock = () => tableNow(props.session, props.conn)
           <path d="M0 0h400v200H0Z" class="z0" /><path d="M0 0h170L70 90 0 60Z" class="z1" /><path d="M400 0H250l80 80 70-20Z" class="z1" /><path d="M0 112 60 92l70 24 70-26 74 26 66-22 60 20v86H0Z" class="z2" /><path d="m60 92 70 24-60 24Zm140-2 74 26-70 22Zm140 4 60 20v26Z" class="z3" />
           <path d="M0 152l50-18 80 26 76-24 70 24 74-26 50 18v48H0Z" class="z3" /><path d="m50 134 80 26-90 40H0v-48Zm156 2 70 24-60 40h-90Zm144-2 50 18v48h-70Z" class="z4" />
         </svg>
-        <div class="info"><span class="chip-round">第 {{ shown.round }} 局<small>{{ shown.goal }} 分获胜</small></span><span v-if="status" class="status" :class="status.tone" role="status">{{ status.text }}</span>
+        <div class="info"><span class="chip-round">第 {{ shown.round }} 局<small>{{ shown.goal }} 分获胜</small></span><span v-if="shown.options.xTide && !status" class="chip-round" data-table-keep data-tip-tap tabindex="0" data-tip="双堆赶潮|两堆有牌时，从潮标堆开始各拿一张，直接结束回合，每局全桌一次。">{{ shown.tideUsed ? '潮已过' : tidePile(shown) ? '右潮' : '左潮' }}</span><span v-if="status" class="status" :class="status.tone" role="status">{{ status.text }}</span>
           <button type="button" class="peek" aria-label="翻看弃牌堆" @click="peeking = true"><Layers :size="16" /><span>翻看弃牌</span></button></div>
         <div class="stock" :class="{ choosing: shown.phase === 'choose' }" data-tour="step-1">
           <button type="button" class="heap deck" data-deck :class="{ hot: phase === 'draw' && shown.left, empty: !shown.left }" :aria-label="`牌堆，剩 ${shown.left} 张${phase === 'draw' && shown.left ? '，点一下摸 2 张' : ''}`" @click="draw">
@@ -331,7 +333,7 @@ const clock = () => tableNow(props.session, props.conn)
             <template v-else><span v-for="n in 2" :key="n" class="heap" data-drawn><span class="slot"><SeaCard /></span><small>{{ nameOf(shown.turn) }}挑牌</small></span></template>
           </div>
           <button v-for="(pile, i) in shown.piles" :key="i" type="button" class="heap" :data-pile="i" :class="{ hot: (phase === 'draw' && pile.length) || (phase === 'choose' && chosen !== null && legal.includes(i)), empty: !pile.length }" :aria-label="`${i ? '右边' : '左边'}的弃牌堆，${pile.length ? `${pile.length} 张，顶上是${cardName(pile.at(-1)!)}` : '空的'}`" @click="tapPile(i)">
-            <span class="slot"><SeaCard v-if="pile.length" :key="pile.at(-1)" :card="pile.at(-1)" lift /><em v-else>空</em></span><small>{{ phase === 'choose' && chosen !== null && legal.includes(i) ? '放这里' : `弃牌 ${pile.length}` }}</small>
+            <span class="slot"><SeaCard v-if="pile.length" :key="pile.at(-1)" :card="pile.at(-1)" lift /><em v-else>空</em></span><small>{{ phase === 'choose' && chosen !== null && legal.includes(i) ? '放这里' : `${tidePile(shown) === i ? '潮' : '弃牌'} ${pile.length}` }}</small>
           </button>
         </div>
         <Transition name="fade"><div v-if="stageShow" :key="stageShow.key" class="show" :class="{ duo: stageShow.cards.length > 1 }" role="status"><div class="faces"><SeaCard v-for="c in stageShow.cards" :key="c" :card="c" plain /><i v-if="stageShow.cards.length > 1" class="gleam" /></div><p>{{ stageShow.text }}</p></div></Transition>
@@ -355,7 +357,8 @@ const clock = () => tableNow(props.session, props.conn)
       <section class="deeds" data-tour="step-3" aria-label="操作">
         <template v-if="aiming"><p class="idle">选一名发亮的对手</p><button type="button" class="act end" @click="reset(); play('slide')"><X :size="17" /><b>取消</b></button></template>
         <template v-else-if="phase === 'act'">
-          <div v-if="callable" class="calls">
+          <div v-if="early" class="calls"><button type="button" class="call late" data-call="last" @click="send({ type: 'last' })"><b>6 分抢先喊停</b><span>最后机会，平手算输</span></button></div>
+          <div v-else-if="callable" class="calls">
             <button type="button" class="call halt" data-call="stop" @click="send({ type: 'stop' })"><b><Flag :size="15" />立刻停</b><span class="full">马上结束，所有人得牌面分，你得 {{ score.points }} 分</span><span class="brief">都得牌面分，你得 {{ score.points }}</span></button>
             <button type="button" class="call late" data-call="last" @click="send({ type: 'last' })"><b><Megaphone :size="15" />最后机会</b><span class="full">别人各再走一回合。没人超过你得 {{ score.points + score.bonus }} 分，否则只得 {{ score.bonus }} 分</span><span class="brief">再走一圈，没输得 {{ score.points + score.bonus }}，输了得 {{ score.bonus }}</span></button>
           </div>
@@ -364,6 +367,7 @@ const clock = () => tableNow(props.session, props.conn)
             <button type="button" class="act end" data-end @click="send({ type: 'end' })"><SkipForward :size="17" /><b>结束回合</b></button>
           </div>
         </template>
+        <button v-else-if="phase === 'draw' && canTide(shown)" type="button" class="act pair" data-tide @click="send({ type: 'take', pile: tidePile(shown), tide: true })"><b>赶潮并结束</b><span>{{ shown.piles.map(p => cardName(p.at(-1)!)).join(' + ') }}</span></button>
         <p v-else class="idle">{{ idleText }}</p>
       </section>
 

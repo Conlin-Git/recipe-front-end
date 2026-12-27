@@ -8,7 +8,8 @@ export type WatchSource =
   | { kind: 'url'; url: string }
   | { kind: 'file'; name: string; size: number }
   | { kind: 'share'; by: string }
-export interface WatchState { rev: number; source: WatchSource | null; paused: boolean; position: number; at: number; rate: number; open: boolean }
+export interface WatchOptions { extVersion?: number; xBookmarks?: number; xLeadSec?: number }
+export interface WatchState { bookmarks?: number[]; bookmarkRev?: number; rev: number; source: WatchSource | null; paused: boolean; position: number; at: number; rate: number; open: boolean }
 type Packet = { k: 'ask' } | { k: 'state'; state: WatchState }
 
 export const RATES = [0.75, 1, 1.25, 1.5, 2]
@@ -35,7 +36,12 @@ export class WatchSync {
   private readonly offs: Array<() => void> = []
   onChange: (state: WatchState, from: string | null) => void = () => {}
 
-  constructor(conn: RoomConnection | null) {
+  readonly limit: number
+  readonly lead: number
+  constructor(conn: RoomConnection | null, options: WatchOptions = conn?.room.info?.options ?? {}) {
+    const count = options.extVersion === 1 ? options.xBookmarks : 0
+    this.limit = count === 3 || count === 5 ? count : 0
+    this.lead = this.limit && (options.xLeadSec === 5 || options.xLeadSec === 10) ? options.xLeadSec : 0
     this.conn = conn
     if (!conn) return
     this.offs.push(
@@ -47,7 +53,30 @@ export class WatchSync {
   now() { return this.conn?.now() ?? Date.now() }
   /** 房主始终可以控制；其他人看「大家都能控制」开关。 */
   get canControl() { return !this.conn || this.conn.isHost || this.state.open }
-  update(patch: Partial<Omit<WatchState, 'rev' | 'at'>>) {
+  available(duration: number) {
+    return !!this.limit && !!this.state.source && this.state.source.kind !== 'share' && Number.isFinite(duration) && duration > 0
+  }
+  private markChange(bookmarks: number[]) {
+    this.commit({ bookmarks, bookmarkRev: (this.state.bookmarkRev ?? 0) + 1, position: targetOf(this.state, this.now()) })
+  }
+  mark(position: number, duration: number) {
+    if ((this.conn && !this.conn.isHost) || !this.available(duration) || !Number.isFinite(position) || position < 0 || position > duration) return
+    const list = this.state.bookmarks ?? []
+    const at = Math.floor(position)
+    if (list.length < this.limit && !list.includes(at)) this.markChange([...list, at].sort((a, b) => a - b))
+  }
+  remove(at: number) {
+    if ((this.conn && !this.conn.isHost) || !this.state.bookmarks?.includes(at)) return
+    this.markChange(this.state.bookmarks.filter(x => x !== at))
+  }
+  revisit(at: number, lead = false) {
+    if (this.canControl && this.state.bookmarks?.includes(at)) this.update({ position: Math.max(0, at - (lead ? this.lead : 0)) })
+  }
+  update(patch: Partial<Omit<WatchState, 'rev' | 'at' | 'bookmarks' | 'bookmarkRev'>>) {
+    const changed = patch.source !== undefined && JSON.stringify(patch.source) !== JSON.stringify(this.state.source)
+    this.commit(changed && this.limit ? { ...patch, bookmarks: [], bookmarkRev: (this.state.bookmarkRev ?? 0) + 1 } : patch)
+  }
+  private commit(patch: Partial<WatchState>) {
     if (!this.canControl) return
     this.state = { ...this.state, ...patch, rev: this.state.rev + 1, at: this.now() }
     this.conn?.relay('watch', { k: 'state', state: this.state } satisfies Packet)
@@ -64,7 +93,25 @@ export class WatchSync {
     if (from !== host && !this.state.open) return
     // 两个人同时操作时以房主为准，否则取较新的一次
     if (packet.state.rev < this.state.rev || (packet.state.rev === this.state.rev && from !== host)) return
-    this.state = packet.state
+    const next = packet.state
+    if (this.limit) {
+      const marks = next.bookmarks ?? []
+      const rev = next.bookmarkRev ?? 0
+      if (!Array.isArray(marks) || marks.length > this.limit || marks.some(x => !Number.isSafeInteger(x) || x < 0) ||
+          new Set(marks).size !== marks.length || !Number.isSafeInteger(rev) || rev < 0 ||
+          (marks.length && (!next.source || next.source.kind === 'share'))) return
+      const changed = JSON.stringify(next.source) !== JSON.stringify(this.state.source)
+      if (from === host || !this.state.rev) {
+        if (rev < (this.state.bookmarkRev ?? 0)) return
+        this.state = { ...next, bookmarks: marks, bookmarkRev: rev }
+      } else {
+        // 访客可以控制播放，但不能通过转发旧的播放状态覆盖房主的书签。
+        this.state = { ...next, open: this.state.open, bookmarks: changed ? [] : this.state.bookmarks ?? [], bookmarkRev: (this.state.bookmarkRev ?? 0) + Number(changed) }
+      }
+    } else {
+      const { bookmarks, bookmarkRev, ...playback } = next
+      this.state = playback
+    }
     this.onChange(this.state, from)
   }
   dispose() { this.offs.forEach((off) => off()) }

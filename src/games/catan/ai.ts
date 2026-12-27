@@ -175,7 +175,10 @@ const goalScore = (s: CatanState, seat: Seat, hand: number[]) => { const g = goa
 const lacking = (hand: number[], cost: readonly number[]) => RES.flatMap((r) => Array<number>(Math.max(0, cost[r]! - hand[r]!)).fill(r))
 
 function construct(s: CatanState, seat: Seat, g: Pick<Goal, 'build' | 'at'>): CatanAction | null {
-  if (buildReason(s, seat, g.build)) return null
+  if (buildReason(s, seat, g.build)) {
+    if (g.build === 'road' && s.contracts?.[seat] && !buildReason(s, seat, 'road', true) && !roadReason(s, seat, g.at)) return { type: 'road', at: g.at, contract: true }
+    return null
+  }
   if (g.build === 'card') return { type: 'card' }
   if (g.build === 'road' ? roadReason(s, seat, g.at) : g.build === 'town' ? townReason(s, seat, g.at) : s.level[g.at] !== 1) return null
   return { type: g.build, at: g.at }

@@ -1,3 +1,4 @@
+import { extensionFields } from '../core/extensions'
 import type { GameModule } from '../core/registry'
 import { engine } from './engine'
 import { explain, summarize } from './explain'
@@ -9,6 +10,7 @@ export default {
   soloSeats: [2, 3, 4],
   options: [
     { key: 'land', label: '领地', hint: '六张领地分区不同，打法偏向也不同', type: 'select', choices: [{ value: 'same', label: '所有人用同一张' }, { value: 'each', label: '每人一张不同的' }] },
+    ...extensionFields('burgundy'),
   ],
   explain,
   summarize,

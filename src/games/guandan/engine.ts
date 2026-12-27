@@ -17,6 +17,8 @@ export interface State extends Round {
   leadTeam: number
   firstLead: number
   returns: number[][]
+  returnLimit?: 8 | 9
+  relay?: { left: boolean[]; declared: boolean }
 }
 const deal = (level: number, rng: Rng) => {
   const cards = shuffle(rng, range(108))
@@ -25,6 +27,11 @@ const deal = (level: number, rng: Rng) => {
 const play = (cards: number[]): Move => ({ type: 'play', at: 0, cards })
 const pass: Move = { type: 'pass', at: 0 }
 const partner = (p: number) => (p + 2) % 4
+// 与普通出牌同一次提交，at = 1 声明让先。能否转交在收墩时判定。
+export const RELAY = 1
+const newRelay = () => ({ left: [true, true], declared: false })
+export const canRelay = (s: State, p: number) =>
+  !!s.relay?.left[p % 2] && !s.returns.length && !s.end && !!s.hands[partner(p)]!.length
 const strongest = (s: State, p: number) => s.hands[p]!.find((c) => !wild(c, s.level))!
 function transfer(s: State, from: number, to: number, c: number) {
   s.hands[from] = s.hands[from]!.filter((v) => v !== c)
@@ -34,6 +41,7 @@ function newHand(s: State, order: number[], rng: Rng) {
   const first = order[0]!,
     last = order[3]!
   s.deal++
+  if (s.relay) s.relay = newRelay()
   s.hands = deal(s.level, rng)
   s.places = []
   s.passes = 0
@@ -57,11 +65,11 @@ function newHand(s: State, order: number[], rng: Rng) {
   s.news = '已自动进贡，请按顺序还贡'
 }
 export function returnable(s: State, p: number) {
-  const small = s.hands[p]!.filter((c) => rank(c) <= 8 && rank(c) !== s.level)
+  const small = s.hands[p]!.filter((c) => rank(c) + 2 <= (s.returnLimit ?? 10) && rank(c) !== s.level)
   return small.length ? small : s.hands[p]!.slice(-1)
 }
 export function check(s: State, p: number, a: Move) {
-  if (a.at !== 0) return '操作有误'
+  if (a.at !== 0 && !(a.at === RELAY && a.type === 'play' && canRelay(s, p))) return '操作有误'
   if (a.type === 'pass') return s.returns.length || !s.last || a.cards !== undefined ? '此时不能过牌' : null
   const hand = s.hands[p]!,
     cards = a.cards
@@ -76,14 +84,16 @@ export function check(s: State, p: number, a: Move) {
   if (s.returns.length)
     return a.type === 'return' && cards.length === 1 && returnable(s, p).includes(cards[0]!)
       ? null
-      : '请还一张不超过 10 的普通牌'
+      : '请还一张不超过 ' + (s.returnLimit ?? 10) + ' 的非级牌，无候选还最小牌'
   if (a.type !== 'play' || !identify(cards, s.level, s.last)) return '牌型不符或没有压过桌面'
   return null
 }
 export function options(s: State, p: number) {
   if (s.returns.length) return returnable(s, p).map((c) => ({ type: 'return', at: 0, cards: [c] }))
   const combos = patterns(s.hands[p]!, s.level).filter((x) => beats(x, s.last))
-  return [...combos.map((x) => play(x.cards)), ...(s.last ? [pass] : [])]
+  const declarations = canRelay(s, p) ? combos.filter(x => x.cards.length < s.hands[p]!.length)
+    .map(x => ({ ...play(x.cards), at: RELAY })) : []
+  return [...combos.map((x) => play(x.cards)), ...declarations, ...(s.last ? [pass] : [])]
 }
 function roundOver(s: State, rng: Rng) {
   const order = [...s.places, ...range(4).filter((i) => !s.places.includes(i))]
@@ -118,6 +128,9 @@ export const engine = round<State>({
       passes: 0,
       places: [],
       match: o.match === true,
+      ...(o.extVersion === 1 && o.match === true && (o.xReturnLimit === 8 || o.xReturnLimit === 9)
+        ? { returnLimit: o.xReturnLimit } : {}),
+      ...(o.extVersion === 1 && o.xRelayLead === true ? { relay: newRelay() } : {}),
       levels: [0, 0],
       deal: 1,
       returns: [],
@@ -141,6 +154,7 @@ export const engine = round<State>({
     // 兼容没有公开牌列的旧局面，接风后从空桌开始。
     s.played ??= [null, null, null, null]
     if (a.type === 'play') {
+      if (s.relay) s.relay.declared = a.at === RELAY
       s.played[p] = [...a.cards!]
       const cards = a.cards!
       s.last = identify(cards, s.level, s.last)!
@@ -148,6 +162,7 @@ export const engine = round<State>({
       s.passes = 0
       s.hands[p] = s.hands[p]!.filter((c) => !cards.includes(c))
       s.news = p + 1 + ' 号 · ' + s.last.kind + ' ' + cards.map(label).join(' ')
+      if (s.relay?.declared) s.news += ' · 让先'
       if (!s.hands[p]!.length) {
         s.places.push(p)
         if (s.places.length === 3 || (s.places.length === 2 && s.places.includes(partner(p)))) return roundOver(s, rng)
@@ -157,11 +172,15 @@ export const engine = round<State>({
       s.passes++
       s.news = p + 1 + ' 号过牌'
       if (s.passes >= s.hands.filter((h) => h.length).length - Number(!!s.hands[s.lead]!.length)) {
-        s.turn = s.hands[s.lead]!.length ? s.lead : partner(s.lead)
+        const finished = !s.hands[s.lead]!.length
+        const relay = !finished && s.relay?.declared && canRelay(s, s.lead)
+        if (relay) s.relay!.left[s.lead % 2] = false
+        if (s.relay) s.relay.declared = false
+        s.turn = finished || relay ? partner(s.lead) : s.lead
         s.last = null
         s.played.fill(null)
         s.passes = 0
-        s.news = s.turn + 1 + ' 号' + (s.turn === s.lead ? '领出' : '接风')
+        s.news = relay ? s.lead + 1 + ' 号让先，' + (s.turn + 1) + ' 号领出' : s.turn + 1 + ' 号' + (finished ? '接风' : '领出')
         return
       }
     }
@@ -176,6 +195,8 @@ export const engine = round<State>({
     if (cards.length === s.hands[p]!.length) return 100
     const pat = identify(cards, s.level, s.last)!
     const save = d === 'hard' ? cards.filter((c) => wild(c, s.level)).length * 1.8 : 0
-    return 3 + cards.length * 1.65 - pat.value * 0.17 - save - (pat.bomb ? cards.length * 1.5 : 0)
+    const mate = s.hands[partner(p)]!.length
+    const relay = a.at === RELAY ? (mate <= 3 && mate < s.hands[p]!.length - cards.length ? 3 : -3) : 0
+    return 3 + cards.length * 1.65 - pat.value * 0.17 - save - (pat.bomb ? cards.length * 1.5 : 0) + relay
   },
 })

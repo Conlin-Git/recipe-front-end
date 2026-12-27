@@ -6,6 +6,7 @@ import { DOT, labelAt, labelSize, labelText, nearest, SHAPES } from './geometry'
 import { GREY, MARK_INK, MARKS, PAINT, SEAT_COLOR, SEAT_DARK, SEAT_MARK } from './palette'
 
 const props = withDefaults(defineProps<{
+  hub?: number
   owner: Array<number | null>
   scale: number
   names: string[]
@@ -102,7 +103,7 @@ const WAVES = [[900, 440], [928, 640], [876, 772], [786, 780], [930, 330], [600,
       <circle v-if="endSet.has(i)" :cx="c.x" :cy="c.y" r="20" class="ping" />
       <template v-if="size.mode === 'full'"><circle :cx="c.x" :cy="c.y" :r="endSet.has(i) ? DOT + 3 : DOT" class="dot" /><circle :cx="c.x" :cy="c.y" r="4.500" class="core" /></template>
     </g>
-    <g class="names" :class="{ brief: size.mode !== 'full' }" aria-hidden="true"><text v-for="(l, i) in labels" :key="i" :x="l.x" :y="l.y" :font-size="size.font" :class="{ end: endSet.has(i) }" text-anchor="middle" dominant-baseline="central">{{ l.text }}</text></g>
+    <g class="names" :class="{ brief: size.mode !== 'full' }" aria-hidden="true"><text v-for="(l, i) in labels" :key="i" :x="l.x" :y="l.y" :font-size="size.font" :class="{ end: endSet.has(i) }" text-anchor="middle" dominant-baseline="central">{{ l.text }}{{ hub === i ? '★' : '' }}</text></g>
   </svg>
 </template>
 

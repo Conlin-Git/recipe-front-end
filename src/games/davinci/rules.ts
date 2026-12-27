@@ -14,10 +14,12 @@ export const handSize = (players: number) => (players > 3 ? 3 : 4)
 export interface Tile { k: number; c: Color; n: number | null; up: boolean }
 /** dealt：猜的时候已经发出多少块牌，用来判断猜的人当时手里有哪些 */
 export interface Guess { seat: Seat; to: Seat; k: number; c: Color; n: number; ok: boolean; dealt: number }
-export interface DavinciOptions { joker: boolean }
+export interface DavinciOptions { joker: boolean; extVersion?: number; xColorRelay?: boolean; xDecoy?: number }
 export type Phase = 'ready' | 'draw' | 'guess' | 'place' | 'reveal' | 'over'
 
 export interface DavinciState {
+  relay?: boolean
+  decoys?: number[]
   options: DavinciOptions
   /** 每人的牌列，从左到右。摆牌阶段百搭暂放在最右边 */
   rows: Tile[][]
@@ -47,6 +49,11 @@ export type DavinciAction =
   | { type: 'stop' }
   | { type: 'place'; at: number }
   | { type: 'reveal'; at: number }
+  | { type: 'showDrawn' }
+
+export function relayColor(s: DavinciState): Color | null {
+  return s.relay && s.phase === 'guess' && s.streak ? (s.log.at(-1)!.c === 0 ? 1 : 0) : null
+}
 
 /** 大小顺序：先比数字，同数字黑在左、白在右 */
 export const rankOf = (c: Color, n: number) => n * 2 + c

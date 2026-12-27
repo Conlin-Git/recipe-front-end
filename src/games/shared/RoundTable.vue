@@ -416,4 +416,17 @@ onBeforeUnmount(() => { stop(); clearTimeout(timer) })
   .round-table :deep(.piece) { min-height: 38px; font-size: 14px; }
   .round-board :deep(.label) { line-height: 1.25; }
 }
+@container (max-width:499px) and (orientation:landscape) {
+  .round-center {
+    display: grid;
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+    grid-template-rows: auto auto auto;
+    align-items: center;
+    gap: 1vmin 2vmin;
+  }
+  .round-board { grid-area: 1 / 1 / 4 / 2; min-width: 0; }
+  .round-ticket, .round-actions, .round-help { grid-column: 2; min-width: 0; }
+  .round-seal { display: none; }
+  .round-actions :deep(.piece) { min-height: 32px; padding: 3px 5px; }
+}
 </style>

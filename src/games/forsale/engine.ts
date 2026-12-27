@@ -3,7 +3,7 @@ import { rngFrom } from '../core/rng'
 import type { GameEngine, GameEvent, GameResult, Seat } from '../core/types'
 import { openPicks, revealed, seal, submit, waiting } from '../shared/simultaneous'
 import { think } from './ai'
-import { ascending, biddersOf, buildDeck, CHEQUES, chequesOf, coinsFor, type ForsaleAction, type ForsaleOptions, type ForsaleState, halfOf, HOUSES, type Limit, lotsLeft, revealMs, seatsOf, SETTLE_MS, settleSale, topBid, totalOf } from './rules'
+import { canRedeem, midSale, ascending, biddersOf, buildDeck, CHEQUES, chequesOf, coinsFor, type ForsaleAction, type ForsaleOptions, type ForsaleState, halfOf, HOUSES, type Limit, lotsLeft, revealMs, seatsOf, SETTLE_MS, settleSale, topBid, totalOf } from './rules'
 
 export type { ForsaleAction, ForsaleOptions, ForsaleState } from './rules'
 
@@ -35,10 +35,11 @@ function take(s: ForsaleState, seat: Seat, paid: number): ForsaleState {
     coins: patch(s.coins, seat, s.coins[seat]! - paid), houses: patch(s.houses, seat, ascending([...s.houses[seat]!, lotsLeft(s)[0]!])),
   }
 }
-function pass(s: ForsaleState, seat: Seat, now: number, events: GameEvent[]): ForsaleState {
-  const bid = s.bids[seat]!, paid = halfOf(bid), n = s.houses.length
-  events.push({ type: 'pass', seat, at: s.takers.length, house: lotsLeft(s)[0]!, bid, paid, back: bid - paid })
+function pass(s: ForsaleState, seat: Seat, now: number, events: GameEvent[], voucher = false): ForsaleState {
+  const bid = s.bids[seat]!, paid = Math.max(0, halfOf(bid) - Number(voucher)), n = s.houses.length
+  events.push({ type: 'pass', seat, at: s.takers.length, house: lotsLeft(s)[0]!, bid, paid, back: bid - paid, ...(voucher ? { voucher } : {}) })
   let next = take(s, seat, paid)
+  if (voucher) next.vouchers = patch(s.vouchers!, seat, false)
   const rest = biddersOf(next)
   if (rest.length > 1) return { ...next, turn: following(seat, rest, n) }
   // 只剩一人：付全额，拿走最好的一套，下一轮由他先手
@@ -52,7 +53,7 @@ function pass(s: ForsaleState, seat: Seat, now: number, events: GameEvent[]): Fo
 }
 /** 全员选好：齐翻、配对、发支票 */
 function settle(s: ForsaleState, now: number, events: GameEvent[]): ForsaleState {
-  const n = s.houses.length, rows = settleSale(s.picks.value as number[], s.cheques)
+  const n = s.houses.length, rows = settleSale(s.picks.value as number[], s.cheques, midSale(s))
   events.push({ type: 'reveal', round: s.round, rows })
   const next: ForsaleState = {
     ...s, cheques: [], picks: openPicks<number>(n), dueAt: null,
@@ -79,7 +80,9 @@ export const engine: GameEngine<ForsaleState, ForsaleAction, ForsaleOptions> = {
     const n = players.length, rng = rngFrom(seed), limit = Number(options?.limit), start = coinsFor(n)
     const houseDeck = buildDeck(rng, HOUSES, n), chequeDeck = buildDeck(rng, CHEQUES, n)
     const blank: ForsaleState = {
-      options: { limit: limit === 30 || limit === 60 ? limit as Limit : 0 }, phase: 'buy', round: 1, start,
+      ...(options?.extVersion === 1 && options.xExitVoucher === true ? { vouchers: players.map(() => true) } : {}),
+      options: { limit: limit === 30 || limit === 60 ? limit as Limit : 0,
+        ...(options?.extVersion === 1 && (options.xMidSale === 2 || options.xMidSale === 3) ? { xMidSale: options.xMidSale } : {}) }, phase: 'buy', round: 1, start,
       coins: Array<number>(n).fill(start), houses: players.map(() => []), sales: players.map(() => []),
       houseDeck, housesLeft: houseDeck.length, chequeDeck, chequesLeft: chequeDeck.length,
       lots: [], takers: [], first: 0, turn: 0, bids: zeros(n), paid: zeros(n), last: null, cheques: [], picks: openPicks<number>(n, []), dueAt: null,
@@ -96,7 +99,10 @@ export const engine: GameEngine<ForsaleState, ForsaleAction, ForsaleOptions> = {
       if (s.phase !== 'buy') return '房产已经卖完，现在选一套换支票'
       if (s.takers.includes(seat)) return '你这一轮已经拿到房产，等下一轮'
       if (s.turn !== seat) return '还没轮到你'
-      if (action.type === 'pass') return null
+      if (action.type === 'pass') {
+        if (action.voucher !== undefined && typeof action.voucher !== 'boolean') return '请选择是否使用早退券'
+        return action.voucher && !canRedeem(s, seat) ? '出过价且首位弃权才能使用早退券，每人一次' : null
+      }
       const top = topBid(s), mine = s.coins[seat] ?? 0
       if (!Number.isInteger(action.amount)) return '出价要是整数枚硬币'
       if (action.amount <= top) return top ? `出价要高于 ${top} 枚` : '出价至少 1 枚'
@@ -113,7 +119,7 @@ export const engine: GameEngine<ForsaleState, ForsaleAction, ForsaleOptions> = {
   },
   reduce(s, seat, action, ctx) {
     const events: GameEvent[] = []
-    if (action.type === 'pass') return { state: pass(s, seat, ctx.now, events), events }
+    if (action.type === 'pass') return { state: pass(s, seat, ctx.now, events, action.voucher), events }
     if (action.type === 'bid') {
       events.push({ type: 'bid', seat, amount: action.amount, from: s.bids[seat]! })
       return { state: { ...s, bids: patch(s.bids, seat, action.amount), turn: following(seat, biddersOf(s), s.houses.length) }, events }

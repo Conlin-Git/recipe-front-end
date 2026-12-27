@@ -1,3 +1,4 @@
+import { extensionFields } from '../core/extensions'
 import type { GameModule } from '../core/registry'
 import { engine } from './engine'
 import { explain, summarize } from './explain'
@@ -16,6 +17,7 @@ export default {
   view: () => import('./View.vue'),
   options: [
     { key: 'limit', label: '卖房选牌限时', hint: '到时间没选的，自动卖出手里编号最小的房产', type: 'select', choices: [{ value: 0, label: '不限' }, { value: 30, label: '30 秒' }, { value: 60, label: '60 秒' }] },
+    ...extensionFields('forsale'),
   ],
   soloSeats: [3, 4, 5, 6],
   aiDelay,
@@ -35,5 +37,6 @@ export default {
     { title: '公开与保密', items: ['谁买到了哪些房产、换到了哪些支票，全程公开。', '每个人剩余的硬币，以及暗选时选了哪套，不会显示给别人。'] },
     { title: '房规', items: ['卖房选牌限时：可以设 30 秒或 60 秒，到时间还没选的人自动卖出编号最小的房产。揭晓动画的时间不算在内。'] },
     { title: '小技巧', items: ['场上房产差距小的时候不用争，早点弃权能省下硬币；差距大的时候才值得加价。', '出价是单数时，弃权要多付半枚。', '支票差价大的轮次用好房产去抢，差价小的轮次把便宜房产处理掉。'] },
+    { title: '早退券与中档专场', items: ['买房阶段每人一次，出过价且首位弃权时可用券少付 1 枚。每隔指定轮数举行中档专场，最接近 15 号的房产先拿最大支票，等距时大号优先，剩余按原序分配。'] },
   ],
 } satisfies GameModule

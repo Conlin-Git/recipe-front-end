@@ -11,7 +11,7 @@ import CardFan from '../shared/CardFan.vue'
 import { openPicks } from '../shared/simultaneous'
 import Bull from './Bull.vue'
 import NimmtCard from './NimmtCard.vue'
-import { forecast, FULL, HAND, headsOf, type NimmtAction, type NimmtState, asideOf, sumHeads, totalsOf } from './rules'
+import { forecast, capacity, narrowRow, reverseTrick, FULL, HAND, headsOf, type NimmtAction, type NimmtState, asideOf, sumHeads, totalsOf } from './rules'
 
 const props = defineProps<{ session: GameSession<NimmtState, NimmtAction>; conn: unknown }>()
 
@@ -136,7 +136,7 @@ async function perform(e: GameEvent) {
     case 'reveal':
       await landing()
       await wait(320)
-      news.value = '同时翻开，从小到大依次接'
+      news.value = reverseTrick(shown.value) ? '赶集日，从大到小依次接' : '同时翻开，从小到大依次接'
       edit((s) => {
         s.queue = e.cards
         s.hands = s.hands.map((hand, i) => hand.filter((card) => !e.cards.some((c: { seat: Seat; card: number }) => c.seat === i && c.card === card)))
@@ -174,7 +174,7 @@ async function perform(e: GameEvent) {
     case 'take': {
       await landing()
       const chosen = e.why === 'low', chip = find(`[data-seat="${e.seat}"]`)
-      news.value = chosen ? `${who}收走第 ${e.row + 1} 行，吃 ${e.heads} 个牛头` : `${who}的 ${e.card} 是第 6 张，吃掉 ${e.heads} 个牛头`
+      news.value = chosen ? `${who}收走第 ${e.row + 1} 行，吃 ${e.heads} 个牛头` : `${who}的 ${e.card} 是第 ${e.cards.length + 1} 张，吃掉 ${e.heads} 个牛头`
       acting.value = e.seat
       let from: DOMRect | undefined
       if (e.left) {
@@ -292,7 +292,7 @@ watch(() => [shown.value.round, shown.value.trick, shown.value.phase, canPick.va
 const chosen = computed(() => (selected.value.length && canPick.value ? Number(selected.value[0]) : null))
 /** 选中的牌、或者自己已经扣下的牌，按现在的桌面会接到哪里 */
 const waitingCard = computed(() => (me.value !== null && !animating.value ? shown.value.picks.value[me.value] ?? null : null))
-const aim = computed(() => { const card = chosen.value ?? waitingCard.value; return card === null ? null : { card, ...forecast(shown.value.rows, card, both.value) } })
+const aim = computed(() => { const card = chosen.value ?? waitingCard.value; return card === null ? null : { card, ...forecast(shown.value.rows, card, both.value, narrowRow(shown.value)) } })
 function submit(card: string | undefined) {
   if (!card || !canPick.value) return
   vibrate(10)
@@ -307,11 +307,11 @@ function take(row: number) {
 
 const lines = computed(() => shown.value.rows.map((cards, i) => {
   // 0 是演出时空出来的第一格；要接在左边的预告也先空一格出来
-  const heads = sumHeads(cards.filter(Boolean)), full = cards.length >= FULL, aimed = aim.value?.row === i ? aim.value : null, front = !!aimed?.left && !aimed.heads
+  const limit = capacity(shown.value, i), heads = sumHeads(cards.filter(Boolean)), full = cards.length >= limit, aimed = aim.value?.row === i ? aim.value : null, front = !!aimed?.left && !aimed.heads
   return {
-    cards: front ? [0, ...cards] : cards, heads, full, aimed, preview: front ? 0 : aimed && !aimed.heads ? aimed.nth - 1 : -1, doom: !!aimed && aimed.nth > FULL,
-    note: full ? '已满' : `可放 ${FULL - cards.length}`,
-    tip: `第 ${i + 1} 行，${cards.length} 张、${heads} 个牛头|${full ? '再接上来就是第 6 张，要吃掉整行。' : `还能放 ${FULL - cards.length} 张，之后再接的人要吃掉整行。`}`,
+    cards: front ? [0, ...cards] : cards, heads, full, aimed, preview: front ? 0 : aimed && !aimed.heads ? aimed.nth - 1 : -1, doom: !!aimed && aimed.nth > limit,
+    note: full ? '已满' : `可放 ${limit - cards.length}`,
+    tip: `第 ${i + 1} 行，${cards.length} 张、${heads} 个牛头|${full ? `再接上来就是第 ${limit + 1} 张，要吃掉整行。` : `还能放 ${limit - cards.length} 张，之后再接的人要吃掉整行。`}`,
   }
 }))
 /** 要选行时标出牛头最少的；四行一样多就不用标 */
@@ -331,7 +331,7 @@ const tip = computed(() => {
     if (!a) return '选一张扣下，大家选好后一起翻开'
     if (a.row < 0) return `${a.card} ${both.value ? misfit.value : '比四行都小'}，要自己选一行吃掉，最少 ${a.heads} 个牛头`
     const side = !both.value ? '' : a.left ? '左边' : '右边'
-    return a.nth > FULL ? `${a.card} 现在会成为第 ${a.row + 1} 行${side}的第 6 张，吃 ${a.heads} 个牛头` : `${a.card} 现在会接到第 ${a.row + 1} 行${side}，是第 ${a.nth} 张`
+    return a.heads > 0 ? `${a.card} 现在会成为第 ${a.row + 1} 行${side}的第 ${a.nth} 张，吃 ${a.heads} 个牛头` : `${a.card} 现在会接到第 ${a.row + 1} 行${side}，是第 ${a.nth} 张`
   }
   const slow = props.session.active.filter((seat) => seat !== me.value)
   const who = slow.length > 3 ? `还差 ${slow.length} 人` : slow.length ? `等 ${slow.map(nameOf).join('、')} 出牌` : '马上翻牌'
@@ -361,13 +361,14 @@ const labelOf = (card: string) => `${card}，${headsOf(Number(card))} 个牛头`
         </component>
       </section>
 
-      <p class="meta num"><span>第 {{ shown.round }} 局 · 第 {{ shown.trick }}/{{ HAND }} 张</span><span>{{ limit ? `${limit} 个牛头结束` : '一局定胜负' }}<em v-if="asideOf(shown)"> · {{ asideOf(shown) }} 张没发</em><em v-if="both"> · 两头接</em></span></p>
+      <p class="meta num"><span>第 {{ shown.round }} 局 · 第 {{ shown.trick }}/{{ HAND }} 张</span><span v-if="shown.options.xMarketTrick" tabindex="0" data-tip-tap data-table-keep data-tip="赶集日|指定手数的倍数倒序接牌，暂停选行后沿用同一顺序。">{{ reverseTrick(shown) ? '↓ 大先' : '↑ 小先' }} · 每{{ shown.options.xMarketTrick }}手</span><span>{{ limit ? `${limit} 个牛头结束` : '一局定胜负' }}<em v-if="asideOf(shown)"> · {{ asideOf(shown) }} 张没发</em><em v-if="both"> · 两头接</em></span></p>
 
       <section class="board" data-tour="step-1" aria-label="四行牌阵">
         <div class="lines">
           <div v-for="(line, r) in lines" :key="r" class="line" :data-row="r" :class="{ full: line.full, aimed: line.aimed, doom: line.doom, pickable: canRow }">
             <span v-for="i in FULL" :key="i" class="cell" :data-cell="i - 1">
-              <NimmtCard v-if="line.cards[i - 1]" :key="line.cards[i - 1]" :card="line.cards[i - 1]!" />
+              <small v-if="i === FULL && narrowRow(shown) === r && !line.cards[i - 1]" tabindex="0" data-table-keep data-tip-tap data-tip="窄牧道|本行只放 4 张，接第 5 张时收走原来的 4 张。">限 4</small>
+              <NimmtCard v-else-if="line.cards[i - 1]"  :key="line.cards[i - 1]" :card="line.cards[i - 1]!" />
               <span v-else-if="line.preview === i - 1" class="preview"><NimmtCard :card="line.aimed!.card" /></span>
             </span>
             <span class="cell trap" :data-cell="FULL" :data-tip="line.tip">

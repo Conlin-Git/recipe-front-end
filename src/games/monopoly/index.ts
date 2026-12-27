@@ -1,3 +1,4 @@
+import { extensionFields } from '../core/extensions'
 import type { GameModule } from '../core/registry'
 import { engine } from './engine'
 import { explain, summarize } from './explain'
@@ -11,6 +12,7 @@ export default {
     { key: 'rounds', label: '回合上限', hint: '打满后按总资产排名', type: 'select', choices: [{ value: 15, label: '15 回合' }, { value: 20, label: '20 回合' }, { value: 30, label: '30 回合' }, { value: 50, label: '50 回合' }, { value: 0, label: '300 回合' }] },
     { key: 'auctions', label: '不买就拍卖', hint: '关闭后没人买的地留在原处，欠银行破产的地也不拍卖', type: 'switch' },
     { key: 'deal', label: '开局发两块地', hint: '每人先发两张地契并付钱，跳过前几圈空转', type: 'switch' },
+    ...extensionFields('monopoly'),
   ],
   explain,
   summarize,
@@ -26,5 +28,6 @@ export default {
     { title: '监狱', items: ['出狱有三种办法：掷出双数、付 50 元、用出狱卡。第三回合还没掷出双数，就必须付 50 元离开。', '蹲监狱时照样收租。走到探监格不算坐牢。'] },
     { title: '交易', items: ['自己回合里可以向任何人提出交换：地、现金、出狱卡都行，每回合最多三次。', '同色地块上有房子时，整组都不能交易。抵押中的地可以转手，新主人要付利息，费用会写在交易里；现金不够付利息的一方不能换。'] },
     { title: '操作', items: ['点棋盘上的地可以看地契。手机上双指缩放棋盘，在下方资产列表里盖房和抵押。'] },
+    { title: '街区翻修与首拍签', items: ['每整轮轮换一个地色组，本轮该组首次建普通房屋后银行返指定金额。升级酒店不参加。', '拍卖尚无人出价时可随首次出价用签，每人一局一次。成功拍得且付清后返成交价的四分之一，向下取整，最多 40 元。未拍得也消耗。'] },
   ],
 } satisfies GameModule

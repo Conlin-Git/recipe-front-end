@@ -43,6 +43,10 @@ export function validate(s: WingState, seat: Seat, action: WingAction): string |
     const left = owed(birdOf(a.card).cost, a.food)
     if (left > 0) return `食物还没付够，差 ${left} 个`
     if (left < 0) return '食物付多了'
+    if (a.supply !== undefined) {
+      if (s.supplyRow !== a.row) return '这一排没有补给标记'
+      if (!isInt(a.supply, 0, 4) || side.food[a.supply]! <= a.food[a.supply]!) return '付费后没有这份食物可以储存'
+    }
     const need = EGG_COST[side.rows[a.row]!.length]!
     if (a.eggs.length !== need) return `需要付 ${need} 颗蛋`
     for (const slot of a.eggs) if ((perchAt(side, slot)?.eggs ?? 0) < a.eggs.filter((x) => x === slot).length) return '那只鸟上没有这么多蛋'
@@ -52,8 +56,12 @@ export function validate(s: WingState, seat: Seat, action: WingAction): string |
     if (w) return '先完成眼前的选择'
     if (!isInt(a.row, 0, 2) || !isList(a.skip, 0, COLS - 1) || !unique(a.skip)) return BAD
     const row = side.rows[a.row]!
+    if (a.reverseEgg !== undefined) {
+      if (!side.flights) return '没有逆风起飞次数'
+      if (!isInt(a.reverseEgg, 0, 14) || Math.floor(a.reverseEgg / COLS) !== a.row || !perchAt(side, a.reverseEgg)?.eggs) return '请先从本排弃一颗蛋'
+    }
     if (a.skip.some((col) => !row[col] || birdOf(row[col]!.card).tint !== 'brown')) return '那里没有可以跳过的技能'
-    if (a.row === 1 && !perches(side).some((p) => roomOf(p) > 0) && !row.some((p) => birdOf(p.card).tint === 'brown')) return perches(side).length ? '所有鸟的窝都满了' : '还没有鸟可以下蛋，先打出一只'
+    if (a.reverseEgg === undefined && a.row === 1 && !perches(side).some((p) => roomOf(p) > 0) && !row.some((p) => birdOf(p.card).tint === 'brown')) return perches(side).length ? '所有鸟的窝都满了' : '还没有鸟可以下蛋，先打出一只'
     return null
   }
   if (!w) return '先从四种行动里选一种'
@@ -106,7 +114,11 @@ export function validate(s: WingState, seat: Seat, action: WingAction): string |
 
 export const engine: GameEngine<WingState, WingAction, WingOptions> = {
   defaultOptions: { goals: 'rank' },
-  init: (players, seed, options) => setup(players.length, { goals: options.goals === 'count' ? 'count' : 'rank' }, rngFrom(seed)),
+  init: (players, seed, options) => setup(players.length, {
+    goals: options.goals === 'count' ? 'count' : 'rank',
+    ...(options.extVersion === 1 && options.xFlockSupply === true ? { xFlockSupply: true } : {}),
+    ...(options.extVersion === 1 && (options.xReverseFlight === 1 || options.xReverseFlight === 2) ? { xReverseFlight: options.xReverseFlight } : {}),
+  }, rngFrom(seed)),
   active: (s) => (s.phase === 'over' ? [] : s.phase === 'open' ? waiting(s.picks) : [s.wait?.seat ?? s.turn]),
   validate,
   reduce(state, seat, a, ctx) {

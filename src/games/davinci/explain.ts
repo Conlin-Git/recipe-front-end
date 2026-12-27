@@ -40,6 +40,7 @@ export function explain(full: DavinciState, seat: Seat, a: DavinciAction, viewer
       const row = s.rows[seat]!, only = !!s.drawn && gapsFor(row, s.drawn).length === 1
       return { text: `把${s.drawn?.up ? '亮出的' : '新'}牌插到${spot(a.at, row.length)}`, why: only ? '从小到大只有这里放得下' : '放在这里暴露的信息最少', targets: [`.davinci [data-gap="${a.at}"]`] }
     }
+    case 'showDrawn': return { text: '亮新牌，保留移花接木次数' }
     case 'reveal': {
       const tile = s.rows[seat]?.[a.at]
       return { text: `亮出自己的第 ${a.at + 1} 块${tile ? `，${tileName(tile.c, tile.n)}` : ''}`, why: '亮这一块，剩下的暗牌最不容易被推出来', targets: tile ? [`.davinci [data-tile="${tile.k}"]`] : [] }

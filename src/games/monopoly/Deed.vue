@@ -8,7 +8,7 @@ import { computed } from 'vue'
 import { GROUPS, lotAt, STATION, UTILITY } from './data'
 import DeedArt from './DeedArt.vue'
 import type { Op } from './ops'
-import { hasSet, mortgageValue, redeemCost, type MonopolyState } from './rules'
+import { renewalGroup, renewalRefund, hasSet, mortgageValue, redeemCost, type MonopolyState } from './rules'
 import { GROUP_COLORS, levelText, money, SEAT_COLORS, TOKENS } from './ui'
 
 const props = defineProps<{ at: number; s: MonopolyState; names: string[]; compact?: boolean; ops?: Op[]; trade?: boolean; busy?: boolean }>()
@@ -45,6 +45,7 @@ const rows = computed(() => {
       <span v-if="owner !== null" class="owner"><i :style="{ background: SEAT_COLORS[owner] }"><component :is="TOKENS[owner]" :size="11" /></i>{{ names[owner] }}</span><span v-else>无主</span>
       <span>{{ s.mortgaged[at] ? `抵押中，赎回 ${money(redeemCost(at))}` : `抵押得 ${money(mortgageValue(at))}` }}</span>
       <span v-if="lot.house">每栋房 {{ money(lot.house) }}</span>
+      <b v-if="lot.group === renewalGroup(s)" data-tip-tap data-table-keep tabindex="0" data-tip="街区翻修|本轮本组首次增建普通房屋，先付全价再返款。升级酒店不计。">翻修{{ renewalRefund(s, at) ? `返 ${money(renewalRefund(s, at))}` : level >= 4 ? '限普通房' : '已返' }}</b>
     </p>
     <div v-if="ops?.length || trade" class="ops">
       <button v-for="o in ops" :key="o.type" type="button" class="press" :class="{ up: o.type === 'build' }" :disabled="!!o.problem || busy" :title="o.problem ?? undefined" @click="emit('op', o.type)">{{ o.label }}<small class="num">{{ o.amount > 0 ? '+' : '−' }}{{ Math.abs(o.amount) }}</small></button>

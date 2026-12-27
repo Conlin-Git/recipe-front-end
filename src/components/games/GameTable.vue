@@ -37,6 +37,7 @@ import { satDown } from '../../utils/deskTally'
 import { copyText, inviteLines, inviteLink, inviteOf, inviteText, sharePanel } from '../../utils/share'
 import { award } from '../../utils/trophies'
 import BaseDialog from '../common/BaseDialog.vue'
+import { extensionNotes } from '../../games/core/extensions'
 import { lazyDesk } from '../desk/lazy'
 import MascotFigure from '../mascot/MascotFigure.vue'
 import { wearOf } from '../mascot/wear'
@@ -59,7 +60,7 @@ import PlayerStrip from './PlayerStrip.vue'
 import RecapCard from './RecapCard.vue'
 import RulesDialog from './RulesDialog.vue'
 import TableEdge from './TableEdge.vue'
-import { fitsTable, slim, useTableForm } from './tableForm'
+import { fitsTable, slim, useRosterSpace, useTableForm } from './tableForm'
 import { vTableBubble } from './tableBubbles'
 import TableMore from './TableMore.vue'
 import TipLayer from './TipLayer.vue'
@@ -85,8 +86,9 @@ const standing = useStanding(() => ({ meta: props.meta, session: props.session, 
 const chat = ref(false)
 /** 三种摆法，见 tableForm.ts。电脑上收起侧栏时，桌沿竖着站到右边 */
 const fit = computed(() => fitsTable(props.meta.id))
-const form = useTableForm(() => fit.value)
-const sidebar = computed(() => form.value === 'side' && !slim.side)
+const form = useTableForm()
+const rosterSpace = useRosterSpace()
+const sidebar = computed(() => form.value === 'side' && rosterSpace.value && !slim.side)
 const more = ref(false), people = ref(false)
 const tools = ref<InstanceType<typeof EdgeActs> | null>(null)
 const showResult = ref(false)
@@ -417,7 +419,10 @@ const tryExit = () => {
 }
 
 /** 桌沿和侧栏里的按钮、玩家列表，两处摆法用的是同一份数据 */
+const extensionLines = computed(() => extensionNotes(props.meta.id, props.session instanceof LocalSession
+  ? props.session.replay.options : props.session.roomOptions))
 const acting = computed(() => ({
+  extensions: extensionLines.value,
   undo: !!local.value && !!props.module.undo && !props.session.result, canUndo: !!local.value?.canUndo, hint: canHint.value, hinting: !!hint.value, pondering: pondering.value, myTurn: props.session.isMyTurn,
   voice: props.voice, chat: !!props.conn && !sidebar.value, unread: unread.value,
 }))
@@ -439,7 +444,7 @@ onBeforeUnmount(() => { replayRequest++; ui.immersive = false; clearInterval(tim
 <template>
   <div class="table" :class="[`at-${form}`, { fit, sidebar }]" :style="{ '--hue': meta.hue }">
     <TableEdge v-if="!sidebar" :form="form" :slim="form !== 'side' && slim.edge" :players="current.players" :active="current.active" :me="session.mySeat" :scores="scores" :speaking="speaking" :result="replay ? null : unveiled" :said="replay ? null : said" :mine="session.isMyTurn && !replay" :clock="conn?.clockOffset" @out="tryExit" @people="people = true">
-      <EdgeActs ref="tools" v-bind="acting" @undo="undo" @hint="askHint" @chat="chat = true" @more="more = true" />
+      <EdgeActs ref="tools" v-bind="acting" @rules="rules = true" @undo="undo" @hint="askHint" @chat="chat = true" @more="more = true" />
     </TableEdge>
 
     <div class="body">
@@ -481,14 +486,14 @@ onBeforeUnmount(() => { replayRequest++; ui.immersive = false; clearInterval(tim
       </aside>
     </div>
 
-    <RulesDialog :open="rules" :name="meta.name" :wear="wearOf(meta.id)" :rules="module.rules" :guide="module.guide" :tour="!!module.guide?.tour.length && !replay" @close="rules = false" @tour="tour?.start()" />
+    <RulesDialog :extensions="extensionLines" :open="rules" :name="meta.name" :wear="wearOf(meta.id)" :rules="module.rules" :guide="module.guide" :tour="!!module.guide?.tour.length && !replay" @close="rules = false" @tour="tour?.start()" />
     <GameLeaderboard v-if="hasBoard" v-model:open="board" :meta="meta" />
     <OnboardingTour v-if="module.guide && !replay" ref="tour" :id="meta.id" :steps="module.guide.tour" :auto="!watching && !session.result && !(conn && module.realtime)" />
     <HintOverlay v-if="hint" :hint="hint" :root="stage" @close="hint = null" />
     <TipLayer />
     <PalBubble v-if="said && !replay && !sidebar" :line="said" :pin="vTableBubble" :player="session.players[said.seat]" :form="form" />
     <ChatPeek v-if="conn && !sidebar" :conn="conn" :form="form" :quiet="chat" @open="chat = true" />
-    <TableMore :open="more" :form="form" rules :board="hasBoard" :voice="talking" :keeps="canStay ? (conn ? 'seat' : 'pause') : ''" @close="more = false" @rules="rules = true" @board="board = true" :invite="!!conn && !conn.status.fatal" @voice="tools?.voiceSettings()" @invite="invite" />
+    <TableMore :open="more" :form="form === 'side' && !rosterSpace ? undefined : form" rules :board="hasBoard" :voice="talking" :keeps="canStay ? (conn ? 'seat' : 'pause') : ''" @close="more = false" @rules="rules = true" @board="board = true" :invite="!!conn && !conn.status.fatal" @voice="tools?.voiceSettings()" @invite="invite" />
     <BaseDialog :open="people" :title="`${current.players.length} 位玩家`" @close="people = false"><PlayerStrip v-bind="roster" @select="pick" @nudge="call" /></BaseDialog>
     <BaseDialog v-if="conn" :open="chat" title="聊天" @close="chat = false"><div class="sheet"><ChatPanel :conn="conn" /></div></BaseDialog>
     <BaseDialog :open="showResult" :title="headline" :wide="breakdown.length > 0" @close="showResult = false">
@@ -541,13 +546,18 @@ onBeforeUnmount(() => { replayRequest++; ui.immersive = false; clearInterval(tim
 .fit :deep(.edge.at-rail.slim .deck) { left: 0; }
 /* 收薄的桌沿只接收边内点击，不拦截紧挨着它的手牌或座位。 */
 .fit :deep(.edge .thin::before) { inset: 0; }
-.fit.at-side { --roster-width: 0px; }
-.fit.at-side.sidebar { --roster-width: 300px; }
-.fit.at-side .body {
+/* 矮横屏桌沿过长时只滚动按钮，不推动棋盘。 */
+.table.at-rail :deep(.edge .deck) { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.table.at-side { --roster-width: 0px; }
+.table.at-side.sidebar { --roster-width: 300px; }
+.table.at-side .body {
   height: 100%;
   max-height: 1000px;
-  max-width: calc(min(1440px, max(960px, 180dvh)) + var(--roster-width));
+  max-width: calc(min(1440px, 180dvh) + var(--roster-width));
   margin: auto;
+}
+@media (min-width: 1024px) and (orientation: landscape) and (min-height: 501px) {
+  .table.at-bar .body { width: min(100%, 180dvh); max-height: 1000px; margin: auto; }
 }
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
   .fit :deep(.edge .icon-button:enabled:hover), .fit .tools :deep(.icon-button:enabled:hover) { transform: translateY(-2px) rotate(-2deg); }

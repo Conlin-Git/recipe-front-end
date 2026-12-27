@@ -3,7 +3,7 @@ import { shuffle } from '../core/rng'
 import type { GameEvent, Seat } from '../core/types'
 import { BARON, COUNTESS, DECK, goalOf, GUARD, KING, MAID, PRIEST, PRINCE, PRINCESS } from './data'
 
-export interface LoveOptions { fast: boolean }
+export interface LoveOptions { fast: boolean; extVersion?: number; xOpenSearch?: boolean; xScout?: boolean }
 /** 弃牌区里的一张：play 自己打出，drop 被王子弃掉，out 出局时亮出 */
 export interface Discard { card: number; how: 'play' | 'drop' | 'out' }
 export interface Player {
@@ -17,6 +17,9 @@ export interface Player {
 }
 /** 本局的公开行动记录，界面回顾与 AI 推理用；不含任何秘密 */
 export interface Move {
+  second?: number
+  shown?: number
+  scout?: boolean
   seat: Seat
   card: number
   /** 没有可选目标而无效时为 null */
@@ -39,6 +42,8 @@ export interface Recap {
   sums: number[]
 }
 export interface LoveState {
+  search?: boolean[]
+  scout?: boolean
   options: LoveOptions
   /** 赢得整场需要的徽章数 */
   goal: number
@@ -75,7 +80,7 @@ export interface LoveState {
   winners: Seat[]
 }
 export type LoveAction =
-  | { type: 'play'; card: number; target?: Seat | null; guess?: number | null }
+  | { type: 'play'; card: number; target?: Seat | null; guess?: number | null; second?: number; scout?: boolean }
   /** 看完上一局的结果了 */
   | { type: 'ready' }
   /** 局间到点，不再等没确认的人 */
@@ -120,6 +125,7 @@ export function newMatch(kinds: Array<'human' | 'ai'>, options: LoveOptions): Lo
 export function deal(s: LoveState, starter: Seat, rng: () => number, events: Events) {
   const n = s.badges.length, deck = shuffle(rng, DECK)
   s.round++
+  if (s.search) s.search = s.badges.map(() => true)
   s.aside = deck.pop()!
   s.buried = true
   s.open = n === 2 ? deck.splice(-3) : []
@@ -190,13 +196,25 @@ export function play(s: LoveState, seat: Seat, a: Play, now: number, events: Eve
   events?.push({ type: 'play', seat, card, target, guess: move.guess })
 
   if (card === PRINCESS) eliminate(s, seat, seat, events)
+  else if (card === MAID && a.scout) {
+    move.scout = true
+    // 侍女行动结束即由下家摸走堆顶。私看仅通过本人事件展示，不写入公开记录。
+    events?.push({ type: 'scout', seat, card: s.deck.at(-1)! })
+  }
   else if (card === MAID) { me.safe = true; events?.push({ type: 'shield', seat }) }
   else if (needsTarget(card) && target === null) events?.push({ type: 'fizzle', seat, card })
   else if (target !== null) {
     const foe = s.players[target]!
     if (card === GUARD) {
-      move.hit = foe.hand[0] === a.guess
-      events?.push({ type: 'guess', seat, target, guess: a.guess, hit: move.hit })
+      if (a.second !== undefined && s.search?.[seat]) {
+        s.search = s.search.map((ok, i) => i === seat ? false : ok)
+        move.second = a.second
+        move.shown = me.hand[0]!
+        for (let i = 0; i < s.players.length; i++) if (i !== seat) see(s, i, seat, move.shown)
+        events?.push({ type:'public', seat, card:move.shown })
+      }
+      move.hit = foe.hand[0] === a.guess || (move.second !== undefined && foe.hand[0] === move.second)
+      events?.push({ type: 'guess', seat, target, guess: a.guess, hit: move.hit, ...(move.second ? { second:move.second } : {}) })
       if (move.hit) eliminate(s, target, seat, events)
     } else if (card === PRIEST) {
       see(s, seat, target, foe.hand[0]!)

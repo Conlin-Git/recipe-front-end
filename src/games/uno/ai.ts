@@ -6,7 +6,7 @@
 import { pick, randInt, shuffle } from '../core/rng'
 import type { Difficulty, Seat } from '../core/types'
 import { simulate } from './rollout'
-import { type Color, COLORS, colorOf, faceOf, isWild, nextSeat, playable, pointsOf, type UnoAction, type UnoState } from './model'
+import { canChoose, canRecolor, type Color, COLORS, colorOf, faceOf, isWild, nextSeat, playable, pointsOf, type UnoAction, type UnoState } from './model'
 
 const SKILL: Record<Difficulty, { uno: number; catch: number }> = {
   easy: { uno: 0.5, catch: 0.2 }, normal: { uno: 0.85, catch: 0.6 }, hard: { uno: 0.99, catch: 0.97 },
@@ -69,6 +69,10 @@ export function decide(s: UnoState, seat: Seat, difficulty: Difficulty, rng: () 
     if (s.waits < 2) return { type: 'wait' }
     if (rng() < skill.catch) return { type: 'catch' }
   }
+  if (s.phase === 'choice') {
+    const value = (c: string) => (playable(s,c) ? 80 : 0) + (isWild(c) ? 60 : pointsOf(c))
+    return { type:'keep', index:value(s.preview![0]!) >= value(s.preview![1]!) ? 0 : 1 }
+  }
   if (s.phase === 'color') return { type: 'color', color: difficulty === 'easy' ? pick(rng, COLORS) : bestColor(hand) }
 
   const cards = (s.phase === 'drawn' ? [s.drawn!] : hand).filter((c) => playable(s, c))
@@ -78,13 +82,13 @@ export function decide(s: UnoState, seat: Seat, difficulty: Difficulty, rng: () 
     const doubt = difficulty === 'hard' ? p > 0.7 && !cards.length && rng() < 0.6 : difficulty === 'normal' ? !cards.length && rng() < p * 0.5 : rng() < 0.2
     if (doubt) return { type: 'challenge' }
   }
-  if (!cards.length) return giveUp
+  if (!cards.length) return canChoose(s, seat) ? {type:'chooseDraw'} : giveUp
 
   const others = s.counts.map((_, i) => i).filter((i) => i !== seat)
   const uno = hand.length === 2 && rng() < skill.uno
   const build = (card: string, color: Color, target: Seat): Play => {
     const play: Play = { type: 'play', card }
-    if (isWild(card)) play.color = color
+    if (isWild(card) || canRecolor(s, card)) play.color = color
     if (s.options.swap && faceOf(card) === '7' && hand.length > 1) play.target = target
     if (uno) play.uno = true
     return play
@@ -106,7 +110,7 @@ export function decide(s: UnoState, seat: Seat, difficulty: Difficulty, rng: () 
   const danger = Math.min(...others.map((i) => s.counts[i]!))
   // 开启质疑时，手里有同色可出就不冒险打 +4
   const honest = s.options.challenge && !s.pending ? cards.filter((c) => faceOf(c) !== 'F' || count(hand, s.color) === 0) : cards
-  const plays = (honest.length ? honest : cards).flatMap((c) => (isWild(c) ? COLORS.map((color) => build(c, color, fewest)) : [build(c, 'r', fewest)]))
+  const plays = (honest.length ? honest : cards).flatMap((c) => (isWild(c) || canRecolor(s, c) ? COLORS.map((color) => build(c, color, fewest)) : [build(c, 'r', fewest)]))
   if (hand.length === 1) return plays[0]!
   // 先按经验筛出几个候选，再逐个推演胜率
   const ranked = plays.map((play) => ({ play, v: score(s, seat, play, danger) })).sort((a, b) => b.v - a.v).slice(0, 7)

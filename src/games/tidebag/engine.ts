@@ -30,6 +30,9 @@ export function points(row: number[]) {
 }
 type Effect = { owner: number; card: number }
 export interface State extends Round {
+  fourStop?: number
+  /** -1 可舍盾，0 已使用未得分，6 成功加码。 */
+  risk?: number[]
   pile: number[]
   trash: number[]
   rows: number[][]
@@ -41,7 +44,15 @@ export interface State extends Round {
   effects: Effect[]
   previous: number[]
 }
-export const roundScore = (s: State, p: number) => (s.status[p] === '爆牌' ? 0 : points(s.rows[p]!))
+export const canRisk = (s: State, p: number) => s.risk?.[p] === -1 && !s.effects.length && !s.status[p] && s.rows[p]!.includes(CHANCE)
+export function fourBonus(s: State, p: number) {
+  if (!s.fourStop) return 0
+  const nums = numbers(s.rows[p]!)
+  return nums.length === 4 && nums.some(v => v <= 4) ? s.fourStop : 0
+}
+export const roundScore = (s: State, p: number) => s.status[p] === '爆牌' ? 0
+  : points(s.rows[p]!) + Math.max(0, s.risk?.[p] ?? 0) + (s.status[p] === '停牌' ? fourBonus(s, p) : 0)
+export const stopScore = (s: State, p: number) => roundScore(s, p) + (!s.status[p] ? fourBonus(s, p) : 0)
 export const targets = (s: State, card: number) =>
   range(s.rows.length).filter(
     (i) => !s.status[i] && (card !== CHANCE || (i !== s.effects[0]?.owner && !s.rows[i]!.includes(CHANCE))),
@@ -51,6 +62,7 @@ function begin(s: State) {
   s.trash.push(...s.rows.flat())
   s.rows = range(n).map(() => [])
   s.status.fill('')
+  s.risk?.fill(-1)
   s.dealer = (s.dealer + 1) % n
   s.lap++
   s.effects = []
@@ -130,9 +142,11 @@ function advance(s: State, rng: Rng) {
   }
 }
 export const engine = round<State>({
-  setup(n, rng) {
+  setup(n, rng, opts) {
     const s: State = {
       ...start(n, ''),
+      ...(opts?.extVersion === 1 && (opts.xFourStop === 4 || opts.xFourStop === 6) ? { fourStop: opts.xFourStop } : {}),
+      ...(opts?.extVersion === 1 && opts.xRiskChance === true ? { risk: range(n).fill(-1) } : {}),
       pile: shuffle(rng, deck()),
       trash: [],
       rows: range(n).map(() => []),
@@ -152,7 +166,7 @@ export const engine = round<State>({
   moves(s, p) {
     const e = s.effects[0]
     if (e) return targets(s, e.card).map((i) => move('target', i))
-    return [move('hit'), ...(s.rows[p]!.length ? [move('stay')] : [])]
+    return [move('hit'), ...(s.rows[p]!.length ? [move('stay')] : []), ...(canRisk(s, p) ? [move('risk')] : [])]
   },
   apply(s, p, a, rng) {
     if (a.type === 'target') {
@@ -166,14 +180,25 @@ export const engine = round<State>({
       s.cursor = (p + 1) % s.rows.length
       if (a.type === 'stay') {
         s.status[p] = '停牌'
-        s.news = p + 1 + ' 号收下 ' + points(s.rows[p]!) + ' 分'
+        s.news = p + 1 + ' 号收下 ' + roundScore(s, p) + ' 分'
+      } else if (a.type === 'risk') {
+        const row = s.rows[p]!
+        row.splice(row.indexOf(CHANCE), 1)
+        s.trash.push(CHANCE)
+        s.risk![p] = 0
+        const before = numbers(row).length
+        draw(s, p, 1, rng)
+        if (!s.status[p] && numbers(row).length > before) {
+          s.risk![p] = 6
+          s.news += ' · 加码 +6'
+        }
       } else draw(s, p, 1, rng)
     }
     advance(s, rng)
   },
   rate(s, p, a, d) {
     const row = s.rows[p]!,
-      value = points(row)
+      value = stopScore(s, p)
     if (a.type === 'target') {
       const other = s.rows[a.at]!
       if (s.effects[0]!.card === CHANCE) return -s.scores[a.at]!
@@ -184,6 +209,7 @@ export const engine = round<State>({
           : -40
         : points(other) - Number(other.includes(CHANCE)) * 40
     }
+    if (a.type === 'risk') return value < 17 && numbers(row).length <= 3 ? 76 : 0
     if (a.type === 'stay') return value + s.scores[p]! >= 200 ? 100 : value
     return row.includes(CHANCE) ? 70 : d === 'hard' ? Math.max(15, 42 - numbers(row).length * 3) : 26
   },

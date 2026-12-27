@@ -6,7 +6,7 @@ import type { RoomConnection } from '../core/connection'
 import { encodeBoard } from './board'
 import { OFFLINE_LIMIT, reportOf, TIE_MS, type Action, type Report, type State } from './engine'
 import { CHANNEL, holeOf, Inbox, packAttack, packFrame, readMessage, Silence, type Frame } from './net'
-import { Tetris, type Saved, type SimEvent } from './sim'
+import { PREVIEW, Tetris, type Saved, type SimEvent } from './sim'
 
 const STORE = 'afu_tetris_duel'
 const FRAME_MS = 100, KEEP_MS = 1000
@@ -14,7 +14,7 @@ const FRAME_MS = 100, KEEP_MS = 1000
 const AWAY_MS = 1500
 interface Snapshot { seed: number; seat: number; game: Saved; inbox: ReturnType<Inbox['save']>; foe: Report | null }
 
-export interface DuelOptions { conn: RoomConnection; seat: number; /** 对手的成员编号；房间里只有我一个人时为 null */ foe: string | null; seed: number; startAt: number }
+export interface DuelOptions { preview?: number; holdWait?: number; conn: RoomConnection; seat: number; /** 对手的成员编号；房间里只有我一个人时为 null */ foe: string | null; seed: number; startAt: number }
 
 export class Duel {
   readonly game: Tetris
@@ -41,7 +41,7 @@ export class Duel {
   constructor(options: DuelOptions) {
     this.o = options
     const saved = this.restore()
-    this.game = saved ?? new Tetris(options.seed, options.foe !== null)
+    this.game = saved ?? new Tetris(options.seed, options.foe !== null, options)
     this.base = options.conn.now() - performance.now()
     this.ticked = this.game.time
     this.off = options.conn.onRelay(CHANNEL, (data, from) => { if (from === options.foe) this.receive(data) })
@@ -112,6 +112,7 @@ export class Duel {
       const data = JSON.parse(localStorage.getItem(STORE) ?? 'null') as Snapshot | null
       if (!data || data.seed !== this.o.seed || data.seat !== this.o.seat) return null
       const game = Tetris.load(data.game)
+      if (game && (game.preview !== (this.o.preview ?? PREVIEW) || game.holdWait !== (this.o.holdWait ?? 0))) return null
       if (game) { this.inbox = Inbox.load(data.inbox); this.before = data.foe }
       return game
     } catch { return null }

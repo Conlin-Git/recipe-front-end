@@ -12,7 +12,7 @@ import { useWin } from '../shared/moments'
 import { bot, recommended } from './bot'
 import { joker, tableName } from './settings'
 import { visibleMeld, waitsAfter } from './preview'
-import { choices, discardable, nameOf, quads, remaining, scoreText, suit, suits, winds, winning, type Action, type Meld, type Reply, type State } from './rules'
+import { choices, discardable, nameOf, quads, remaining, scoreText, suit, suits, wallLit, winds, winning, type Action, type Meld, type Reply, type State } from './rules'
 import Tile from './Tile.vue'
 
 const props = defineProps<{ session: GameSession<State, Action> }>()
@@ -55,6 +55,12 @@ const desktop = computed(() => w.value >= 920 && h.value >= 660)
 const position = (i: number) => ['self', 'right', 'across', 'left'][(4 + i - me.value) % 4]!
 const side = (i: number) => (i + me.value) % 2 === 1
 const mine = computed(() => s.value.players[me.value]!)
+const lit = computed(() => s.value.phase !== 'end' && wallLit(o.value, remaining(s.value)))
+const wallTip = computed(() => o.value.xWallLight ? '尾灯 · 最后 ' + o.value.xWallLight + ' 张|自摸加 1 番，含杠补。预留马牌不算，每人限一次。' +
+  (props.session.mySeat !== null && mine.value.usedWallLight ? '本局已用。' : '') : undefined)
+const cross = computed(() => o.value.xCrossSuit && props.session.mySeat !== null ?
+  mine.value.usedCrossSuit ? '换门已用' : mine.value.win ? '上次' + suits[suit(mine.value.win.tile)] : '换门' : '')
+const crossTip = '换门连胡|本次和张与上次不同花色加 1 番，每人限一次。第一次胡只记花色。'
 const can = computed(() => props.session.mode !== 'replay' && props.session.mySeat !== null && props.session.isMyTurn && !props.session.busy)
 const swap = computed(() => s.value.phase === 'exchange')
 const selected = ref<number[]>([])
@@ -218,6 +224,7 @@ props.session.onEvents((events, state, previous) => {
       <div class="layout">
         <header data-tour="step-1" :class="{ snug: wide && w < 635 }" :style="{ height: (wide ? badge : headerHeight) + 'px' }">
           <strong>{{ tableName(o) }}</strong>
+          <span v-if="cross" class="mark" data-tip-tap :data-tip="crossTip" tabindex="0">{{ cross }}</span>
           <span v-if="o.jokerTile >= 0" class="red">{{ s.indicator !== null ? '翻' + nameOf(s.indicator) + ' · ' : '' }}赖{{ nameOf(o.jokerTile) }}</span>
           <b class="num">{{ o.multiplier }}倍 · {{ o.cap }}番{{ wide && w < 635 ? '' : '封顶' }}</b>
         </header>
@@ -264,9 +271,9 @@ props.session.onEvents((events, state, previous) => {
               </button>
             </template>
             <div class="middle" :style="{ height: lane.center + 'px' }" :data-tour="!choice && !prompt ? 'step-3' : undefined">
-              <span v-if="!swap" class="compass">
+              <span v-if="!swap" class="compass" :class="{ marked: !!wallTip, glowing: lit }" :data-tip="wallTip" data-tip-tap :tabindex="wallTip ? 0 : undefined">
                 <b v-for="(wind,i) in winds" :key="wind" :class="[position(i), { current: s.pending.includes(i) }]">{{ wind }}</b>
-                <strong class="num">{{ remaining(s) }}</strong>
+                <strong class="num">{{ lit ? '尾灯 ' : '' }}{{ Math.max(0, remaining(s)) }}</strong>
               </span>
               <div v-if="swap" class="trade">
                 <span v-for="j in 3" :key="j" class="sample" :style="lane.sample"><Tile v-if="j <= picked.length" :tile="picked[j-1]!" /><i v-else class="back" /></span>
@@ -333,6 +340,7 @@ props.session.onEvents((events, state, previous) => {
     <BaseDialog :open="focus !== null" :title="focus === null ? '' : winds[focus] + '家 · ' + name(focus)" @close="focus = null">
       <div v-if="detail" class="detail">
         <p v-if="detail.win">胡{{ nameOf(detail.win.tile) }} · {{ detail.win.tags.join('、') }} · {{ scoreText(detail.win) }}</p>
+        <p v-if="focus === session.mySeat && cross">{{ cross }} · 和张换花色加 1 番，每人一次</p>
         <div v-if="revealed(focus) && detail.hand[0] !== -1" class="all-tiles">
           <span v-for="(t,j) in detail.hand" :key="j" class="sample"><Tile :tile="t" :ghost="joker(o,t)" /></span>
         </div>
@@ -405,6 +413,10 @@ header b { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .compass b { color: #b4ccb5; font-size: clamp(10px, 2cqh, 15px); position: absolute; line-height: 1; }
 .compass .current { color: #ffda72; }
 .compass strong { color: var(--ivory); font-size: clamp(15px, 3.5cqh, 29px); }
+.compass.marked { pointer-events: auto; }
+.compass.glowing { border-color: var(--gold); }
+.compass.glowing strong { color: var(--gold); font-size: clamp(10px, 3vmin, 15px); white-space: nowrap; }
+.compass.glowing .left, .compass.glowing .right { display: none; }
 .compass .self, .compass .across { left: 50%; transform: translateX(-50%); }
 .compass .across { top: 4%; }
 .compass .self { bottom: 4%; }

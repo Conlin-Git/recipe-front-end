@@ -9,7 +9,7 @@ import UiButton from '../../components/ui/UiButton.vue'
 import type { State } from './engine'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { faces, label, rank, suit, wild, identify } from './cards'
-import { check, returnable } from './engine'
+import { canRelay, check, RELAY, returnable } from './engine'
 import { arranged, suggestions } from './hand'
 import { ambient } from '../../design-system/lively'
 import { covered } from '../../design-system/rest'
@@ -17,6 +17,8 @@ import { play, vibrate } from '../../design-system/sound'
 const props = defineProps<{ session: GameSession<State, Move>; conn: unknown }>()
 const { s, mine, me, send, who } = useRound(props, 'card')
 const cards = ref<number[]>([])
+const relay = ref(false)
+const relayTip = '让先|每队每副一次。选好牌后声明，赢下这一墩且双方队友仍有牌，改由对家领出。被压或接风不扣次数。'
 const bySuit = ref(false)
 const tool = ref<'hints' | 'flushes' | null>(null)
 const cursor = ref(0)
@@ -30,6 +32,8 @@ const combo = computed(() =>
   !error.value && cards.value.length && !returning.value ? identify(cards.value, s.value.level, s.value.last)?.kind : '',
 )
 const eligible = computed(() => returning.value && mine.value ? returnable(s.value, me.value) : [])
+const offerRelay = computed(() => mine.value && !!combo.value && cards.value.length < hand.value.length && canRelay(s.value, me.value))
+watch(offerRelay, available => { if (!available) relay.value = false })
 const ideas = computed(() => {
   if (!mine.value || !hand.value.length) return { hints: [], flushes: [] }
   if (returning.value) return { hints: eligible.value.map(c => [c]), flushes: [] }
@@ -39,7 +43,7 @@ function choose(ids: number[]) {
   cards.value = ids
   tool.value = null
 }
-watch([me, () => s.value.step, () => s.value.deal], () => choose([]))
+watch([me, () => s.value.step, () => s.value.deal], () => { relay.value = false; choose([]) })
 function arrange() {
   if (!mine.value) return
   bySuit.value = !bySuit.value
@@ -54,7 +58,7 @@ function suggest(key: 'hints' | 'flushes') {
   play('tick')
 }
 function submit() {
-  if (mine.value && cards.value.length && !error.value) send(action.value, 0, cards.value.slice())
+  if (mine.value && cards.value.length && !error.value) send(action.value, offerRelay.value && relay.value ? RELAY : 0, cards.value.slice())
 }
 function shortcut(e: KeyboardEvent) {
   if (!mine.value || e.repeat || e.defaultPrevented || e.isComposing || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return
@@ -156,7 +160,7 @@ const instruction = computed(() => {
   const progress = count > 1 ? ' ' + (cursor.value + 1) + '/' + count : ''
   if (error.value) return returning.value ? '此牌不能还贡' : '牌型不符或不够大'
   if (returning.value) return cards.value.length ? '还 ' + label(cards.value[0]!) + progress : '选一张还贡'
-  if (combo.value) return combo.value + (progress || ' · ' + cards.value.length + ' 张')
+  if (combo.value) return combo.value + (relay.value ? ' · 让先' : progress || ' · ' + cards.value.length + ' 张')
   if (!last) return '领出 · ' + hand.value.length + ' 张'
   if (!ideas.value.hints.length) return '没有更大牌'
   return (s.value.lead === (me.value + 2) % 4 ? '队友 · ' : '跟牌 · ') + last.kind
@@ -168,12 +172,14 @@ const instruction = computed(() => {
       <div class="round-board felt" @click="choose([])">
         <div class="levels">
           <div v-for="(side, i) in ['己方', '对方']" :key="side" class="level">
-            <span>{{ me < 0 ? (i ? '双号' : '单号') : side }}</span>
+            <span v-if="s.relay" data-tip-tap :data-tip="relayTip" tabindex="0" @click.stop>{{ me < 0 ? (i ? '双' : '单') : side[0] }}让{{ Number(s.relay.left[(ownTeam + i) % 2]) }}</span>
+            <span v-else>{{ me < 0 ? (i ? '双号' : '单号') : side }}</span>
             <b>{{ faces[s.match ? s.levels[(ownTeam + i) % 2]! : s.level] }}</b>
           </div>
         </div>
         <div class="meta">
-          <span v-if="stamp" :key="s.last!.cards.join(',')" class="seal" :class="{ impact }">{{ stamp }}</span>
+          <span v-if="returning && s.returnLimit" class="seal" data-tip-tap data-tip="低还贡|只能还不超过上限的非级牌。没有可还的牌时，改还最小的一张。" tabindex="0" @click.stop>还≤{{ s.returnLimit }}</span>
+          <span v-else-if="stamp" :key="s.last!.cards.join(',')" class="seal" :class="{ impact }">{{ stamp }}</span>
           <span v-else>{{ s.match ? '第 ' + s.deal + ' 局' : '单局' }} · 打 {{ faces[s.level] }}</span>
           <b>♥{{ faces[s.level] }} 配</b>
         </div>
@@ -225,13 +231,15 @@ const instruction = computed(() => {
               </div>
             </div>
             <b v-else class="passed">不出</b>
+            <b v-if="s.relay?.declared && pl.seat === s.lead" class="seal declared" data-tip-tap :data-tip="relayTip" tabindex="0" @click.stop>让先</b>
           </div>
         </template>
         <div v-if="mine" class="round-actions" data-tour="step-2" data-table-keep @click.stop>
           <div class="turn-line">
             <UiButton class="tool sort" size="sm" :aria-pressed="bySuit" aria-keyshortcuts="R"
               :title="bySuit ? '按点数理牌 (R)' : '按花色理牌 (R)'" @click="arrange"><ActionMark v-if="illustrated" kind="sort" />{{ bySuit ? '点数' : '理牌' }}</UiButton>
-            <UiButton v-if="!returning" class="tool flush" size="sm" :disabled="!ideas.flushes.length" aria-keyshortcuts="F"
+            <UiButton v-if="offerRelay" class="tool flush" size="sm" :aria-pressed="relay" :data-tip="relayTip" @click="relay = !relay">{{ relay ? '已让先' : '让先' }}</UiButton>
+            <UiButton v-else-if="!returning" class="tool flush" size="sm" :disabled="!ideas.flushes.length" aria-keyshortcuts="F"
               title="轮选能出的同花顺 (F)" @click="suggest('flushes')"><ActionMark v-if="illustrated" kind="flush" />同花顺</UiButton>
             <button type="button" class="selection" :class="{ warning: error }" :disabled="!cards.length"
               :aria-label="cards.length ? instruction + '，点此清空' : instruction" aria-keyshortcuts="Escape" @click="choose([])">
@@ -528,6 +536,7 @@ const instruction = computed(() => {
   border-color: var(--accent);
   box-shadow: 0 2px 0 var(--accent-dark);
 }
+.play .declared { position: absolute; right: 0; bottom: 0; font-size: clamp(10px, 3vmin, 13px); padding: 1px 3px; pointer-events: auto; }
 .passed {
   font-size: clamp(14px, 3.2cqh, 21px);
   font-weight: 700;

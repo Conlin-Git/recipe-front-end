@@ -25,6 +25,9 @@ export const DECK: string[] = [
 ]
 
 export interface UnoOptions {
+  extVersion?: number
+  xColorGate?: number
+  xDrawChoice?: number
   /** 叠加：+2 可叠 +2 和 +4，+4 只能叠 +4 */
   stack: boolean
   /** 7 指定换牌、0 全体传牌 */
@@ -37,6 +40,9 @@ export interface UnoOptions {
   challenge: boolean
 }
 export interface UnoState {
+  gate?: number
+  choices?: number[]
+  preview?: string[]
   options: UnoOptions
   /** 视图里别人的手牌为空数组，张数看 counts */
   hands: string[][]
@@ -51,7 +57,7 @@ export interface UnoState {
   turn: Seat
   dir: 1 | -1
   /** color：首张是变色牌，由先手选色；drawn：刚摸到能出的牌，决定出不出 */
-  phase: 'play' | 'color' | 'drawn'
+  phase: 'play' | 'color' | 'drawn' | 'choice'
   /** 累计罚摸张数，0 表示没有 */
   pending: number
   /** 刚摸到的那张，只有本人可见 */
@@ -77,6 +83,8 @@ export type UnoAction =
   | { type: 'play'; card: string; color?: Color; target?: Seat; uno?: boolean }
   /** 摸牌；有累计罚张时表示认罚 */
   | { type: 'draw' }
+  | { type: 'chooseDraw' }
+  | { type: 'keep'; index: number }
   /** 刚摸到的牌不出 */
   | { type: 'pass' }
   | { type: 'color'; color: Color }
@@ -84,6 +92,9 @@ export type UnoAction =
   | { type: 'uno' }
   | { type: 'catch' }
   | { type: 'wait' }
+
+export const canChoose = (s: UnoState, seat: Seat) => !!s.choices?.[seat] && s.phase === 'play' && !s.pending && s.left >= 2 && !s.options.drawUntil
+export const canRecolor = (s: UnoState, card: string) => !!s.gate && faceOf(card) === String(s.gate) && s.counts[s.turn]! > 1
 
 export const topOf = (s: UnoState) => s.pile.at(-1)!
 /** 只看牌面规则：这张牌现在能不能接上 */

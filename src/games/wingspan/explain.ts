@@ -31,14 +31,15 @@ export function explain(s: WingState, seat: Seat, a: WingAction, viewer?: Seat):
     case 'play': {
       const b = birdOf(a.card), food = countList(a.food), n = sum(a.food), swap = n > b.cost.length && owed(b.cost, a.food) === 0
       return {
-        text: `把${b.name}打到${HABITATS[a.row]}`,
+        text: `把${b.name}打到${HABITATS[a.row]}${a.supply === undefined ? '' : '，储存 1 份' + FOODS[a.supply]}`,
         why: `${b.points} 分；付${food || '零食物'}${swap ? '（2 个顶 1 个）' : ''}${a.eggs.length ? `和 ${a.eggs.length} 颗蛋` : ''}。${b.tint === 'white' ? '打出时' : b.tint === 'brown' ? `每次激活${HABITATS[a.row]}` : '别人行动时'}：${opShort(b.op)}`,
         targets: [`[data-hand="${a.card}"]`, `[data-row="${a.row}"]`],
       }
     }
     case 'act': {
-      const birds = side.rows[a.row]!.filter((p, i) => birdOf(p.card).tint === 'brown' && !a.skip.includes(i)).map((p) => nameOf(p.card)).reverse()
-      return { text: `激活${HABITATS[a.row]}：${ACTIONS[a.row]}，得 ${tierOf(a.row, side.rows[a.row]!.length)} ${UNIT[a.row]}`, why: birds.length ? `接着从右到左激活${birds.join('、')}` : '这一排还没有激活时技能，只拿基础收获', targets: [`[data-act="${a.row}"]`] }
+      const birds = side.rows[a.row]!.filter((p, i) => birdOf(p.card).tint === 'brown' && !a.skip.includes(i)).map((p) => nameOf(p.card))
+      if (a.reverseEgg === undefined) birds.reverse()
+      return { text: `激活${HABITATS[a.row]}：${ACTIONS[a.row]}，得 ${tierOf(a.row, side.rows[a.row]!.length)} ${UNIT[a.row]}`, why: birds.length ? `${a.reverseEgg === undefined ? '接着从右到左激活' : '先弃 1 蛋，逆风从左到右激活'}${birds.join('、')}` : '这一排还没有激活时技能，只拿基础收获', targets: [`[data-act="${a.row}"]`] }
     }
     case 'dice': return { text: `${by}从骰塔拿${foodList(a.take.map((t) => t.food))}`, why: w?.kind === 'dice' && w.stash ? '直接存在鸟身上，每个 1 分' : '手里的鸟卡正好用得上', targets: a.take.map((t) => `[data-die="${t.die}"]`) }
     case 'reroll': return { text: '重掷整座骰塔', why: '剩下的骰子全都一样，换一批看看', targets: ['[data-reroll]'] }

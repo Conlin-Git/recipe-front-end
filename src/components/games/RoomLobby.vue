@@ -13,6 +13,7 @@ import { hasHands } from '../../games/social/handZones'
 import { SOCIAL } from '../../games/social/social'
 import type { RoomConnection } from '../../games/core/connection'
 import { isCustom, type GameModule, type RoomModule } from '../../games/core/registry'
+import { normalizeRoomOptions } from '../../games/core/extensions'
 import type { PlayerInfo } from '../../games/core/types'
 import { copyText, inviteLines, inviteLink, inviteOf, inviteText } from '../../utils/share'
 import BaseDialog from '../common/BaseDialog.vue'
@@ -55,13 +56,47 @@ const ousting = ref<PlayerInfo | null>(null)
 function clear(s: PlayerInfo) { if (s.kind === 'ai' || !s.connected) props.conn.send({ t: 'seat', op: 'clear', seat: s.seat }); else ousting.value = s }
 function oust() { if (ousting.value && props.conn.isHost && !cut.value) props.conn.send({ t: 'kick', member: ousting.value.id }); ousting.value = null }
 watch(() => props.conn.isHost, (host) => { if (!host) ousting.value = null })
-// 房规随房间快照整体替换。省略的字段用规则默认值，不能把上一张快照的旧值当成房主修改发回去。
+// 联机只在明确确认时提交整份房规。服务器快照覆盖本地生效值，不通过 watch 回写。
+const fields = computed(() => (props.module.options ?? []).filter(f =>
+  (props.meta.id !== 'nes' && props.meta.id !== 'jump') || !/^x[A-Z]/.test(f.key)))
+const extras = computed(() => fields.value.filter(f => /^x[A-Z]/.test(f.key)))
+const hasPanel = computed(() => !!extras.value.length || fields.value.length > 10)
 const roomOptions = () => ({ ...engine.value?.engine.defaultOptions, ...info.value.options })
 const options = ref<Record<string, unknown>>(roomOptions())
-watch(() => info.value.options, () => { options.value = roomOptions() })
-watch(options, (next) => {
-  if (props.conn.isHost && !cut.value && JSON.stringify(next) !== JSON.stringify(roomOptions())) props.conn.send({ t: 'options', options: { ...next } })
-}, { deep: true })
+const draft = ref<Record<string, unknown>>({})
+const house = ref(false)
+const canEdit = computed(() => props.conn.isHost && !cut.value && !props.starting)
+const enabled = computed(() => extras.value.filter(f => options.value[f.key]).length)
+const snapshot = computed(() => JSON.stringify([info.value.optionsRev, roomOptions()]))
+let editing = ''
+function editHouse() {
+  editing = snapshot.value
+  draft.value = { ...options.value }
+  house.value = true
+}
+function sendOptions(next: Record<string, unknown>) {
+  if (!canEdit.value) return
+  const settings = normalizeRoomOptions(props.meta.id, next)
+  const { optionsRev } = info.value
+  if (JSON.stringify(settings) !== JSON.stringify(roomOptions()) &&
+    !props.conn.send({ t: 'options', options: settings, ...(optionsRev == null ? {} : { optionsRev }) })) {
+    options.value = roomOptions()
+    toast.error('房规没有发出，请重试')
+    return
+  }
+  options.value = settings
+}
+function applyHouse() {
+  if (editing === snapshot.value) sendOptions(draft.value)
+  house.value = false
+}
+watch([snapshot, canEdit], () => {
+  options.value = roomOptions()
+  if (house.value) {
+    house.value = false
+    if (!cut.value) toast.error('房间已更新，请重新查看房规')
+  }
+})
 watch(filled, (n, old) => { if (n > old) play('notify') })
 
 const addAi = (seat: number) => props.conn.send({ t: 'seat', op: 'ai', seat, difficulty: level.value, name: palName(seat) })
@@ -120,12 +155,17 @@ const share = () => navigator.share({ title: `来玩${props.meta.name}`, text: i
       </TransitionGroup>
       <p v-if="!seated && full" class="tip">座位满了，先看着。{{ roomy ? '房主加了座位，你就会坐下。' : `这款最多 ${meta.players[1]} 个人，有人让出座位才能坐。` }}</p>
       <p v-if="info.spectators.length" class="watchers"><Eye :size="14" />观战：{{ info.spectators.map((s) => s.name).join('、') }}</p>
-      <GameOptions v-if="engine?.options?.length || hasHands(meta.id)" v-model="options" :fields="engine?.options ?? []" :hands="hasHands(meta.id)" :disabled="!conn.isHost || cut" class="opts" />
+      <UiButton v-if="hasPanel" aria-haspopup="dialog" :disabled="cut" @click="editHouse">{{ conn.isHost ? '设置房规' : '查看房规' }}{{ extras.length ? ' · 已开 ' + enabled + ' 项扩展' : '' }}</UiButton>
+      <GameOptions v-else-if="fields.length || hasHands(meta.id)" :model-value="options" @update:model-value="sendOptions" :kind="meta.id" :fields="fields" :hands="hasHands(meta.id)" :disabled="!canEdit" class="opts" />
       <UiButton v-if="conn.isHost" size="lg" variant="primary" block :loading="starting" :disabled="!enough || cut" @click="emit('start')"><Play :size="18" />{{ enough ? '开始' : `还差 ${least - filled} 人` }}</UiButton>
       <p v-else class="tip wait">等房主 {{ info.seats.find((s) => s.id === info.host)?.name }} 开始</p>
       <div class="quit"><UiButton size="sm" variant="ghost" @click="emit('exit')"><DoorOpen :size="15" />离开房间</UiButton><UiButton v-if="conn.isHost" size="sm" variant="ghost" @click="emit('dissolve')"><Trash2 :size="15" />解散房间</UiButton></div>
     </section>
     <section class="card talk" aria-label="聊天"><ChatPanel :conn="conn" /></section>
+    <BaseDialog :open="house" title="本桌房规" room-layout wide @close="house = false">
+      <GameOptions v-model="draft" panel :kind="meta.id" :fields="fields" :hands="hasHands(meta.id)" :disabled="!canEdit" :summary="meta.name + ' · ' + filled + ' 人在座'" />
+      <template #footer><UiButton v-if="canEdit" block variant="primary" @click="applyHouse">就这样</UiButton><UiButton v-else block @click="house = false">知道了</UiButton></template>
+    </BaseDialog>
     <BaseDialog :open="!!ousting" :title="`请${ousting?.name ?? ''}离开？`" @close="ousting = null">
       <p>请出去以后，这个房间他就不能再进来了。只是想让他先看着，可以让他自己点「改为观战」。</p>
       <template #footer><div class="oust"><UiButton @click="ousting = null">算了</UiButton><UiButton variant="danger" @click="oust">请他离开</UiButton></div></template>
@@ -165,12 +205,26 @@ li.add { padding: 0; border-style: dashed; background: none; box-shadow: none; }
 .faint { color: var(--text-faint) !important; font-weight: 500 !important; }
 .watchers { display: flex; align-items: center; gap: 6px; font-size: 13px; }
 .opts { padding-top: 12px; border-top: 1.5px dashed var(--border-strong); }
-.seats > .ui-button { margin-top: auto; }
+.seats > .ui-button.primary { margin-top: auto; }
 .quit { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 .tip { font-size: 13px; } .wait { text-align: center; font-size: 14.5px; }
 .talk { grid-column: 2; grid-row: 1 / 3; min-height: 0; padding: 16px; }
 .seat-enter-active { transition: transform .36s var(--ease-spring), opacity .2s; }
 .seat-enter-from { opacity: 0; transform: scale(.85) translateY(10px); }
 .seat-leave-active { display: none; }
-@media (max-width: 820px) { .lobby { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; padding: 12px 15px 18px; gap: 11px; } .talk { grid-column: 1; grid-row: auto; min-height: 320px; } .invite, .seats { padding: 14px 15px; } .acts .ui-button { flex: 1; } .invite strong { font-size: 28px; } }
+@media (max-width: 820px), (orientation: portrait) { .lobby { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; padding: 12px 15px 18px; gap: 11px; } .talk { grid-column: 1; grid-row: auto; min-height: 320px; } .invite, .seats { padding: 14px 15px; } .acts .ui-button { flex: 1; } .invite strong { font-size: 28px; } }
+@media (orientation: landscape) and (max-height: 500px) {
+  .lobby { grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); grid-template-rows: auto minmax(180px, 1fr); gap: 8px; padding: 4px 0 max(4px, env(safe-area-inset-bottom)); }
+  .invite, .seats, .talk { min-width: 0; padding: clamp(6px, 2.5vmin, 12px); gap: 6px; }
+  .invite { align-self: start; }
+  .seats { grid-column: 2; grid-row: 1 / 3; overflow: auto; }
+  .talk { grid-column: 1; grid-row: 2; min-height: 180px; }
+  .stamp, .drink { display: none; }
+  .acts { padding-top: 6px; gap: 6px; }
+  .seats ul { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .seats li { min-height: 48px; padding: 4px 6px; gap: 5px; }
+  .seats .ai { flex-wrap: wrap; }
+  .invite strong { font-size: clamp(18px, 6vmin, 26px); }
+  .lobby :deep(.ui-button) { min-height: 38px; padding-inline: 8px; }
+}
 </style>

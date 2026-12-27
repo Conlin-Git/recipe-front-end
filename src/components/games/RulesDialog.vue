@@ -6,11 +6,12 @@ import BaseDialog from '../common/BaseDialog.vue'
 import MascotFigure from '../mascot/MascotFigure.vue'
 import type { Wear } from '../mascot/wear'
 import UiButton from '../ui/UiButton.vue'
-defineProps<{ open: boolean; name: string; /** 桌灵客串时的打扮 */ wear?: Wear; rules: GameModule['rules']; guide?: GameGuide; /** 已经在对局里，可以重播引导 */ tour?: boolean }>()
+defineProps<{ open: boolean; name: string; extensions?: string[]; /** 桌灵客串时的打扮 */ wear?: Wear; rules: GameModule['rules']; guide?: GameGuide; /** 已经在对局里，可以重播引导 */ tour?: boolean }>()
 const emit = defineEmits<{ close: []; tour: [] }>()
 </script>
 <template>
   <BaseDialog :open="open" :title="`${name}怎么玩`" wide @close="emit('close')">
+    <section v-if="extensions?.length"><h3>本局扩展</h3><ul><li v-for="line in extensions" :key="line">{{ line }}</li></ul></section>
     <div v-if="guide" class="guide">
       <p class="goal"><MascotFigure :size="54" :wear="wear" plain /><span><small><Target :size="13" />怎么赢</small><b>{{ guide.goal }}</b></span></p>
       <ol class="flow"><li v-for="(f, i) in guide.flow" :key="f.title"><span class="no num">{{ i + 1 }}</span><b>{{ f.title }}</b><small>{{ f.text }}</small><ChevronRight v-if="i < guide.flow.length - 1" class="next" :size="18" aria-hidden="true" /></li></ol>

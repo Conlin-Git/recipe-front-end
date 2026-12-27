@@ -28,9 +28,10 @@ export const defaults = {
   receive: 'auto', multiple: true, rob: true, selfBonus: 'auto', flower: 'all',
   pass: 'turn', concealed: false, heaven: true, sea: true, multiplier: 1, cap: 4,
 }
-export type Options = typeof defaults & { jokerTile: number }
+export type RoomOptions = typeof defaults & { extVersion?: number; xWallLight?: number; xCrossSuit?: boolean }
+export type Options = RoomOptions & { jokerTile: number }
 export function normalize(raw: Partial<Options>): Options {
-  const o = { ...defaults, jokerTile: -1 }
+  const o: Options = { ...defaults, jokerTile: -1 }
   for (const key of Object.keys(defaults) as (keyof typeof defaults)[]) {
     const value = raw[key]
     if (typeof value !== typeof defaults[key]) continue
@@ -39,6 +40,11 @@ export function normalize(raw: Partial<Options>): Options {
     }
   }
   if (o.region === 'guangdong' && o.ghost === 'red') o.jokerTile = 31
+  if (raw.extVersion === 1) {
+    if (!o.sea && (raw.xWallLight === 8 || raw.xWallLight === 12)) o.xWallLight = raw.xWallLight
+    if (o.region === 'sichuan' && o.mode === 'flow' && raw.xCrossSuit === true) o.xCrossSuit = true
+    if (o.xWallLight || o.xCrossSuit) o.extVersion = 1
+  }
   return o
 }
 export const tableName = (o: Options) => o.region === 'sichuan'

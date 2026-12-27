@@ -13,7 +13,7 @@ import Deed from './Deed.vue'
 import Dice from './Dice.vue'
 import DrawnCard from './DrawnCard.vue'
 import { lotOps, type Op } from './ops'
-import { BAIL, canOffer, rentOf, SALARY, type Bundle, type MonopolyAction, type MonopolyState } from './rules'
+import { renewalGroup, BAIL, canOffer, rentOf, SALARY, type Bundle, type MonopolyAction, type MonopolyState } from './rules'
 import TradeDialog from './TradeDialog.vue'
 import { BOARD_SIZE, fill, levelText, money, SEAT_COLORS } from './ui'
 
@@ -160,7 +160,8 @@ const tips = computed(() => BOARD.map((space, at) => {
   if (!isLot(space)) return `${space.name}|${space.kind === 'tax' ? `停在这里付 ${money(space.amount!)}` : SPECIAL[space.kind]}`
   const owner = s.value.owner[at], rent = space.group === UTILITY ? `骰子点数 ×${rentOf(s.value, at, 1) || space.rent[0]}` : money(owner == null ? space.rent[0]! : rentOf(s.value, at, 0))
   const state = owner == null ? `无主，买下要 ${money(space.price)}` : `${names.value[owner]}的地${space.group < STATION ? `，${levelText(s.value.houses[at]!)}` : ''}`
-  return `${space.name} · ${GROUP_NAMES[space.group]}|${state}。${s.value.mortgaged[at] ? '抵押中，不收过路费' : `过路费 ${rent}`}`
+  const renewal = s.value.renewal && space.group === renewalGroup(s.value) ? s.value.renewal.paidRound === s.value.round ? '翻修已返。' : `本组首次盖普通房屋返 ${money(s.value.renewal.amount)}。 ` : ''
+  return `${space.name} · ${GROUP_NAMES[space.group]}|${renewal}${state}。${s.value.mortgaged[at] ? '抵押中，不收过路费' : `过路费 ${rent}`}`
 }))
 const lot = computed(() => s.value.forSale ?? s.value.auction?.at ?? null)
 const focus = computed(() => inspect.value ?? lot.value)

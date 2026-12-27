@@ -5,9 +5,10 @@
  */
 import { computed } from 'vue'
 import LostCard from './LostCard.vue'
-import { isWager, LONG } from './rules'
+import { isWager, LONG, type Survey } from './rules'
 
 const props = defineProps<{
+  survey?: Survey
   cards: number[]
   /** 对手的线贴着中间的弃牌堆往外排 */
   foe?: boolean
@@ -34,7 +35,7 @@ const total = computed(() => items.value.at(-1)?.at ?? 0)
 <template>
   <span class="line-stack" :class="{ foe }" :style="{ '--t': total || 1 }">
     <span v-for="(item, i) in items" :key="item.card ?? 'ghost'" class="slot" :class="{ vacant: item.card === null, unseen: item.card !== null && item.card === hidden, fresh: item.card !== null && item.card === fresh }" :data-slot="item.card ?? undefined" :style="{ '--p': foe ? total - item.at : item.at, zIndex: i }">
-      <LostCard v-if="item.card !== null" :card="item.card" /><slot v-else name="ghost" />
+      <LostCard v-if="item.card !== null" :card="item.card" :shift="survey?.card === item.card ? survey.shift : undefined" /><slot v-else name="ghost" />
     </span>
   </span>
 </template>

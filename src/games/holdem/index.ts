@@ -1,3 +1,4 @@
+import { extensionFields } from '../core/extensions'
 import type { GameModule } from '../core/registry'
 import { engine } from './engine'
 import { explain, summarize } from './explain'
@@ -23,6 +24,7 @@ export default {
     { key: 'rising', label: '盲注递增', hint: '每 5 手翻倍；打到只剩一人时总是开启', type: 'switch' },
     { key: 'clock', label: '下注限时', hint: '到时能过牌就过牌，否则弃牌', type: 'select', choices: [{ value: 0, label: '不限' }, { value: 20, label: '20 秒' }, { value: 40, label: '40 秒' }] },
     { key: 'bounty', label: '72 赏金', hint: '拿着一张 7 一张 2 独赢底池，这一手的其他人每人赔你一个大盲', type: 'switch' },
+    ...extensionFields('holdem'),
   ],
   soloSeats: [2, 3, 4, 5, 6, 8],
   aiDelay,

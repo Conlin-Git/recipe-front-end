@@ -1,6 +1,6 @@
 /** 局面类型与规则判断：引擎、AI、界面、解说共用。 */
 import type { Seat } from '../core/types'
-import { CITIES, type Color, COLOR_NAME, COLORS, KINDS, LOCO, POINTS, TICKETS, trackLabel, TRACKS } from './data'
+import { CITIES, TOUCH, otherEnd, type Color, COLOR_NAME, COLORS, KINDS, LOCO, POINTS, TICKETS, trackLabel, TRACKS } from './data'
 import { connected } from './graph'
 
 export const TRAINS = 30
@@ -15,6 +15,7 @@ export const NARROW = 3
 export const FLUSH = 3
 
 export interface Player {
+  interline?: number
   trains: number
   /** 占线路得到的分，随时公开 */
   score: number
@@ -48,6 +49,7 @@ export interface Tally {
 /** setup 开局选票；turn 三选一；second 还要再摸一张；tickets 在挑刚抽的车票 */
 export type Phase = 'setup' | 'turn' | 'second' | 'tickets' | 'over'
 export interface RailState {
+  hub?: { city: number; bonus: number; winner: Seat | null }
   phase: Phase
   turn: Seat
   players: Player[]
@@ -73,11 +75,11 @@ export interface RailState {
   /** 环球旅客房规；更新前开的局没有这个字段 */
   globe?: boolean
 }
-export interface RailOptions { trains: number; globe: boolean }
+export interface RailOptions { trains: number; globe: boolean; extVersion?: number; xHubBonus?: number; xInterline?: number }
 export type RailAction =
   | { type: 'take'; slot: number }
   | { type: 'deck' }
-  | { type: 'claim'; track: number; color: Color | null; locos: number }
+  | { type: 'claim'; track: number; color: Color | null; locos: number; pair?: Color }
   | { type: 'tickets' }
   | { type: 'keep'; tickets: number[] }
   | { type: 'pass' }
@@ -109,15 +111,31 @@ export function trackReason(s: Pick<RailState, 'owner' | 'players'>, seat: Seat,
   return trains < track.len ? `要放 ${track.len} 节车厢，你只剩 ${trains} 节` : null
 }
 
-export interface Payment { color: Color | null; locos: number }
+/** 双轨只算一个邻城。 */
+export const HUBS = TOUCH.flatMap((routes, city) => new Set(routes.map(id => otherEnd(TRACKS[id]!, city))).size >= 3 ? [city] : [])
+export function hubCount(s: RailState, seat: Seat, projected?: number) {
+  if (!s.hub) return 0
+  const city = s.hub.city
+  const lines = TOUCH[city]!.filter(id => s.owner[id] === seat || projected === id)
+  return new Set(lines.map(id => otherEnd(TRACKS[id]!, city))).size
+}
+export const hubBonus = (s: RailState, seat: Seat, projected?: number) => s.hub?.winner === null && hubCount(s, seat, projected) >= 2 ? s.hub.bonus : 0
+
+export interface Payment { color: Color | null; locos: number; pair?: Color }
 /** 用这手牌占这条线路的所有付法，机车用得少的在前；全用机车时 color 为 null */
-export function payments(hand: readonly number[], id: number): Payment[] {
+export function payments(hand: readonly number[], id: number, interline = 0): Payment[] {
   const { len, color } = TRACKS[id]!, wild = hand[LOCO]!, out: Payment[] = []
   for (let locos = 0; locos < len; locos++) {
     if (locos > wild) break
     for (const c of color === null ? COLORS : [color]) if (hand[c]! >= len - locos) out.push({ color: c, locos })
   }
   if (wild >= len) out.push({ color: null, locos: len })
+  if (interline > 0 && len >= 3) {
+    for (const c of color === null ? COLORS : [color]) {
+      if (hand[c]! < len - 1) continue
+      for (const pair of COLORS) if (pair !== c && hand[pair]! >= 2) out.push({color:c, locos:0, pair})
+    }
+  }
   return out
 }
 /** 付不起时差什么：灰色线路按手里最多的那种算 */
@@ -132,7 +150,7 @@ export function claimReason(s: RailState, seat: Seat, id: number): string | null
   const why = trackReason(s, seat, id)
   if (why) return why
   const { hand } = s.players[seat]!
-  return hand && !payments(hand, id).length ? shortfall(hand, id) : null
+  return hand && !payments(hand, id, s.players[seat]!.interline).length ? shortfall(hand, id) : null
 }
 export const claimable = (s: RailState, seat: Seat) => TRACKS.filter((t) => !claimReason(s, seat, t.id)).map((t) => t.id)
 /** 三件事都做不了才能跳过 */
@@ -147,11 +165,13 @@ export function passReason(s: RailState, seat: Seat): string | null {
 export function spend(track: number, pay: Payment): number[] {
   const out = Array<number>(KINDS).fill(0)
   out[LOCO] = pay.locos
-  if (pay.color !== null) out[pay.color] = TRACKS[track]!.len - pay.locos
+  if (pay.color !== null) out[pay.color] = TRACKS[track]!.len - pay.locos - Number(pay.pair !== undefined)
+  if (pay.pair !== undefined) out[pay.pair] = 2
   return out
 }
 export const payText = (track: number, pay: Payment) => {
   const plain = TRACKS[track]!.len - pay.locos
+  if (pay.pair !== undefined && pay.color !== null) return (plain - 1) + ' 张' + COLOR_NAME[pay.color] + '加 2 张' + COLOR_NAME[pay.pair]
   return [plain && pay.color !== null ? `${plain} 张${COLOR_NAME[pay.color]}` : '', pay.locos ? `${pay.locos} 张机车` : ''].filter(Boolean).join('加 ')
 }
 export const trackText = (id: number) => `${trackLabel(id)}（${TRACKS[id]!.color === null ? '灰' : COLOR_NAME[TRACKS[id]!.color!]}色 ${TRACKS[id]!.len} 节，${POINTS[TRACKS[id]!.len]} 分）`

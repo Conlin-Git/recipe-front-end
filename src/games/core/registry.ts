@@ -75,6 +75,7 @@ export interface GameModule {
 /** 不走回合制引擎的房间（小霸王、放映室）：界面直接使用房间连接收发消息，单机时 conn 为 null。 */
 export interface CustomModule {
   custom: true
+  options?: OptionField[]
   view: () => Promise<{ default: Component }>
   rules: GameModule['rules']
   guide?: GameGuide

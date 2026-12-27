@@ -78,7 +78,10 @@ props.session.onEvents((events) => {
     if (e.type === 'out') { play('alarm'); vibrate(40); reveal(e.seat ?? null) }
   }
 })
+const length = computed(() => [...text.value.trim()].length)
+const overLimit = computed(() => !!s.value.options.xSayLimit && length.value > s.value.options.xSayLimit)
 function say() {
+  if (overLimit.value) return
   const value = text.value.trim()
   if (!value) return
   // 引擎也会挡，但那要等一个来回；先在这里比对，写好的话留着改
@@ -105,7 +108,7 @@ const hint = computed(() => {
 
 <template>
   <div class="undercover">
-    <div class="status" data-tour="step-3"><strong>{{ hint }}</strong><span v-if="s.phase !== 'over'" class="num" :class="{ hurry: seconds <= 10 }">{{ seconds }}</span></div>
+    <div class="status" data-tour="step-3"><strong>{{ hint }}<small v-if="s.phase === 'describe' && s.options.xRevealTogether"> · 一起揭句</small></strong><span v-if="s.phase !== 'over'" class="num" :class="{ hurry: seconds <= 10 }">{{ seconds }}</span></div>
 
     <ul class="players" data-tour="step-2">
       <li v-for="(p, i) in session.players" :key="p.seat">
@@ -130,7 +133,7 @@ const hint = computed(() => {
       </button>
       <p v-if="s.words" class="words">平民词 <b>{{ s.words.civilian }}</b>，卧底词 <b>{{ s.words.undercover }}</b></p>
       <div v-if="gagged && s.phase === 'describe' && talking === me && session.mode !== 'replay'" class="ballot"><p class="hush">禁言中，不能打字</p><UiButton variant="primary" :disabled="session.busy" @click="session.dispatch({ type: 'say', text: '（禁言中，没有发言）' })">跳过发言</UiButton></div>
-      <form v-else-if="s.phase === 'describe' && talking === me && session.mode !== 'replay'" @submit.prevent="say"><input v-model="text" class="input" maxlength="40" autocomplete="off" enterkeyhint="send" placeholder="别太直白，也别太离谱" aria-label="描述" /><UiButton type="submit" variant="primary" :disabled="!text.trim() || session.busy"><SendHorizontal :size="17" />说</UiButton></form>
+      <form v-else-if="s.phase === 'describe' && talking === me && session.mode !== 'replay'" @submit.prevent="say"><input v-model="text" class="input" maxlength="40" autocomplete="off" enterkeyhint="send" placeholder="别太直白，也别太离谱" aria-label="描述" :aria-invalid="overLimit" /><small v-if="s.options.xSayLimit" class="num" :class="{ hurry: overLimit }">{{ length }}/{{ s.options.xSayLimit }}</small><UiButton type="submit" variant="primary" :disabled="!text.trim() || overLimit || session.busy"><SendHorizontal :size="17" />说</UiButton></form>
       <div v-if="guessing && gagged" class="ballot"><p class="hush">禁言中，不能打字</p><UiButton :disabled="session.busy" @click="session.dispatch({ type: 'pass' })">不猜了</UiButton></div>
       <form v-else-if="guessing" data-act="guess" @submit.prevent="guess"><input v-model="text" class="input" maxlength="8" autocomplete="off" enterkeyhint="send" placeholder="平民的词是什么" aria-label="猜平民词" /><UiButton type="submit" variant="primary" :disabled="!text.trim() || session.busy">猜</UiButton><UiButton :disabled="session.busy" @click="session.dispatch({ type: 'pass' })">不猜了</UiButton></form>
       <div v-if="canVote" class="ballot"><UiButton @click="session.dispatch({ type: 'vote', target: -1 })">弃票</UiButton><UiButton variant="primary" :disabled="choice === null || session.busy" @click="session.dispatch({ type: 'vote', target: choice! })">{{ choice === null ? '先选一个人' : `投给 ${nameOf(choice)}` }}</UiButton></div>

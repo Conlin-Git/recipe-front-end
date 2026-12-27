@@ -16,6 +16,9 @@ export interface NimmtOptions {
   lean: boolean
   /** 两头接：比行首小的牌也能接在左边。没开就没有这一项 */
   both?: boolean
+  extVersion?: 1
+  xNarrowRow?: boolean
+  xMarketTrick?: 0 | 3 | 5
 }
 export interface Shown { seat: Seat; card: number }
 export interface Placed extends Shown { row: number; heads: number; /** 接在左边 */ left?: boolean }
@@ -61,11 +64,14 @@ export function spotFor(rows: readonly (readonly number[])[], card: number, both
   return best
 }
 /** 现在就接的话会怎样：接到哪行、是第几张、要吃几个牛头；left 是接在左边。row 为 -1 时要自己选一行 */
-export function forecast(rows: readonly (readonly number[])[], card: number, both = false): { row: number; nth: number; heads: number; left?: boolean } {
+export const narrowRow = (s: NimmtState) => s.options.xNarrowRow ? (s.round - 1) % ROWS : -1
+export const capacity = (s: NimmtState, i: number) => narrowRow(s) === i ? FULL - 1 : FULL
+export const reverseTrick = (s: NimmtState, trick = s.trick) => !!s.options.xMarketTrick && trick % s.options.xMarketTrick === 0
+export function forecast(rows: readonly (readonly number[])[], card: number, both = false, narrow = -1): { row: number; nth: number; heads: number; left?: boolean } {
   const { row, left } = spotFor(rows, card, both), side = left ? { left } : {}
   if (row < 0) return { row, nth: 1, heads: Math.min(...rows.map(sumHeads)) }
   const nth = rows[row]!.length + 1
-  return { row, nth, heads: nth > FULL ? sumHeads(rows[row]!) : 0, ...side }
+  return { row, nth, heads: nth > (row === narrow ? FULL - 1 : FULL) ? sumHeads(rows[row]!) : 0, ...side }
 }
 /** 牛头最少的行；一样少时取张数多的，把长行清掉 */
 export function cheapest(rows: readonly (readonly number[])[]): number {

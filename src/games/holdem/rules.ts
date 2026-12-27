@@ -15,6 +15,9 @@ export interface HoldemOptions {
   clock: number
   /** 72 赏金：拿着一张 7 一张 2 独得全部底池，其他人各赔一个大盲。没开就没有这一项 */
   bounty?: boolean
+  extVersion?: number
+  xOpenEvery?: number
+  xBetClock?: number
 }
 export const STACKS = [500, 1000, 2000], HANDS = [10, 20, 0], CLOCKS = [0, 20, 40]
 export const SMALL = 5, LEVEL_HANDS = 5
@@ -27,7 +30,7 @@ export const SLACK_MS = 1500
 export type HoldemAction =
   | { type: 'fold' } | { type: 'check' } | { type: 'call' } | { type: 'raise'; to: number } | { type: 'allin' }
   /** 限时到点，由房主或会话层代为提交 */
-  | { type: 'timeout' }
+  | { type: 'timeout' } | { type: 'borrow' }
   /** 两手之间：看完了 / 亮出自己的牌 / 到点继续 */
   | { type: 'ready' } | { type: 'show' } | { type: 'next' }
 
@@ -57,6 +60,7 @@ export interface Player {
   cards: string[]
   /** 这一手有没有发到牌 */
   dealt: boolean
+  openCard?: string
   folded: boolean
   /** 本轮已经行动过 */
   acted: boolean
@@ -113,6 +117,7 @@ export interface HoldemState {
   log: Move[]
   /** 行动截止时间，不限时为 null */
   dueAt: number | null
+  bank?: { left: number[]; debt: boolean[]; repaying: boolean }
   humans: boolean[]
   ready: boolean[]
   /** 两手之间自动继续的时间 */
@@ -206,6 +211,7 @@ export function shareOut(amount: number, winners: Seat[], order: Seat[]): Array<
 export function newMatch(humans: boolean[], options: HoldemOptions, button: Seat): HoldemState {
   const each = <T>(make: () => T) => humans.map(make)
   return {
+    ...(options.xBetClock ? { bank: { left: each(() => options.xBetClock!), debt: each(() => false), repaying: false } } : {}),
     options, phase: 'bet', hand: 0, button, sb: -1, bb: -1, small: SMALL, big: SMALL * 2, street: 0, deck: [], left: 0, burnt: [], board: [],
     players: each(() => ({ stack: options.stack, bet: 0, put: 0, from: options.stack, cards: [], dealt: false, folded: false, acted: false, shown: false, out: false })),
     turn: -1, high: 0, step: SMALL * 2, bettor: null, log: [], dueAt: null, humans, ready: each(() => false), restUntil: 0, recap: null,
@@ -237,11 +243,15 @@ export function deal(s: HoldemState, rng: () => number, now: number, events: Gam
   Object.assign(s, { phase: 'bet', street: 0, burnt: [], board: [], high: s.big, step: s.big, bettor: null, log: [], ready: s.players.map(() => false), restUntil: 0, recap: null })
   s.players.forEach((p, i) => {
     Object.assign(p, { bet: 0, put: 0, from: p.stack, cards: [], dealt: !p.out, folded: false, acted: false, shown: false })
+    delete p.openCard
     if (!p.out) { s.stats.played[i]!++; s.habits[i]!.hands++ }
   })
   s.deck = shuffle(rng, fullDeck())
   const order = around(s, s.button).filter((i) => s.players[i]!.dealt)
   for (let round = 0; round < 2; round++) for (const i of order) s.players[i]!.cards.push(s.deck.pop()!)
+  if (s.options.xOpenEvery && !(s.hand % s.options.xOpenEvery)) {
+    for (const i of order) s.players[i]!.openCard = s.players[i]!.cards[0]!
+  }
   s.left = s.deck.length
   events.push({ type: 'hand', hand: s.hand, order, small: s.small, big: s.big, raised: s.hand > 1 && s.small !== blindsOf(s.options, s.hand - 1, sum(s.players.map((p) => p.stack))).small })
   for (const [seat, amount] of [[s.sb, s.small], [s.bb, s.big]] as const) events.push({ type: 'blind', seat, amount: pay(s, seat, amount), big: seat === s.bb, allin: !s.players[seat]!.stack })
@@ -290,7 +300,11 @@ function pass(s: HoldemState, from: Seat, now: number, fresh: boolean, events: G
     if (turn >= 0) {
       s.turn = turn
       // 刚发完牌时多给几秒，发牌动画不占思考时间
-      s.dueAt = s.options.clock ? now + s.options.clock * 1000 + (fresh ? 2500 : 600) : null
+      if (s.bank) {
+        s.bank.repaying = !!s.bank.debt[turn]
+        s.bank.debt[turn] = false
+      }
+      s.dueAt = s.options.clock ? now + (s.options.clock - (s.bank?.repaying ? 10 : 0)) * 1000 + (fresh ? 2500 : 600) : null
       return
     }
   }
@@ -397,6 +411,13 @@ function finish(s: HoldemState, how: Recap['how'], now: number, events: GameEven
   }
   s.turn = -1
   const last = alive(s).length === 1 || s.hand >= (s.options.hands || MAX_HANDS)
+  if (s.bank) {
+    s.bank.repaying = false
+    for (const [i, p] of s.players.entries()) if (p.out || last) {
+      s.bank.left[i] = 0
+      s.bank.debt[i] = false
+    }
+  }
   s.phase = last ? 'over' : 'rest'
   s.restUntil = last ? 0 : now + showTime(events) + (how === 'fold' ? 3500 : 4500)
 }

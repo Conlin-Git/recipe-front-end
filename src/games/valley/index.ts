@@ -1,6 +1,7 @@
 import type { GameModule } from '../core/registry'
+import { extensionFields } from '../core/extensions'
 import type { Move } from '../shared/round'
-import { engine, type State } from './engine'
+import { engine, habitats, type State } from './engine'
 import { landscape } from './land'
 import { value } from './animals'
 const goal = 'Harmonies · 拿取三枚地形，叠山种树、营造栖息地。每回合还可选一张动物卡，随时安置动物。'
@@ -52,6 +53,8 @@ export default {
         values: s.fields.map((f) => landscape(f)[i]!),
       })),
       { label: '动物与精灵', values: s.cards.map((cards, p) => cards.reduce((n, c) => n + value(c, s.fields[p]!), 0)) },
+      ...(s.wetland ? [{ label: '回湾湿地', values: s.fields.map((f) => habitats(s, f).wetland) }] : []),
+      ...(s.migration ? [{ label: '迁徙廊道', values: s.fields.map((f) => habitats(s, f).migration) }] : []),
     ],
   }),
   soloSeats: [1, 2, 3, 4],
@@ -59,5 +62,6 @@ export default {
   options: [
     { type: 'switch', key: 'islands', label: 'B 面 · 岛屿', hint: '蓝色水域分隔陆地' },
     { type: 'switch', key: 'spirits', label: '自然之灵', hint: '首回合选择山灵或田灵' },
+    ...extensionFields('valley'),
   ],
 } satisfies GameModule

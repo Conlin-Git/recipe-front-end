@@ -1,7 +1,7 @@
 import { randInt, rngFrom } from '../core/rng'
 import type { GameEngine, GameEvent } from '../core/types'
 import { decide } from './ai'
-import { COLORS, deal, DECK_SIZE, drawCard, lineBlock, colorOf, type LostAction, type LostOptions, type LostState, newMatch, nextStarter, pileBlock, playCard, totalOf, waitingFor } from './rules'
+import { COLORS, deal, DECK_SIZE, drawCard, routeBlock, type LostAction, type LostOptions, type LostState, newMatch, nextStarter, pileBlock, playCard, totalOf, waitingFor } from './rules'
 
 const clone = (s: LostState): LostState => JSON.parse(JSON.stringify(s)) as LostState
 /** 到点推进时允许的时钟误差 */
@@ -12,6 +12,10 @@ export const engine: GameEngine<LostState, LostAction, LostOptions> = {
   init(players, seed, options) {
     const rng = rngFrom(seed)
     const s = newMatch(players.map((p) => p.kind), { rounds: Number(options.rounds) === 3 ? 3 : 1 })
+    if (options.extVersion === 1) {
+      if (options.xBaseCamp === 3 || options.xBaseCamp === 5) s.camp = options.xBaseCamp
+      if (options.xSurveyPass === true) s.surveys = [null,null]
+    }
     deal(s, randInt(rng, 2), rng, null)
     return s
   },
@@ -35,13 +39,13 @@ export const engine: GameEngine<LostState, LostAction, LostOptions> = {
     if (s.step !== 'play') return '这一手已经出过牌，该摸牌了'
     const { card, to } = action
     if (!Number.isInteger(card) || card < 0 || card >= DECK_SIZE || !s.hands[seat]!.includes(card)) return '这张牌不在你手里'
-    if (to === 'pile') return null
+    if (to === 'pile') return action.shift === undefined ? null : '弃牌不能勘测'
     if (to !== 'line') return '选择放进探险线还是弃牌'
-    return lineBlock(s.lines[seat]![colorOf(card)]!, card)
+    return routeBlock(s, seat, card, action.shift)
   },
   reduce(state, seat, action, ctx) {
     const s = clone(state), events: GameEvent[] = []
-    if (action.type === 'play') playCard(s, seat, action.card, action.to, events)
+    if (action.type === 'play') playCard(s, seat, action.card, action.to, events, action.shift)
     else if (action.type === 'draw') drawCard(s, seat, action.from, ctx.now, events)
     else {
       if (action.type === 'ready') { s.ready[seat] = true; events.push({ type: 'ready', seat }) }

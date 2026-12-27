@@ -3,12 +3,12 @@ import type { GameEngine, GameEvent, Seat } from '../core/types'
 import { decide } from './ai'
 import { BOARD, DECK_NAME, DECKS, GROUPS, isLot, JAIL, lotAt, LOTS, SIZE, STATION, UTILITY } from './data'
 import {
-  alive, BAIL, buildProblem, canManage, canOffer, canRaise, canRedeem, claimant, claimsOf, debtor, HARD_CAP, HOTEL, levelAfterSale, liquid, minBid, mortgageProblem, mortgageValue, netWorth, ownedBy,
+  canSign, signRefund, renewalRefund, alive, BAIL, buildProblem, canManage, canOffer, canRaise, canRedeem, claimant, claimsOf, debtor, HARD_CAP, HOTEL, levelAfterSale, liquid, minBid, mortgageProblem, mortgageValue, netWorth, ownedBy,
   redeemCost, redeemProblem, rentOf, SALARY, sellProblem, START_CASH, takeoverFee, tradeProblem,
   type Bundle, type MonopolyAction, type MonopolyState, type PlayerState,
 } from './rules'
 
-export interface MonopolyOptions { rounds: number; auctions: boolean; /** 开局每人发两块地 */ deal: boolean }
+export interface MonopolyOptions { extVersion?: 1; xFirstBid?: boolean; xRenewal?: 0 | 10 | 20; rounds: number; auctions: boolean; /** 开局每人发两块地 */ deal: boolean }
 interface Game { s: MonopolyState; events: GameEvent[]; rng: () => number }
 
 const note = (g: Game, seat: Seat | null, text: string) => { g.s.log.push({ seat, text }); if (g.s.log.length > 40) g.s.log.shift() }
@@ -145,6 +145,10 @@ function advanceAuction(g: Game) {
   if (a.queue.length && a.queue[0] !== a.bidder) return
   if (a.bidder !== null) {
     pay(g, a.bidder, null, a.bid, '拍卖')
+    if (a.signed === a.bidder) {
+      pay(g, null, a.bidder, signRefund(a.bid), '首拍签')
+      note(g, a.bidder, `首拍签返还 ${signRefund(a.bid)} 元`)
+    }
     s.owner[a.at] = a.bidder
     g.events.push({ type: 'own', seat: a.bidder, at: a.at })
     note(g, a.bidder, `以 ${a.bid} 元拍下${lotAt(a.at).name}`)
@@ -233,6 +237,8 @@ export const engine: GameEngine<MonopolyState, MonopolyAction, MonopolyOptions> 
     const start = randInt(rng, players.length)
     const blank = (): PlayerState => ({ cash: START_CASH, pos: 0, jail: 0, pardons: [], out: false, offers: 0, refused: [] })
     const s: MonopolyState = {
+      ...(options.extVersion === 1 && (options.xRenewal === 10 || options.xRenewal === 20) ? { renewal: { first: randInt(rngFrom(seed), STATION), amount: options.xRenewal, paidRound: 0 } } : {}),
+      ...(options.extVersion === 1 && options.auctions === true && options.xFirstBid === true ? { signatures: players.map(() => true) } : {}),
       players: players.map(blank), owner: Array<Seat | null>(SIZE).fill(null), houses: Array<number>(SIZE).fill(0), mortgaged: Array<boolean>(SIZE).fill(false),
       bank: { houses: 32, hotels: 12 }, start, turn: start, round: 1, cap: Number.isInteger(rounds) && rounds > 0 ? Math.min(rounds, HARD_CAP) : 0, auctions: options.auctions !== false,
       phase: 'roll', dice: null, doubles: 0, again: false, forSale: null, walk: 0, debts: [], auction: null, trade: null, claims: [], estate: [], back: null,
@@ -261,6 +267,8 @@ export const engine: GameEngine<MonopolyState, MonopolyAction, MonopolyOptions> 
       case 'decline': return s.phase === 'buy' ? null : '现在没有可买的地'
       case 'bid': {
         if (s.phase !== 'auction') return '现在没有拍卖'
+        if (action.sign !== undefined && typeof action.sign !== 'boolean') return '请选择是否用签'
+        if (action.sign && !canSign(s, seat)) return '首拍签每人一次，仅在尚无人报价时可用'
         if (!Number.isInteger(action.amount) || action.amount < minBid(s.auction!)) return `至少出价 ${minBid(s.auction!)} 元`
         return action.amount > p.cash ? '现金不够' : null
       }
@@ -307,19 +315,26 @@ export const engine: GameEngine<MonopolyState, MonopolyAction, MonopolyOptions> 
       }
       case 'bid': {
         const a = s.auction!
+        if (action.sign) { s.signatures![seat] = false; a.signed = seat }
         a.bid = action.amount
         a.bidder = seat
         a.queue.push(a.queue.shift()!)
-        g.events.push({ type: 'bid', seat, amount: action.amount })
+        g.events.push({ type: 'bid', seat, amount: action.amount, ...(action.sign ? { sign: true } : {}) })
         note(g, seat, `为${lotAt(a.at).name}出价 ${action.amount} 元`)
         advanceAuction(g)
         break
       }
       case 'pass': s.auction!.queue.shift(); g.events.push({ type: 'pass', seat }); advanceAuction(g); break
       case 'build': {
+        const refund = renewalRefund(s, action.at)
         const level = ++s.houses[action.at]!
         if (level === HOTEL) { s.bank.hotels--; s.bank.houses += 4 } else s.bank.houses--
         pay(g, seat, null, lotAt(action.at).house, '盖房')
+        if (refund) {
+          s.renewal!.paidRound = s.round
+          pay(g, null, seat, refund, '街区翻修')
+          note(g, seat, `街区翻修返还 ${refund} 元`)
+        }
         g.events.push({ type: 'build', seat, at: action.at, level })
         note(g, seat, `在${lotAt(action.at).name}盖了${level === HOTEL ? '酒店' : `第 ${level} 栋房`}`)
         break

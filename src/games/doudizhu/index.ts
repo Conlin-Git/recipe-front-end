@@ -1,4 +1,5 @@
 import type { GameModule } from '../core/registry'
+import { extensionFields } from '../core/extensions'
 import { isBomb } from './combos'
 import { engine } from './engine'
 import { explain, summarize } from './explain'
@@ -28,6 +29,7 @@ export default {
     { key: 'limit', label: '出牌限时', hint: '到时自动不叫、不出；必须出牌时出最小的单张', type: 'select', choices: [{ value: 0, label: '不限时' }, { value: 20, label: '20 秒' }, { value: 30, label: '30 秒' }] },
     { key: 'lazy', label: '不洗牌', hint: '接着上一局打出来的牌序，只交错一次、切一次，一次几张地发，炸弹多得多', type: 'switch' },
     { key: 'double', label: '加倍', hint: '亮底牌后三人暗选加不加倍，一起翻开，两个农民分别和地主算', type: 'switch' },
+    ...extensionFields('doudizhu'),
   ],
   aiDelay,
   // 最后一手、春天横幅、亮牌演完，再留一会儿看小结
@@ -60,6 +62,7 @@ export default {
     { title: '房规：不洗牌', items: ['第一局从理好的牌开始。之后每局把上一局打出的牌按顺序收起来，再加上各家剩下的手牌，只交错洗一次、切一次。', '发牌一次 6 张、6 张、5 张，分三轮发完，最后 3 张当底牌。同点数的牌容易凑到一起，一手牌里有炸弹的机会从不到两成涨到接近一半。', '三个人都不叫、重新发牌的那次照常洗匀。'] },
     { title: '房规：加倍', items: ['定下地主、亮出底牌以后，三个人同时暗选加不加倍，都选好了一起翻开，再由地主先出。', '两个农民分别和地主算：先按平时的倍数，地主加倍就翻一倍，这个农民自己加倍再翻一倍；另一个农民加不加倍和他无关。地主的得失是两份加起来，三个人合计还是 0。', '例如现在 6 倍，地主和甲都加倍、乙没加：甲和地主之间算 24，乙和地主之间算 12。地主赢就得 36，输就扣 36。'] },
     { title: '房规：限时', items: ['每一步可以限 20 秒或 30 秒。时间到了自动不叫、不加倍、不出；轮到必须出牌时，自动出手里最小的单张。'] },
+    { title: '扩展房规', items: ['炸弹限倍只计算每小局全桌前 1 或 2 个炸弹，王炸也计入。达到上限仍能出炸，抢地主、个人加倍和春天照常算。', '开限时后可启用留时牌。每人每小局一次，在自己出牌到时前使用，给本次截止时间加 5 或 10 秒。'] },
     { title: '一局结束', items: ['有人出完牌就结束，剩下的手牌全部亮出来。看完结果点「下一局」，所有真人都点了就开始；没人点的话 15 秒后自动开始。'] },
   ],
 } satisfies GameModule

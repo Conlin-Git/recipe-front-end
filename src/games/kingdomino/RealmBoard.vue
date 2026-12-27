@@ -14,10 +14,11 @@ import { computed } from 'vue'
 import { dominoOf, TERRAINS } from './data'
 import { signed } from './explain'
 import HalfArt from './HalfArt.vue'
-import { cellsOf, gridOf, realmsOf, type Kingdom } from './rules'
+import { distinctNeighbors, gates, cellsOf, gridOf, realmsOf, type Kingdom } from './rules'
 import { ROYALS } from './theme'
 
 const props = defineProps<{
+  trade?: number
   kingdom: Kingdom; size: number; seat: number; mini?: boolean
   /** 能放的格子：all 是任意方向，now 是当前方向；null 表示现在不能放 */
   hot?: { all: Set<string>; now: Set<string> } | null
@@ -52,7 +53,7 @@ const plots = computed(() => {
   return out
 })
 /** 每格属于哪片领地，悬停时说明这片值多少分 */
-const notes = computed(() => new Map(props.mini ? [] : realmsOf(grid.value).flatMap((realm) => realm.cells.map((cell) => [keyOf(cell), `${TERRAINS[realm.kind]}领地|${realm.cells.length} 格 × ${realm.crowns} 冠 = ${realm.points} 分`] as const))))
+const notes = computed(() => new Map(props.mini ? [] : realmsOf(grid.value).flatMap((realm) => realm.cells.map((cell) => [keyOf(cell), `${TERRAINS[realm.kind]}领地|${realm.cells.length} 格 × ${realm.crowns} 冠 = ${realm.points} 分${props.trade ? "，接触 " + distinctNeighbors(grid.value, realm) + " 种其他地形，商路名额余 " + (2 - gates(grid.value).length) : ""}`] as const))))
 const tiles = computed(() => props.kingdom.tiles.map((t) => ({ id: t.id, cells: cellsOf(t), halves: dominoOf(t.id).halves })))
 const boxOf = (cells: readonly Cell[]) => {
   const rows = cells.map((c) => c[0]), cols = cells.map((c) => c[1]), top = Math.min(...rows), left = Math.min(...cols)
@@ -108,7 +109,7 @@ function onFocus(e: FocusEvent) { const cell = props.hot && (e.target as Element
         <rect x="1.500" y="1.500" width="97" height="97" rx="6" fill="none" stroke="#211b16" stroke-width="4" />
       </g>
       <g v-for="t in tiles" :key="t.id" class="laid" :class="{ fresh: fresh === t.id }">
-        <g v-for="([r, c], i) in t.cells" :key="i" :transform="`translate(${c * 100} ${r * 100})`" :data-cell="`${r},${c}`" :data-tip="notes.get(`${r},${c}`)"><HalfArt :half="t.halves[i]!" :flip="(r + c) % 2 !== 0" :mini="mini" /></g>
+        <g v-for="([r, c], i) in t.cells" :key="i" :transform="`translate(${c * 100} ${r * 100})`" :data-cell="`${r},${c}`" :data-tip-tap="trade ? '' : undefined" :data-tip="notes.get(`${r},${c}`)"><HalfArt :half="t.halves[i]!" :flip="(r + c) % 2 !== 0" :mini="mini" /></g>
         <rect v-if="!mini" v-bind="insetOf(t.cells)" rx="5" fill="none" stroke="#e2b574" stroke-width="4.500" /><rect v-bind="boxOf(t.cells)" rx="7" fill="none" stroke="#211b16" :stroke-width="mini ? 7 : 4.500" />
       </g>
       <rect v-if="landing" v-bind="boxOf(landing)" data-landing fill="transparent" pointer-events="none" />

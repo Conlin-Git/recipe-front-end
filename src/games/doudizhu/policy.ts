@@ -5,6 +5,7 @@ import { after, canBeat, moves, sure, type World } from './sim'
 import { comboOf, type Group, groupSize, type Memo, split } from './split'
 
 export interface Table {
+  capped?: boolean
   seat: Seat
   landlord: Seat
   count: number[]
@@ -64,7 +65,7 @@ export interface Choice { g: Group | null; score: number }
 export function rank(t: Table, light = false): Choice[] {
   const options = light && !t.last ? plain(t) : moves(t.count, t.last, t.memo)
   if (!options.length) return [{ g: null, score: 0 }]
-  const win = sure(t.count, t.last, risky(t), t.memo, light ? 3 : 6)
+  const win = (t.capped && options.find(g => groupSize(g) === t.n[t.seat])) || sure(t.count, t.last, risky(t), t.memo, light ? 3 : 6)
   if (win) return [{ g: win, score: 1000 }]
   const list: Choice[] = options.map((g) => ({ g, score: rate(t, g) }))
   if (t.last) list.push({ g: null, score: rateHold(t) })
@@ -83,6 +84,6 @@ function plain(t: Table): Group[] {
 /** 推演里轮到的人：只看自己的手牌和没露面的牌总数，不偷看另外两家 */
 function seatOf(w: World, memo: Memo): Table {
   const seat = w.turn, a = w.c[(seat + 1) % 3]!, b = w.c[(seat + 2) % 3]!
-  return { seat, landlord: w.landlord, count: w.c[seat]!, last: w.last, mate: !!w.last && w.by !== w.landlord && seat !== w.landlord, landlordNext: (seat + 1) % 3 === w.landlord, n: w.n, pool: a.map((n, i) => n + b[i]!), foes: seat === w.landlord ? [(seat + 1) % 3, (seat + 2) % 3] : [w.landlord], memo }
+  return { seat, capped: w.bombs === w.cap, landlord: w.landlord, count: w.c[seat]!, last: w.last, mate: !!w.last && w.by !== w.landlord && seat !== w.landlord, landlordNext: (seat + 1) % 3 === w.landlord, n: w.n, pool: a.map((n, i) => n + b[i]!), foes: seat === w.landlord ? [(seat + 1) % 3, (seat + 2) % 3] : [w.landlord], memo }
 }
 export const steady = (w: World, memo: Memo) => rank(seatOf(w, memo), true)[0]!.g

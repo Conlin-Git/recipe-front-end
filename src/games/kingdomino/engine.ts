@@ -2,6 +2,7 @@
 import { randInt, rngFrom, shuffle } from '../core/rng'
 import type { GameEngine, GameEvent, Seat } from '../core/types'
 import { chooseAction } from './ai'
+import { mayPost } from './rules'
 import { DOMINOES, isDomino, TERRAINS, type Terrain } from './data'
 import { canPlace, gridOf, inHand, kingsOf, seatOf, spotProblem, QUEST_IDS, tallies, tally, tilesFor, withTile, type KdAction, type KdOptions, type KdState, type Quest, type Slot } from './rules'
 
@@ -32,6 +33,8 @@ export const engine: GameEngine<KdState, KdAction, KdOptions> = {
     // 考题放在最后抽，开不开都是同一副牌序。居中和圆满自己就在题池里，开了考题不再单独算
     const quests = options.quests ? drawQuests(rng) : []
     return {
+      ...(options.extVersion === 1 && (options.xTradeGate === 3 || options.xTradeGate === 5) ? { trade: options.xTradeGate } : {}),
+      ...(options.extVersion === 1 && options.xRoyalPost === true ? { royal: true } : {}),
       size: grand ? 7 : 5, middle: !!options.middle && !quests.length, harmony: !!options.harmony && !quests.length, quests,
       deck: deck.slice(kings), deckLeft: deck.length - kings, rounds: deck.length / kings, round: 1,
       opening, row: [], next: sorted(deck.slice(0, kings)), step: 0, stage: 'pick',
@@ -49,6 +52,7 @@ export const engine: GameEngine<KdState, KdAction, KdOptions> = {
       if (s.stage !== 'pick') return '先把手上的地块拼进王国，再选新的'
       const slot = isDomino(action.id) ? s.next.find((x) => x.id === action.id) : undefined
       if (!slot) return '这一列里没有这块地'
+      if (action.post !== undefined && (typeof action.post !== 'boolean' || (action.post && !mayPost(s, seat, action.id)))) return '每人仅能指定一次当列编号最小的地块为驿站'
       return slot.seat === null ? null : '这块地已经有国王了，换一块'
     }
     if (action.type !== 'place' && action.type !== 'drop') return '没有这种操作'
@@ -65,8 +69,9 @@ export const engine: GameEngine<KdState, KdAction, KdOptions> = {
   reduce(s, seat, action) {
     const events: GameEvent[] = []
     if (action.type === 'pick') {
-      events.push({ type: 'pick', seat, id: action.id, step: s.step })
-      return { state: advance({ ...s, next: s.next.map((slot) => (slot.id === action.id ? { ...slot, seat } : slot)) }, events), events }
+      const kingdoms = action.post ? s.kingdoms.map((k, i) => seat === i ? { ...k, post: action.id } : k) : s.kingdoms
+      events.push({ type: 'pick', seat, id: action.id, step: s.step, ...(action.post ? { post: true } : {}) })
+      return { state: advance({ ...s, kingdoms, next: s.next.map((slot) => (slot.id === action.id ? { ...slot, seat } : slot)) }, events), events }
     }
     const id = inHand(s)!, old = s.kingdoms[seat]!
     const now = action.type === 'place' ? withTile(old, id, action) : { ...old, dropped: [...old.dropped, id] }

@@ -17,7 +17,7 @@ import QuestHand from './QuestHand.vue'
 import QuestTrack from './QuestTrack.vue'
 import RoleCard from './RoleCard.vue'
 import SealedLetter from './SealedLetter.vue'
-import { assassinOf, type AvalonAction, type AvalonState, checkedBy, isEvil, ladyOf, lookable, type Mark, playersOf, questsOf, tallyOf } from './rules'
+import { priorTeam, rejectedTeam, teamProblem, assassinOf, type AvalonAction, type AvalonState, checkedBy, isEvil, ladyOf, lookable, type Mark, playersOf, questsOf, tallyOf } from './rules'
 import SeatTile, { type SeatInfoView } from './SeatTile.vue'
 import VoteTable from './VoteTable.vue'
 
@@ -205,6 +205,7 @@ const questing = computed(() => ready.value && shown.value.phase === 'quest')
 const looking = computed(() => ready.value && shown.value.phase === 'lady')
 const stabbing = computed(() => ready.value && shown.value.phase === 'stab')
 const picked = ref<Seat[]>([])
+const problem = computed(() => building.value && picked.value.length === size.value ? teamProblem(shown.value, picked.value) : null)
 const target = ref<Seat | null>(null)
 const nudge = ref('')
 let nudging: ReturnType<typeof setTimeout> | undefined
@@ -234,6 +235,7 @@ const prompt = computed(() => {
   if (animating.value && news.value) return news.value
   if (s.phase === 'over') return `${CAMP_NAME[s.winner ?? 'good']}获胜${s.cause === 'rejects' ? '，连续五次组队被否决' : s.stab ? (s.stab.hit ? '，刺客认出了梅林' : '，刺客认错了人') : ''}`
   if (s.phase === 'team') {
+    if (problem.value) return problem.value
     if (!mine) return s.leader === me.value && !replaying.value ? '轮到你组队' : `等${nameOf(s.leader)}选 ${size.value} 个人`
     return picked.value.length < size.value ? `你是队长，选 ${size.value} 个人去做任务` : '人选好了，确认就派出去'
   }
@@ -266,7 +268,7 @@ const seats = computed<SeatInfoView[]>(() => {
     const inTeam = s.team.includes(seat), cards = s.phase === 'quest' && inTeam
     // 自己出了什么也不摆出来，旁边可能有人；只有复盘全明牌才显示正反
     const card = !cards ? '' : !s.cards.done[seat] ? 'wait' : replaying.value && s.cards.value[seat] !== null ? (s.cards.value[seat] ? 'ok' : 'fail') : 'back'
-    const status = over ? (s.stab?.target === seat ? '被指认' : '') : s.phase === 'team' ? (s.leader === seat ? '正在组队' : '') : s.phase === 'vote' ? (s.votes.done[seat] ? '已投' : '未投') : cards ? (s.cards.done[seat] ? '已出' : '未出') : s.phase === 'stab' && role === 'assassin' ? '正在指认' : s.phase === 'lady' && holder === seat ? '正在查人' : ''
+    const status = over ? (s.stab?.target === seat ? '被指认' : '') : s.phase === 'team' ? (priorTeam(s)?.includes(seat) ? '上次出发' : rejectedTeam(s)?.includes(seat) ? '刚被否决' : s.leader === seat ? '正在组队' : '') : s.phase === 'vote' ? (s.votes.done[seat] ? '已投' : '未投') : cards ? (s.cards.done[seat] ? '已出' : '未出') : s.phase === 'stab' && role === 'assassin' ? '正在指认' : s.phase === 'lady' && holder === seat ? '正在查人' : ''
     const found = showMarks.value ? checked[seat] ?? null : null
     const tag = open ? { text: ROLES[open].name, tone: campOf(open) } : found ? LOOK[found] : mark ? LABEL[mark] : null
     const went = quests.value.filter((q) => q.team.includes(seat)), bad = went.filter((q) => !q.ok).length
@@ -331,8 +333,8 @@ const note = computed(() => {
         <IdCard v-if="myRole" v-model="peeking" class="mine" :class="{ unread }" data-tour="step-1" @early="remind('按住别松手，才会翻开身份')" />
         <div class="acts">
           <template v-if="building">
-            <p class="aside">已选 <b class="num">{{ picked.length }}/{{ size }}</b>{{ need > 1 ? '，这一轮要两张失败才算失败' : '' }}</p>
-            <UiButton variant="primary" data-act="send" :disabled="picked.length !== size" @click="send({ type: 'team', seats: picked })">派这 {{ size }} 个人去</UiButton>
+            <p class="aside">已选 <b class="num">{{ picked.length }}/{{ size }}</b>{{ priorTeam(shown) ? ' · 留 1 换 1' : '' }}{{ rejectedTeam(shown) ? ' · 否决换人' : '' }}{{ need > 1 ? '，这一轮要两张失败才算失败' : '' }}</p>
+            <UiButton variant="primary" data-act="send" :disabled="picked.length !== size || !!problem" @click="send({ type: 'team', seats: picked })">派这 {{ size }} 个人去</UiButton>
           </template>
           <div v-else-if="voting" class="ballot">
             <button type="button" class="vote yes press" data-vote="yes" @click="send({ type: 'vote', ok: true })"><Check :size="22" :stroke-width="3" />同意</button>

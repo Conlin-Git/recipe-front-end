@@ -10,7 +10,7 @@ import type { GameSession } from '../core/types'
 import { useAlive } from '../shared/moments'
 import Board, { type Pick } from './Board.vue'
 import { BUILD_NAME, CARDS, COST, KNIGHT, LAND_NAME, LIMIT, MAX_OFFERS, MONOPOLY, PLENTY, POINT, RES_NAME, ROADS, type Build } from './data'
-import { buildReason, buildSpots, built, covers, playReason, rate, robberSpots, sum, waiting, type CatanAction, type CatanState } from './engine'
+import { CONTRACT_COST, longestRoad, visitingPort, buildReason, buildSpots, built, covers, playReason, rate, robberSpots, sum, waiting, type CatanAction, type CatanState } from './engine'
 import { SEAT_COLOR, SEAT_INK } from './palette'
 import ResIcon from './ResIcon.vue'
 
@@ -31,12 +31,14 @@ const zero = () => [0, 0, 0, 0, 0]
 function send(action: CatanAction) {
   if (!mine.value) return
   building.value = null
+  contract.value = false
   armed.value = null
   card.value = null
   props.session.dispatch(action)
 }
 
 // ---------------- 棋盘选择 ----------------
+const contract = ref(false)
 const building = ref<Exclude<Build, 'card'> | null>(null)
 /** 触屏第一下只标记位置，再点一次才确认 */
 const armed = ref<number | null>(null)
@@ -55,13 +57,16 @@ const spots = computed(() => {
 watch(mode, () => { armed.value = null })
 function choose(at: number, touch: boolean) {
   if (touch && armed.value !== at) { armed.value = at; play('tick'); return }
-  if (mode.value) send({ type: mode.value, at })
+  if (mode.value === 'road' && contract.value && myMain.value) send({ type: 'road', at, contract: true })
+  else if (mode.value) send({ type: mode.value, at })
 }
-function start(kind: Build) {
-  const reason = me.value === null ? null : myMain.value ? buildReason(s.value, me.value, kind) : '轮到你并掷骰后才能建造'
-  if (reason) { tell(reason === '资源不够' ? `${BUILD_NAME[kind]}要 ${costText(kind)}` : reason); play('error'); return }
+function start(kind: Build, hire = false) {
+  const reason = me.value === null ? null : myMain.value ? buildReason(s.value, me.value, kind, hire) : '轮到你并掷骰后才能建造'
+  if (reason) { tell(reason === '资源不够' ? (hire ? '雇工要 1 木、2 羊毛' : `${BUILD_NAME[kind]}要 ${costText(kind)}`) : reason); play('error'); return }
   if (kind === 'card') { send({ type: 'card' }); return }
-  building.value = building.value === kind ? null : kind
+  building.value = building.value === kind && contract.value === hire ? null : kind
+  contract.value = !!building.value && hire
+  armed.value = null
   play('tick')
 }
 const costText = (kind: Build) => COST[kind].flatMap((n, r) => (n ? [`${n} ${RES_NAME[r]}`] : [])).join('、')
@@ -157,6 +162,11 @@ const prompt = computed(() => {
   if (asked.value) return `${name(st.turn)}想和你交易`
   if (st.phase === 'trade') return proposing.value ? (st.trade!.replies.includes(true) ? '有人接受了，选一位成交' : '等其他人回应') : `${name(st.turn)}正在报价`
   if (!props.session.isMyTurn) return feed.value || `等${name(st.turn)}行动`
+  if (armed.value !== null && contract.value && me.value !== null) {
+    const roads = [...st.roads]
+    roads[armed.value] = me.value
+    return `雇工余 ${st.contracts![me.value]! - 1} · 连路 ${st.roadLen[me.value]} → ${longestRoad(roads, st.owner, me.value)} · 再点确认`
+  }
   if (armed.value !== null) return '再点一次确认'
   switch (st.phase) {
     case 'setup-town': return st.step < st.hands.length ? '放第一个村庄，选点数多的路口' : '放第二个村庄，会立刻得到周围的资源'
@@ -197,7 +207,7 @@ props.session.onEvents((events) => {
           if (e.short?.length) tell(`银行的${e.short.map((r: number) => RES_NAME[r]).join('、')}不够，这次没有全部发出`)
         }, delay)
         break
-      case 'road': play('wood'); feed.value = `${who}铺了一条路`; break
+      case 'road': play('wood'); feed.value = `${who}${e.contract ? '雇工' : ''}铺了一条路`; break
       case 'town': play('stamp'); vibrate(10); feed.value = `${who}建了村庄`; break
       case 'city': play('stamp'); later(() => play('combo', 4), 140); feed.value = `${who}升级了城市`; break
       case 'card': play('card'); feed.value = `${who}买了一张发展卡`; if (e.kind !== null && e.seat === me.value) tell(`买到：${CARDS[e.kind]!.name}`); break
@@ -266,7 +276,7 @@ const showTray = computed(() => me.value !== null && hand.value !== null && prop
     <TransitionGroup name="log" tag="ol" class="log" aria-label="最近动态"><li v-for="l in log" :key="l.id">{{ l.text }}</li></TransitionGroup>
 
     <section class="panel">
-      <p class="prompt" :class="{ hot: session.isMyTurn && !session.result }" aria-live="polite">{{ prompt }}</p>
+      <p class="prompt" :class="{ hot: session.isMyTurn && !session.result }" aria-live="polite"><span v-if="visitingPort(s) >= 0" data-tip-tap data-table-keep tabindex="0" data-tip="流动商港|商船两端有村庄或城市，首次用普通资源可 2 换 1。专港不耗优惠，下轮移至标「下港」处。">{{ s.portUsed ? '船已用' : '船 2:1' }} · </span>{{ prompt }}</p>
       <template v-if="showTray && hand">
         <div v-if="trade && (asked || proposing)" class="deal">
           <div class="swap">
@@ -293,10 +303,14 @@ const showTray = computed(() => me.value !== null && hand.value !== null && prop
             <UiButton class="side-btn" size="sm" :variant="canOffer && !bank?.ok ? 'primary' : 'secondary'" :disabled="!myMain" @click="toAll">问大家</UiButton>
           </div>
         </template>
-        <div class="builds" data-tour="step-3">
-          <button v-for="k in KINDS" :key="k" type="button" class="build" :data-tip="`${BUILD_NAME[k]}|要 ${costText(k)}，还剩 ${leftOf(k)}。${me === null ? '' : buildReason(s, me, k) ?? '现在就能建'}`" :class="{ can: myMain && me !== null && !buildReason(s, me, k), sel: building === k }" :aria-label="`${BUILD_NAME[k]}，需要 ${costText(k)}，还剩 ${leftOf(k)}`" @click="start(k)">
+        <div class="builds" :class="{ expanded: s.contracts }" data-tour="step-3">
+          <button v-for="k in KINDS" :key="k" type="button" class="build" :data-tip="`${BUILD_NAME[k]}|要 ${costText(k)}，还剩 ${leftOf(k)}。${me === null ? '' : buildReason(s, me, k) ?? '现在就能建'}`" :class="{ can: myMain && me !== null && !buildReason(s, me, k), sel: building === k && !contract }" :aria-label="`${BUILD_NAME[k]}，需要 ${costText(k)}，还剩 ${leftOf(k)}`" @click="start(k)">
             <b>{{ BUILD_NAME[k] }}<small class="num">{{ leftOf(k) }}</small></b>
             <span class="cost"><template v-for="(n, r) in COST[k]" :key="r"><i v-for="x in n" :key="`${r}-${x}`" :class="{ miss: hand[r]! < x }" :title="RES_NAME[r]"><ResIcon :res="r" /></i></template></span>
+          </button>
+          <button v-if="s.contracts && me !== null" type="button" class="build" :class="{ can: myMain && !buildReason(s, me, 'road', true), sel: contract }" data-tip="雇工修路|主阶段花 1 木与 2 羊毛，不需砖。免费铺路不耗次数。" @click="start('road', true)">
+            <b>雇工<small>{{ s.contracts[me] }}</small></b>
+            <span class="cost"><template v-for="(n, r) in CONTRACT_COST" :key="r"><i v-for="x in n" :key="x" :class="{ miss: hand[r]! < x }"><ResIcon :res="r" /></i></template></span>
           </button>
         </div>
         <div class="foot">
@@ -435,4 +449,6 @@ button.res:active { transform: translateY(2px) scale(.95); box-shadow: 0 0 0 var
   .res { height: 50px; }
   .res.want { height: 44px; }
 }
+.builds.expanded { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: clamp(2px, 1vmin, 5px); }
+.builds.expanded .cost i { width: clamp(9px, 3vmin, 14px); }
 </style>

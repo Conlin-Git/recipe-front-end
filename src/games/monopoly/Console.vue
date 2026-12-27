@@ -1,14 +1,14 @@
 <script setup lang="ts">
 /** 行动区：提示与当前阶段的按钮。roomy 时放在棋盘中央，连骰子和日志一起显示；否则放在棋盘外。 */
 import { ArrowRightLeft, Ban, Check, Dices, Gavel, LogOut, Ticket } from 'lucide-vue-next'
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 import UiButton from '../../components/ui/UiButton.vue'
 import type { Seat } from '../core/types'
 import { lotAt } from './data'
 import Deed from './Deed.vue'
 import Dice from './Dice.vue'
 import DrawnCard from './DrawnCard.vue'
-import { alive, BAIL, canOffer, claimant, claimsOf, debtor, liquid, MAX_OFFERS, minBid, ownedBy, redeemCost, takeoverFee, type MonopolyAction, type MonopolyState } from './rules'
+import { canSign, signRefund, alive, BAIL, canOffer, claimant, claimsOf, debtor, liquid, MAX_OFFERS, minBid, ownedBy, redeemCost, takeoverFee, type MonopolyAction, type MonopolyState } from './rules'
 import { bundleText, feeText, fill, money, SEAT_COLORS } from './ui'
 
 const props = defineProps<{
@@ -20,6 +20,8 @@ const p = computed(() => (props.me === null ? null : props.s.players[props.me]!)
 const lot = computed(() => props.s.forSale ?? props.s.auction?.at ?? null)
 const debt = computed(() => (props.s.phase === 'debt' ? props.s.debts[0]! : null))
 const broke = computed(() => !!debt.value && props.me === debt.value.from && liquid(props.s, props.me) < debt.value.amount)
+const sign = ref(false)
+watch(() => [props.s.auction, props.me, props.can], () => { sign.value = false })
 const bids = computed(() => { const a = props.s.auction; if (!a || !p.value) return []; const least = minBid(a); return [least, least + 40, least + 90].filter((n, i) => !i || n <= p.value!.cash) })
 /** 轮到我处理的抵押地 */
 const claims = computed(() => (props.me !== null && claimant(props.s) === props.me ? claimsOf(props.s, props.me) : []))
@@ -54,13 +56,14 @@ const hint = computed(() => {
 
 <template>
   <section class="console" data-tour="step-1" :class="roomy ? 'roomy' : 'compact'" aria-live="polite">
-    <div class="line"><Dice v-if="roomy" :values="dice" :rolling="rolling" :size="46" /><p class="hint"><i v-if="s.phase !== 'over'" :style="{ background: SEAT_COLORS[s.turn] }" />{{ hint }}</p></div>
+    <div class="line"><Dice v-if="roomy" :values="dice" :rolling="rolling" :size="46" /><p class="hint"><i v-if="s.phase !== 'over'" :style="{ background: SEAT_COLORS[s.turn] }" />{{ hint }}<span v-if="s.auction?.signed !== undefined" data-tip-tap data-table-keep tabindex="0" data-tip="首拍签|签主拍得并付清才返四分之一，最多 40 元，未拍得也耗签"> · {{ names[s.auction.signed] }}用签{{ s.auction.bidder === s.auction.signed ? `可返 ${signRefund(s.auction.bid)}` : '' }}</span></p></div>
 
     <Deed v-if="roomy && lot !== null && !rolling" :key="lot" class="deal" :at="lot" :s="s" :names="names" compact />
     <DrawnCard v-else-if="drawn && roomy" :key="`${drawn.deck}-${drawn.id}`" v-bind="drawn" />
     <div v-if="s.trade" class="offer">
       <p><b>{{ names[s.trade.from] }} 给出</b>{{ bundleText(s.trade.give) }}</p><ArrowRightLeft :size="18" /><p><b>{{ names[s.trade.to] }} 给出</b>{{ bundleText(s.trade.want) }}</p>
     </div>
+    <p v-if="s.auction && s.signatures && can && p" class="fees" data-table-keep data-tip-tap tabindex="0" data-tip="首拍签|每人一次，在无人报价时随出价使用，拍得后先付全款再返四分之一，最多 40 元。未拍得也耗签。">现金 {{ money(p.cash) }} · {{ me !== null && s.signatures[me] ? '首拍签 1' : '签已用' }}</p>
     <p v-if="fees" class="fees">{{ fees }}</p>
 
     <div v-if="can" class="acts">
@@ -76,7 +79,8 @@ const hint = computed(() => {
         <UiButton :disabled="busy" @click="emit('act', { type: 'decline' })"><Gavel v-if="s.auctions" :size="16" />{{ s.auctions ? '不买，拿去拍卖' : '不买' }}</UiButton>
       </template>
       <template v-else-if="s.phase === 'auction'">
-        <UiButton v-for="(n, i) in bids" :key="n" :variant="i ? 'secondary' : 'primary'" :disabled="busy || n > p!.cash" @click="emit('act', { type: 'bid', amount: n })">{{ money(n) }}</UiButton>
+        <UiButton v-if="me !== null && canSign(s, me)" size="sm" :aria-pressed="sign" :variant="sign ? 'primary' : 'secondary'" @click="sign = !sign">{{ sign ? '取消签' : '首拍签' }}</UiButton>
+        <UiButton v-for="(n, i) in bids" :key="n" :variant="i ? 'secondary' : 'primary'" :disabled="busy || n > p!.cash" @click="emit('act', { type: 'bid', amount: n, ...(sign ? { sign: true } : {}) })">{{ money(n) }}<small v-if="sign || s.auction?.signed === me">返{{ signRefund(n) }}</small></UiButton>
         <UiButton variant="ghost" :disabled="busy" @click="emit('act', { type: 'pass' })">放弃</UiButton>
       </template>
       <template v-else-if="s.phase === 'trade'">

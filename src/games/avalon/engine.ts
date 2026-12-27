@@ -2,9 +2,9 @@
 import { rngFrom, shuffle } from '../core/rng'
 import type { GameEngine, GameEvent, Seat } from '../core/types'
 import { openPicks, pickProblem, revealed, seal, submit, waiting } from '../shared/simultaneous'
-import { think } from './ai'
+import { randomTeam, think } from './ai'
 import { campOf, CAMP_NAME, castOf, type Choice, GOAL, MAX_REJECTS, needOf, type Role, ROLE_ORDER, ROLES, sizeOf } from './data'
-import { assassinOf, type AvalonAction, type AvalonOptions, type AvalonState, isEvil, ladyOf, lookable, playersOf, sightOf, tallyOf } from './rules'
+import { teamProblem, assassinOf, type AvalonAction, type AvalonOptions, type AvalonState, isEvil, ladyOf, lookable, playersOf, sightOf, tallyOf } from './rules'
 
 const LIMITS = [0, 90, 180]
 /** 湖中仙女至少几个人才用得上 */
@@ -58,6 +58,8 @@ export const engine: GameEngine<AvalonState, AvalonAction, AvalonOptions> = {
   init(players, seed, raw, now) {
     const n = players.length, rng = rngFrom(seed)
     const options: AvalonOptions = { percival: choice(raw?.percival), mordred: choice(raw?.mordred), oberon: choice(raw?.oberon), seconds: LIMITS.includes(Number(raw?.seconds)) ? Number(raw.seconds) : 0, lady: raw?.lady === true && n >= LADY_MIN }
+    if (raw?.extVersion === 1 && raw.xMixedTeam === true) options.xMixedTeam = true
+    if (raw?.extVersion === 1 && raw.xReviseTeam === true) options.xReviseTeam = true
     const { good, evil, cut } = castOf(n, options), all: Role[] = [...good, ...evil]
     const roles = shuffle(rng, all), leader = Math.floor(rng() * n)
     return {
@@ -87,7 +89,7 @@ export const engine: GameEngine<AvalonState, AvalonAction, AvalonOptions> = {
         const size = sizeOf(playersOf(s), s.round), seats: unknown = action.seats
         if (!Array.isArray(seats) || seats.length !== size) return `这一轮要派 ${size} 个人`
         if (!seats.every((x) => seated(s, x))) return '队伍里有不在场的人'
-        return new Set(seats).size === size ? null : '同一个人不能选两次'
+        return new Set(seats).size === size ? teamProblem(s, seats) : '同一个人不能选两次'
       }
       case 'vote':
         if (s.phase !== 'vote') return '现在不是表决的时候'
@@ -124,7 +126,7 @@ export const engine: GameEngine<AvalonState, AvalonAction, AvalonOptions> = {
     const events: GameEvent[] = []
     switch (action.type) {
       case 'team': return depart(s, action.seats, false)
-      case 'time': return depart(s, shuffle(rngFrom(ctx.rand), s.roles.map((_, i) => i)).slice(0, sizeOf(playersOf(s), s.round)), true)
+      case 'time': return depart(s, s.options.xMixedTeam || s.options.xReviseTeam ? randomTeam(s, rngFrom(ctx.rand)) : shuffle(rngFrom(ctx.rand), s.roles.map((_, i) => i)).slice(0, sizeOf(playersOf(s), s.round)), true)
       case 'vote': {
         const next = { ...s, votes: submit(s.votes, seat, action.ok) }
         events.push({ type: 'vote', seat })

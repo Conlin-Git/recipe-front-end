@@ -1,3 +1,4 @@
+import { extensionFields } from '../core/extensions'
 import type { GameModule } from '../core/registry'
 import { GOAL_POINTS, ROUNDS, TURNS } from './data'
 import { engine } from './engine'
@@ -11,6 +12,7 @@ export default {
   soloSeats: [2, 3, 4],
   options: [
     { key: 'goals', label: '轮次目标', hint: '名次：各家比多少，后面的轮分更高。计数：每达成 1 个得 1 分，最多 5 分，不用和别人比', type: 'select', choices: [{ value: 'rank', label: '比名次' }, { value: 'count', label: '各算各的' }] },
+    ...extensionFields('wingspan'),
   ],
   aiDelay: (state: WingState) => (state.phase === 'open' ? 120 : state.wait ? 420 : 650),
   explain,

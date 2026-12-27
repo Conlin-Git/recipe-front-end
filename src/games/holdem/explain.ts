@@ -18,6 +18,7 @@ export function explain(s: HoldemState, seat: Seat, a: HoldemAction): Explained 
   // 72 赏金：底牌看不到时 prize 是 0，不会替别人说出来
   const strong = !!best && kindOf(best.score) >= 2, prize = bountyOf(s, seat), lure = prize ? `拿着 7 和 2，独赢还能多收 ${prize} 赏金` : ''
   switch (a.type) {
+    case 'borrow': return { text: '借时 10 秒，下次下注少 10 秒' }
     case 'timeout': return { text: l.owe ? '超时，自动弃牌' : '超时，自动过牌' }
     case 'fold': return { text: '弃牌', why: join(odds, has && (s.street ? `${has}，不值得继续` : `${has}，偏弱`)), targets: ['.hd [data-act="fold"]'] }
     case 'check': return { text: '过牌', why: join(has, '不用花积分就能继续看'), targets: ['.hd [data-act="call"]'] }

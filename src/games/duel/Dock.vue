@@ -16,6 +16,9 @@ const props = defineProps<{ state: DuelState; seat: number; ready: boolean; pick
 const emit = defineEmits<{ act: [action: DuelAction] }>()
 const s = computed(() => props.state)
 const city = computed(() => s.value.cities[props.seat]!)
+const reserve = ref(false)
+const payment = computed(() => city.value.order && reserve.value ? { save: true as const } : {})
+watch([() => props.seat, () => s.value.turn, () => s.value.age], () => { reserve.value = false })
 const mine = computed(() => statsOf(city.value))
 const theirs = computed(() => statsOf(s.value.cities[other(props.seat)]!))
 const slot = computed(() => (props.picked === null ? null : s.value.board[props.picked] ?? null))
@@ -26,14 +29,14 @@ const bought = (q: Quote) => q.buy.flatMap((n, r) => (n ? [{ r, n }] : []))
 
 const build = computed(() => {
   if (!card.value || props.picked === null) return null
-  const q = cardQuote(city.value, mine.value, theirs.value, card.value), reason = why({ type: 'build', slot: props.picked })
+  const q = cardQuote(city.value, mine.value, theirs.value, card.value, payment.value.save), reason = why({ type: 'build', ...payment.value, slot: props.picked })
   return { q, reason, price: q.free ? '免费' : q.total ? `付 ${q.total} 金` : '不花钱' }
 })
 const sell = computed(() => ({ gain: sellGain(mine.value), reason: props.picked === null ? '' : why({ type: 'sell', slot: props.picked }) }))
 const wonders = computed(() => city.value.wonders.map((w) => {
-  const q = wonderQuote(city.value, mine.value, theirs.value, w.id), built = w.under !== null, gone = !built && builtTotal(s.value) >= WONDER_CAP, short = q.total - city.value.coins
+  const q = wonderQuote(city.value, mine.value, theirs.value, w.id, payment.value.save), built = w.under !== null, gone = !built && builtTotal(s.value) >= WONDER_CAP, short = q.total - city.value.coins
   const reason = built ? '已建成' : gone ? '作废' : short > 0 ? `还差 ${short} 金` : ''
-  return { id: w.id, q, built, gone, short, reason, open: props.ready && props.picked !== null && !why({ type: 'wonder', slot: props.picked, wonder: w.id }), tip: `${wonderOf(w.id).name}|${wonderEffect(wonderOf(w.id))}。${built ? '已建成' : gone ? '双方已建成 7 座，这座作废' : `要付 ${q.total} 金：${payText(q)}${reason ? `。${reason}` : ''}`}` }
+  return { id: w.id, q, built, gone, short, reason, open: props.ready && props.picked !== null && !why({ type: 'wonder', ...payment.value, slot: props.picked, wonder: w.id }), tip: `${wonderOf(w.id).name}|${wonderEffect(wonderOf(w.id))}。${built ? '已建成' : gone ? '双方已建成 7 座，这座作废' : `要付 ${q.total} 金：${payText(q)}${reason ? `。${reason}` : ''}`}` }
 }))
 const blocked = computed(() => (props.ready && build.value?.reason && sell.value.reason ? sell.value.reason : ''))
 
@@ -62,7 +65,10 @@ function confirm() {
 
 <template>
   <section class="dock" :class="{ held: !!card && s.phase === 'play' }" data-tour="step-2" aria-label="操作">
-    <p class="tip" :class="{ mine: ready }" aria-live="polite"><span>{{ tip }}</span><UiButton v-if="ready && choices.length" class="ok" variant="primary" size="sm" :disabled="chosen === null" @click="confirm"><Check :size="15" />{{ VERB[s.phase] }}</UiButton></p>
+    <p class="tip" :class="{ mine: ready }" aria-live="polite"><span>{{ tip }}</span>
+      <UiButton v-if="ready && card && s.phase === 'play' && city.order === false" size="sm"
+        @click="picked !== null && emit('act', { type: 'sell', slot: picked, order: true })">弃牌备料 +{{ sell.gain - 2 }}金</UiButton>
+      <UiButton v-else-if="ready && s.phase === 'play' && city.order" size="sm" @click="reserve = !reserve">{{ reserve ? '留单 · 点此抵扣' : '抵料≤3 · 点此留单' }}</UiButton><UiButton v-if="ready && choices.length" class="ok" variant="primary" size="sm" :disabled="chosen === null" @click="confirm"><Check :size="15" />{{ VERB[s.phase] }}</UiButton></p>
 
     <div v-if="ready && choices.length" class="choices">
       <button v-for="c in choices" :key="c.key" type="button" class="choice" :class="{ picked: chosen === c.key }" :aria-pressed="chosen === c.key" :data-choice="c.key" @click="chosen = c.key">
@@ -79,7 +85,7 @@ function confirm() {
     <template v-else-if="s.phase !== 'draft'">
       <div v-if="!s.end" class="about"><template v-if="card"><i :style="{ background: INK[card.color] }">{{ COLOR_NAME[card.color] }}</i><p><b>{{ card.name }}</b>{{ cardEffect(card) }}<em v-if="!ready || blocked">（{{ blocked || tip }}）</em></p></template><p v-else class="faint">点一张亮起的牌，这里会写清楚每种用法要付多少钱</p></div>
       <div v-if="!s.end" class="uses">
-        <button type="button" class="use main" data-act="build" :disabled="!build || !!build.reason" @click="picked !== null && emit('act', { type: 'build', slot: picked })">
+        <button type="button" class="use main" data-act="build" :disabled="!build || !!build.reason" @click="picked !== null && emit('act', { type: 'build', ...payment, slot: picked })">
           <span class="row"><Hammer :size="16" /><b>建造</b><em v-if="build" class="num">{{ build.price }}</em></span>
           <small v-if="build" :class="{ bad: ready && build.reason }"><template v-if="ready && build.reason && !blocked">{{ build.reason.replace(/^要付 \d+ 金，/, '') }}；</template><template v-if="blocked">{{ blocked }}</template><template v-else>{{ payText(build.q, card?.cost) }}</template></small><small v-else>先选一张牌</small>
         </button>
@@ -89,7 +95,7 @@ function confirm() {
         </button>
       </div>
       <div class="wonders">
-        <button v-for="w in wonders" :key="w.id" type="button" class="plot" :class="{ open: w.open }" :data-act="`wonder-${w.id}`" :data-tip="w.tip" :data-tip-tap="w.open ? undefined : ''" :aria-disabled="!w.open" :aria-label="w.tip.replace('|', '：')" @click="w.open && picked !== null && emit('act', { type: 'wonder', slot: picked, wonder: w.id })">
+        <button v-for="w in wonders" :key="w.id" type="button" class="plot" :class="{ open: w.open }" :data-act="`wonder-${w.id}`" :data-tip="w.tip" :data-tip-tap="w.open ? undefined : ''" :aria-disabled="!w.open" :aria-label="w.tip.replace('|', '：')" @click="w.open && picked !== null && emit('act', { type: 'wonder', ...payment, slot: picked, wonder: w.id })">
           <WonderBanner class="banner" :id="w.id" :built="w.built" :gone="w.gone" :plain="w.open" :lit="lit === `${seat}-${w.id}`" :data-wonder="`${seat}-${w.id}`">
             <span v-if="w.built || w.gone" class="fee">{{ w.reason }}</span>
             <template v-else><span class="fee num" :class="{ bad: w.short > 0 }">{{ w.short > 0 ? `${w.q.total} 金，差 ${w.short}` : w.q.total ? `付 ${w.q.total} 金` : '不花钱' }}</span><span class="buys"><template v-if="bought(w.q).length">买<template v-for="b in bought(w.q)" :key="b.r"><Glyph :name="`r${b.r}`" /><i v-if="b.n > 1" class="num">{{ b.n }}</i></template></template><template v-else>资源自给</template></span></template>

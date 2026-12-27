@@ -6,6 +6,8 @@ import { COLOR_NAMES, colorAt, colOf, FLOOR, rowReason, spill, type Board } from
 export interface Pop { id: number; seat: number; row: number; col: number; text: string; bad?: boolean }
 const props = defineProps<{
   board: Board
+  band?: number
+  reward?: number
   seat: number
   /** 手机上加大行距，保证手指点得准 */
   roomy?: boolean
@@ -39,6 +41,7 @@ const rows = computed(() => [0, 1, 2, 3, 4].map((r) => {
   const line2 = p && (rowReason(props.board, r, p.color) ?? `放进第 ${r + 1} 行${drop ? `，会掉 ${drop} 块到地板` : line.count + ghosts > r ? '，正好填满' : `，还差 ${r + 1 - line.count - ghosts} 块填满`}`)
   return {
     r, can, drop, tip: line2 || undefined,
+    hit: can && line.count + ghosts > r && colOf(r, p!.color) === props.band,
     slots: Array.from({ length: r + 1 }, (_, k) => ({ k, color: k < line.count ? line.color : -1, ghost: k >= line.count && k < line.count + ghosts })),
     cells: [0, 1, 2, 3, 4].map((c) => ({ c, color: colorAt(r, c), on: !!props.board.wall[r * 5 + c], aim: can && colOf(r, p!.color) === c })),
   }
@@ -68,12 +71,13 @@ const popAt = (p: Pop) => (p.row < 0 ? { x: floorX(3) + 18, y: floorTop.value + 
         <use v-if="s.color >= 0" :href="`#az-${s.color}`" :x="lineX(s.k)" :y="y(row.r)" :width="CELL" :height="CELL" />
         <use v-else-if="s.ghost" class="maybe" :href="`#az-${pick!.color}`" :x="lineX(s.k)" :y="y(row.r)" :width="CELL" :height="CELL" />
       </g>
-      <g v-if="row.can" class="tag" :class="{ bad: row.drop }"><rect x="233" :y="y(row.r) + 7" width="28" height="26" rx="8" /><text x="247" :y="y(row.r) + 26">{{ row.drop ? `-${row.drop}` : '✓' }}</text></g>
+      <g v-if="row.can" class="tag" :class="{ bad: row.drop }"><rect x="233" :y="y(row.r) + 7" width="28" height="26" rx="8" /><text x="247" :y="y(row.r) + 26">{{ row.drop ? `-${row.drop}` : row.hit ? '+' + reward : '✓' }}</text></g>
       <path v-else class="arrow" :d="`M241 ${y(row.r) + 12}l9 8-9 8`" />
       <g v-for="c in row.cells" :key="c.c">
         <rect class="slot" :class="{ aim: c.aim }" :data-cell="`w${row.r}-${c.c}`" :x="wallX(c.c)" :y="y(row.r)" :width="CELL" :height="CELL" rx="6" />
         <use :key="c.on ? 'on' : 'off'" :class="c.on ? 'laid' : 'print'" :href="`#az-${c.color}`" :x="wallX(c.c)" :y="y(row.r)" :width="CELL" :height="CELL" :style="{ transformOrigin: `${wallX(c.c) + 20}px ${y(row.r) + 20}px` }" />
         <path v-if="c.on" class="sheen" :d="`M${wallX(c.c) + 4} ${y(row.r) + 30}l26-26h7l-33 33Z`" />
+        <rect v-if="band === c.c" :x="wallX(c.c)" :y="y(row.r)" :width="CELL" :height="CELL" rx="6" fill="none" stroke="var(--accent)" :stroke-width="row.hit ? 5 : 2" />
         <rect v-if="lit?.includes(row.r * 5 + c.c)" class="lit" :x="wallX(c.c) - 1" :y="y(row.r) - 1" :width="CELL + 2" :height="CELL + 2" rx="7" />
       </g>
     </g>

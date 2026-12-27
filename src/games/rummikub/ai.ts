@@ -5,7 +5,7 @@
  * 大师：整个桌面一起重排，找能打出最多张的摆法；百搭换不来足够多的牌时先留着。
  */
 import type { Difficulty, Seat } from '../core/types'
-import { arrange, isJoker, OPEN_POINTS, openingPoints, readSet, type RummiAction, type RummiState, sumPips } from './rules'
+import { arrange, isJoker, canRearrange, lockedBy, threshold, openingPoints, readSet, type RummiAction, type RummiState, sumPips } from './rules'
 import { type Goal, type Solution, solve } from './solver'
 
 type Sets = readonly number[][]
@@ -15,8 +15,14 @@ const BUDGET = 500_000
 export function think(s: RummiState, seat: Seat, difficulty: Difficulty): RummiAction {
   if (s.phase === 'rest') return { type: 'ready' }
   const hand = s.hands[seat]!
-  const table = !s.opened[seat] ? open(s, hand, difficulty) : difficulty === 'easy' ? append(s.table, hand) : difficulty === 'normal' ? patch(s.table, hand) : master(s, seat)
-  return table ? { type: 'play', table } : s.left ? { type: 'draw' } : { type: 'pass' }
+  const frozen = s.locks?.length ? s.table.filter(set => lockedBy(s, set[0]!) !== undefined) : []
+  const free = frozen.length ? s.table.filter(set => !frozen.includes(set)) : s.table
+  const allow = canRearrange(s, seat)
+  const table = !allow ? open(s, hand, difficulty) : difficulty === 'easy' ? append(free, hand) : difficulty === 'normal' ? patch(free, hand) : master(frozen.length ? { ...s, table: free } : s, seat)
+  if (!table) return s.left ? { type: 'draw' } : { type: 'pass' }
+  if (allow && frozen.length) table.push(...frozen)
+  const reserve = s.reserves?.[seat] ? table.findIndex(set => set.every(t => hand.includes(t))) : -1
+  return { type: 'play', table, ...(reserve >= 0 ? { reserve } : {}) }
 }
 
 // ---------------- 破冰 ----------------
@@ -27,7 +33,7 @@ function open(s: RummiState, hand: readonly number[], difficulty: Difficulty): n
   const tries = difficulty === 'hard' && plain.length < hand.length ? [plain, hand] : [hand]
   for (const tiles of tries) for (const by of difficulty === 'easy' ? ['count'] as const : ['count', 'points'] as const) {
     const found = solve([], tiles, { by, face: true })
-    if (found?.played.length && openingPoints([], found.sets) >= OPEN_POINTS) return [...s.table, ...found.sets]
+    if (found?.played.length && openingPoints([], found.sets) >= threshold(s, s.turn)) return [...s.table, ...found.sets]
   }
   return null
 }

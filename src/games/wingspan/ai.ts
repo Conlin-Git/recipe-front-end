@@ -199,11 +199,24 @@ function playAction(g: Gauge, side: Side, card: number, row: number): WingAction
   if (playProblem(side, card, row)) return null
   const rest: Side = { ...side, hand: side.hand.filter((c) => c !== card) }
   const food = cheapest(birdOf(card).cost, side.food, foodWant(g, rest, turnsLeft(g.s, side))), eggs = pickEggs(side, EGG_COST[side.rows[row]!.length]!)
-  return food && eggs ? { type: 'play', card, row, food, eggs } : null
+  if (!food || !eggs) return null
+  const action = { type: 'play' as const, card, row, food, eggs }
+  if (g.s.supplyRow === row) {
+    const left = side.food.map((n, i) => n - food[i]!)
+    const excess = Math.max(...left)
+    if (excess >= 2 || (excess && turnsLeft(g.s, side) <= 2)) return { ...action, supply: left.indexOf(excess) }
+  }
+  return action
 }
 function mainActions(g: Gauge, side: Side): WingAction[] {
   const out: WingAction[] = []
   for (const row of [0, 1, 2]) if (row !== 1 || perches(side).some((p) => roomOf(p) > 0) || side.rows[1]!.some((p) => birdOf(p.card).tint === 'brown')) out.push({ type: 'act', row, skip: [] })
+  if (side.flights) side.rows.forEach((birds, row) => {
+    const egg = birds.findIndex(p => p.eggs > 0)
+    if (egg >= 0 && birds.filter(p => birdOf(p.card).tint === 'brown').length >= 2) {
+      out.push({ type: 'act', row, skip: [], reverseEgg: slotOf(row, egg) })
+    }
+  })
   for (const card of side.hand) if (card) for (const row of birdOf(card).homes) { const a = playAction(g, side, card, row); if (a) out.push(a) }
   return out
 }

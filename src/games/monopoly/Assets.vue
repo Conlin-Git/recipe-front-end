@@ -7,7 +7,7 @@ import RollingNumber from '../../components/ui/RollingNumber.vue'
 import type { Seat } from '../core/types'
 import { GROUP_NAMES, GROUPS, lotAt, STATION, UTILITY } from './data'
 import { lotOps } from './ops'
-import { netWorth, rentOf, type MonopolyAction, type MonopolyState } from './rules'
+import { renewalGroup, netWorth, rentOf, type MonopolyAction, type MonopolyState } from './rules'
 import { GROUP_COLORS, levelText, money, SEAT_COLORS, TOKENS } from './ui'
 
 const props = defineProps<{ s: MonopolyState; me: Seat | null; names: string[]; can: boolean; busy: boolean; floats: Array<{ id: number; seat: Seat; amount: number }> }>()
@@ -36,7 +36,7 @@ const rent = (at: number) => (props.s.mortgaged[at] ? '抵押中' : lotAt(at).gr
     <p v-if="!groups.length" class="none">{{ player.out ? '已经破产' : '还没有地产，走到空地就能买' }}</p>
     <div class="list">
       <div v-for="g in groups" :key="g.group" class="group" :style="{ '--g': GROUP_COLORS[g.group] }">
-        <p class="cap"><i />{{ GROUP_NAMES[g.group] }}<span>{{ g.set ? '已集齐' : `${g.lots.length} / ${g.total}` }}</span></p>
+        <p class="cap"><i />{{ GROUP_NAMES[g.group] }}<b v-if="s.renewal && g.group === renewalGroup(s)" data-tip-tap data-table-keep tabindex="0" data-tip="街区翻修|本轮首次在本组盖普通房屋后返款。须付全额，升级酒店不参加。">翻修{{ s.renewal.paidRound === s.round ? '已返' : `返${s.renewal.amount}` }}</b><span>{{ g.set ? '已集齐' : `${g.lots.length} / ${g.total}` }}</span></p>
         <div v-for="at in g.lots" :key="at" class="lot" :class="{ pawned: s.mortgaged[at] }">
           <button type="button" class="title" :aria-label="`查看${lotAt(at).name}地契`" @click="emit('inspect', at)"><b>{{ lotAt(at).name }}</b><small>{{ rent(at) }}{{ s.houses[at] ? ` · ${levelText(s.houses[at]!)}` : '' }}</small></button>
           <button v-for="o in lotOps(s, me, can, at)" :key="o.type" type="button" class="op press" :class="{ up: o.type === 'build' }" :disabled="!!o.problem || busy" :title="o.problem ?? undefined" @click="emit('act', { type: o.type, at })">{{ o.label }}<small class="num">{{ o.amount > 0 ? '+' : '−' }}{{ Math.abs(o.amount) }}</small></button>

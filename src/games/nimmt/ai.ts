@@ -7,11 +7,11 @@
  */
 import { pick, shuffle } from '../core/rng'
 import type { Difficulty, Seat } from '../core/types'
-import { cheapest, FULL, headsOf, type NimmtAction, type NimmtState, playersOf, poolSize, sumHeads } from './rules'
+import { cheapest, FULL, capacity, HAND, reverseTrick, headsOf, type NimmtAction, type NimmtState, playersOf, poolSize, sumHeads } from './rules'
 
 /** 推演用的行：两头、张数、牛头 */
-interface Line { start: number; end: number; size: number; heads: number }
-const linesOf = (rows: number[][]): Line[] => rows.map((row) => ({ start: row[0]!, end: row[row.length - 1]!, size: row.length, heads: sumHeads(row) }))
+interface Line { limit: number; start: number; end: number; size: number; heads: number }
+const linesOf = (s: NimmtState): Line[] => s.rows.map((row, i) => ({ limit: capacity(s, i), start: row[0]!, end: row[row.length - 1]!, size: row.length, heads: sumHeads(row) }))
 function target(lines: Line[], card: number) {
   let best = -1
   for (let i = 0; i < lines.length; i++) if (lines[i]!.end < card && (best < 0 || lines[i]!.end > lines[best]!.end)) best = i
@@ -64,7 +64,7 @@ function risk(lines: Line[], card: number, odds: Float64Array[], { cards, below 
   if (near) {
     const t = nearest(lines, card), all = Math.max(1, cards.length), at = (r: number) => Math.round((near[r]![card - 1]! / all) * STEPS)
     if (t < 0) return lines[lightest(lines)]!.heads * odds[0]![at(lines.length)]!
-    const line = lines[t % LEFT]!, room = FULL - line.size
+    const line = lines[t % LEFT]!, room = line.limit - line.size
     if (t < LEFT) return (line.heads + room * AVERAGE) * odds[room]![at(t)]!
     // 接左边：从小到大接，比我小的先到
     const first = odds[0]![at(t - LEFT)]!
@@ -73,7 +73,7 @@ function risk(lines: Line[], card: number, odds: Float64Array[], { cards, below 
   const r = target(lines, card), total = Math.max(1, cards.length)
   // 比四行都小：别人出了更小的就轮不到我收行，否则吃最轻的一行
   if (r < 0) return lines[lightest(lines)]!.heads * odds[0]![Math.round((below[card - 1]! / total) * STEPS)]!
-  const line = lines[r]!, free = FULL - line.size
+  const line = lines[r]!, free = line.limit - line.size
   return (line.heads + free * AVERAGE) * odds[free]![Math.round(((below[card - 1]! - below[line.end]!) / total) * STEPS)]!
 }
 
@@ -84,7 +84,7 @@ function settle(lines: Line[], plays: Array<{ seat: Seat; card: number }>, pain:
     const low = r < 0, left = r >= LEFT
     if (low) r = choice >= 0 ? choice : lightest(lines)
     const line = lines[r % LEFT]!
-    if (low || line.size >= FULL) { pain[seat]! += line.heads; line.size = 1; line.heads = headsOf(card); line.start = line.end = card; continue }
+    if (low || line.size >= line.limit) { pain[seat]! += line.heads; line.size = 1; line.heads = headsOf(card); line.start = line.end = card; continue }
     line.size++
     line.heads += headsOf(card)
     if (left) line.start = card
@@ -100,11 +100,12 @@ function choose(lines: Line[], hand: number[], odds: Float64Array[], u: Unknown,
   return best
 }
 /** 从新一轮开始打到这一局结束 */
-function playOut(lines: Line[], hands: number[][], pain: number[], odds: Float64Array[], u: Unknown, both: boolean, rng: () => number) {
+function playOut(s: NimmtState, lines: Line[], hands: number[][], pain: number[], odds: Float64Array[], u: Unknown, both: boolean, rng: () => number) {
   while (hands[0]!.length) {
     const near = both ? nearOf(lines, u) : null
     const plays = hands.map((hand, seat) => { const i = choose(lines, hand, odds, u, near, rng), card = hand[i]!; hand[i] = hand[hand.length - 1]!; hand.pop(); return { seat, card } })
-    settle(lines, plays.sort((a, b) => a.card - b.card), pain, both)
+    const reverse = reverseTrick(s, HAND - hands[0]!.length)
+    settle(lines, plays.sort((a, b) => reverse ? b.card - a.card : a.card - b.card), pain, both)
   }
 }
 
@@ -113,7 +114,7 @@ const BUDGET = 160_000
 /** 别人多吃一个牛头，相当于自己少吃这么多 */
 const SPITE = 0.35
 function ponder(s: NimmtState, me: Seat, rng: () => number): NimmtAction {
-  const n = playersOf(s), hand = s.hands[me]!, u = unknown(s, me), odds = oddsFor(n - 1), start = linesOf(s.rows), both = !!s.options.both, near = both ? nearOf(start, u) : null
+  const n = playersOf(s), hand = s.hands[me]!, u = unknown(s, me), odds = oddsFor(n - 1), start = linesOf(s), both = !!s.options.both, near = both ? nearOf(start, u) : null
   const rowing = s.phase === 'row', options = rowing ? s.rows.map((_, i) => i) : hand
   const work = options.length * n * (1 + (hand.length * (hand.length + 1)) / 2) * (both ? 2 : 1)
   const games = Math.max(24, Math.min(400, Math.round(BUDGET / work)))
@@ -126,9 +127,9 @@ function ponder(s: NimmtState, me: Seat, rng: () => number): NimmtAction {
     options.forEach((option, k) => {
       const lines = start.map((l) => ({ ...l })), pain = Array<number>(n).fill(0)
       const hands = dealt.map((h, seat) => (rowing ? [...h] : h.filter((card, i) => (seat === me ? card !== option : i !== first[seat]))))
-      const plays = rowing ? s.queue : dealt.map((h, seat) => ({ seat, card: seat === me ? option : h[first[seat]!]! })).sort((a, b) => a.card - b.card)
+      const plays = rowing ? s.queue : dealt.map((h, seat) => ({ seat, card: seat === me ? option : h[first[seat]!]! })).sort((a, b) => reverseTrick(s) ? b.card - a.card : a.card - b.card)
       settle(lines, plays, pain, both, rowing ? option : -1)
-      playOut(lines, hands, pain, odds, u, both, rng)
+      playOut(s, lines, hands, pain, odds, u, both, rng)
       total[k]! += pain[me]! - (SPITE * (pain.reduce((a, b) => a + b, 0) - pain[me]!)) / (n - 1)
     })
   }
@@ -140,10 +141,10 @@ function ponder(s: NimmtState, me: Seat, rng: () => number): NimmtAction {
 const LATER = 0.5
 export function think(s: NimmtState, seat: Seat, difficulty: Difficulty, rng: () => number): NimmtAction {
   const hand = s.hands[seat]!
-  if (difficulty === 'hard' && (s.phase === 'row' || hand.length > 1)) return ponder(s, seat, rng)
+  if ((difficulty === 'hard' || (difficulty === 'normal' && reverseTrick(s))) && (s.phase === 'row' || hand.length > 1)) return ponder(s, seat, rng)
   if (s.phase === 'row') return { type: 'row', row: difficulty === 'easy' && rng() < 0.3 ? Math.floor(rng() * s.rows.length) : cheapest(s.rows) }
   if (difficulty === 'easy' && rng() < 0.6) return { type: 'play', card: pick(rng, hand) }
-  const lines = linesOf(s.rows), odds = oddsFor(playersOf(s) - 1), u = unknown(s, seat), both = !!s.options.both, near = both ? nearOf(lines, u) : null
+  const lines = linesOf(s), odds = oddsFor(playersOf(s) - 1), u = unknown(s, seat), both = !!s.options.both, near = both ? nearOf(lines, u) : null
   const scored = hand.map((card) => {
     const after = lines.map((l) => ({ ...l })), rest = hand.filter((x) => x !== card)
     settle(after, [{ seat, card }], s.hands.map(() => 0), both)

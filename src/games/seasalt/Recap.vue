@@ -22,7 +22,7 @@ const title = computed(() => {
     case 'drain': return '又一次摸空，按牌面分结算'
     case 'stop': return `${who}喊了立刻停`
     case 'mermaid': return `${who}集齐四张美人鱼`
-    default: return `${who}的最后机会${r.value.success ? '赌赢了' : '没赌赢'}`
+    default: return `${who}的${r.value.early ? '抢先喊停' : '最后机会'}${r.value.success ? '赌赢了' : '没赌赢'}`
   }
 })
 const text = computed(() => {

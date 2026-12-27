@@ -11,7 +11,7 @@ import { cardName, colorOf, isWager, TERRAINS, valueOf } from './rules'
 import TerrainArt from './TerrainArt.vue'
 import TerrainIcon from './TerrainIcon.vue'
 
-const props = defineProps<{ card: number | null; lift?: boolean }>()
+const props = defineProps<{ card: number | null; lift?: boolean; shift?: number }>()
 const color = computed(() => (props.card === null ? 0 : colorOf(props.card)))
 const value = computed(() => (props.card === null ? 0 : valueOf(props.card)))
 const wager = computed(() => props.card !== null && isWager(props.card))
@@ -20,11 +20,11 @@ const zoom = computed(() => ({ transform: `scale(${1 + (value.value ? (value.val
 </script>
 
 <template>
-  <span class="lost-card" :class="{ 'card-lift': lift, reverse: card === null }" :style="card === null ? undefined : paint(color)" role="img" :aria-label="card === null ? '牌背' : cardName(card)">
+  <span class="lost-card" :class="{ 'card-lift': lift, reverse: card === null }" :style="card === null ? undefined : paint(color)" role="img" :aria-label="card === null ? '牌背' : cardName(card) + (shift ? ' 调整为 ' + (value + shift) : '')">
     <template v-if="card !== null">
       <span class="scene"><AssetImage :src="`lostcities/${TERRAINS[color]!.key}`" class="pic" :style="zoom"><template #fallback><TerrainArt class="pic" :color="color" :value="value" /></template></AssetImage></span>
       <svg v-if="wager" class="seal" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="25.500" r="20.500" fill="#8f5c0d" stroke="#211b16" stroke-width="2.600" /><circle cx="24" cy="22.500" r="20.500" fill="#e9b13c" stroke="#211b16" stroke-width="2.600" /><circle cx="24" cy="22.500" r="15.500" fill="none" stroke="#a63218" stroke-width="1.600" stroke-dasharray="2.500 3" /><path d="m24 8 4.500 10L38.500 22.500 28.500 27 24 37l-4.500-10-10-4.500 10-4.500Z" fill="#fffaf0" stroke="#211b16" stroke-width="1.600" stroke-linejoin="round" /><path d="M24 8v29l-4.500-10-10-4.500h29l-10-4.500Z" fill="#d94a2b" /><circle cx="24" cy="22.500" r="2.800" fill="#fffaf0" stroke="#211b16" stroke-width="1.200" /></svg>
-      <span class="head"><b>{{ wager ? '押' : value }}</b><TerrainIcon class="mark" :color="color" /></span>
+      <span class="head"><b>{{ wager ? '押' : shift ? value + '→' + (value + shift) : value }}</b><TerrainIcon v-if="!shift" class="mark" :color="color" /></span>
     </template>
     <CardBack v-else class="pic" seal="探" tone="#7a5638" />
   </span>

@@ -348,7 +348,7 @@ const plate = (seat: Seat) => {
   const back = p.dealt && !p.folded && !mucked.value.includes(seat) && !(resting.value && s.recap?.how === 'showdown' && !p.shown)
   return {
     seat, name: nameOf(seat), stack: p.stack, bet: p.bet, folded: p.folded, out: p.out, active: active.value === seat, clock: clockOf(seat), tag: tagOf(seat),
-    cards: p.cards.length ? p.cards : back ? [null, null] : [], winner: winners.value.includes(seat), glow: glow.value, judging: judging.value, floats: floats.value.filter((f) => f.seat === seat),
+    cards: p.cards.length ? p.cards : p.openCard ? [p.openCard, null] : back ? [null, null] : [], winner: winners.value.includes(seat), glow: glow.value, judging: judging.value, floats: floats.value.filter((f) => f.seat === seat),
     mark: p.out ? [] : [seat === s.button ? '庄' : '', seat === s.sb && s.sb !== s.button ? '小' : '', seat === s.bb ? '大' : ''].filter(Boolean),
   }
 }
@@ -462,7 +462,8 @@ const bestText = computed(() => {
       </section>
 
       <section class="dock" :class="{ turn: acting || canGo }" data-tour="step-3">
-        <div class="line"><p aria-live="polite"><b>{{ say }}</b><small v-if="acting && odds">跟注后底池 {{ odds.prize }}，赔率 {{ odds.ratio }} : 1，胜率 {{ odds.need }}% 保本</small><small v-if="pools.length" class="extra sums" :class="{ tight: acting }">{{ pools.map((p) => `${p.label} ${p.amount}`).join('，') }}</small><small v-else-if="!acting" class="extra">第 {{ shown.hand }}{{ shown.options.hands ? ` / ${shown.options.hands}` : '' }} 手，盲注 {{ shown.small }} / {{ shown.big }} 积分</small></p>
+        <div class="line"><p aria-live="polite"><b><template v-if="shown.options.xOpenEvery">{{ shown.hand % shown.options.xOpenEvery === 0 ? '半明局' : '距半明' + (shown.options.xOpenEvery - shown.hand % shown.options.xOpenEvery) + '手' }} · </template>{{ say }}</b><small v-if="acting && odds">跟注后底池 {{ odds.prize }}，赔率 {{ odds.ratio }} : 1，胜率 {{ odds.need }}% 保本</small><small v-if="pools.length" class="extra sums" :class="{ tight: acting }">{{ pools.map((p) => `${p.label} ${p.amount}`).join('，') }}</small><small v-else-if="!acting" class="extra">第 {{ shown.hand }}{{ shown.options.hands ? ` / ${shown.options.hands}` : '' }} 手，盲注 {{ shown.small }} / {{ shown.big }} 积分</small></p>
+          <UiButton v-if="acting && shown.bank" size="sm" :disabled="session.busy || !shown.bank.left[me] || shown.bank.debt[me] || shown.bank.repaying" @click="send({ type: 'borrow' })">{{ shown.bank.repaying ? '还时 −10秒' : shown.bank.debt[me] ? '下次 −10秒' : '借10秒 ×' + shown.bank.left[me] }}</UiButton>
           <button type="button" class="book-button" :aria-expanded="ranks" @click="ranks = !ranks"><ListOrdered :size="17" />牌型</button></div>
         <div v-if="acting" class="controls">
           <UiButton class="fold" data-act="fold" :variant="sure ? 'danger' : 'secondary'" :disabled="session.busy" @click="fold">{{ sure ? '确定弃牌' : '弃牌' }}</UiButton>

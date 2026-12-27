@@ -5,7 +5,7 @@ import { useNow } from '../../composables/useCountdown'
 import { play } from '../../design-system/sound'
 import type { RoomConnection } from '../core/connection'
 import type { GameSession } from '../core/types'
-import { accuracy, type TypingAction, type TypingState } from './engine'
+import { accuracy, blindAt, netScore, type TypingAction, type TypingState } from './engine'
 import { buildText, speedOf, unitOf } from './texts'
 
 const props = defineProps<{ session: GameSession<TypingState, TypingAction>; conn: RoomConnection | null }>()
@@ -21,23 +21,25 @@ const seconds = computed(() => Math.max(0, Math.ceil((s.value.endAt - now.value)
 const elapsed = computed(() => Math.max(1000, Math.min(now.value, s.value.endAt) - s.value.startAt))
 const playing = computed(() => props.session.mySeat !== null && props.session.mode !== 'replay')
 
+const blind = computed(() => blindAt(s.value, now.value) && !props.session.result)
 const rows = computed(() => props.session.players.map((p) => {
   const done = s.value.done[p.seat]
   const live = p.seat === props.session.mySeat ? mine : rivals[p.id] ?? { index: 0, correct: 0, keys: 0, wrong: 0 }
   const value = done ?? live
-  return { seat: p.seat, name: p.name, me: p.seat === props.session.mySeat, speed: done?.speed ?? speedOf(s.value.options.mode, live.correct, elapsed.value), accuracy: accuracy(value), part: Math.min(1, value.correct / Math.max(1, (s.value.options.mode === 'poem' ? 90 : 350) * (s.value.options.seconds / 60))), index: live.index }
+  return { seat: p.seat, hidden: blind.value && p.seat !== props.session.mySeat, points: netScore(s.value, value), name: p.name, me: p.seat === props.session.mySeat, speed: done?.speed ?? speedOf(s.value.options.mode, live.correct, elapsed.value), accuracy: accuracy(value), part: Math.min(1, value.correct / Math.max(1, (s.value.options.mode === 'poem' ? 90 : 350) * (s.value.options.seconds / 60))), index: live.index }
 }))
-const rival = computed(() => rows.value.find((r) => !r.me)?.index)
+const rival = computed(() => blind.value ? undefined : rows.value.find((r) => !r.me)?.index)
 
 let timer: ReturnType<typeof setInterval> | undefined
 let last = ''
 onMounted(() => {
   if (!props.conn) return
   const off = props.conn.onRelay('typing', (data, from) => {
+    if (blindAt(s.value, Date.now() + (props.conn?.clockOffset ?? 0))) return
     const d = data as TypingProgress
     if ([d?.index, d?.correct, d?.keys, d?.wrong].every((n) => Number.isInteger(n) && n >= 0 && n < 5000)) rivals[from] = { index: d.index, correct: d.correct, keys: d.keys, wrong: d.wrong }
   })
-  timer = setInterval(() => { const key = JSON.stringify(mine); if (playing.value && phase.value !== 'ready' && key !== last) { last = key; props.conn!.relay('typing', { ...mine }) } }, 250)
+  timer = setInterval(() => { const key = JSON.stringify(mine); if (playing.value && !blindAt(s.value, Date.now() + (props.conn?.clockOffset ?? 0)) && phase.value !== 'ready' && key !== last) { last = key; props.conn!.relay('typing', { ...mine }) } }, 250)
   onBeforeUnmount(off)
 })
 onBeforeUnmount(() => clearInterval(timer))
@@ -64,13 +66,13 @@ const leaders = computed(() => {
 
 <template>
   <div class="duel">
-    <ul class="lanes" data-tour="step-1"><li v-for="r in rows" :key="r.seat" :class="{ me: r.me, won: leaders.includes(r.seat) }"><b>{{ r.name }}</b><span class="track"><i :style="{ transform: `scaleX(${r.part})` }" /></span><em class="num">{{ r.speed }}<small>{{ unitOf(s.options.mode) }}</small></em><small class="num acc">{{ r.accuracy }}%</small></li></ul>
+    <ul class="lanes" data-tour="step-1"><li v-for="r in rows" :key="r.seat" :class="{ me: r.me, won: leaders.includes(r.seat) }"><b>{{ r.name }}</b><small v-if="r.hidden">{{ s.received?.[r.seat] ? '已交卷' : '盲冲中' }}</small><template v-else><span class="track"><i :style="{ transform: `scaleX(${r.part})` }" /></span><em class="num">{{ r.speed }}<small>{{ unitOf(s.options.mode) }}</small></em><small class="num acc">{{ r.accuracy }}%</small><small v-if="s.options.xMistakeCost" class="num">净分 {{ r.points }}</small></template></li></ul>
     <div class="arena" data-tour="step-2">
       <TypingBoard ref="board" :text="text" :mode="s.options.mode" :disabled="phase !== 'run' || !playing" :rival="rival" @progress="Object.assign(mine, $event)" />
       <Transition name="count" mode="out-in"><div v-if="phase === 'ready'" :key="count" class="count num">{{ count > 3 ? '准备' : count }}</div></Transition>
       <p v-if="phase === 'end' && !session.result && session.mode !== 'replay'" class="count small">时间到，正在比对成绩</p>
     </div>
-    <p class="clock num" data-tour="step-3" :class="{ hurry: phase === 'run' && seconds <= 10 }">{{ phase === 'ready' ? s.options.seconds : seconds }}</p>
+    <p class="clock num" data-tour="step-3" :class="{ hurry: phase === 'run' && seconds <= 10 }"><small v-if="blind">盲冲 </small>{{ phase === 'ready' ? s.options.seconds : seconds }}</p>
   </div>
 </template>
 

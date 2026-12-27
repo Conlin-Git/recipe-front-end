@@ -29,12 +29,20 @@ function simulate(s: HoldemState, seat: Seat, times: number, rng: () => number, 
   const tables = how === 'random' ? [strengths([])] : [0, 3, 4, 5].filter((n) => n <= board.length).map((n) => strengths(board.slice(0, n)))
   const used = new Uint8Array(52)
   for (const c of [...board, ...own]) used[c] = 1
+  const exposed = s.players.map((p, i) => i !== seat && p.openCard ? codeOf(p.openCard) : -1)
+  for (const c of exposed) if (c >= 0) used[c] = 1
   const weights: Float32Array[] = [], ladders: Float64Array[] = []
   for (const r of rivals) {
     const w = how === 'random' ? new Float32Array(COMBOS).fill(1) : rangeOf(s, r, tables, reads[r]!, how === 'blurred' ? 0.4 : 0)
     const ladder = new Float64Array(COMBOS)
     let total = 0
-    for (let k = 0; k < COMBOS; k++) { if (used[FIRST[k]!] || used[SECOND[k]!]) w[k] = 0; total += w[k]!; ladder[k] = total }
+    const open = exposed[r]!
+    for (let k = 0; k < COMBOS; k++) {
+      const a = FIRST[k]!, b = SECOND[k]!
+      if ((used[a] && a !== open) || (used[b] && b !== open) || (open >= 0 && a !== open && b !== open)) w[k] = 0
+      total += w[k]!
+      ladder[k] = total
+    }
     weights.push(w); ladders.push(ladder)
   }
   const m = rivals.length, table = tables.at(-1)!, mine = new Float64Array(times), score = new Float64Array(times * m), now = new Float32Array(times * m)
@@ -45,6 +53,8 @@ function simulate(s: HoldemState, seat: Seat, times: number, rng: () => number, 
     taken.set(used)
     let ok = true
     for (let j = 0; j < m && ok; j++) {
+      const open = exposed[rivals[j]!]!
+      if (open >= 0) taken[open] = 0
       const ladder = ladders[j]!, total = ladder[COMBOS - 1]!
       ok = false
       for (let tries = 0; tries < 12 && !ok; tries++) {

@@ -6,7 +6,7 @@ import { celebrate, reducedMotion } from '../../design-system/motion'
 import { play, vibrate } from '../../design-system/sound'
 import type { RoomConnection } from '../core/connection'
 import type { GameSession } from '../core/types'
-import { hostOf, lastOne, quota, type WheelAction, type WheelItem, type WheelState } from './engine'
+import { fractions, nextPool, hostOf, lastOne, quota, type WheelAction, type WheelItem, type WheelState } from './engine'
 import { award } from '../../utils/trophies'
 
 const props = defineProps<{ session: GameSession<WheelState, WheelAction>; conn: RoomConnection | null }>()
@@ -27,25 +27,44 @@ let raf = 0
 
 /** 转动期间盘面固定为起转那一刻的选项：中途有人加选项会改变每片大小，指针就停不到结果上了 */
 const frozen = shallowRef<WheelItem[] | null>(null)
-const disc = computed(() => frozen.value ?? s.value.items)
+const spinPool = (state: WheelState) => state.items.filter(i => i.id !== state.spin?.skipped)
+const disc = computed(() => frozen.value ?? spinPool(s.value))
+const angles = computed(() => {
+  let start = 0
+  return fractions(disc.value, s.value.options.xEqualSeats).map(part => {
+    const from = start, size = part * 360
+    start += size
+    return { from, size, to: start }
+  })
+})
 const slice = computed(() => 360 / Math.max(1, disc.value.length))
 const polar = (deg: number, r: number) => { const a = ((deg - 90) * Math.PI) / 180; return `${(100 + r * Math.cos(a)).toFixed(2)} ${(100 + r * Math.sin(a)).toFixed(2)}` }
 // 相邻两片（含首尾相接处）不撞色
 const colorAt = (i: number, total: number) => COLORS[i === total - 1 && i % COLORS.length === 0 && i > 0 ? 3 : i % COLORS.length]!
-const list = computed(() => s.value.items.map((item, i) => ({ item, color: colorAt(i, s.value.items.length) })))
+const list = computed(() => {
+  const pool = spinning.value ? disc.value : nextPool(s.value)
+  const shares = fractions(pool, s.value.options.xEqualSeats)
+  return s.value.items.map((item, i) => {
+    const index = pool.findIndex(x => x.id === item.id)
+    const share = index < 0 ? '本轮休息' : Number((shares[index]! * 100).toFixed(2)) + '%'
+    const at = disc.value.findIndex(x => x.id === item.id)
+    const color = colorAt(at < 0 ? i : at, disc.value.length)
+    return { item, share, color }
+  })
+})
 const paths = computed(() => disc.value.map((item, i) => {
-  const from = i * slice.value, to = from + slice.value
-  return { item, color: colorAt(i, disc.value.length), mid: from + slice.value / 2, d: disc.value.length === 1 ? 'M100 4A96 96 0 1 1 99.9 4Z' : `M100 100L${polar(from, 96)}A96 96 0 ${slice.value > 180 ? 1 : 0} 1 ${polar(to, 96)}Z` }
+  const { from, to, size } = angles.value[i]!
+  return { item, color: colorAt(i, disc.value.length), mid: from + size / 2, d: disc.value.length === 1 ? 'M100 4A96 96 0 1 1 99.9 4Z' : `M100 100L${polar(from, 96)}A96 96 0 ${size > 180 ? 1 : 0} 1 ${polar(to, 96)}Z` }
 }))
 const fontSize = computed(() => Math.min(11, Math.max(5.6, slice.value * 0.34)))
 /** 指针在正上方：让第 index 片的 offset 处停在 0° */
-const rest = (index: number, offset: number) => -(index + offset) * slice.value
+const rest = (index: number, offset: number) => -(angles.value[index]!.from + offset * angles.value[index]!.size)
 const mod = (v: number) => ((v % 360) + 360) % 360
 
 function spin(state: WheelState) {
   const info = state.spin!
-  frozen.value = state.items // 先换成这次的盘面再算落点：上一次可能还没播完，每片大小不一样
-  const index = state.items.findIndex((i) => i.id === info.id)
+  frozen.value = spinPool(state) // 先换成这次的盘面再算落点：上一次可能还没播完，每片大小不一样
+  const index = disc.value.findIndex((i) => i.id === info.id)
   const from = angle.value
   const total = info.turns * 360 + mod(rest(index, info.offset) - from)
   cancelAnimationFrame(raf)
@@ -55,14 +74,14 @@ function spin(state: WheelState) {
     spinning.value = false
     flap.value = 0
     angle.value = from + total
-    winner.value = state.items[index]!
+    winner.value = disc.value[index]!
     frozen.value = null
     if (s.value.items !== state.items) settle()
     play('win')
     vibrate([20, 40, 20])
     void celebrate()
   }
-  if (reducedMotion()) return done()
+  if (!info.turns || reducedMotion()) return done()
   const duration = 6200
   const start = performance.now()
   let last = Math.floor(from / slice.value)
@@ -79,7 +98,7 @@ function spin(state: WheelState) {
 }
 /** 盘面变了（有人加减选项）：重新对准上次的结果 */
 function settle() {
-  const info = s.value.spin, index = s.value.items.findIndex((i) => i.id === winner.value?.id)
+  const info = s.value.spin, index = disc.value.findIndex((i) => i.id === winner.value?.id)
   if (info && index >= 0) angle.value = rest(index, info.offset)
 }
 /** 只剩一个，不再转：上一次还没播完的直接收掉 */
@@ -98,8 +117,8 @@ onMounted(() => {
   // 中途进来或复盘：直接停在上次的结果
   const info = s.value.spin
   if (!info) return
-  const index = s.value.items.findIndex((i) => i.id === info.id)
-  if (index >= 0) { angle.value = rest(index, info.offset); winner.value = s.value.items[index]! }
+  const index = disc.value.findIndex((i) => i.id === info.id)
+  if (index >= 0) { angle.value = rest(index, info.offset); winner.value = disc.value[index]! }
 })
 onBeforeUnmount(() => cancelAnimationFrame(raf))
 function add(value: string) { const v = value.trim(); if (!v || full.value) return; props.session.dispatch({ type: 'add', text: v }); if (v === text.value.trim()) text.value = '' }
@@ -124,7 +143,7 @@ function add(value: string) { const v = value.trim(); if (!v || full.value) retu
       <form v-if="seated" data-tour="step-2" @submit.prevent="add(text)"><input v-model="text" class="input" maxlength="14" :disabled="full" :placeholder="full ? `你的 ${quota(s)} 个都投好了` : '餐厅、电影、想去的地方'" aria-label="新增选项" enterkeyhint="done" /><UiButton type="submit" variant="primary" :disabled="full || !text.trim()" aria-label="加入"><Plus :size="18" /></UiButton></form>
       <div v-if="seated && !full" class="ideas"><button v-for="t in ideas" :key="t" type="button" class="chip" data-silent @click="add(t)">{{ t }}</button></div>
       <TransitionGroup tag="ul" name="item">
-        <li v-for="p in list" :key="p.item.id" :class="{ win: winner?.id === p.item.id }"><i :style="{ background: p.color }" /><span>{{ p.item.text }}</span><small v-if="s.seats > 1">{{ session.players[p.item.seat]?.name }}</small><button v-if="seated && !spinning && (p.item.seat === session.mySeat || session.mySeat === hostOf(s))" class="icon-button" type="button" :aria-label="`拿掉 ${p.item.text}`" @click="session.dispatch({ type: 'remove', id: p.item.id })"><X :size="16" /></button></li>
+        <li v-for="p in list" :key="p.item.id" :class="{ win: winner?.id === p.item.id }"><i :style="{ background: p.color }" /><span>{{ p.item.text }}</span><small v-if="s.options.xEqualSeats || s.options.xSkipLast">{{ p.share }}</small><small v-if="s.seats > 1">{{ session.players[p.item.seat]?.name }}</small><button v-if="seated && !spinning && (p.item.seat === session.mySeat || session.mySeat === hostOf(s))" class="icon-button" type="button" :aria-label="`拿掉 ${p.item.text}`" @click="session.dispatch({ type: 'remove', id: p.item.id })"><X :size="16" /></button></li>
       </TransitionGroup>
       <p v-if="s.history.length > 1" class="history">之前转到：{{ s.history.slice(0, -1).join('、') }}</p>
     </section>

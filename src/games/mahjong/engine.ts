@@ -1,6 +1,6 @@
 import type { GameEngine } from '../core/types'
 import { rngFrom, shuffle } from '../core/rng'
-import { defaults, normalize } from './settings'
+import { defaults, normalize, type RoomOptions } from './settings'
 import { choices, discardable, nameOf, quads, remaining, scoreText, seats, sortHand, suit, winds, winning, type Action, type Player, type State } from './rules'
 import { exhausted, kongScore, playing, settle } from './settlement'
 import { bot } from './bot'
@@ -115,7 +115,7 @@ export function nextGhost(t: number) {
   return t === 30 ? 27 : t === 33 ? 31 : t + 1
 }
 
-export const engine: GameEngine<State, Action, typeof defaults> = {
+export const engine: GameEngine<State, Action, RoomOptions> = {
   defaultOptions: defaults,
   init(players, seed, raw) {
     if (players.length !== 4) throw Error('麻将需要四人，请补齐座位')
@@ -195,9 +195,13 @@ export const engine: GameEngine<State, Action, typeof defaults> = {
       ...s, wall: s.wall.map(() => -1), drawn: s.turn === seat ? s.drawn : null,
       replies: s.replies.map((r, i) => i === seat ? r : null),
       swaps: s.swaps.map((r, i) => i === seat ? r : null),
-      players: s.players.map((p, i) => i === seat || reveal ? p : {
-        ...p, received: [], hand: p.hand.map(() => -1), passed: 0, lack: s.phase === 'lack' ? null : p.lack,
-        melds: p.melds.map(m => m.kind === 'hidden' ? { ...m, tiles: m.tiles.map(() => -1) } : m),
+      players: s.players.map((p, i) => {
+        if (i === seat || reveal) return p
+        const { usedWallLight: _wall, usedCrossSuit: _cross, ...visible } = p
+        return {
+          ...visible, received: [], hand: p.hand.map(() => -1), passed: 0, lack: s.phase === 'lack' ? null : p.lack,
+          melds: p.melds.map(m => m.kind === 'hidden' ? { ...m, tiles: m.tiles.map(() => -1) } : m),
+        }
       }),
     }
   },

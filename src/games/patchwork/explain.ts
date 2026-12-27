@@ -3,13 +3,15 @@ import type { Seat } from '../core/types'
 import { orient, sizeOf } from '../shared/polyomino'
 import { HOLE_COST, INCOME_AT, PATCHES, SQUARE_BONUS } from './data'
 import { FABRICS } from './fabrics'
-import { advanceBy, cellsOf, emptyOf, incomeOf, reduce, turnOf, type PwAction, type PwState } from './rules'
+import { advanceBy, cellsOf, emptyOf, incomeOf, reduce, seam, turnOf, type PwAction, type PwState } from './rules'
 
 /** 走完这一步会顺带发生什么：过收入点、拿皮补丁、凑成 7×7、接着走。界面预告和解说共用 */
 export function outcome(s: PwState, seat: Seat, action: PwAction): string[] {
   const { state, events } = reduce(s, seat, action)
   const income = events.reduce((n, e) => n + (e.type === 'income' ? e.amount : 0), 0)
+  const rebate = s.rebate && action.type === 'buy' ? seam(s, seat, { ...action, id: s.ring[action.pick]! }) : null
   return [
+    rebate ? `贴${rebate.count}块返${rebate.refund}枚` : '',
     income ? `过收入点领 ${income} 枚` : '',
     events.some((e) => e.type === 'square') ? `填满 7×7，加 ${SQUARE_BONUS} 分` : '',
     events.some((e) => e.type === 'leather' && !e.wasted) ? '拿到皮补丁' : '',
@@ -35,7 +37,7 @@ export function explain(s: PwState, seat: Seat, a: PwAction): Explained {
   const turned = [a.flipped ? '翻面' : '', a.turn ? `${a.flipped ? '再' : ''}转 ${a.turn * 90}°` : ''].filter(Boolean).join('')
   const why = [income ? `还有 ${left} 次收入，这块一共能领回 ${left * income} 枚` : `盖住 ${cells.length} 格，少扣 ${cells.length * HOLE_COST} 分`, ...outcome(s, seat, a)].join('；')
   return {
-    text: `买「${FABRICS[id]!.name}」（${price} 枚、走 ${time} 格），${turned ? `${turned}后` : ''}左上角对齐${spot(a.row, a.col)}`, why,
+    text: `买「${FABRICS[id]!.name}」（${a.quick ? '赶工 ' : ''}${price + (a.quick ? 2 : 0)} 枚、走 ${time - (a.quick ? 1 : 0)} 格），${turned ? `${turned}后` : ''}左上角对齐${spot(a.row, a.col)}`, why,
     targets: [`.pw .shop [data-offer="${id}"]`, area(a.row, a.col, h, w)],
   }
 }

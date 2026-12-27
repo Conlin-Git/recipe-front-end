@@ -12,6 +12,8 @@ export function explain(s: UnoState, seat: Seat, a: UnoAction, viewer?: Seat): E
       const match = isWild(a.card) ? '' : colorOf(a.card) === s.color ? '颜色对得上' : faceOf(a.card) === faceOf(top) ? '牌面和顶牌相同' : ''
       return { text: `出${cardName(a.card)}${a.color ? `，变${COLOR_NAMES[a.color]}色` : ''}${a.target === undefined ? '' : `，和 @${a.target} 换手牌`}${a.uno ? '，同时喊 UNO' : ''}`, why: [match, effect].filter(Boolean).join('，') || undefined, targets: [`[data-card="${a.card}"]`] }
     }
+    case 'chooseDraw': return { text:'使用留一张，私看两张', targets:['[data-deck]'] }
+    case 'keep': return { text:'留一张，另一张放到牌堆底' }
     case 'draw': return { text: s.pending ? `认罚摸 ${s.pending} 张` : '摸一张牌', why: s.pending ? '手里没有能叠上去的牌' : '手里没有合适的牌可出', targets: ['[data-deck]'] }
     case 'pass': return { text: '留着刚摸到的牌', targets: ['.uno .acts'] }
     case 'color': return { text: `选${COLOR_NAMES[a.color]}色开局`, why: '你手里这个颜色最多', targets: [`.uno .colors .t-${a.color}`] }

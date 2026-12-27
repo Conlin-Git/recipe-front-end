@@ -2,7 +2,7 @@ import type { Explained, Summary } from '../core/registry'
 import type { Seat } from '../core/types'
 import { cardName } from '../shared/cards'
 import { comboName, follows, isBomb, read, sizeOf, tally } from './combos'
-import { allied, type DdzAction, type DdzState, outside, robbing, timesOf } from './rules'
+import { allied, bombBudget, type DdzAction, type DdzState, outside, robbing, timesOf } from './rules'
 import { canBeat } from './sim'
 
 const card = (id: string) => `.ddz .hand [data-card="${id}"]`
@@ -10,6 +10,7 @@ const button = (name: string) => `.ddz [data-act="${name}"]`
 
 /** viewer：复盘选了某人的视角，而这一步是别人走的。加不加倍翻开之前不能说，其余动作本来就是公开的 */
 export function explain(s: DdzState, seat: Seat, a: DdzAction, viewer?: Seat): Explained {
+  if (a.type === 'extend') return { text: '使用留时牌，追加 ' + s.options.xTimeBank + ' 秒', targets: [button('extend')] }
   if (a.type === 'ready') return { text: '准备好了，开始下一局' }
   if (a.type === 'next') return { text: '时间到，自动开始下一局' }
   if (a.type === 'double') {
@@ -33,6 +34,7 @@ export function explain(s: DdzState, seat: Seat, a: DdzAction, viewer?: Seat): E
   return { text, why: reason(), targets }
 
   function reason(): string {
+    if (isBomb(combo!.kind) && bombBudget(s) === 0) return '炸弹翻倍次数已满，这手不再翻倍' + (left <= 0 ? '，一手走完获胜' : '')
     if (left <= 0) return '一手走完，这一局就赢了'
     if (isBomb(combo!.kind)) return `${last ? `压住 @${last.seat} 的 ${comboName(last.combo)}，` : ''}倍数翻到 ${timesOf(s) * 2} 倍，出完还剩 ${left} 张`
     // 对手最坏的情况下压不压得住

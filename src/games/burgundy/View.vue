@@ -33,6 +33,8 @@ const slot = ref<number | null>(null)
 const info = ref<{ tile: number; from: 'depot' | 'black' | 'store' | 'land' | 'opponent' } | null>(null)
 const choices = ref<Array<{ tile: number; action: BurgundyAction }>>([])
 const confirmEnd = ref(false)
+const confirmSalvage = ref(false)
+watch([info, slot, s], () => { confirmSalvage.value = false })
 const rolling = ref(false)
 
 const acting = computed(() => props.session.isMyTurn && !props.session.busy && s.value.step === 'act' && mine.value !== null)
@@ -79,6 +81,12 @@ const reach = computed(() => {
 const fits = computed(() => new Set(options.value.flatMap((a) => (a.type === 'place' ? [a.slot] : []))))
 const sellable = computed(() => new Set(options.value.flatMap((a) => (a.type === 'sell' ? [a.good] : []))))
 const loadable = computed(() => new Set(options.value.flatMap((a) => (a.type === 'ship' ? [a.depot] : []))))
+const salvage = computed(() => info.value?.from === 'store'
+  ? all.value.find(a => a.type === 'salvage' && a.slot === slot.value) : undefined)
+function dismantle() {
+  if (confirmSalvage.value && salvage.value) send(salvage.value)
+  else confirmSalvage.value = true
+}
 const hire = computed(() => options.value.find((a) => a.type === 'workers') ?? null)
 const canSkip = computed(() => all.value.some((a) => a.type === 'skip'))
 const canEnd = computed(() => all.value.some((a) => a.type === 'end'))
@@ -281,6 +289,7 @@ const marketCount = computed(() => takeable.value.size + loadable.value.size)
         <div v-for="(d, i) in s.depots" :key="i" class="depot" :class="{ lit: loadable.has(i), here: acting && !top && pip === i + 1 }">
           <component :is="loadable.has(i) ? 'button' : 'div'" class="head" :type="loadable.has(i) ? 'button' : undefined" @click="loadable.has(i) && send({ type: 'ship', depot: i })">
             <span class="no"><Die :value="i + 1" pale /></span>
+            <b v-if="s.duty && s.white === i + 1" title="原点取板块多得一个工人">当班</b>
             <span class="goods"><i v-for="x in stacked(d.goods)" :key="x.g" class="good num" :style="{ background: GOODS_COLOR[x.g] }" :title="GOODS_NAME[x.g]">{{ x.g + 1 }}<em v-if="x.n > 1">×{{ x.n }}</em></i></span>
             <span v-if="loadable.has(i) && mine" class="load"><Ship :size="13" />{{ shipLoad(s, mine, i).reduce((a, b) => a + b, 0) }}</span>
           </component>
@@ -337,6 +346,7 @@ const marketCount = computed(() => takeable.value.size + loadable.value.size)
         <template v-else-if="info">
           <span class="hex"><svg viewBox="-28 -32 56 64"><TileArt :id="info.tile" /></svg></span>
           <div class="words"><b>{{ describe(info.tile).name }}</b><span>{{ dropFor ? '暂存区满了，点一块丢掉' : describe(info.tile).text }}</span><small v-if="whyNot">{{ whyNot }}</small></div>
+          <UiButton v-if="salvage && !dropFor" size="sm" @click="dismantle">{{ confirmSalvage ? '确定拆掉换2工？' : '拆料 ×' + mine?.salvage }}</UiButton>
           <template v-if="dropFor && mine"><button v-for="(t, k) in mine.store" :key="k" class="hex buy" type="button" :aria-label="`丢掉${describe(t).name}`" @click="send(dropFor!(k))"><svg viewBox="-28 -32 56 64"><TileArt :id="t" /></svg></button></template>
           <template v-else><UiButton v-for="o in offers" :key="o.label" size="sm" variant="primary" @click="take(o.make)">{{ o.label }}</UiButton></template>
         </template>

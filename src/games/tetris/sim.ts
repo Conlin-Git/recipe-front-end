@@ -44,6 +44,9 @@ export class Tetris {
   piece: Active | null = null
   hold = 0
   holdUsed = false
+  cooldown = 0
+  readonly holdWait: number
+  readonly preview: number
   /** 已经发出的块数，决定接下来是哪几块 */
   dealt = 0
   lines = 0
@@ -80,7 +83,9 @@ export class Tetris {
   private turned = false
   private kick = 0
 
-  constructor(seed: number, versus = false) {
+  constructor(seed: number, versus = false, rules: { preview?: number; holdWait?: number } = {}) {
+    this.preview = rules.preview === 1 || rules.preview === 2 ? rules.preview : PREVIEW
+    this.holdWait = rules.holdWait === 1 || rules.holdWait === 2 ? rules.holdWait : 0
     this.seed = seed
     this.versus = versus
     this.spawn()
@@ -88,7 +93,7 @@ export class Tetris {
   }
 
   get score() { return this.parts[0] + this.parts[1] + this.parts[2] + this.parts[3] }
-  get next(): number[] { return Array.from({ length: PREVIEW }, (_, i) => pieceAt(this.seed, this.dealt + i)) }
+  get next(): number[] { return Array.from({ length: this.preview }, (_, i) => pieceAt(this.seed, this.dealt + i)) }
   get ghost(): number { return this.piece ? dropY(this.board, this.piece) : 0 }
   get incoming(): number { return this.pending.reduce((n, p) => n + p.lines, 0) }
   /** 已经过了延迟、下次锁定就会顶上来的行数 */
@@ -168,7 +173,7 @@ export class Tetris {
     if ((this.landed || this.grounded) && this.resets < MAX_RESETS) { this.resets++; this.lockMs = 0 }
   }
   private swap() {
-    if (this.holdUsed) return
+    if (this.holdUsed || this.cooldown) return
     const type = this.piece!.type
     this.events.push({ type: 'hold' })
     this.spawn(this.hold || undefined)
@@ -216,6 +221,7 @@ export class Tetris {
     const rows = fullRows(this.board)
     if (rows.length || spin) this.settle(rows, spin)
     if (!rows.length) { this.combo = -1; this.rise() }
+    this.cooldown = this.holdUsed ? this.holdWait : Math.max(0, this.cooldown - 1)
     this.holdUsed = false
     this.spawn()
   }
@@ -290,13 +296,19 @@ export class Tetris {
   // ---------------- 存档（刷新页面后接着打） ----------------
   save(): Saved {
     const out: Saved = { v: 1, seed: this.seed, versus: this.versus, board: encodeBoard(this.board) }
+    if (this.preview !== PREVIEW) out.preview = this.preview
+    if (this.holdWait) Object.assign(out, { holdWait: this.holdWait, cooldown: this.cooldown })
     for (const key of FIELDS) out[key] = this[key as keyof this]
     return JSON.parse(JSON.stringify(out)) as Saved
   }
   static load(data: Saved): Tetris | null {
     const board = decodeBoard(data?.board)
     if (!board || data.v !== 1 || FIELDS.some((key) => data[key] === undefined)) return null
-    const game = new Tetris(data.seed, data.versus)
+    const game = new Tetris(data.seed, data.versus, { preview: Number(data.preview), holdWait: Number(data.holdWait) })
+    if (game.holdWait) {
+      if (typeof data.cooldown !== 'number' || !Number.isInteger(data.cooldown) || data.cooldown < 0 || data.cooldown > game.holdWait) return null
+      game.cooldown = data.cooldown
+    }
     Object.assign(game, Object.fromEntries(FIELDS.map((key) => [key, data[key]])), { board })
     return game
   }

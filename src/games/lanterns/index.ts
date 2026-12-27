@@ -1,3 +1,4 @@
+import { extensionFields } from '../core/extensions'
 import type { GameModule } from '../core/registry'
 import type { Move } from '../shared/round'
 import { engine, type State } from './engine'
@@ -15,6 +16,7 @@ const flow = [
 
 export default {
   engine,
+  options: extensionFields('lanterns'),
   view: () => import('./View.vue'),
   landscape: true,
   hint: true,
@@ -30,9 +32,9 @@ export default {
         : '@' +
           seat +
           ' ' +
-          (a.type === 'note'
+          (a.type === 'twin' ? '并蒂灯标注两盏' : a.type === 'note'
             ? '标记队友的花灯'
-            : '将第 ' + (Math.floor(a.at / 3) + 1) + ' 盏灯送往' + ['月', '梅', '鱼'][a.at % 3] + '楼'),
+            : (a.type === 'bonus' ? '加彩 · ' : '') + '将第 ' + (Math.floor(a.at / 3) + 1) + ' 盏灯送往' + ['月', '梅', '鱼'][a.at % 3] + '楼'),
     why: tip,
   }),
   summarize: (s: State) => ({ breakdown: [{ label: '本局得分', values: s.scores.slice() }] }),

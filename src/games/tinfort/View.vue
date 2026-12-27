@@ -6,12 +6,14 @@ import game from './index'
 import RoundTable from '../shared/RoundTable.vue'
 import type { State } from './engine'
 import { computed } from 'vue'
-import { orders, forts } from './engine'
+import { orders, forts, supplyPath, valueAt } from './engine'
 import { previewOrder } from './preview'
 const props = defineProps<{ session: GameSession<State, Move>; conn: unknown }>()
 const { s, mine, me, send, chosen } = useRound(props, 'wood')
 const actions = computed(() => (mine.value ? orders(s.value, me.value) : []))
 const order = computed(() => actions.value.find((a) => a.at === chosen.value))
+const build = computed(() => actions.value.find(a => a.at === chosen.value && a.type === 'build'))
+const path = computed(() => chosen.value < 0 ? [] : supplyPath(s.value, chosen.value))
 const preview = computed(() => order.value ? previewOrder(s.value, me.value, order.value) : null)
 const labels: Record<string, string> = { march: '进驻', hit: '突袭', fire: '远射', reinforce: '增援' }
 </script>
@@ -42,18 +44,22 @@ const labels: Record<string, string> = { march: '进驻', hit: '突袭', fire: '
           v-for="(x, i) in s.units"
           :key="i"
           class="post"
-          :class="{ red: x > 0, blue: x < 0, fort: forts.includes(i), aim: i === chosen, support: preview?.support.includes(i) }"
-          :disabled="!actions.some((a) => a.at === i)"
+          :class="{ red: x > 0, blue: x < 0, fort: forts.includes(i), aim: i === chosen, support: preview?.support.includes(i) || path.includes(i) }"
+          :disabled="!(s.supply && forts.includes(i)) && !actions.some((a) => a.at === i)"
           @click="chosen = i"
         >
-          <small>{{ forts.includes(i) ? '据点' : '地块' }}</small>
+          <small>{{ forts.includes(i) ? (s.supply ? valueAt(s, i) + ' 分' : '据点') : '地块' }}</small>
           <strong>{{ x ? (x > 0 ? '红' : '蓝') + Math.abs(x) : '＋' }}</strong>
         </button>
       </div>
-      <div class="label">据点 3 分 · 地块 1 分 · 远射余量 红 {{ s.ammo[0] }} 蓝 {{ s.ammo[1] }}</div>
+      <div v-if="s.supply || s.works" class="label" data-tip-tap tabindex="0" :data-tip="'战地规则|' + (s.supply ? '同色地块共边连到起始角，据点额外加 ' + s.supply + ' 分。' : '') + (s.works ? '每方一次，单队据点耗一弹增至三队。' : '')">
+        {{ s.supply ? '补给 +' + s.supply + ' · ' : '' }}余弹 红 {{ s.ammo[0] }} 蓝 {{ s.ammo[1] }}{{ s.works ? ' · 筑垒 ' + s.works.map(x => x ? '可' : '用尽').join('/') : '' }}
+      </div>
+      <div v-else class="label">据点 3 分 · 地块 1 分 · 远射余量 红 {{ s.ammo[0] }} 蓝 {{ s.ammo[1] }}</div>
     </div>
     <template #controls>
       <div class="strip" data-tour="step-2">
+        <button v-if="build" class="piece" @click="send('build', build.at)">耗 1 弹至 3 队</button>
         <button class="piece commit" :disabled="!mine || !order" @click="order && send(order.type, order.at)">
           {{ order ? '确认' + labels[order.type] : '请选阵地' }}
         </button>

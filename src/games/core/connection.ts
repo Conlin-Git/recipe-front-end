@@ -14,6 +14,7 @@ export interface RoomInfo {
   status: 'waiting' | 'playing' | 'finished'
   host: string
   options: Record<string, unknown>
+  optionsRev?: number
   round: number
   hasPassword: boolean
   /** 没有变化的话，房间会在这个时刻自动关闭（服务端时间，毫秒） */

@@ -5,13 +5,14 @@ import { ref } from 'vue'
 import type { VoiceRoom } from '../../games/core/voice'
 import VoiceControl from './VoiceControl.vue'
 
-defineProps<{ undo: boolean; canUndo: boolean; hint: boolean; hinting: boolean; pondering: boolean; myTurn: boolean; voice?: VoiceRoom | null; chat: boolean; unread: number; full?: boolean }>()
+defineProps<{ undo: boolean; canUndo: boolean; hint: boolean; hinting: boolean; pondering: boolean; myTurn: boolean; voice?: VoiceRoom | null; chat: boolean; unread: number; full?: boolean; extensions?: string[] }>()
 const emit = defineEmits<{ undo: []; hint: []; rules: []; chat: []; more: [] }>()
 const control = ref<InstanceType<typeof VoiceControl> | null>(null)
 defineExpose({ voiceSettings: () => control.value?.settings() })
 </script>
 
 <template>
+  <button v-if="extensions?.length" type="button" class="icon-button x-rules" aria-label="本局扩展" aria-haspopup="dialog" :title="extensions.join('\n')" @click="emit('rules')" @contextmenu.prevent="emit('rules')">扩{{ extensions.length }}</button>
   <button v-if="undo" class="icon-button" type="button" aria-label="悔棋，回到上一步操作之前" title="悔棋" :disabled="!canUndo" @click="emit('undo')"><Undo2 :size="19" /></button>
   <button v-if="hint" class="icon-button bulb" type="button" aria-label="让 AI 提示一步" title="提示一步" :class="{ busy: pondering }" :aria-pressed="hinting" :disabled="!myTurn" @click="emit('hint')"><Lightbulb :size="19" /></button>
   <button v-if="full" class="icon-button" type="button" aria-label="规则" title="规则" @click="emit('rules')"><BookOpen :size="19" /></button>
@@ -21,6 +22,10 @@ defineExpose({ voiceSettings: () => control.value?.settings() })
 </template>
 
 <style scoped>
+.x-rules { background: var(--accent-bg); color: var(--accent); font-size: clamp(12px, 3.6vmin, 15px); }
+@media (hover: hover) {
+  .x-rules:hover { outline: 2px solid var(--accent); }
+}
 .icon-button { flex: none; } .icon-button:disabled { opacity: .35; }
 .bulb[aria-pressed='true'] { background: var(--accent-bg); color: var(--accent); } .busy { animation: think 1s ease-in-out infinite alternate; }
 @keyframes think { to { color: var(--warning); transform: scale(1.12); } }

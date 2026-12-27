@@ -3,7 +3,7 @@ import { rngFrom } from '../core/rng'
 import type { GameEngine, GameEvent, Seat } from '../core/types'
 import { openPicks, pickProblem, revealed, seal, submit, waiting } from '../shared/simultaneous'
 import { think } from './ai'
-import { deal, FULL, HAND, type NimmtAction, type NimmtOptions, type NimmtState, playersOf, ROWS, spotFor, sumHeads, totalsOf } from './rules'
+import { capacity, reverseTrick, deal, HAND, type NimmtAction, type NimmtOptions, type NimmtState, playersOf, ROWS, spotFor, sumHeads, totalsOf } from './rules'
 
 const LIMITS = [0, 33, 66]
 const clone = (s: NimmtState): NimmtState => ({
@@ -14,7 +14,7 @@ const clone = (s: NimmtState): NimmtState => ({
 /** 把队首的牌接到 row；chosen 表示哪行都接不上、自己挑的行，整行都要吃掉。left 是两头接时接在左边 */
 function place(s: NimmtState, row: number, chosen: boolean, events: GameEvent[], left = false) {
   const { seat, card } = s.queue.shift()!, line = s.rows[row]!
-  const eats = chosen || line.length >= FULL, heads = eats ? sumHeads(line) : 0
+  const eats = chosen || line.length >= capacity(s, row), heads = eats ? sumHeads(line) : 0
   const side = left ? { left } : {}
   s.rows[row] = eats ? [card] : left ? [card, ...line] : [...line, card]
   s.rounds[s.rounds.length - 1]![seat]! += heads
@@ -43,7 +43,9 @@ export const engine: GameEngine<NimmtState, NimmtAction, NimmtOptions> = {
   defaultOptions: { limit: 66, lean: false, both: false },
   init(players, seed, options) {
     const limit = LIMITS.includes(options?.limit) ? options.limit : 66, lean = options?.lean === true
-    return { options: { limit, lean, ...(options?.both === true ? { both: true } : {}) }, round: 1, rounds: [players.map(() => 0)], ...deal(players.length, lean, rngFrom(seed)) }
+    const narrow = options?.extVersion === 1 && options.xNarrowRow === true
+    const market = options?.extVersion === 1 && (options.xMarketTrick === 3 || options.xMarketTrick === 5) ? options.xMarketTrick : 0
+    return { options: { limit, lean, ...(narrow ? { xNarrowRow: true } : {}), ...(market ? { xMarketTrick: market } : {}), ...(options?.both === true ? { both: true } : {}) }, round: 1, rounds: [players.map(() => 0)], ...deal(players.length, lean, rngFrom(seed)) }
   },
   active: (s) => (s.phase === 'pick' ? waiting(s.picks) : s.phase === 'row' ? [s.queue[0]!.seat] : []),
   validate(s, seat, action) {
@@ -73,7 +75,7 @@ export const engine: GameEngine<NimmtState, NimmtAction, NimmtOptions> = {
     s.picks = submit(s.picks, seat, action.card)
     events.push({ type: 'pick', seat })
     if (!revealed(s.picks)) return { state: s, events }
-    s.queue = s.picks.value.map((card, i) => ({ seat: i as Seat, card: card! })).sort((a, b) => a.card - b.card)
+    s.queue = s.picks.value.map((card, i) => ({ seat: i as Seat, card: card! })).sort((a, b) => reverseTrick(s) ? b.card - a.card : a.card - b.card)
     s.hands = s.hands.map((hand, i) => hand.filter((card) => card !== s.picks.value[i]))
     s.seen.push(...s.queue.map((q) => q.card))
     s.picks = openPicks<number>(playersOf(s))

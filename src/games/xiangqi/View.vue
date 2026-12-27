@@ -9,7 +9,7 @@ import type { GameSession } from '../core/types'
 import { vAnchor } from '../social/anchor'
 import BoardArt from './BoardArt.vue'
 import Disc from './Disc.vue'
-import { offerWait, reasonOf, seatOf, sideAt, type EndKind, type XiangqiAction, type XiangqiState } from './engine'
+import { offerWait, reasonOf, riverFiles, signals, seatOf, sideAt, type EndKind, type XiangqiAction, type XiangqiState } from './engine'
 import { cramped, geometry, WIDE } from './geometry'
 import MoveList from './MoveList.vue'
 import { CELLS, colOf, kingAt, lead, legalMoves, ODDS, opening, rowOf, sideName, sideOf, toOf, whyNot, type Side } from './rules'
@@ -75,7 +75,7 @@ const RANK = [0, 7, 2, 3, 4, 6, 5, 1]
 const camps = computed(() => ([-bottom.value, bottom.value] as Side[]).map((side, i) => {
   const player = props.session.players[seatOf(s.value, side)]
   const loot = s.value.moves.flatMap((m, k) => (m.taken && sideOf(m.piece) === side ? [{ k, piece: m.taken }] : [])).sort((a, b) => RANK[Math.abs(b.piece)]! - RANK[Math.abs(a.piece)]! || a.k - b.k)
-  return { side, player, loot, area: i ? 'me' : 'opp', more: lead(s.value.board, side) }
+  return { side, player, loot, area: i ? 'me' : 'opp', more: lead(s.value.board, side), files: s.value.river ? riverFiles(s.value.board, side) : 0 }
 }))
 const tenth = (n: number) => `+${n / 10}`
 
@@ -219,7 +219,7 @@ function later(ms: number, fn: () => void) { const t = setTimeout(() => { timers
 /** 新的一步来了：上一步没演完的直接收掉 */
 function settle() { timers.forEach(clearTimeout); timers.clear(); victim.value = flying.value = landed.value = flash.value = say.value = null; quake.value = false }
 function shout(text: string, big: boolean, ms: number) { flash.value = { text, big, id: Date.now() }; later(ms, () => { flash.value = null }) }
-const BANNER: Record<EndKind, string> = { mate: '绝杀', stale: '困毙', resign: '认输', perpetual: '长将判负', repeat: '和棋', quiet: '和棋', bare: '和棋', agreed: '和棋' }
+const BANNER: Record<EndKind, string> = { river: '军令', signal: '烽火', mate: '绝杀', stale: '困毙', resign: '认输', perpetual: '长将判负', repeat: '和棋', quiet: '和棋', bare: '和棋', agreed: '和棋' }
 
 props.session.onEvents((events, state) => {
   settle()
@@ -286,6 +286,8 @@ const label = computed(() => `中国象棋棋盘，已走 ${s.value.moves.length
   <div ref="root" class="xq"><div class="deck" :class="{ replaying, ended, tight }" :style="deckVars">
     <section v-for="c in camps" :key="c.side" v-anchor.main="c.player?.id" class="camp" :class="[c.area, { on: !s.over && turnSide === c.side, many: c.loot.length > 4 }]">
       <i class="dot" :class="{ red: c.side > 0 }" /><b class="name">{{ sideName(c.side) }}<small>{{ c.player?.name }}</small></b>
+      <span v-if="s.river" class="more" data-tip-tap tabindex="0" :data-tip="`渡河军令|回合开始时守住 ${s.river} 路过河兵卒且未被将军即胜。`">{{ c.files >= s.river && c.side !== turnSide ? '守到下手' : `河${c.files}/${s.river}` }}</span>
+      <span v-if="s.palace" class="more" data-tip-tap tabindex="0" data-tip="九宫烽火|两枚不同的兵卒抵达对方九宫中心即胜。棋谱记录兵卒起始路数。">烽{{ signals(s.moves, c.side).size }}/2</span>
       <span class="loot" :aria-label="`${sideName(c.side)}吃掉 ${c.loot.length} 子`"><span v-for="l in c.loot" :key="l.k" class="mini" :class="{ away: flying === l.k }" :data-loot="l.k"><Disc :piece="l.piece" /></span></span>
       <span v-if="c.more > 0" class="more" data-tip="子力差|车 9、炮 4.5、马 4、仕相 2、兵 1，过河兵算 2"><RollingNumber :value="c.more" :format="tenth" /></span>
     </section>
@@ -293,6 +295,7 @@ const label = computed(() => `中国象棋棋盘，已走 ${s.value.moves.length
     <div class="hold">
       <div ref="board" class="board" data-tour="step-1" data-open-zone="board" :data-open-frame="frame" :data-open-turn="flipped ? '' : undefined" :class="{ quake, live: canPlay }" role="img" :aria-label="label" @pointerdown="onDown" @pointermove="onMove" @pointerup="onUp" @pointercancel="drag = null" @contextmenu.prevent>
         <BoardArt :key="geo.height" :flipped="flipped" :geo="geo" :numbered="!slim" />
+        <template v-if="s.palace"><i v-for="at in [13, 76]" :key="'signal'+at" class="cell signal" :style="place(at)" /></template>
         <i v-for="at in cells" :key="at" class="cell" :data-at="at" :style="place(at)" :class="{ from: last?.from === at, to: last?.to === at, go: targets.has(at), eat: targets.has(at) && s.board[at], aim: aim === at && targets.has(at) }" />
         <span v-if="victim" class="man victim" :style="place(victim.at)"><Disc :piece="victim.piece" /></span>
         <span v-for="m in men" :key="m.id" class="man" :class="{ held: chosen === m.at, dragging: drag?.moved && drag.at === m.at, finger: drag?.touch, fresh: last?.to === m.at || pending?.from === m.at, land: landed === m.at, alarm: alarm === m.at }" :style="[spotOf(m), offset(m)]"><Disc :piece="m.piece" /></span>
@@ -353,6 +356,7 @@ const label = computed(() => `中国象棋棋盘，已走 ${s.value.moves.length
 
 /* ---------------- 棋盘 ---------------- */
 .cell, .man, .flash { position: absolute; }
+.cell.signal { border: 2px dashed var(--accent); border-radius: 50%; pointer-events: none; }
 .cell, .man {
   --u: calc(100cqw / 9.16);
   left: calc(var(--u) * .08); top: calc(var(--u) * var(--oy)); width: var(--u); height: var(--u); pointer-events: none;

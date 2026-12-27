@@ -1,6 +1,6 @@
 /** 跳一跳：2.5D 等距投影的自研小引擎，只依赖 Canvas 2D。 */
 import { rngFrom } from '../core/rng'
-import { inside, MAX_CHARGE, PERFECT, REACH, spawn, target } from './rules'
+import { inside, JumpChallenge, type JumpOptions, MAX_CHARGE, REACH, spawn, target } from './rules'
 import { ambient } from '../../design-system/lively'
 import { season, type Season } from '../../design-system/season'
 import { chargeTone, play, vibrate } from '../../design-system/sound'
@@ -64,14 +64,23 @@ export class JumpWorld {
   private seed = 0
   private rng = rngFrom(0)
   private distances: number[] = []
-  proof() { return { seed: this.seed, distances: this.distances.slice() } }
+  readonly challenge: JumpChallenge
+  private choices: boolean[] = []
+  toggleTicket() {
+    if (this.phase === 'idle' && this.combo && this.challenge.tickets) this.challenge.chosen = !this.challenge.chosen
+  }
+  proof() {
+    const round = { seed: this.seed, distances: this.distances.slice() }
+    return this.challenge.active ? { ...round, options: { extVersion: 1, xRingEvery: this.challenge.every, xComboSave: this.challenge.supply }, used: this.choices.slice() } : round
+  }
   /** 以前的最好成绩，由界面填；0 是还不知道 */
   best = 0
   private cheered = false
   /** 这一局换了几件，决定下一件是什么。不用随机数，台子的随机顺序和原来一样 */
   private kept = 0
 
-  constructor(canvas: HTMLCanvasElement, events: WorldEvents) {
+  constructor(canvas: HTMLCanvasElement, events: WorldEvents, options?: JumpOptions) {
+    this.challenge = new JumpChallenge(options)
     this.canvas = canvas
     this.ctx = canvas.getContext('2d')!
     this.events = events
@@ -94,6 +103,8 @@ export class JumpWorld {
     this.seed = Math.floor(Math.random() * 0x100000000)
     this.rng = rngFrom(this.seed)
     this.distances = []
+    this.challenge.reset()
+    this.choices = []
     this.platforms = [this.make(0, 0, 62), this.make(0, -150, 58)]
     this.particles = []
     this.popups = []
@@ -123,6 +134,14 @@ export class JumpWorld {
     this.chargeAt = performance.now()
     this.tone = chargeTone()
   }
+  cancel() {
+    if (this.phase === 'charge') {
+      this.phase = 'idle'
+      this.tone?.stop()
+      this.tone = null
+    }
+    this.last = 0
+  }
   release() {
     if (this.phase !== 'charge') return
     const held = Math.min(MAX_CHARGE, performance.now() - this.chargeAt)
@@ -130,6 +149,7 @@ export class JumpWorld {
     this.tone = null
     const distance = held * REACH
     this.distances.push(distance)
+    if (this.challenge.active) this.choices.push(this.challenge.chosen)
     this.jump = { from: { x: this.me.x, z: this.me.z }, to: target(this.me, this.next, distance), t: 0, dur: 0.32 + distance / 900, peak: 46 + distance * 0.32, axis: this.next.x < this.current.x ? -1 : 1 }
     this.phase = 'jump'
     this.jumps++
@@ -141,9 +161,8 @@ export class JumpWorld {
     this.me = { x, z, y: 0, spin: 0, squash: 1 }
     if (inside(this.next, x, z)) {
       const off = Math.hypot(x - this.next.x, z - this.next.z)
-      const perfect = off < PERFECT
-      this.combo = perfect ? this.combo + 1 : 0
-      const gain = perfect ? this.combo * 2 : 1
+      const { perfect, combo, gain } = this.challenge.land(off, this.next.r, this.combo)
+      this.combo = combo
       this.score += gain
       this.next.squash = 1
       this.ripple = { x, z, t: 0, gold: perfect }
@@ -318,6 +337,15 @@ export class JumpWorld {
     }
     if (p === this.next) {
       const o = at(0, top, 0)
+      if (this.challenge.ring) {
+        c.strokeStyle = INK
+        c.lineWidth = 2
+        for (const scale of [.5, .75]) {
+          const rx = p.r * COS * 1.2247 * scale
+          c.beginPath(); c.ellipse(o.x, o.y, rx, rx * .577, 0, 0, Math.PI * 2); c.stroke()
+        }
+        return
+      }
       c.fillStyle = '#fffdf7'; c.strokeStyle = INK; c.lineWidth = 1.2; c.globalAlpha = 0.9
       c.beginPath(); c.ellipse(o.x, o.y, 4.4, 2.5, 0, 0, 7); c.fill(); c.stroke(); c.globalAlpha = 1
     }

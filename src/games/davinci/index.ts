@@ -1,3 +1,4 @@
+import { extensionFields } from '../core/extensions'
 import type { GameModule, Summary } from '../core/registry'
 import { engine } from './engine'
 import { explain } from './explain'
@@ -20,7 +21,7 @@ export default {
   engine,
   view: () => import('./View.vue'),
   soloSeats: [2, 3, 4],
-  options: [{ key: 'joker', label: '百搭牌', hint: '多一块黑「-」和一块白「-」，可以插在牌列任何位置', type: 'switch' }],
+  options: [{ key: 'joker', label: '百搭牌', hint: '多一块黑「-」和一块白「-」，可以插在牌列任何位置', type: 'switch' }, ...extensionFields('davinci')],
   aiDelay,
   outro: 3300,
   explain,
@@ -38,6 +39,7 @@ export default {
   },
   guide,
   rules: [
+    { title: '可选扩展', items: ['黑白接力首猜自由，猜中后继续必须换色，无法换色只能停手。百搭按牌色计算。','移花接木在猜错时可改亮一块原有暗牌，藏好新抽的牌。没抽牌时仍须亮原有暗牌，不耗次数。'] },
     { title: '目标', items: ['黑、白牌各有 0 到 11，共 24 块。开局每人 4 块（4 人局每人 3 块），数字只有自己能看，颜色所有人都能看。', '轮流猜别人的暗牌，猜中就亮出来。自己的牌全部亮出就出局，最后还有暗牌的人获胜。'] },
     { title: '排列', items: ['每个人的牌从左到右由小到大。同一个数字，黑牌在左、白牌在右。', '新牌插进牌列的位置所有人都看得到，这正是推理的线索。'] },
     { title: '一个回合', items: ['先从剩下的牌里抽一块，自己选黑还是白。抽到的牌放在旁边，只有自己能看。某种颜色抽完了就只能抽另一种，全部抽完就跳过这一步。', '再指定一位对手的一块暗牌，猜它的数字，每回合至少猜一次。'] },

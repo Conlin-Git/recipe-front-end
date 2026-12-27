@@ -518,7 +518,7 @@ describe('解说与模块', () => {
   it('模块定义齐全', () => {
     expect(module).toMatchObject({ hint: true, undo: true, secrets: true })
     expect(module.guide.tour).toHaveLength(3)
-    expect(module.options.map((o) => o.key)).toEqual(['rounds', 'limit'])
+    expect(module.options.map((o) => o.key)).toEqual(['rounds', 'limit', 'xSoftOpen', 'xReserveSet'])
     const s = start(engine, 2).state
     expect(module.aiDelay(s)).toBeGreaterThan(0)
   })

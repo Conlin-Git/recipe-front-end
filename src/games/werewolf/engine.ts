@@ -11,6 +11,9 @@ export interface State extends Round {
   history: string[]
   seen: number[][]
   guarded: number
+  first?: number
+  defenseMin?: number
+  defending?: boolean
 }
 export const living = (s: State) => range(s.alive.length).filter((i) => s.alive[i])
 export function targets(s: State, p: number) {
@@ -20,6 +23,13 @@ export function targets(s: State, p: number) {
     role === '狼人' ? s.roles[i] !== '狼人' : role === '守卫' ? i !== s.guarded : role === '预言家' ? i !== p : false,
   )
 }
+export const nextLiving = (s: State, after: number) => living(s).find(i => i > after) ?? living(s)[0]!
+export function nextSpeaker(s: State) {
+  if (s.defending || s.phase !== 'talk') return null
+  const next = nextLiving(s, s.turn)
+  return next === (s.first ?? living(s)[0]) ? null : next
+}
+export const accusedBy = (s: State, seat: number) => s.suspicion.filter(i => i === seat).length
 function plurality(votes: number[], rng: Rng, tie: boolean) {
   const counts = votes.map((_, i) => votes.filter((x) => x === i).length)
   const high = Math.max(...counts),
@@ -68,14 +78,15 @@ function resolve(s: State, rng: Rng) {
   if (night) {
     s.phase = 'talk'
     s.suspicion.fill(-1)
-    s.turn = live[0]!
+    if (s.first !== undefined) s.first = s.first < 0 ? pick(rng, live) : nextLiving(s, s.first)
+    s.turn = s.first ?? live[0]!
   } else {
     s.day++
     s.phase = 'night'
   }
 }
-export const engine = round<State>({
-  setup(n, rng) {
+const game = round<State>({
+  setup(n, rng, options) {
     const roles: Role[] = range(n).map((i) =>
       i === 0 ? '预言家' : i === 1 ? '守卫' : i < (n >= 9 ? 5 : 4) ? '狼人' : '村民',
     )
@@ -90,6 +101,8 @@ export const engine = round<State>({
       history: [],
       seen: roles.map(() => range(n).fill(-1)),
       guarded: -1,
+      ...(options.extVersion === 1 && options.xFirstSpeaker === true ? { first: -1 } : {}),
+      ...(options.extVersion === 1 && (options.xDefense === 2 || options.xDefense === 3) ? { defenseMin: options.xDefense, defending: false } : {}),
     }
   },
   active: (s) => (s.phase === 'talk' ? [s.turn] : living(s).filter((i) => s.votes[i] === -1)),
@@ -111,12 +124,22 @@ export const engine = round<State>({
   score: (s, i) => (s.end ? s.scores[i]! : s.alive[i] ? '在场' : '离场'),
   apply(s, p, a, rng) {
     if (s.phase === 'talk') {
-      s.suspicion[p] = a.at
-      s.news = p + 1 + ' 号' + (a.at < 0 ? '暂不指认' : '怀疑 ' + (a.at + 1) + ' 号')
+      const skip = s.defending && a.at < 0
+      if (!skip) s.suspicion[p] = a.at
+      s.news = p + 1 + ' 号' + (skip ? '跳过自辩' : a.at < 0 ? '暂不指认' : '怀疑 ' + (a.at + 1) + ' 号')
       s.history.push(s.news)
-      const after = living(s).find((i) => i > p)
-      if (after === undefined) s.phase = 'vote'
-      else s.turn = after
+      const after = nextSpeaker(s)
+      if (after !== null) s.turn = after
+      else {
+        const who = !s.defending && s.defenseMin ? plurality(s.suspicion, rng, true) : -1
+        if (who >= 0 && s.defenseMin && accusedBy(s, who) >= s.defenseMin) {
+          s.defending = true
+          s.turn = who
+        } else {
+          if (s.defending) s.defending = false
+          s.phase = 'vote'
+        }
+      }
       return
     }
     s.votes[p] = a.at
@@ -132,3 +155,8 @@ export const engine = round<State>({
     return s.suspicion.filter((x) => x === i).length * 0.75 + (s.suspicion[p] === i ? 1 : 0)
   },
 })
+
+export const engine: typeof game = {
+  ...game,
+  ai: (s, p, level, rng) => s.defending ? move('talk', -2) : game.ai(s, p, level, rng),
+}

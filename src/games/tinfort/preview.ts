@@ -12,7 +12,9 @@ export function previewOrder(s: State, seat: number, order: Move) {
   const after = Math.abs(next.units[i]!)
   const gain = next.scores[seat]! - s.scores[seat]!
   let text: string
-  if (order.type === 'fire') {
+  if (order.type === 'build') {
+    text = '耗一弹，驻军 1 → 3 队'
+  } else if (order.type === 'fire') {
     text = (after ? '守军剩 ' + after + ' 队' : '清空不占领') + ' · 余炮 ' + next.ammo[seat]
   } else if (order.type === 'reinforce') {
     text = '驻军 ' + before + ' → ' + after + ' 队'

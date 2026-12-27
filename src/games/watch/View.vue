@@ -22,15 +22,15 @@ import type { RoomConnection } from '../core/connection'
 import type { CustomModule, GameGuide } from '../core/registry'
 import { rtcSupported, StreamHost, StreamViewer, type ViewerState } from '../core/rtc'
 import type { VoiceRoom } from '../core/voice'
-import { parseUrl, RATES, targetOf, WatchSync, type WatchState } from './sync'
+import { parseUrl, RATES, targetOf, WatchSync, type WatchOptions, type WatchState } from './sync'
 
-const props = defineProps<{ conn: RoomConnection | null; meta: GameMeta; rules: CustomModule['rules']; guide?: GameGuide; voice?: VoiceRoom | null }>()
+const props = defineProps<{ options?: WatchOptions; conn: RoomConnection | null; meta: GameMeta; rules: CustomModule['rules']; guide?: GameGuide; voice?: VoiceRoom | null }>()
 const emit = defineEmits<{ exit: [] }>()
 const help = ref(false)
 const more = ref(false)
 const tour = ref<InstanceType<typeof OnboardingTour> | null>(null)
 const ui = useUiStore()
-const sync = new WatchSync(props.conn)
+const sync = new WatchSync(props.conn, props.options)
 const state = ref<WatchState>(sync.state)
 const video = ref<HTMLVideoElement | null>(null)
 const stage = ref<HTMLElement | null>(null)
@@ -52,6 +52,14 @@ const muted = ref(false)
 const volume = ref(1)
 const current = ref(0)
 const duration = ref(0)
+const bookmarkOpen = ref(false)
+const canBookmark = computed(() => !!source.value && sync.available(duration.value))
+const showBookmarks = () => { bookmarkOpen.value = true }
+function revisit(at: number, lead = false) {
+  if (!canBookmark.value || !canControl.value) return
+  sync.revisit(at, lead)
+  bookmarkOpen.value = false
+}
 const waiting = ref(false)
 const problem = ref('')
 /** 浏览器要求先有点击才能出声播放 */
@@ -127,6 +135,7 @@ function align(force = false) {
 }
 sync.onChange = async (next, from) => {
   const before = state.value.source
+  if (JSON.stringify(before) !== JSON.stringify(next.source)) bookmarkOpen.value = false
   state.value = next
   if (from && JSON.stringify(before) !== JSON.stringify(next.source)) sound('notify')
   if (shareHost && !sharing.value) stopShare(false)
@@ -312,6 +321,7 @@ onBeforeUnmount(() => {
           <template v-if="source.kind !== 'share'">
             <button class="icon-button" type="button" :disabled="!canControl" :aria-label="state.paused ? '播放' : '暂停'" @click="toggle"><Play v-if="state.paused" :size="22" /><Pause v-else :size="22" /></button>
             <span class="num">{{ clock(current) }}</span>
+            <UiButton v-if="canBookmark" size="sm" @click="showBookmarks">书签 {{ state.bookmarks?.length ?? 0 }}</UiButton>
             <input type="range" class="seek" min="0" :max="Number.isFinite(duration) ? duration || 1 : 1" step="0.5" :value="current" :disabled="!canControl || !Number.isFinite(duration)" aria-label="进度" :style="{ '--p': `${duration ? (current / duration) * 100 : 0}%` }" @change="seek(Number(($event.target as HTMLInputElement).value))" />
             <span class="num">{{ Number.isFinite(duration) ? clock(duration) : '直播' }}</span>
             <UiSelect :model-value="state.rate" shape="mini" label="倍速" :options="RATES.map((value) => ({ value, label: `${value}×` }))" :disabled="!canControl" @update:model-value="setRate" />
@@ -328,6 +338,18 @@ onBeforeUnmount(() => {
       <aside v-if="conn" class="side"><ChatPanel :conn="conn" /></aside>
     </div>
 
+    <BaseDialog :open="bookmarkOpen && canBookmark" title="共看书签" @close="bookmarkOpen = false">
+      <div class="bookmarks">
+        <UiButton v-if="isHost" :disabled="(state.bookmarks?.length ?? 0) >= sync.limit || state.bookmarks?.includes(Math.floor(current))" @click="sync.mark(position(), duration)">标记 {{ clock(current) }} · {{ state.bookmarks?.length ?? 0 }}/{{ sync.limit }}</UiButton>
+        <p v-if="!state.bookmarks?.length">还没有书签，房主可以标记当前播放位置。</p>
+        <div v-for="at in state.bookmarks" :key="at">
+          <span class="num">{{ clock(at) }}</span>
+          <UiButton v-if="canControl" size="sm" @click="revisit(at)">跳转</UiButton>
+          <UiButton v-if="sync.lead && canControl" size="sm" @click="revisit(at, true)">从 {{ clock(Math.max(0, at - sync.lead)) }} 回看</UiButton>
+          <UiButton v-if="isHost" size="sm" variant="ghost" @click="sync.remove(at)">移除</UiButton>
+        </div>
+      </div>
+    </BaseDialog>
     <RulesDialog :open="help" :name="meta.name" :rules="rules" :guide="guide" :tour="!!guide" @close="help = false" @tour="tour?.start()" />
     <OnboardingTour v-if="guide" ref="tour" :id="meta.id" :steps="guide.tour" />
     <BaseDialog v-if="conn" :open="chat" title="聊天" @close="chat = false"><div class="sheet"><ChatPanel :conn="conn" /></div></BaseDialog>
@@ -384,4 +406,7 @@ input[type='range']::-moz-range-thumb { width: 16px; height: 16px; border: 0; bo
   .say, .chat-btn { display: none; }
   .side { flex: 1; display: block; min-height: 0; margin: 0 12px; } .body:has(.pick form) .side { display: none; }
 }
+.bookmarks { display: grid; gap: .75rem; }
+.bookmarks > div { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; justify-content: space-between; }
+@media (orientation: landscape) and (max-height: 500px) { .controls { gap: clamp(.2rem, 1vmin, .5rem); padding-block: .25rem; } }
 </style>

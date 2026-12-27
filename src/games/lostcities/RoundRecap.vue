@@ -28,6 +28,7 @@ onBeforeUnmount(() => clearInterval(timer))
           <thead><tr><th scope="col">探险线</th><th v-for="seat in order" :key="seat" scope="col">{{ nameOf(seat) }}</th></tr></thead>
           <tbody>
             <tr v-for="(t, c) in TERRAINS" :key="t.key"><th scope="row"><i :style="paint(c)"><TerrainIcon :color="c" /></i>{{ t.name }}</th><td v-for="seat in order" :key="seat" class="num" :class="{ owing: score.nets[seat]![c]! < 0, idle: !s.lines[seat]![c]!.length }">{{ s.lines[seat]![c]!.length ? signed(score.nets[seat]![c]!) : '未开' }}</td></tr>
+            <tr v-if="score.camps"><th scope="row">补给驿路</th><td v-for="seat in order" :key="seat" class="num">{{ score.camps[seat] }}</td></tr>
             <tr><th scope="row">满八奖励</th><td v-for="seat in order" :key="seat" class="num" :class="{ idle: !score.bonus[seat] }">{{ score.bonus[seat] ? signed(score.bonus[seat]!) : '无' }}</td></tr>
           </tbody>
           <tfoot><tr><th scope="row">本局得分</th><td v-for="seat in order" :key="seat" class="num">{{ signed(score.scores[seat]!) }}</td></tr><tr><th scope="row">累计</th><td v-for="seat in order" :key="seat" class="num">{{ signed(totalOf(s, seat)) }}</td></tr></tfoot>

@@ -1,3 +1,4 @@
+import { extensionFields } from '../core/extensions'
 import type { GameModule } from '../core/registry'
 import { engine } from './engine'
 import { explain, summarize } from './explain'
@@ -12,6 +13,7 @@ export default {
     { key: 'limit', label: '打到什么时候', hint: '一局 10 张打完时，有人累计吃到这么多牛头就结束', type: 'select', choices: [{ value: 33, label: '33 个牛头' }, { value: 66, label: '66 个牛头' }, { value: 0, label: '一局定胜负' }] },
     { key: 'lean', label: '精简牌库', hint: '只用 1 到 人数 × 10 + 4 的牌，全部发完，更容易算牌', type: 'switch' },
     { key: 'both', label: '两头接', hint: '牌也能接在一行的左边：比行首小、又离得最近就接过去', type: 'switch' },
+    ...extensionFields('nimmt'),
   ],
   // 全员同时暗选时 AI 不用排队思考；选行时留点时间让人看清局面
   aiDelay: (state: NimmtState) => (state.phase === 'pick' ? 120 : 650),
@@ -32,5 +34,6 @@ export default {
     { title: '结束', items: ['每局 10 张全部打完才看有没有人达到上限。中途就算到了，也要把这一局打完。', '终局的得分用负数表示，每个牛头扣 1 分。'] },
     { title: '房规', items: ['结束条件可以改成累计 33 个，或者只打一局。', '精简牌库：只用 1 到 人数 × 10 + 4 的牌，每一张都会发出来，方便推算别人手里还有什么。10 人时本来就用到全部 104 张。'] },
     { title: '房规：两头接', items: ['比一行最右边大的牌可以接在右边，比最左边小的牌可以接在左边。四行八个头里，接到和它差得最少的那一头；差得一样多就接右边。例如四行是 12–20、33、50–58、71，出 30 就接在 33 左边。', '不管接在哪一头，成为第 6 张都要吃掉原来的 5 张，自己这张留下重开一行。', '夹在每一行的两头之间、哪头都接不上时，才自己选一行收走。其余规则不变，还是从小到大依次接。'] },
+    { title: '窄牧道与赶集日', items: ['窄牧道从第 1 行起逐局轮换，最多放 4 张，接第 5 张就要收走前 4 张。赶集日每隔设定手数改为从大到小接，选行后沿原队列继续。'] },
   ],
 } satisfies GameModule

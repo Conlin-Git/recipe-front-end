@@ -17,7 +17,7 @@ import ChequeCard from './ChequeCard.vue'
 import CoinStack from './CoinStack.vue'
 import { nameOfHouse, tierOf } from './data'
 import HouseCard from './HouseCard.vue'
-import { ascending, chequesOf, type ForsaleAction, type ForsaleState, halfOf, lastSales, lotsLeft, roundsOf, type Sale, seatsOf, topBid, totalOf } from './rules'
+import { canRedeem, midSale, ascending, chequesOf, type ForsaleAction, type ForsaleState, halfOf, lastSales, lotsLeft, roundsOf, type Sale, seatsOf, topBid, totalOf } from './rules'
 
 const props = defineProps<{ session: GameSession<ForsaleState, ForsaleAction>; conn: RoomConnection | null }>()
 
@@ -115,7 +115,7 @@ async function perform(e: GameEvent, state: ForsaleState) {
       if (won) await wait(320)
       const flight = [...coinsFly(e.paid, `[data-bid="${seat}"] .chip-coin`, '[data-bank]'), ...coinsFly(back, `[data-bid="${seat}"] .chip-coin`, `[data-purse="${seat}"]`)]
       if (e.paid) play('coin')
-      edit((s) => { s.bids[seat] = 0; s.paid[seat] = e.paid; if (s.coins[seat] !== null) s.coins[seat]! -= e.paid })
+      edit((s) => { if (e.voucher && s.vouchers) s.vouchers[seat] = false; s.bids[seat] = 0; s.paid[seat] = e.paid; if (s.coins[seat] !== null) s.coins[seat]! -= e.paid })
       // 出价时已经从手里扣掉，弃权只是把拿回的一半加回来
       if (mine) float(seat, back)
       const card = fly(find(`[data-lot="${e.at}"] .house-card`), find(`[data-houses="${seat}"]`), 560)
@@ -159,7 +159,7 @@ async function perform(e: GameEvent, state: ForsaleState) {
       await wait(560)
       for (const { seat: to, house, cheque } of rows) {
         if (!alive || !show.value) return
-        news.value = `${nameOf(to)}的 ${house} 号换到 ${cheque} 万`
+        news.value = `${midSale(shown.value) && to === rows[0]?.seat ? '优先 · ' : ''}${nameOf(to)}的 ${house} 号换到 ${cheque} 万`
         const at = rows.length - 1 - rows.findIndex((row) => row.seat === to)
         const flight = fly(find(`[data-cheque="${at}"] .cheque-card`), find(`[data-total="${to}"]`), 420)
         show.value = { ...show.value, paid: [...show.value.paid, to] }
@@ -273,7 +273,7 @@ watch(canBid, (yes) => { if (yes) amount.value = top.value + 1 }, { immediate: t
 const quick = computed(() => (roomy.value ? [1, 2, 3].map((n) => ({ label: `加 ${n}`, value: top.value + n })) : []))
 const refund = computed(() => ({ pay: halfOf(myBid.value), back: myBid.value - halfOf(myBid.value) }))
 function bid(n: number) { if (!canBid.value) return; vibrate(10); props.session.dispatch({ type: 'bid', amount: n }) }
-function pass() { if (!canBid.value) return; vibrate(10); props.session.dispatch({ type: 'pass' }) }
+function pass(voucher = false) { if (!canBid.value) return; vibrate(10); props.session.dispatch({ type: 'pass', ...(voucher ? { voucher } : {}) }) }
 
 const hand = computed(() => (me.value === null ? [] : shown.value.houses[me.value]!).map(String))
 const selected = ref<string[]>([])
@@ -316,6 +316,7 @@ const tip = computed(() => {
   if (replaying.value) return s.picks.done.some(Boolean) || !recap.value ? `暗选中，还差 ${left} 人` : `上一轮：${recap.value}`
   if (me.value === null) return `等 ${total.value} 人暗选房产，还差 ${left} 人`
   if (myPick.value !== null) return `已选 ${label(myPick.value)}，还差 ${left} 人，揭晓前可以换`
+  if (midSale(s)) return '中档专场，最接近 15 的房产先拿最大支票，同距大号优先'
   return props.session.busy ? '正在提交' : '选一套房产换支票，编号越大，领到的支票越多'
 })
 </script>
@@ -325,6 +326,8 @@ const tip = computed(() => {
     <div class="layout" :class="[shown.phase, { watching: !mySide, tiny }]">
       <header class="head">
         <p class="phase" :data-tip="roundTip"><Gavel v-if="buying" :size="15" /><HandCoins v-else :size="15" /><b>{{ buying ? '买房' : over ? '结算' : '卖房' }}</b><span v-if="!over" class="num">第 {{ shown.round }} / {{ rounds }} 轮</span></p>
+        <b v-if="buying && shown.vouchers" class="phase" data-table-keep data-tip-tap tabindex="0" data-tip="早退券|出过价且首位弃权可减付一枚，每人一次">{{ me !== null && !shown.vouchers[me] ? '券已用' : '早退券' }}</b>
+        <b v-if="shown.phase === 'sell' && shown.options.xMidSale" class="phase" data-table-keep data-tip-tap tabindex="0" data-tip="中档专场|离 15 最近的房产先拿最大支票，同距大号优先，剩余按编号从大到小">{{ midSale(shown) ? '中档优先' : `每${shown.options.xMidSale}轮专场` }}</b>
         <p class="deck num" data-bank :data-tip="buying ? `没翻开的房产|还剩 ${shown.housesLeft} 套。付掉的硬币都交到这里` : `没翻开的支票|还剩 ${shown.chequesLeft} 张`"><Landmark :size="15" />{{ over ? '全部卖完' : buying ? `未翻 ${shown.housesLeft} 套` : `未翻 ${shown.chequesLeft} 张` }}</p>
       </header>
 
@@ -332,7 +335,7 @@ const tip = computed(() => {
         <div v-for="seat in others" :key="seat" v-anchor.main="session.players[seat]?.id" class="mate" :class="{ now: turnSeat === seat, out: buying && gone(seat) }">
           <p class="who">
             <Flag v-if="buying && shown.first === seat" :size="12" class="lead" aria-label="本轮起始玩家" /><b>{{ nameOf(seat) }}</b>
-            <span class="purse num" :class="{ secret: inHand(seat) === null }" :data-purse="seat" :data-tip="inHand(seat) === null ? `${nameOf(seat)}的硬币|数量保密，只有自己知道` : `${nameOf(seat)}手里的硬币|不含桌上的出价`"><i class="coin" />{{ inHand(seat) ?? '?' }}</span>
+            <small v-if="buying && shown.vouchers">{{ shown.vouchers[seat] ? '券' : '已用' }}</small><span class="purse num" :class="{ secret: inHand(seat) === null }" :data-purse="seat" :data-tip="inHand(seat) === null ? `${nameOf(seat)}的硬币|数量保密，只有自己知道` : `${nameOf(seat)}手里的硬币|不含桌上的出价`"><i class="coin" />{{ inHand(seat) ?? '?' }}</span>
           </p>
           <p v-if="buying" class="offer" :data-bid="seat">
             <template v-if="shown.bids[seat]"><CoinStack :count="shown.bids[seat]!" /><b class="num">{{ shown.bids[seat] }} 枚</b></template>
@@ -357,7 +360,7 @@ const tip = computed(() => {
           <TransitionGroup name="shift">
             <div v-for="(slot, i) in desk" :key="slot.seat" class="spot" :class="{ mine: slot.seat === me }" :style="{ gridColumn: i + 1, gridRow: 2 }">
               <span class="frame"><HouseCard v-if="slot.done" :key="String(slot.house)" :house="slot.house" :turning="slot.turning" still /><span v-else class="hole">待选</span></span>
-              <span class="taker">{{ nameOf(slot.seat) }}</span>
+              <span class="taker">{{ show?.sorted && midSale(shown) && i === shown.cheques.length - 1 ? '优先 · ' : '' }}{{ nameOf(slot.seat) }}</span>
             </div>
           </TransitionGroup>
         </div>
@@ -393,9 +396,10 @@ const tip = computed(() => {
         <div class="say"><p aria-live="polite">{{ tip }}</p><span v-if="countdown !== null" class="clock num" :class="{ late: countdown <= 5 }"><Timer :size="14" />{{ countdown }} 秒</span></div>
         <template v-if="me !== null && !over && !replaying">
           <template v-if="buying">
-            <p v-if="!gone(me) && rest.length" class="terms">现在弃权：<template v-if="myBid">付 <b class="num">{{ refund.pay }}</b> 枚，拿回 <b class="num">{{ refund.back }}</b> 枚</template><template v-else>不用付钱</template>，得到 {{ label(rest[0]!) }}</p>
+            <div v-if="canRedeem(shown, me)" class="terms">弃权付 {{ refund.pay }} 枚，拿 {{ rest[0] }} 号 <UiButton class="voucher" size="sm" :disabled="!canBid" @click="pass(true)">用券弃权 · 付 {{ refund.pay - 1 }}</UiButton></div>
+            <p v-else-if="!gone(me) && rest.length" class="terms">现在弃权：<template v-if="myBid">付 <b class="num">{{ refund.pay }}</b> 枚，拿回 <b class="num">{{ refund.back }}</b> 枚</template><template v-else>不用付钱</template>，得到 {{ label(rest[0]!) }}</p>
             <p v-else class="terms">这一轮已经拿到房产，下一轮再出价</p>
-            <BidBar v-model="amount" :min="top + 1" :max="Math.max(myCoins, 0)" :quick="quick" confirm="出 {n} 枚" pass="弃权" :disabled="!canBid" :blocked="myCoins <= top ? '硬币不够再加价' : undefined" @bid="bid" @pass="pass" />
+            <BidBar v-model="amount" :min="top + 1" :max="Math.max(myCoins, 0)" :quick="quick" confirm="出 {n} 枚" pass="弃权" :disabled="!canBid" :blocked="myCoins <= top ? '硬币不够再加价' : undefined" @bid="bid" @pass="pass()" />
           </template>
           <UiButton v-else class="go" variant="primary" :disabled="!canSell || aimed === null" @click="sell(aimed)">{{ aimed !== null ? `${myPick === null ? '卖出' : '换成'} ${label(aimed)}` : myPick !== null ? '已选好，点别的房产可以换' : '先点一套房产' }}</UiButton>
         </template>

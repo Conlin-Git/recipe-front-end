@@ -12,7 +12,7 @@ import LineChip from './LineChip.vue'
 import LineStack from './LineStack.vue'
 import LostCard from './LostCard.vue'
 import RoundRecap from './RoundRecap.vue'
-import { cardName, type Color, colorOf, COLORS, isWager, LONG, lineBlock, LOW, type LostAction, type LostState, pileBlock, scoreLine, sorted, TERRAINS, waitingFor } from './rules'
+import { cardName, type Color, colorOf, COLORS, isWager, LONG, routeBlock, LOW, type LostAction, type LostState, pileBlock, routeScore, sorted, valueOf, TERRAINS, waitingFor } from './rules'
 import SeatPanel from './SeatPanel.vue'
 import TerrainIcon from './TerrainIcon.vue'
 
@@ -147,8 +147,11 @@ function send(action: LostAction) { picked.value = null; refusal.value = null; p
 const lines = (seat: Seat, color: number) => shown.value.lines[seat]![color]!
 const target = computed(() => (playing.value && picked.value !== null ? colorOf(picked.value) : null))
 /** 选中的牌放不进探险线的原因 */
-const blocked = computed(() => (picked.value === null ? null : lineBlock(lines(me.value, colorOf(picked.value)), picked.value)))
-const preview = computed(() => { if (target.value === null || blocked.value) return null; const line = lines(me.value, target.value); return { before: scoreLine(line), after: scoreLine([...line, picked.value!]) } })
+const shift = ref<number>()
+watch(picked, () => { shift.value = undefined })
+const surveying = computed(() => playing.value && shown.value.surveys && !shown.value.surveys[me.value] && picked.value !== null && !isWager(picked.value))
+const blocked = computed(() => picked.value === null ? null : routeBlock(shown.value, me.value, picked.value, shift.value))
+const preview = computed(() => { if (target.value === null || blocked.value) return null; const line = lines(me.value, target.value); return { before: routeScore(shown.value, me.value, line), after: routeScore(shown.value, me.value, [...line, picked.value!], shift.value) } })
 const canTake = (color: number) => drawing.value && pileBlock(shown.value, color) === null
 /** 现在轮不到自己动手的原因 */
 const idle = () => (props.session.result || shown.value.phase === 'over' ? '对局已经结束' : shown.value.phase === 'rest' ? '这一局已经结束' : shown.value.turn !== me.value ? `还没轮到你，等${nameOf(foe.value)}` : '')
@@ -171,7 +174,7 @@ function lay(color: number) {
   if (!playing.value) return refuse(drawing.value ? '这一手已经出过牌，先摸一张' : idle())
   if (target.value !== color) return refuse(mismatch(color))
   if (blocked.value) return refuse(blocked.value)
-  send({ type: 'play', card: picked.value!, to: 'line' })
+  send({ type: 'play', card: picked.value!, to: 'line', ...(shift.value ? {shift: shift.value} : {}) })
 }
 function heap(color: Color) {
   if (!seated.value || animating.value || props.session.busy) return
@@ -200,7 +203,7 @@ const say = computed<{ step: string; text: string; more?: string }>(() => {
   if (refusal.value) return { step: '', text: refusal.value.text }
   if (playing.value) {
     if (picked.value === null) return { step: '1', text: '选一张手牌，放上探险线或弃掉', more: recent.value }
-    if (blocked.value) return { step: '1', text: `${blocked.value}，这张只能弃掉` }
+    if (blocked.value) return { step: '1', text: `${blocked.value}${surveying.value ? '' : '，这张只能弃掉'}` }
     const { before, after } = preview.value!
     return { step: '1', text: before.count ? `放上${TERRAINS[target.value!]!.name}线，或点弃牌堆弃掉` : `开启${TERRAINS[target.value!]!.name}线，或点弃牌堆弃掉`, more: `放上去净分 ${signed(before.net)} 变 ${signed(after.net)}` }
   }
@@ -234,17 +237,17 @@ const clock = () => tableNow(props.session, props.conn)
 
       <section class="board" data-tour="step-2" aria-label="探险线">
         <article v-for="c in COLORS" :key="`${shown.round}-${c}`" class="lane" :style="paint(c)">
-          <div class="track up" :class="{ rich: lines(foe, c).length >= LONG, stream: fx[`${foe}-${c}`] === 'full' }" :data-line="`${foe}-${c}`"><LineStack :cards="lines(foe, c)" foe :hidden="flying" :fresh="shown.last?.to === 'line' && shown.last.seat === foe ? shown.last.card : null" /></div>
-          <LineChip :cards="lines(foe, c)" :color="c" :owner="nameOf(foe)" :turned="fx[`${foe}-${c}`] === 'turned'" />
+          <div class="track up" :class="{ rich: lines(foe, c).length >= LONG, stream: fx[`${foe}-${c}`] === 'full' }" :data-line="`${foe}-${c}`"><LineStack :survey="shown.surveys?.[foe]" :cards="lines(foe, c)" foe :hidden="flying" :fresh="shown.last?.to === 'line' && shown.last.seat === foe ? shown.last.card : null" /></div>
+          <LineChip :state="shown" :seat="foe" :cards="lines(foe, c)" :color="c" :owner="nameOf(foe)" :turned="fx[`${foe}-${c}`] === 'turned'" />
           <button type="button" class="heap" :class="{ take: canTake(c), toss: target === c, barred: drawing && shown.tossed === c, bare: !shown.piles[c]!.length }" :data-pile="c" :aria-label="`${TERRAINS[c]!.name}弃牌堆，${shown.piles[c]!.length} 张${shown.piles[c]!.length ? `，最上面是${cardName(shown.piles[c]!.at(-1)!)}` : ''}`" :data-tip="`${TERRAINS[c]!.name}弃牌堆，${shown.piles[c]!.length} 张|${shown.piles[c]!.length ? `从上往下：${[...shown.piles[c]!].reverse().map(cardName).join('、')}` : '还没有人弃过这个颜色'}`" @click="heap(c)">
             <TerrainIcon class="blank" :color="c" />
             <span v-for="card in shown.piles[c]!.slice(-2)" :key="card" class="layer" :class="{ top: card === shown.piles[c]!.at(-1), unseen: card === flying, fresh: shown.last?.to === 'pile' && shown.last.seat === foe && shown.last.card === card && shown.last.from === null }"><LostCard :card="card" /></span>
             <b v-if="shown.piles[c]!.length > 1" class="stock num">{{ shown.piles[c]!.length }}</b>
             <span v-if="target === c" class="label">弃到这</span><span v-else-if="drawing && shown.tossed === c" class="label no"><Ban :size="13" /><span>不能拿<br />刚弃的</span></span><span v-else-if="canTake(c)" class="label">可以拿</span>
           </button>
-          <LineChip :cards="lines(me, c)" :color="c" :owner="nameOf(me)" :turned="fx[`${me}-${c}`] === 'turned'" />
+          <LineChip :state="shown" :seat="me" :cards="lines(me, c)" :color="c" :owner="nameOf(me)" :turned="fx[`${me}-${c}`] === 'turned'" />
           <button type="button" class="track down" :class="{ can: target === c && !blocked, cannot: target === c && blocked, rich: lines(me, c).length >= LONG, stream: fx[`${me}-${c}`] === 'full' }" :data-line="`${me}-${c}`" :aria-label="`${nameOf(me)}的${TERRAINS[c]!.name}线，${lines(me, c).length} 张`" @click="lay(c)">
-            <LineStack :cards="lines(me, c)" :hidden="flying" :fresh="shown.last?.to === 'line' && shown.last.seat === me && !seated ? shown.last.card : null" :ghost="target === c && !blocked"><template #ghost><span class="here">放这里</span></template></LineStack>
+            <LineStack :survey="shown.surveys?.[me]" :cards="lines(me, c)" :hidden="flying" :fresh="shown.last?.to === 'line' && shown.last.seat === me && !seated ? shown.last.card : null" :ghost="target === c && !blocked"><template #ghost><span class="here">放这里</span></template></LineStack>
             <span v-if="target === c && blocked" class="stop"><Ban :size="14" />放不了</span>
           </button>
         </article>
@@ -255,8 +258,12 @@ const clock = () => tableNow(props.session, props.conn)
         <small>{{ shown.left <= LOW && shown.phase === 'play' ? '快摸完了' : '牌堆' }}</small>
       </button>
 
-      <section class="bar" :class="{ mine: playing || drawing || canGo, stowed: folded && shown.phase === 'rest', warn: refusal || (picked !== null && blocked) }" aria-live="polite">
+      <section class="bar" :class="{ survey:surveying, mine: playing || drawing || canGo, stowed: folded && shown.phase === 'rest', warn: refusal || (picked !== null && blocked) }" aria-live="polite">
         <p :key="refusal?.key ?? 0" :class="{ shake: refusal }"><i v-if="say.step"><em>第 </em>{{ say.step }}<em> 步</em></i><span><b>{{ say.text }}</b><small v-if="say.more">{{ say.more }}</small></span></p>
+        <template v-if="surveying && picked !== null">
+          <small v-if="preview" class="survey-net">{{ signed(preview.after.net) }}分</small>
+          <UiButton v-for="d in [-1, 1]" :key="d" size="sm" :variant="shift === d ? 'primary' : 'secondary'" :disabled="!!routeBlock(shown, me, picked, d)" :aria-pressed="shift === d" data-tip="借道勘测|点选数字调整，再点路线落牌。每局一次，再点按钮取消。" @click="shift = shift === d ? undefined : d">{{ valueOf(picked) }}→{{ valueOf(picked) + d }}</UiButton>
+        </template>
         <UiButton v-if="canGo && folded" variant="primary" size="sm" @click="send({ type: 'ready' })"><PlayIcon :size="15" />下一局</UiButton>
         <UiButton v-if="folded && shown.phase === 'rest'" size="sm" @click="folded = false"><Trophy :size="15" />看结果</UiButton>
       </section>
@@ -323,6 +330,7 @@ const clock = () => tableNow(props.session, props.conn)
 .deck.ready { color: var(--accent); } .deck.ready .pack { border-radius: 8px; box-shadow: 0 0 0 2.500px var(--accent), 0 0 16px var(--accent); }
 .low b { border-color: var(--ink); background: #e9b13c; color: #2b1a00; } .low small { color: var(--warning); font-weight: 700; }
 .bar { grid-area: bar; display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 56px; padding: 5px 11px; border-radius: 14px; background: color-mix(in srgb, var(--surface) 90%, transparent); box-shadow: inset 0 0 0 1.500px var(--border-strong), 0 2px 0 var(--edge-3d); }
+.survey-net { display:none; }
 .bar p { display: flex; flex: 1; align-items: center; gap: 9px; min-width: 0; color: var(--text); font-size: 13px; line-height: 1.4; } .bar p > span { min-width: 0; } .bar p b { color: var(--text-h); font-weight: 600; } .bar p small { display: block; overflow: hidden; font-size: 11.500px; line-height: 1.4; text-overflow: ellipsis; white-space: nowrap; }
 .bar i em { font-style: normal; } .bar i { flex: none; padding: 1px 8px; border-radius: 99px; background: var(--accent-solid); color: var(--on-accent); font-size: 11.500px; font-style: normal; font-weight: 650; line-height: 20px; white-space: nowrap; }
 .mine { box-shadow: inset 0 0 0 1.500px var(--accent-border), 0 2px 0 var(--edge-3d); background: color-mix(in srgb, var(--accent) 9%, var(--surface)); } .warn { box-shadow: inset 0 0 0 1.500px color-mix(in srgb, var(--danger) 55%, transparent), 0 2px 0 var(--edge-3d); background: color-mix(in srgb, var(--danger) 8%, var(--surface)); }
@@ -379,6 +387,10 @@ const clock = () => tableNow(props.session, props.conn)
 @container lostcities (max-height: 430px) and (min-aspect-ratio: 5/4) {
   .felt { --gap: 25px; --strip: 14px; --card-w: 34px; --line-num: 14px; --net: 14px; --chip-h: 100%; --hand-num: 17px; grid-template: 'board foe foe' auto 'board deck bar' auto 'board hand hand' minmax(0, 1fr) / minmax(0, 1fr) auto minmax(132px, 23%); gap: 4px 8px; padding: 0 8px 4px; }
   .board { grid-template: repeat(5, minmax(0, 1fr)) / none; gap: 3px; } .lane { grid-template: minmax(0, 1fr) / minmax(0, 1fr) 58px 44px 58px minmax(0, 1fr); gap: 4px; padding: 2px 3px; border-radius: 9px; }
+  .bar.survey { gap: 3px; padding-inline: 3px; }
+  .bar.survey p { display: none; }
+  .bar.survey .ui-button { flex:1; padding-inline:2px; min-width:0; }
+  .bar.survey .survey-net {display:inline;}
   .area-mine { display: none; }
   .heap { width: 100%; height: 100%; } .blank { font-size: 18px; } .label { padding: 1px 0; font-size: 11px; line-height: 1.2; } .no svg { display: none; }
   .here { font-size: 11px; line-height: 1.1; writing-mode: vertical-rl; } .stop { bottom: auto; top: 50%; left: auto; right: 6px; translate: 0 -50%; }

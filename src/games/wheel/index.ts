@@ -1,3 +1,4 @@
+import { extensionFields } from '../core/extensions'
 import type { GameModule } from '../core/registry'
 import { engine } from './engine'
 import { guide } from './guide'
@@ -9,6 +10,7 @@ export default {
   options: [
     { key: 'per', label: '每人能投几个', hint: '自己玩时最多 12 个', type: 'select', choices: [1, 2, 3, 5].map((value) => ({ value, label: `${value} 个` })) },
     { key: 'drop', label: '抽中就拿掉', hint: '适合连续抽签、排顺序', type: 'switch' },
+    ...extensionFields('wheel'),
   ],
   guide,
   rules: [

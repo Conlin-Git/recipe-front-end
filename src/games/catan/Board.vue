@@ -4,7 +4,7 @@ import { computed } from 'vue'
 import AssetImage from '../../components/games/AssetImage.vue'
 import { assetUrl } from '../../utils/gameAssets'
 import { ANY_PORT, GRID, LAND_NAME, RES_NAME, pips } from './data'
-import type { CatanState } from './engine'
+import { visitingPort, type CatanState } from './engine'
 import { centers, H, hexPoints, mids, S, verts, W } from './layout'
 import { DESERT, LAND_COLOR, SEAT_COLOR, SEAT_DARK } from './palette'
 import ResIcon from './ResIcon.vue'
@@ -69,8 +69,8 @@ function click(e: MouseEvent) {
         <path :d="`M${p.a.x} ${p.a.y}L${p.x} ${p.y}L${p.b.x} ${p.b.y}`" fill="none" stroke="#211b16" stroke-width="9.500" stroke-linecap="round" /><path :d="`M${p.a.x} ${p.a.y}L${p.x} ${p.y}L${p.b.x} ${p.b.y}`" fill="none" stroke="#c98f4c" stroke-width="6" stroke-linecap="round" /><path :d="`M${p.a.x} ${p.a.y}L${p.x} ${p.y}L${p.b.x} ${p.b.y}`" fill="none" stroke="#6b4e38" stroke-width="6" stroke-dasharray="1.500 6" />
         <circle :cx="p.x" :cy="p.y + 3" r="24" fill="#8c6239" stroke="#211b16" stroke-width="2" /><circle :cx="p.x" :cy="p.y" r="24" fill="#e2b574" stroke="#211b16" stroke-width="2" /><circle :cx="p.x" :cy="p.y" r="20.500" fill="#fffdf7" stroke="#8c6239" stroke-width="1.200" />
         <g v-if="p.kind !== ANY_PORT" :transform="`translate(${p.x - 12} ${p.y - 19})`"><ResIcon :res="p.kind" width="24" height="24" style="width: 24px; height: 24px" /></g>
-        <text :x="p.x" :y="p.kind === ANY_PORT ? p.y + 6 : p.y + 17" :class="{ big: p.kind === ANY_PORT }">{{ p.kind === ANY_PORT ? '3:1' : '2:1' }}</text>
-        <title>{{ p.kind === ANY_PORT ? '任意资源 3 换 1' : `${RES_NAME[p.kind]} 2 换 1` }}</title>
+        <text :x="p.x" :y="p.kind === ANY_PORT ? p.y + 6 : p.y + 17" :class="{ big: p.kind === ANY_PORT }">{{ i === visitingPort(state) ? '商船' : i === visitingPort(state, 1) ? '下港' : p.kind === ANY_PORT ? '3:1' : '2:1' }}</text>
+        <title>{{ i === visitingPort(state) ? '流动商港，每回合一次 2 换 1' : i === visitingPort(state, 1) ? '下轮流动商港，当前 3 换 1' : p.kind === ANY_PORT ? '任意资源 3 换 1' : `${RES_NAME[p.kind]} 2 换 1` }}</title>
       </g>
       <g v-for="(p, i) in shape" :key="`h${i}`" class="hexa" :class="{ pulse: pulse.has(i), dim: state.robber === i }">
         <title>{{ state.lands[i] === -1 ? '沙漠，不产出' : `${LAND_NAME[state.lands[i]!]}，${state.numbers[i]} 点产${RES_NAME[state.lands[i]!]}` }}</title>

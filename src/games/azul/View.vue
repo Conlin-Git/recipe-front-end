@@ -8,6 +8,7 @@ import { play, vibrate } from '../../design-system/sound'
 import type { GameEvent, GameSession, Seat } from '../core/types'
 import { useWin } from '../shared/moments'
 import BoardSvg, { type Pop } from './BoardSvg.vue'
+import { bandCol, cleanFloor, cleanReady } from './rules'
 import { CENTER, COLOR_NAMES, floorPenalty, MARKER, rowReason, spill, type AzulAction, type AzulState } from './rules'
 import Scenery from './Scenery.vue'
 import TileDefs from './TileDefs.vue'
@@ -69,6 +70,11 @@ async function perform(e: GameEvent, all: GameEvent[]) {
     play('ceramic', i % 8)
     if (mine) vibrate(8)
     await wait(Math.min(last ? 180 : 340, Math.max(110, 2600 / tiles.length)))
+  }
+  if (e.type === 'clean') {
+    edit(s => { s.boards[e.seat]!.score = e.score })
+    pop({ seat: e.seat, row: -1, col: 0, text: '留白 +2' })
+    await wait(220)
   }
   if (e.type === 'floor') {
     edit((s) => { const b = s.boards[e.seat]!; b.floor = []; b.score = e.score })
@@ -217,7 +223,7 @@ onBeforeUnmount(() => { alive = false; clearTimeout(due); observer?.disconnect()
       <section class="foes" aria-label="其他玩家的板子">
         <button v-for="seat in others" :key="seat" type="button" class="foe" :class="{ on: shown.turn === seat && !session.result }" @click="main = seat">
           <span class="who"><b>{{ nameOf(seat) }}</b><i v-if="shown.first === seat && !shown.marker" title="下轮先手">先</i><em class="num"><RollingNumber :value="shown.boards[seat]!.score" /></em></span>
-          <BoardSvg :board="shown.boards[seat]!" :seat="seat" :lit="litOf(seat)" :pops="popsOf(seat)" :shine="shines(seat)" />
+          <BoardSvg :band="bandCol(shown)" :board="shown.boards[seat]!" :seat="seat" :lit="litOf(seat)" :pops="popsOf(seat)" :shine="shines(seat)" />
         </button>
       </section>
 
@@ -242,8 +248,10 @@ onBeforeUnmount(() => { alive = false; clearTimeout(due); observer?.disconnect()
       </section>
 
       <section class="mine" :class="{ on: shown.turn === main && !session.result }">
-        <header><b>{{ nameOf(main) }}</b><i v-if="shown.first === main && !shown.marker">下轮先手</i><small>{{ floorNow }}</small><button v-if="main !== me && !animating" type="button" class="back" @click="main = me">回到{{ session.mySeat === null ? '第一位' : '我的板子' }}</button><em class="num" data-tour="step-3"><RollingNumber :key="main" :value="shown.boards[main]!.score" /><span>分</span></em></header>
-        <BoardSvg class="big" data-tour="step-2" :board="shown.boards[main]!" :seat="main" :roomy="roomy" :pick="main === me ? pick : null" :lit="litOf(main)" :pops="popsOf(main)" :shine="shines(main)" @row="drop" />
+        <header><b>{{ nameOf(main) }}</b><i v-if="shown.first === main && !shown.marker">下轮先手</i><small>{{ floorNow }}</small>
+          <i v-if="shown.band" tabindex="0" data-tip-tap data-tip="流彩窗|本轮新铺到框选列的砖逐块加分，每轮右移一列。">{{ bandCol(shown)+1 }}列+{{ shown.band }}</i>
+          <i v-if="shown.clean" tabindex="0" data-tip-tap data-tip="留白工坊|本轮至少铺两砖且地板无彩砖，额外加两分。先手标记仍扣分。">净{{ cleanFloor(shown.boards[main]!) ? cleanReady(shown.boards[main]!) + '/2' : '×' }}</i><button v-if="main !== me && !animating" type="button" class="back" @click="main = me">回到{{ session.mySeat === null ? '第一位' : '我的板子' }}</button><em class="num" data-tour="step-3"><RollingNumber :key="main" :value="shown.boards[main]!.score" /><span>分</span></em></header>
+        <BoardSvg :band="bandCol(shown)" :reward="shown.band" class="big" data-tour="step-2" :board="shown.boards[main]!" :seat="main" :roomy="roomy" :pick="main === me ? pick : null" :lit="litOf(main)" :pops="popsOf(main)" :shine="shines(main)" @row="drop" />
       </section>
 
       <footer class="tip" aria-live="polite"><p>{{ tip }}</p><UiButton v-if="pick" size="sm" @click="picked = null"><X :size="15" />重选</UiButton></footer>

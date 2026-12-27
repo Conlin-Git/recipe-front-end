@@ -9,6 +9,8 @@ export type Phase = 'roll' | 'rolled' | 'tv' | 'trade' | 'buy' | 'over'
 /** 一笔收入。from 为 null 表示银行 */
 export interface Income { seat: Seat; card: CardId; amount: number; from: Seat | null }
 export interface MachiState {
+  lastShop?: boolean
+  localTrain?: boolean
   harbor: boolean
   towns: Town[]
   turn: Seat
@@ -39,8 +41,14 @@ export type MachiAction =
   | { type: 'buy'; card: CardId }
   | { type: 'build'; mark: MarkId }
   | { type: 'pass' }
-export interface MachiOptions { harbor: boolean; /** 高低点市场 */ highlow: boolean }
+export interface MachiOptions { extVersion?: 1; xLastShop?: boolean; xLocalTrain?: boolean; harbor: boolean; /** 高低点市场 */ highlow: boolean }
 
+export function priceOf(s: MachiState | undefined, card: CardId) {
+  const { color, cost } = CARD[card]
+  const reduce = s?.localTrain && s.phase === 'buy' && s.dice.length === 1 && s.dice[0]! <= 2 && has(s.towns[s.turn]!, 'station') && (color === 'blue' || color === 'green')
+  return reduce ? Math.max(1, cost - 1) : cost
+}
+export const refundOf = (s: MachiState | undefined, card: CardId) => s?.lastShop && CARD[card].color !== 'purple' && s.piles.some(p => p.card === card && p.left === 1) ? 1 : 0
 export const count = (t: Town, id: CardId) => t.cards[id] ?? 0
 export const has = (t: Town, id: MarkId) => t.marks.includes(id)
 export const total = (s: Pick<MachiState, 'dice' | 'plus'>) => s.dice.reduce((a, b) => a + b, 0) + s.plus

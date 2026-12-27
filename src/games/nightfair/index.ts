@@ -1,3 +1,4 @@
+import { extensionFields } from '../core/extensions'
 import type { GameModule } from '../core/registry'
 import type { Move } from '../shared/round'
 import { engine, type State } from './engine'
@@ -15,13 +16,14 @@ const flow = [
 
 export default {
   engine,
+  options: extensionFields('nightfair'),
   view: () => import('./View.vue'),
   landscape: true,
   hint: true,
   undo: true,
   hotseat: true,
   secrets: false,
-  rules: [...flow.map(({ title, text }) => ({ title, items: [text] })), { title: '小窍门', items: [tip] }],
+  rules: [...flow.map(({ title, text }) => ({ title, items: [text] })), { title: '小窍门', items: [tip] }, { title: '扩展房规', items: ['每条对角线若两端同类、中央异类且无灯可获对街奖。每三轮按上中下排巡场，当前排新灯已有两家非灯邻铺加 2 分，每期一次。'] }],
   guide: { goal, flow, tour: [flow[0]!, flow[1]!] },
   explain: (_s: State, seat: number, a: Move, _viewer?: number) => ({
     text: '@' + seat + ' ' + ('将第 ' + (Math.floor(a.at / 9) + 1) + ' 张放入第 ' + ((a.at % 9) + 1) + ' 格'),

@@ -2,9 +2,11 @@ import { pick, randInt, rngFrom } from '../core/rng'
 import type { Difficulty, GameEngine, GameEvent, Seat } from '../core/types'
 
 export const SIZE = 15
-/** 0 空，1 黑，2 白 */
-export type Cell = 0 | 1 | 2
+/** 0 空，1 黑，2 白，3 禁点 */
+export type Cell = 0 | 1 | 2 | 3
 export interface GomokuState {
+  stones?: number[]
+  outer?: boolean
   board: Cell[]
   /** 执黑座位先行 */
   black: Seat
@@ -21,7 +23,13 @@ export interface GomokuState {
 }
 export type GomokuAction = { type: 'place'; at: number } | { type: 'undo' } | { type: 'resign' }
 /** hostSeat：房主坐几号，开局时由服务端写上；单机没有，当成 0 号 */
-export interface GomokuOptions { first: 'random' | 'host' | 'guest'; undo: boolean; hotseat?: boolean; hostSeat?: number }
+export interface GomokuOptions { first: 'random' | 'host' | 'guest'; undo: boolean; hotseat?: boolean; hostSeat?: number; extVersion?: number; xStoneRings?: number; xOuterReply?: boolean }
+
+export function tooNear(s: GomokuState, at: number) {
+  if (!s.outer || s.moves.length !== 2) return false
+  const first = s.moves[0]!
+  return Math.abs(first % SIZE - at % SIZE) < 4 && Math.abs(Math.floor(first / SIZE) - Math.floor(at / SIZE)) < 4
+}
 
 const DIRS = [[1, 0], [0, 1], [1, 1], [1, -1]] as const
 const colorOf = (s: Pick<GomokuState, 'black'>, seat: Seat): 1 | 2 => (seat === s.black ? 1 : 2)
@@ -50,7 +58,12 @@ export const engine: GameEngine<GomokuState, GomokuAction, GomokuOptions> = {
     const host = options.hostSeat === 1 ? 1 : 0
     const black = options.first === 'host' ? host : options.first === 'guest' ? 1 - host : randInt(rngFrom(seed), 2)
     const solo = players.filter((p) => p.kind === 'human').length < 2
-    return { board: Array(SIZE * SIZE).fill(0) as Cell[], black, turn: black, moves: [], line: [], winner: null, draw: false, undo: options.undo, solo, hotseat: !!options.hotseat }
+    const board = Array(SIZE * SIZE).fill(0) as Cell[]
+    const n = options.extVersion === 1 ? options.xStoneRings : 0
+    const stones = n === 4 || n === 8 ? [64, 70, 154, 160, 52, 108, 116, 172].slice(0, n) : []
+    for (const at of stones) board[at] = 3
+    return { board, black, turn: black, moves: [], line: [], winner: null, draw: false, undo: options.undo, solo, hotseat: !!options.hotseat,
+      ...(stones.length ? { stones } : {}), ...(options.extVersion === 1 && options.xOuterReply === true ? { outer: true } : {}) }
   },
   active: (s) => (s.winner !== null || s.draw ? [] : [s.turn]),
   validate(s, seat, action) {
@@ -65,6 +78,8 @@ export const engine: GameEngine<GomokuState, GomokuAction, GomokuOptions> = {
     }
     if (seat !== s.turn) return '还没轮到你'
     if (action?.type !== 'place' || !Number.isInteger(action.at) || action.at < 0 || action.at >= SIZE * SIZE) return '位置不对'
+    if (s.board[action.at] === 3) return '石阵禁点不可落子'
+    if (tooNear(s, action.at)) return '第二枚黑子须与首子横向或纵向相距至少四格'
     return s.board[action.at] ? '这里已经有子了' : null
   },
   reduce(s, seat, action) {
@@ -86,7 +101,7 @@ export const engine: GameEngine<GomokuState, GomokuAction, GomokuOptions> = {
     events.push({ type: 'place', at: action.at, seat })
     if (line.length) events.push({ type: 'five', line, seat })
     return {
-      state: { ...s, board, moves, line, winner: line.length ? seat : null, draw: !line.length && moves.length === SIZE * SIZE, turn: 1 - seat },
+      state: { ...s, board, moves, line, winner: line.length ? seat : null, draw: !line.length && moves.length === SIZE * SIZE - (s.stones?.length ?? 0), turn: 1 - seat },
       events,
     }
   },
@@ -95,7 +110,7 @@ export const engine: GameEngine<GomokuState, GomokuAction, GomokuOptions> = {
     if (s.winner === null) return null
     return { winners: [s.winner], reason: s.line.length ? `${s.moves.length} 手，五子连珠` : '对手认输' }
   },
-  ai: (s, seat, difficulty, rng) => ({ type: 'place', at: bestMove(s.board, colorOf(s, seat), difficulty, rng) }),
+  ai: (s, seat, difficulty, rng) => ({ type: 'place', at: bestMove(s, colorOf(s, seat), difficulty, rng) }),
 }
 
 // ================= AI：棋型评分 + Alpha-Beta 剪枝 =================
@@ -114,7 +129,7 @@ for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++) for (const [dx, dy
 
 function windowScore(board: Cell[], line: number[], me: Cell): number {
   let mine = 0, theirs = 0
-  for (const c of line) { const v = board[c]; if (v === me) mine++; else if (v) theirs++ }
+  for (const c of line) { const v = board[c]; if (v === 3) return 0; if (v === me) mine++; else if (v) theirs++ }
   if (mine && theirs) return 0
   return mine ? WINDOW[mine]! : -WINDOW[theirs]!
 }
@@ -123,9 +138,9 @@ function windowScore(board: Cell[], line: number[], me: Cell): number {
 function moveValue(board: Cell[], at: number, me: Cell): number {
   const foe = (3 - me) as Cell
   let attack = 0, defend = 0, open = 0
-  for (const li of LINES_AT[at]!) {
+  line: for (const li of LINES_AT[at]!) {
     let mine = 0, theirs = 0
-    for (const c of LINES[li]!) { const v = board[c]; if (v === me) mine++; else if (v === foe) theirs++ }
+    for (const c of LINES[li]!) { const v = board[c]; if (v === 3) continue line; if (v === me) mine++; else if (v === foe) theirs++ }
     if (!theirs) { attack += WINDOW[mine + 1]!; if (mine === 3) open++ }
     if (!mine) defend += WINDOW[theirs + 1]!
   }
@@ -133,12 +148,12 @@ function moveValue(board: Cell[], at: number, me: Cell): number {
   return attack * 1.1 + defend + open * 400 - (Math.abs(x - 7) + Math.abs(y - 7)) * 0.4
 }
 
-function candidates(board: Cell[], me: Cell, limit: number): number[] {
+function candidates(board: Cell[], me: Cell, limit: number, opening?: GomokuState): number[] {
   const list: Array<[number, number]> = []
   for (let at = 0; at < board.length; at++) {
-    if (board[at]) continue
+    if (board[at] || (opening && tooNear(opening, at))) continue
     const x = at % SIZE, y = Math.floor(at / SIZE)
-    let near = false
+    let near = !!opening
     for (let dy = -2; dy <= 2 && !near; dy++) for (let dx = -2; dx <= 2; dx++) {
       const nx = x + dx, ny = y + dy
       if (nx >= 0 && ny >= 0 && nx < SIZE && ny < SIZE && board[ny * SIZE + nx]) { near = true; break }
@@ -148,15 +163,16 @@ function candidates(board: Cell[], me: Cell, limit: number): number[] {
   return list.sort((a, b) => b[1] - a[1]).slice(0, limit).map(([at]) => at)
 }
 
-function bestMove(source: Cell[], me: Cell, difficulty: Difficulty, rng: () => number): number {
-  const board = [...source]
+function bestMove(s: GomokuState, me: Cell, difficulty: Difficulty, rng: () => number): number {
+  const board = [...s.board]
   const foe = (3 - me) as Cell
-  if (!board.some(Boolean)) return 7 * SIZE + 7
+  if (!board.some((v) => v === 1 || v === 2)) return 7 * SIZE + 7
   const wins = (at: number, color: Cell) => { board[at] = color; const won = lineAt(board, at).length > 0; board[at] = 0; return won }
-  const moves = candidates(board, me, difficulty === 'hard' ? 14 : 10)
+  const opening = s.outer && s.moves.length === 2 ? s : undefined
+  const moves = candidates(board, me, difficulty === 'hard' ? 14 : 10, opening)
   const win = moves.find((at) => wins(at, me))
   if (win !== undefined && (difficulty !== 'easy' || rng() < 0.85)) return win
-  const block = candidates(board, foe, 30).find((at) => wins(at, foe))
+  const block = candidates(board, foe, 30, opening).find((at) => wins(at, foe))
   if (block !== undefined && (difficulty !== 'easy' || rng() < 0.7)) return block
   if (difficulty === 'easy') return pick(rng, moves.slice(0, 5))
 

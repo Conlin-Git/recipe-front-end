@@ -15,7 +15,7 @@ export const RELIC_NAME = ['太阳金盘', '羽蛇金像', '翡翠面具', '黄�
 export type Card = { kind: 'gem'; value: number } | { kind: 'trap'; trap: Trap } | { kind: 'relic'; id: number }
 /** 铺在路上的牌。left：还留在牌上的宝石数；遗物牌为 1 表示还在，0 表示已被带走 */
 export type Tile = Card & { left: number }
-export type Choice = 'go' | 'back'
+export type Choice = 'go' | 'back' | 'pouch'
 export interface Relic { id: number; points: number }
 /** 一轮的结局，留给终局明细和「上一轮怎么结束的」 */
 export interface RoundLog {
@@ -31,12 +31,17 @@ export interface RoundLog {
   left: number
 }
 export interface IncanOptions {
+  extVersion?: 1
+  xSafePouch?: boolean
+  xRopeBridge?: 0 | 1 | 2
   /** 每步决定的限时秒数，0 为不限 */
   limit: number
   /** 新版遗物房规：分值跟着遗物走，不看先后。更新前开的局没有这个字段 */
   fixed?: boolean
 }
 export interface IncanState {
+  bridgeUsed?: boolean
+  pouches?: boolean[]
   options: IncanOptions
   phase: 'choose' | 'over'
   /** 第几轮，从 1 开始 */
@@ -85,6 +90,8 @@ export function relicPrize(s: IncanState): number {
 export const relicScore = (s: IncanState, seat: Seat) => (s.relics[seat] ?? []).reduce((n, r) => n + r.points, 0)
 export const totalOf = (s: IncanState, seat: Seat) => (s.camp[seat] ?? 0) + relicScore(s, seat)
 export const seen = (path: readonly Tile[], trap: Trap) => path.filter((t) => t.kind === 'trap' && t.trap === trap).length
+export const canPouch = (s: IncanState, seat: Seat) => !!s.pouches?.[seat] && s.phase === 'choose' && !!s.inside[seat] && s.hand[seat]! >= 2 && TRAPS.filter(t => seen(s.path, t)).length >= 2
+export const bridgeSupply = (s: IncanState) => s.bridgeUsed ? 0 : s.options.xRopeBridge ?? 0
 /** 这一轮洗牌之前就已经永久移除的张数。刚塌方的那张还摆在路上，不重复计算 */
 export const goneBefore = (s: IncanState, trap: Trap) => s.removed.filter((t) => t === trap).length - (seen(s.path, trap) > 1 ? 1 : 0)
 /** 某种陷阱在牌堆里还剩几张：开局 3 张，减去移除的和已经翻开的 */

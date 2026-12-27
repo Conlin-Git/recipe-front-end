@@ -1,7 +1,8 @@
+import { extensionFields } from '../core/extensions'
 import type { GameModule } from '../core/registry'
 import type { Move } from '../shared/round'
 import { engine, type State } from './engine'
-import { name } from './engine'
+import { name, stopScore } from './engine'
 const goal = 'Flip 7 · 先达到 200 分触发最后一次结算。要牌多拿分，或停牌锁定本轮得分。'
 const flow = [
   { title: '目标', text: goal },
@@ -17,13 +18,16 @@ const flow = [
 const tip = '94 张牌里有一张 0，1 至 12 各有与点数相同的张数。修饰牌、行动牌不算数字，只有牌堆用尽才洗回弃牌。'
 export default {
   engine,
+  options: extensionFields('tidebag'),
   view: () => import('./View.vue'),
   landscape: true,
   hint: true,
   undo: false,
   hotseat: true,
   secrets: false,
-  rules: [...flow.map(({ title, text }) => ({ title, items: [text] })), { title: '补充说明', items: [tip] }],
+  rules: [...flow.map(({ title, text }) => ({ title, items: [text] })), { title: '补充说明', items: [tip] },
+    { title: '四张小满与舍盾加码', items: ['主动停牌时恰有四张数字，且含 0 至 4 任一张，另加指定分数。冻结不算主动停牌。', '每人每轮一次，主动要牌时可先弃掉第二次机会，若本次翻出新数字，另加 6 分。两项可叠加，不受翻倍影响，爆牌全部归零。'] },
+  ],
   guide: { goal, flow, tour: flow.slice(0, 2) },
   explain: (_s: State, seat: number, a: Move, _viewer?: number) => ({
     text:
@@ -33,8 +37,8 @@ export default {
       (a.type === 'target'
         ? (_s.effects[0] ? name(_s.effects[0].card) : '指定目标') + ' → ' + (a.at + 1) + ' 号'
         : a.type === 'stay'
-          ? '停牌'
-          : '要牌'),
+          ? (_s.fourStop || _s.risk ? '停牌收下 ' + stopScore(_s, seat) + ' 分' : '停牌')
+          : a.type === 'risk' ? '弃第二次机会，要牌翻新数字另加 6 分' : '要牌'),
     why: tip,
   }),
   summarize: (s: State) => ({ breakdown: [{ label: '本局得分', values: s.scores.slice() }] }),

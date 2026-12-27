@@ -9,7 +9,7 @@ import { usePeel } from '../shared/PeelCard'
 import PeelCard from '../shared/PeelCard.vue'
 import NumberPad from './NumberPad.vue'
 import Rack, { type Ask } from './Rack.vue'
-import { blockedAt, COLOR_NAMES, COLORS, gapsFor, hiddenCount, JOKER, tileName, type Color, type DavinciAction, type DavinciState, type Tile } from './rules'
+import { relayColor, blockedAt, COLOR_NAMES, COLORS, gapsFor, hiddenCount, JOKER, tileName, type Color, type DavinciAction, type DavinciState, type Tile } from './rules'
 import Stone from './Stone.vue'
 
 const props = defineProps<{ session: GameSession<DavinciState, DavinciAction>; conn: unknown }>()
@@ -193,11 +193,13 @@ const aim = computed(() => {
   for (const [to, row] of shown.value.rows.entries()) { const at = row.findIndex((t) => t.k === target.value); if (at >= 0 && !row[at]!.up && to !== me.value) return { to, at, tile: row[at]! } }
   return null
 })
-const canGuess = computed(() => canAct.value && shown.value.phase === 'guess')
+const color = computed(() => relayColor(shown.value))
+const wrongColor = computed(() => color.value !== null && !!aim.value && color.value !== aim.value.tile.c)
+const canGuess = computed(() => canAct.value && shown.value.phase === 'guess' && !wrongColor.value)
 const fallen = computed(() => shown.value.out.includes(me.value))
 const canOpen = computed(() => live.value && !props.session.result && !fallen.value && shown.value.phase !== 'ready')
 const foeUsable = (t: Tile) => canOpen.value && !t.up
-const whyNot = computed(() => (canGuess.value ? '' : canAct.value ? (shown.value.phase === 'draw' ? '先抽一块牌再猜。' : '先处理好自己的牌。') : '还没轮到你，可以先做笔记。'))
+const whyNot = computed(() => (wrongColor.value ? '黑白接力须换色才能继续猜。' : canGuess.value ? '' : canAct.value ? (shown.value.phase === 'draw' ? '先抽一块牌再猜。' : '先处理好自己的牌。') : '还没轮到你，可以先做笔记。'))
 function openPad(t: Tile) { uncover(); target.value = target.value === t.k ? null : t.k; play('tick') }
 function makeGuess(n: number) { if (aim.value && canGuess.value) { const { to, at } = aim.value; target.value = null; send({ type: 'guess', to, at, n }) } }
 // 轮到别人时收起数字盘里的猜测，笔记可以继续写
@@ -257,6 +259,8 @@ const hint = computed(() => {
   if (!props.session.isMyTurn) return '稍等，马上轮到下一位'
   if (s.phase === 'draw') return s.left[0] && s.left[1] ? '轮到你：先抽一块，黑还是白？' : `${COLOR_NAMES[s.left[0] ? 1 : 0]}牌抽完了，抽一块${COLOR_NAMES[s.left[0] ? 0 : 1]}牌`
   if (s.phase === 'place') return s.drawn?.up ? '猜错了，点缺口把这块牌亮着插进去' : '点缺口，把新牌藏进牌列'
+  if (s.phase === 'reveal' && s.drawn) return '亮新牌或用一次移花接木，改亮一块旧暗牌'
+  if (color.value !== null) return '接力只能猜' + COLOR_NAMES[color.value] + '牌，也可停手'
   if (s.phase === 'reveal') return chosen.value === null ? '猜错了，选自己的一块暗牌亮出' : '确定亮这一块？也可以换一块'
   if (s.streak) return s.drawn ? '猜中了！接着猜，或者停手把新牌藏好' : '猜中了！接着猜，或者停手'
   return s.drawn ? '点对手的一块暗牌，猜它的数字' : '牌抽完了，直接猜；猜错要亮自己的一块'
@@ -306,10 +310,11 @@ function notebook(session: object, fresh: boolean) {
     </section>
 
     <section class="bar" :class="{ turn: canAct }">
-      <p aria-live="polite">{{ hint }}</p>
+      <p aria-live="polite"><small v-if="shown.decoys" data-tip-tap tabindex="0" data-tip="移花接木|猜错时改亮旧牌，保留新抽暗牌。没有抽牌时不扣次数。">换{{ shown.decoys[me] }} · </small>{{ hint }}</p>
       <div v-if="canAct" class="acts">
         <UiButton v-if="arranging" class="go-ready" variant="primary" :disabled="loose.length > 0" @click="finishArranging">就绪</UiButton>
         <UiButton v-if="shown.phase === 'guess' && shown.streak" class="go-stop" variant="primary" @click="send({ type: 'stop' })">停手</UiButton>
+        <UiButton v-if="mustReveal && shown.drawn" size="sm" @click="send({ type: 'showDrawn' })">亮新牌</UiButton>
         <UiButton v-if="mustReveal" variant="primary" :disabled="chosen === null" @click="revealChosen">亮出这块</UiButton>
       </div>
     </section>

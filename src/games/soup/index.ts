@@ -1,9 +1,11 @@
+import { extensionFields } from '../core/extensions'
 import type { GameModule } from '../core/registry'
 import { engine, type SoupAction, type SoupState } from './engine'
 import { guide } from './guide'
 
 export default {
   engine,
+  options: [...extensionFields('soup')],
   view: () => import('./View.vue'),
   soloSeats: [1],
   explain: (s: SoupState, seat, a: SoupAction) => ({ text: a.type === 'pick' ? `端上《${a.puzzle.title}》` : a.type === 'line' ? `${a.line.guess ? '推理' : '问'}「${a.line.question}」：${a.line.label}` : a.type === 'gone' ? '更新在座人数和有效票数' : a.type === 'giveup' ? (s.giveup.includes(seat) && !s.gone?.includes(seat) ? '决定再想想' : '想看汤底') : '揭晓汤底' }),

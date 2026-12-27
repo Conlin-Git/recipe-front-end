@@ -17,7 +17,7 @@ import Finale from './Finale.vue'
 import { path } from './graph'
 import { SEAT_COLOR } from './palette'
 import RailMap from './RailMap.vue'
-import { canDeck, claimReason, claimable, isMade, minKeep, NARROW, OFFER, passReason, takeReason, type Payment, type RailAction, type RailState } from './rules'
+import { cityName, hubBonus, hubCount, canDeck, claimReason, claimable, isMade, minKeep, NARROW, OFFER, passReason, takeReason, type Payment, type RailAction, type RailState } from './rules'
 import SeatPanel from './SeatPanel.vue'
 import TicketCard from './TicketCard.vue'
 import TicketPicker from './TicketPicker.vue'
@@ -124,13 +124,13 @@ async function perform(e: GameEvent, next: RailState) {
     case 'claim': {
       const { len } = TRACKS[e.track]!
       picked.value = null
-      news.value = `${name}占下${trackLabel(e.track)}，得 ${e.points} 分`
+      news.value = `${name}占下${trackLabel(e.track)}，得 ${e.points} 分${e.hub ? '（含枢纽 +' + e.hub + '）' : ''}`
       fresh.value = e.track
       if (mine) vibrate(10)
       edit((s) => { const p = s.players[e.seat]!; s.owner[e.track] = e.seat; e.paid.forEach((n: number, c: number) => { p.cards -= n; s.discard[c]! += n; if (p.hand) p.hand[c]! -= n }) })
       // 一节一节落下，咔嗒声越来越高
       for (let i = 0; i < len; i++) { play('tick'); play('step', i); await wait(CAR) }
-      edit((s) => { const p = s.players[e.seat]!; p.trains -= len; p.score += e.points })
+      edit((s) => { const p = s.players[e.seat]!; p.trains -= len; p.score += e.points; if (e.hub && s.hub) s.hub.winner = e.seat; if (e.interline) p.interline!-- })
       play('stamp')
       await wait(CLAIM_HOLD)
       break
@@ -253,7 +253,7 @@ const claimWhy = computed(() => {
   if (why) return fill(why)
   return phase.value === 'second' && ready.value ? '这回合选了摸牌，还要再摸一张' : ready.value ? null : waiting.value
 })
-function claim(pay: Payment) { if (picked.value !== null) act({ type: 'claim', track: picked.value, color: pay.color, locos: pay.locos }) }
+function claim(pay: Payment) { if (picked.value !== null) act({ type: 'claim', track: picked.value, ...pay }) }
 function take(slot: number) {
   if (!playable.value) return tell(offer.value ? '先选好车票' : waiting.value)
   const why = takeReason(shown.value, slot)
@@ -347,9 +347,12 @@ const tip = computed(() => {
 
     <section class="board" data-tour="step-1" aria-label="地图">
       <PanZoom v-slot="{ scale }" :width="MAP_W" :height="MAP_H" :padding="2" :max-scale="4">
-        <RailMap :data-open-zone="openMap ? 'map' : undefined" :owner="shown.owner" :scale="scale" :names="names" :can="can" :picked="picked" :advice="advice" :ends="ends" :fresh="fresh" :flow="flow" :shut="shut" :live="!replaying && !over" :idle="idle" @pick="pickTrack" />
+        <RailMap :hub="shown.hub?.city" :data-open-zone="openMap ? 'map' : undefined" :owner="shown.owner" :scale="scale" :names="names" :can="can" :picked="picked" :advice="advice" :ends="ends" :fresh="fresh" :flow="flow" :shut="shut" :live="!replaying && !over" :idle="idle" @pick="pickTrack" />
       </PanZoom>
       <table class="points num" aria-label="线路得分"><thead><tr><th scope="col">节</th><th scope="col">分</th></tr></thead><tbody><tr v-for="n in 6" :key="n"><td>{{ n }}</td><td>{{ POINTS[n] }}</td></tr></tbody></table>
+      <small v-if="shown.hub" class="hub" tabindex="0" data-tip-tap :data-tip="'换乘枢纽|首位从' + cityName(shown.hub.city) + '直连两个不同邻城的玩家得 ' + shown.hub.bonus + ' 分。' + names.map((name,i) => name + ' ' + hubCount(shown,i) + ' 城').join('，')">
+        {{ cityName(shown.hub.city) }} · {{ shown.hub.winner === null ? '枢纽 +' + shown.hub.bonus : names[shown.hub.winner] + ' 已得' }}
+      </small>
       <p v-if="shown.lastTurns !== null && !over" class="last" role="status"><b>最后一轮</b>还剩 {{ shown.lastTurns }} 个回合</p>
       <Transition name="alert"><div v-if="alert" class="alert" aria-hidden="true"><b>最后一轮</b><span>每人再走一回合</span></div></Transition>
     </section>
@@ -383,12 +386,13 @@ const tip = computed(() => {
     <div v-if="sheet" class="sheet">
       <Finale v-if="sheet === 'finale'" :tally="shown.tally!" :players="shown.players" :names="names" :open="finale!.open" :trail="finale!.trail" :globe="finale!.globe" :running="finale!.running" :looking="looking" :tucked="replaying" @skip="skip" @ticket="reviewTicket" @trail="reviewTrail" />
       <TicketPicker v-else-if="sheet === 'offer'" :offer="offer!" :least="minKeep(shown, who)" :notes="notes" :ready="ready" :opening="phase === 'setup'" @look="look" @keep="act({ type: 'keep', tickets: $event })" />
-      <ClaimSheet v-else :track="picked!" :hand="me.hand" :reason="claimWhy" :ready="ready" @claim="claim" @swap="picked = $event" @close="picked = null" />
+      <ClaimSheet v-else :bonus="hubBonus(shown,who,picked!)" :interline="me.interline" :track="picked!" :hand="me.hand" :reason="claimWhy" :ready="ready" @claim="claim" @swap="picked = $event" @close="picked = null" />
     </div>
   </div></div>
 </template>
 
 <style scoped>
+.hub { position:absolute; left:6px; bottom:4px; padding:2px 5px; border-radius:8px; background:var(--surface); color:var(--text-h); }
 .tk { container: ttr / size; position: relative; height: 100%; overflow: hidden; }
 /* 手机竖屏：地图占满剩余高度，牌区在下面；弹层顶替牌区，地图始终看得见 */
 .layout { display: grid; grid-template: "seats" auto "board" minmax(0, 1fr) "supply" auto "hand" auto "goals" auto "say" auto / minmax(0, 1fr); gap: 5px; height: 100%; padding: 2px 8px max(6px, env(safe-area-inset-bottom)); }

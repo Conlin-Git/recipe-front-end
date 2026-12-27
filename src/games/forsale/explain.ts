@@ -1,7 +1,7 @@
 import type { Explained, Summary } from '../core/registry'
 import type { Seat } from '../core/types'
 import { nameOfHouse } from './data'
-import { chequesOf, type ForsaleAction, type ForsaleState, halfOf, lotsLeft, seatsOf, topBid } from './rules'
+import { midSale, chequesOf, type ForsaleAction, type ForsaleState, halfOf, lotsLeft, seatsOf, topBid } from './rules'
 
 const label = (house: number) => `${house} 号「${nameOfHouse(house)}」`
 const BAR = '.forsale .bid-bar .acts button'
@@ -12,6 +12,7 @@ export function explain(s: ForsaleState, seat: Seat, a: ForsaleAction, viewer?: 
     if (viewer !== undefined) return { text: '暗中选好了要卖的房产' }
     const hand = s.houses[seat] ?? [], low = Math.min(...s.cheques), high = Math.max(...s.cheques), rank = hand.indexOf(a.house)
     const text = `卖出 ${label(a.house)}`, targets = [`.forsale [data-card="${a.house}"]`]
+    if (midSale(s)) return { text, why: '中档专场，最接近 15 号的房产先挑，等距时取较大号', targets }
     if (!s.cheques.length || hand.length < 2) return { text, why: hand.length === 1 ? '手里只剩这一套了' : undefined, targets }
     const gap = `这一轮支票从 ${low} 万到 ${high} 万`
     const why = rank === hand.length - 1 ? `${gap}，出手里最好的一套去抢大额支票` : rank === 0 ? `${gap}，出最便宜的一套，把好房产留给差价更大的轮次` : `${gap}，用中间档的房产换，既不浪费好房，也不至于垫底`
@@ -23,11 +24,11 @@ export function explain(s: ForsaleState, seat: Seat, a: ForsaleAction, viewer?: 
     const later = halfOf(a.amount)
     return { text: `出价 ${a.amount} 枚`, why: `现在弃权只能拿 ${low} 号，最好的是 ${high} 号，值得再争；之后改主意弃权，也只付 ${later} 枚`, targets: [`${BAR}:last-child`] }
   }
-  const pay = halfOf(mine), text = `弃权，${pay ? `付 ${pay} 枚` : '不用付钱'}，拿走 ${label(low)}`
+  const pay = halfOf(mine) - Number(!!a.voucher), text = `${a.voucher ? '用券' : ''}弃权，${pay ? `付 ${pay} 枚` : '不用付钱'}，拿走 ${label(low)}`
   const why = coins !== null && coins <= top ? `最高价已经是 ${top} 枚，手里的硬币不够再加`
     : next !== undefined && next - low <= 4 ? `再往上一套是 ${next} 号，只好 ${next - low} 档，不值得为它加价`
       : `再加价至少要出 ${top + 1} 枚，把硬币省下来更划算`
-  return { text, why, targets: [`${BAR}:first-child`, `.forsale [data-lot="${s.takers.length}"]`] }
+  return { text, why, targets: [a.voucher ? '.forsale .voucher' : `${BAR}:first-child`, `.forsale [data-lot="${s.takers.length}"]`] }
 }
 
 export function summarize(s: ForsaleState): Summary {

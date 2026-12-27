@@ -36,6 +36,8 @@ import { Duel } from './versus'
 
 const props = defineProps<{ session: GameSession<State, Action>; conn: RoomConnection | null }>()
 const auth = useAuthStore()
+const rules = props.session.state
+const practice = !!(rules.holdWait || rules.preview)
 const seat = props.session.mySeat!
 /** 联机（含房间里只有我一个人）按真实时间走，不能暂停；本地单人可以 */
 const online = props.conn !== null
@@ -44,7 +46,7 @@ const me = computed(() => props.session.players[seat]!)
 
 type Phase = 'ready' | 'run' | 'pause' | 'over'
 const phase = ref<Phase>(online ? 'run' : 'ready')
-const hud = shallowReactive({ score: 0, level: 1, lines: 0, ms: 0, combo: -1, back: false, hold: 0, held: false, next: [] as number[], incoming: 0, count: 0 })
+const hud = shallowReactive({ score: 0, level: 1, lines: 0, ms: 0, combo: -1, back: false, hold: 0, held: false, cooldown: 0, next: [] as number[], incoming: 0, count: 0 })
 const rival = shallowRef<Frame | null>(null)
 const EMPTY = emptyBoard()
 const silent = ref(0)
@@ -67,8 +69,8 @@ const elapsed = () => (duel ? duel.elapsed() : performance.now() - base)
 function begin() {
   if (online) return
   leaveEarly() // 打到一半重开：上一局已经拿到的分照记
-  game = new Tetris(freshSeed())
-  game.record()
+  game = new Tetris(freshSeed(), false, rules)
+  if (!practice) game.record()
   runId = newScoreId()
   stage?.reset()
   pops.value = []
@@ -133,7 +135,7 @@ function refresh() {
   if (game.version !== shown) {
     shown = game.version
     dirty = true
-    Object.assign(hud, { score: game.score, level: game.level, lines: game.lines, combo: game.combo, back: game.b2b > 0, hold: game.hold, held: game.holdUsed, incoming: game.incoming })
+    Object.assign(hud, { score: game.score, level: game.level, lines: game.lines, combo: game.combo, back: game.b2b > 0, hold: game.hold, held: game.holdUsed || game.cooldown > 0, cooldown: game.cooldown, incoming: game.incoming })
     const next = game.next
     if (next.join() !== hud.next.join()) hud.next = next
   }
@@ -198,7 +200,7 @@ const MAX_SCORE = 5_000_000
 let runId = newScoreId()
 let drafted = 0, draftedAt = 0
 const scoreNow = () => ({ id: runId, game: 'tetris', proof: game.proof() ?? undefined, score: Math.min(MAX_SCORE, game.score), detail: { lines: game.lines, level: game.level, ms: game.time } })
-const unfinished = () => !online && !game.dead && game.score > 0 && (phase.value === 'run' || phase.value === 'pause')
+const unfinished = () => !practice && !online && !game.dead && game.score > 0 && (phase.value === 'run' || phase.value === 'pause')
 /** 软降每格都加分，隔一秒存一次就够；切到后台、暂停时马上存 */
 function draft(now = false) {
   if (!unfinished() || game.score === drafted || (!now && performance.now() - draftedAt < 1000)) return
@@ -212,11 +214,12 @@ function leaveEarly() {
 }
 async function finish() {
   const mine = game, score = Math.min(MAX_SCORE, mine.score)
-  reach('tetris', mine.lines)
+  if (!practice) reach('tetris', mine.lines)
   const patch = (v: object) => { if (game === mine && result.value) result.value = { ...result.value, ...v } }
   // 成绩马上就交，成绩单等顶死的动画放完再出来
   const curtain = new Promise((done) => setTimeout(done, stage?.calm ? 200 : 900)).then(() => { if (game === mine && !disposed) phase.value = 'over' })
-  result.value = { score: mine.score, lines: mine.lines, level: mine.level, ms: mine.time, record: false, best: 0, failed: '', saving: score > 0 }
+  result.value = { score: mine.score, lines: mine.lines, level: mine.level, ms: mine.time, record: false, best: 0, failed: '', saving: score > 0 && !practice }
+  if (practice) return
   if (score) {
     const saved = await settleScore({ id: runId, game: 'tetris', proof: mine.proof() ?? undefined, score, detail: { lines: mine.lines, level: mine.level, ms: mine.time } })
     if (saved.ok) {
@@ -369,11 +372,11 @@ function onHide() {
 const left = (ms: number) => say(`离开了 ${Math.max(1, Math.round(ms / 1000))} 秒：对战不暂停，方块照常下落`)
 
 if (props.conn) {
-  duel = new Duel({ conn: props.conn, seat, foe: foe.value?.id ?? null, seed: props.session.state.seed, startAt: props.session.state.startAt })
+  duel = new Duel({ preview: rules.preview, holdWait: rules.holdWait, conn: props.conn, seat, foe: foe.value?.id ?? null, seed: props.session.state.seed, startAt: props.session.state.startAt })
   duel.onAway = left
   duel.onHit = (lines) => { play(lines >= 4 ? 'alarm' : 'zap'); vibrate(12) }
   game = duel.game
-} else { game = new Tetris(freshSeed()); game.record() }
+} else { game = new Tetris(freshSeed(), false, rules); if (!practice) game.record() }
 refresh()
 
 onMounted(() => {
@@ -394,7 +397,7 @@ onBeforeUnmount(() => {
   observer?.disconnect(); duel?.dispose()
   removeEventListener('keydown', onKey); removeEventListener('keyup', onKey); removeEventListener('blur', release); document.removeEventListener('visibilitychange', onHide)
 })
-const HELP = [['← →', '移动，长按连走'], ['↓', '软降'], ['空格', '硬降'], ['↑ / X', '右旋'], ['Z', '左旋'], ['C / Shift', '暂存'], ...(online ? [] : [['P', '暂停'], ['R', '重开']])] as Array<[string, string]>
+const HELP = [['← →', '移动，长按连走'], ['↓', '软降'], ['空格', '硬降'], ['↑ / X', '右旋'], ['Z', '左旋'], ['C / Shift', rules.holdWait ? '暂存后冷却 ' + rules.holdWait + ' 块' : '暂存'], ...(online ? [] : [['P', '暂停'], ['R', '重开']])] as Array<[string, string]>
 </script>
 
 <template>
@@ -403,7 +406,7 @@ const HELP = [['← →', '移动，长按连走'], ['↓', '软降'], ['空格'
     <div class="layout">
       <aside class="mine" data-tour="step-2">
         <b v-if="foe" v-anchor.main="me.id" class="plate">{{ me.name }}</b>
-        <button type="button" class="slot" data-silent tabindex="-1" aria-label="暂存当前方块" @pointerdown.prevent="tapHold"><small>暂存</small><Mino :type="hud.hold" :dim="hud.held" /></button>
+        <button type="button" class="slot" data-silent tabindex="-1" aria-label="暂存当前方块" :disabled="hud.held" @pointerdown.prevent="tapHold"><small>{{ hud.cooldown ? '冷却 ' + hud.cooldown : '暂存' }}</small><Mino :type="hud.hold" :dim="hud.held" /></button>
         <dl>
           <div><dt>分数</dt><dd class="num big" :class="{ long: hud.score > 99999 }"><RollingNumber :value="hud.score" :duration="180" /></dd></div>
           <div><dt>等级</dt><dd class="num">{{ hud.level }}</dd></div>
@@ -435,7 +438,7 @@ const HELP = [['← →', '移动，长按连走'], ['↓', '软降'], ['空格'
       </div>
 
       <aside class="queue" data-tour="step-3">
-        <small>接下来</small>
+        <small>{{ rules.preview ? '预览 ' + rules.preview : '接下来' }}</small>
         <Mino v-for="(type, i) in hud.next.slice(0, PREVIEW)" :key="i" :type="type" />
         <dl v-if="!foe" class="help"><div v-for="[k, text] in HELP" :key="k"><dt><kbd>{{ k }}</kbd></dt><dd>{{ text }}</dd></div></dl>
       </aside>
@@ -448,7 +451,7 @@ const HELP = [['← →', '移动，长按连走'], ['↓', '软降'], ['空格'
         <dl class="help"><div v-for="[k, text] in HELP" :key="k"><dt><kbd>{{ k }}</kbd></dt><dd>{{ text }}</dd></div></dl>
       </aside>
 
-      <TouchPad v-if="pad" :flat="!tall" @key="press" />
+      <TouchPad v-if="pad" :cooldown="hud.cooldown" :flat="!tall" @key="press" />
       <p v-else-if="touchable" class="swipe"><ArrowLeftRight :size="14" />拖动移动，轻点旋转，下划硬降，上划暂存</p>
     </div>
 
@@ -464,7 +467,7 @@ const HELP = [['← →', '移动，长按连走'], ['↓', '软降'], ['空格'
             <p v-else-if="result.best">个人最好 <b class="num">{{ result.best }}</b><template v-if="myRank">，全站第 {{ myRank }}</template></p>
             <UiButton variant="primary" size="lg" block @click="begin"><RotateCcw :size="17" />再来一次</UiButton>
           </div>
-          <div class="ranks">
+          <small v-if="practice">扩展练习 · 本局不计入榜单</small><div v-else class="ranks">
             <h2><Trophy :size="16" />排行榜</h2>
             <ol v-if="board.length"><li v-for="(r, i) in board" :key="r.user_id" :class="{ self: r.user_id === auth.user?.id }"><span class="num">{{ i + 1 }}</span><UserAvatar role="user" :avatar-url="r.avatar" :size="26" /><b>{{ r.name }}</b><em class="num">{{ r.score }}</em></li></ol>
             <p v-else class="none">还没有人上榜，第一名等你</p>

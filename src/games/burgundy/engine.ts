@@ -17,6 +17,7 @@ export interface Player {
   sold: number[]
   silver: number
   workers: number
+  salvage?: number
   vp: number
   /** 对局中的得分分项：铺设板块、填满区域与颜色、卖货。更新前开始的对局没有这一项 */
   tally?: number[]
@@ -40,6 +41,8 @@ export interface BurgundyState {
   order: Seat[]
   turn: number
   white: number
+  duty?: boolean
+  salvageLimit?: number
   depots: Array<{ tiles: number[]; goods: number[] }>
   black: number[]
   /** 每阶段 5 块货物；未来阶段对所有人保密 */
@@ -55,6 +58,7 @@ export interface BurgundyState {
 /** die 为 0 / 1 表示用哪颗骰子；为 -1 表示执行连锁效果（城堡、建筑），不消耗骰子 */
 export type BurgundyAction =
   | { type: 'roll' }
+  | { type: 'salvage'; slot: number }
   | { type: 'take'; die: number; tile: number; drop: number | null }
   | { type: 'place'; die: number; slot: number; at: number }
   | { type: 'sell'; die: number; good: number }
@@ -63,7 +67,7 @@ export type BurgundyAction =
   | { type: 'buy'; tile: number; drop: number | null }
   | { type: 'skip' }
   | { type: 'end' }
-export interface BurgundyOptions { land: 'same' | 'each' }
+export interface BurgundyOptions { land: 'same' | 'each'; extVersion?: number; xSalvage?: number; xDutyDepot?: boolean }
 export type Purpose = 'take' | 'sell' | Kind
 
 export const seatOf = (s: BurgundyState): Seat => s.order[s.turn]!
@@ -130,6 +134,8 @@ export const engine: GameEngine<BurgundyState, BurgundyAction, BurgundyOptions> 
         for (const g of goods.splice(0, 3)) mine[g]!++
         return { land: lands[seat]!, cells, store: [-1, -1, -1], goods: mine, sold: Array<number>(6).fill(0), silver: 1, workers: place + 1, vp: 0, tally: [0, 0, 0], know: [], bonus: [], dice: [1, 1], used: [true, true], bought: false, pos: 0, stamp: n - place }
       }),
+      ...(options.extVersion === 1 && options.xDutyDepot === true ? { duty: true } : {}),
+      ...(options.extVersion === 1 && (options.xSalvage === 1 || options.xSalvage === 2) ? { salvageLimit: options.xSalvage } : {}),
       phase: 0, round: 0, step: 'roll', order: [], turn: 0, white: 0,
       depots: Array.from({ length: 6 }, () => ({ tiles: [], goods: [] })), black: [],
       piles: Array.from({ length: 5 }, (_, i) => goods.slice(i * 5, i * 5 + 5)),
@@ -210,6 +216,10 @@ function validate(s: BurgundyState, seat: Seat, action: BurgundyAction): string 
   if (seat !== seatOf(s)) return '还没轮到你'
   const p = s.players[seat]!, top = s.pending.at(-1)
   if (action.type === 'roll') return '这一轮已经掷过了'
+  if (action.type === 'salvage') {
+    if (top || !p.salvage || p.used.every(Boolean)) return '本次不能拆料'
+    return Number.isInteger(action.slot) && (p.store[action.slot] ?? -1) >= 0 ? null : '请选择暂存区的板块'
+  }
   if (action.type === 'end') return top ? '先处理完连锁效果' : null
   if (action.type === 'skip') return top ? null : '没有可以放弃的效果'
   if (action.type === 'ship') {
@@ -271,6 +281,12 @@ export function apply(s: BurgundyState, seat: Seat, action: BurgundyAction, rand
   }
   if (free || action.type === 'ship' || action.type === 'skip') s.pending.pop()
   switch (action.type) {
+    case 'salvage':
+      events.push({ type: 'drop', seat, tile: p.store[action.slot] })
+      p.store[action.slot] = -1
+      p.salvage!--
+      gain(p, seat, 'workers', 2, '拆料', events)
+      break
     case 'workers': {
       if (!free) p.used[action.die] = true
       gain(p, seat, 'workers', has(p, WORK_FOUR) ? 4 : 2, '雇工人', events)
@@ -282,6 +298,10 @@ export function apply(s: BurgundyState, seat: Seat, action: BurgundyAction, rand
       sell(s, p, seat, action.good, events)
       break
     case 'take':
+      if (s.duty && !free && p.dice[action.die] === s.white && depotOf(s, action.tile) + 1 === s.white) {
+        s.duty = false
+        gain(p, seat, 'workers', 1, '当班仓库', events)
+      }
       spend(depotOf(s, action.tile) + 1, 'take')
       pickUp(s, p, seat, action.tile, action.drop, events)
       break
@@ -321,6 +341,8 @@ function roll(s: BurgundyState, rand: number, events: GameEvent[]) {
   const rng = rngFrom(rand)
   for (const p of s.players) { p.dice = [rollDie(rng), rollDie(rng)]; p.used = [false, false]; p.bought = false }
   s.white = rollDie(rng)
+  if (s.duty !== undefined) s.duty = true
+  if (s.salvageLimit && s.round === 0) for (const p of s.players) p.salvage = s.salvageLimit
   const good = s.piles[s.phase]![s.round]
   if (good !== undefined) s.depots[s.white - 1]!.goods.push(good)
   s.step = 'act'
@@ -450,6 +472,9 @@ export function legalActions(s: BurgundyState, seat: Seat): BurgundyAction[] {
   const out: BurgundyAction[] = []
   const p = s.players[seat]!, top = s.pending.at(-1), land = LANDS[p.land]!
   const drops: Array<number | null> = freeSlot(p) === -1 ? [0, 1, 2] : [null]
+  if (!top && p.salvage && !p.used.every(Boolean)) p.store.forEach((t, slot) => {
+    if (t !== -1) out.push({ type: 'salvage', slot })
+  })
   const dice = top ? [-1] : [0, 1].filter((d) => !p.used[d])
   const ok = (die: number, target: number, purpose: Purpose) => die === -1 || adjustCost(p, p.dice[die]!, target, purpose) <= p.workers
   const allow = (type: Pending['type']) => !top || top.type === 'castle' || top.type === type

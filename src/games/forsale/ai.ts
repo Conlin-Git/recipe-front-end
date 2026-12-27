@@ -6,7 +6,7 @@
  */
 import { rngFrom, shuffle } from '../core/rng'
 import type { Difficulty, Seat } from '../core/types'
-import { ascending, biddersOf, type ForsaleAction, type ForsaleState, halfOf, lotsLeft, topBid, unseenCheques } from './rules'
+import { canRedeem, closest, midSale, settleSale, ascending, biddersOf, type ForsaleAction, type ForsaleState, halfOf, lotsLeft, topBid, unseenCheques } from './rules'
 
 type Rng = () => number
 
@@ -140,6 +140,7 @@ function sell(s: ForsaleState, me: Seat, level: Difficulty, rng: Rng): ForsaleAc
   if (hand.length === 1) return act(hand[0]!)
   if (level === 'easy') return act(hand[Math.floor(rng() * hand.length)]!)
   const n = s.houses.length, pool = unseenCheques(s), scale = spreads(pool, n, rng)
+  if (level === 'normal' && midSale(s) && spread(s.cheques) >= 4) return act(closest(hand))
   if (level === 'normal') return act(hand[match(hand, s.cheques, scale, (rng() - 0.5) * 1.6)]!)
 
   const totals = hand.map(() => 0)
@@ -159,7 +160,7 @@ function sell(s: ForsaleState, me: Seat, level: Difficulty, rng: Rng): ForsaleAc
           if (seat === me) mine = house
           return house
         })
-        totals[choice]! += cheques[played.reduce((k, house) => k + (house < mine ? 1 : 0), 0)] ?? 0
+        totals[choice]! += midSale(s, s.round + round) ? settleSale(played, cheques, true).find(row => row.seat === me)!.cheque : cheques[played.reduce((k, house) => k + (house < mine ? 1 : 0), 0)] ?? 0
       }
     })
   }
@@ -167,5 +168,7 @@ function sell(s: ForsaleState, me: Seat, level: Difficulty, rng: Rng): ForsaleAc
 }
 
 export function think(s: ForsaleState, seat: Seat, difficulty: Difficulty, rng: Rng): ForsaleAction {
-  return s.phase === 'sell' ? sell(s, seat, difficulty, rng) : buy(s, seat, difficulty, rng)
+  if (s.phase === 'sell') return sell(s, seat, difficulty, rng)
+  const action = buy(s, seat, difficulty, rng)
+  return action.type === 'pass' && canRedeem(s, seat) ? { ...action, voucher: true } : action
 }

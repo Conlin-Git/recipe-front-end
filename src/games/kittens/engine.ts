@@ -2,7 +2,7 @@ import { pick, rngFrom } from '../core/rng'
 import type { GameEngine, GameEvent, Seat } from '../core/types'
 import { decide } from './ai'
 import { CARDS, kindOf, WANTED } from './data'
-import { bury, drawCard, give, type KittensAction, type KittensOptions, type KittensState, LATE, lastActor, moveOf, needsTarget, newGame, aliveSeats, pileKinds, playCards, playNope, settle, SLACK, waiting, WINDOW } from './rules'
+import { bombOdds, bury, drawCard, give, type KittensAction, type KittensOptions, type KittensState, LATE, lastActor, moveOf, needsTarget, newGame, aliveSeats, pileKinds, playCards, playNope, settle, SLACK, waiting, WINDOW } from './rules'
 
 const clone = (s: KittensState): KittensState => JSON.parse(JSON.stringify(s)) as KittensState
 const isCard = (v: unknown): v is number => Number.isInteger(v) && (v as number) >= 0 && (v as number) < CARDS.length
@@ -11,7 +11,15 @@ const stale = (s: KittensState, on: number) => on < s.pending!.nopes.length
 
 export const engine: GameEngine<KittensState, KittensAction, KittensOptions> = {
   defaultOptions: { quick: false },
-  init: (players, seed, options) => newGame(players.map((p) => p.kind), rngFrom(seed), options?.quick === true),
+  init(players, seed, options) {
+    const s = newGame(players.map((p) => p.kind), rngFrom(seed), options?.quick === true)
+    if (options?.extVersion === 1) {
+      const count = options.xBottomDraw
+      if (count === 1 || count === 2) s.bottom = players.map(() => count)
+      if (options.xBroadcast === true) s.publicTop = null
+    }
+    return s
+  },
   active: (s) => (s.phase === 'over' ? [] : s.phase === 'nope' ? waiting(s) : s.phase === 'give' ? [s.ask!.target] : [s.turn]),
   validate(s, seat, action, ctx) {
     if (s.phase === 'over') return '对局已经结束'
@@ -45,7 +53,10 @@ export const engine: GameEngine<KittensState, KittensAction, KittensOptions> = {
       return Number.isInteger(action.at) && action.at >= 0 && action.at <= s.left ? null : '选一个牌堆里的位置'
     }
     if (s.phase === 'bury') return '先把炸弹猫塞回牌堆'
-    if (action.type === 'draw') return null
+    if (action.type === 'draw') {
+      if (action.bottom !== undefined && typeof action.bottom !== 'boolean') return '请选择摸牌位置'
+      return action.bottom && (!s.bottom?.[seat] || s.left < 2) ? '从底摸需有余次且牌堆至少两张' : null
+    }
     if (action.type !== 'play') return '现在不能这样做'
     const { cards } = action, target = action.target ?? null, want = action.want ?? null
     if (!Array.isArray(cards) || !cards.length) return '先选要打出的牌'
@@ -53,6 +64,8 @@ export const engine: GameEngine<KittensState, KittensAction, KittensOptions> = {
     if (!cards.every((c) => hand.includes(c))) return '这张牌不在你手里'
     const move = moveOf(cards)
     if ('why' in move) return move.why
+    if (action.broadcast !== undefined && typeof action.broadcast !== 'boolean') return '请选择是否公开预报'
+    if (action.broadcast && (move.what !== 'future' || s.publicTop === undefined || s.left < 4)) return '仅透视未来且牌堆至少四张可公开预报'
     if (move.what === 'five') {
       if (target !== null) return '五张组合不需要指定目标'
       if (!s.pile.length) return '弃牌堆还是空的，没有牌可以拿'
@@ -88,7 +101,7 @@ export const engine: GameEngine<KittensState, KittensAction, KittensOptions> = {
         break
       }
       case 'give': give(s, action.card, events); break
-      case 'draw': drawCard(s, events); break
+      case 'draw': drawCard(s, events, action.bottom); break
       case 'bury': bury(s, action.at, events); break
     }
     return { state: s, events }
@@ -112,7 +125,12 @@ export const engine: GameEngine<KittensState, KittensAction, KittensOptions> = {
     if (s.pending) return { at: s.pending.until, seat: s.pending.seat, action: { type: 'settle' } }
     return s.ask?.until ? { at: s.ask.until, seat: s.ask.target, action: { type: 'settle' } } : null
   },
-  ai: decide,
+  ai(s, seat, difficulty, rng) {
+    const action = decide(s, seat, difficulty, rng)
+    if (action.type === 'draw' && s.bottom?.[seat] && s.left > 1 && bombOdds(s, seat, s.left - 1) < bombOdds(s, seat)) return { ...action, bottom: true }
+    if (action.type === 'play' && action.cards.length === 1 && kindOf(action.cards[0]!) === 'future' && s.publicTop !== undefined && s.left >= 4) return { ...action, broadcast: true }
+    return action
+  },
 }
 
 /** 去掉事件里不该让 seat 知道的内容 */

@@ -1,3 +1,4 @@
+import { extensionFields } from '../core/extensions'
 import type { GameModule } from '../core/registry'
 import { engine } from './engine'
 import { explain, summarize } from './explain'
@@ -12,6 +13,7 @@ export default {
   options: [
     { key: 'noFarmers', label: '不放农夫', hint: '草地不能放米宝，也不算分，适合第一次玩', type: 'switch' },
     { key: 'quick', label: '快速局', hint: '从 72 张里随机用 45 张，时间大约少三分之一', type: 'switch' },
+    ...extensionFields('carcassonne'),
   ],
   explain,
   summarize,
@@ -21,6 +23,7 @@ export default {
   outro: FINALE + 700,
   guide,
   rules: [
+    { title: '可选扩展', items: ['补缺奖在新块与至少三块已有地形共边且不放也不召回米宝时奖励一次。','返乡可替代本回合派遣，召回自己在未闭合道路或城市中的一枚米宝。刚闭合的地形不能召回。'] },
     { title: '目标', items: ['大家轮流把地形块拼成同一片乡野，派米宝去占城、路、修道院和草地。', '72 张地形块全部用完后清点，总分最高的人获胜；同分并列获胜。'] },
     { title: '一个回合', items: ['摸一张地形块，所有人都能看到。', '转到合适的方向放下：至少挨着一块已有的，接触的每条边都要对得上，城接城、路接路、草接草。', '可以派一个米宝到刚放下的这块上，也可以不派。', '这一块让哪些地方闭合了，就马上计分并收回那里的米宝，然后轮到下一位。', '如果摸到的块在哪儿都放不下，就弃掉重摸。'] },
     { title: '派米宝', items: ['每人 7 个米宝，手上没有了就不能派，要等闭合后收回来。', '只能派到刚放下的这块上，选其中一座城、一条路、一座修道院或一片草地。', '和它相连的地方只要已经有米宝，不管是谁的，都不能再放。通过刚放的这块才连起来的也算。', '两座各有米宝的城被一块地连成一座是允许的，之后按米宝数量决定归谁。', '先派米宝再结算，所以闭合时收回来的米宝要到以后的回合才能用；刚派上去就闭合的，当场得分当场收回。'] },

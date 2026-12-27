@@ -1,13 +1,16 @@
 import { randInt, rngFrom } from '../core/rng'
 import type { Difficulty, GameEngine, GameEvent, Seat } from '../core/types'
 import { bestMove, considerDraw, evaluate, LEVELS } from './ai'
+import { atHome, colOf, fromOf, PAWN, toOf } from './rules'
 import { canCross, CELLS, checkers, inCheck, legalMoves, moved, notation, ODDS, opening, sideName, whyNot, type Board, type Odds, type Side } from './rules'
 
 /** 已经走过的一步。taken 为 0 表示没有吃子 */
-export interface Ply { from: number; to: number; piece: number; taken: number; check: boolean; text: string }
+export interface Ply { from: number; to: number; piece: number; taken: number; check: boolean; text: string; signal?: number }
 /** mate 将死、stale 困毙、perpetual 长将判负、repeat 三次重复、quiet 60 回合无吃子、bare 双方都无力取胜、agreed 议和 */
-export type EndKind = 'mate' | 'stale' | 'resign' | 'perpetual' | 'repeat' | 'quiet' | 'bare' | 'agreed'
+export type EndKind = 'mate' | 'stale' | 'resign' | 'perpetual' | 'repeat' | 'quiet' | 'bare' | 'agreed' | 'river' | 'signal'
 export interface XiangqiState {
+  river?: number
+  palace?: boolean
   board: Board
   /** 执红的座位，先走 */
   red: Seat
@@ -26,7 +29,21 @@ export interface XiangqiState {
 }
 export type XiangqiAction = { type: 'move'; from: number; to: number } | { type: 'offer' } | { type: 'answer'; accept: boolean } | { type: 'resign' }
 /** giver：让子时谁让，让的一方执红。hostSeat：房主坐几号，开局时由服务端写上；单机没有，当成 0 号 */
-export interface XiangqiOptions { red: 'host' | 'guest' | 'random'; odds?: Odds; giver?: 'host' | 'guest'; hotseat?: boolean; hostSeat?: number }
+export interface XiangqiOptions { red: 'host' | 'guest' | 'random'; odds?: Odds; giver?: 'host' | 'guest'; hotseat?: boolean; hostSeat?: number; extVersion?: number; xRiverCommand?: number; xPalaceSignal?: boolean }
+
+export function riverFiles(board: Board, side: Side) {
+  return new Set(board.flatMap((piece, at) => piece === side * PAWN && !atHome(at, side) ? [colOf(at)] : [])).size
+}
+export function signals(moves: Ply[], side: Side) {
+  return new Set(moves.flatMap(m => m.piece === side * PAWN && m.signal !== undefined ? [m.signal] : []))
+}
+/** 从棋谱倒查当前兵卒原位。已被吃的兵仍保留首次登台记录。 */
+function signalOf(s: XiangqiState, side: Side, from: number, to: number) {
+  if (!s.palace || s.board[from] !== PAWN * side || to !== (side > 0 ? 13 : 76)) return
+  let at = from
+  for (let i = s.moves.length - 1; i >= 0; i--) if (s.moves[i]!.to === at) at = s.moves[i]!.from
+  return at
+}
 
 /** 60 回合、双方各走一步算一回合 */
 export const QUIET_LIMIT = 120
@@ -77,6 +94,8 @@ export function reasonOf(s: XiangqiState): string {
   const won = winner === null ? '' : sideName(sideAt(s, winner)), lost = winner === null ? '' : sideName(-sideAt(s, winner) as Side)
   const rounds = Math.ceil(s.moves.length / 2)
   switch (kind) {
+    case 'river': return `${won}守住过河的 ${s.river} 路兵卒，军令取胜`
+    case 'signal': return `${won}两枚不同兵卒抵达对方九宫中心，烽火取胜`
     case 'mate': return `第 ${rounds} 回合，${won}${s.moves.at(-1)!.text}绝杀`
     case 'stale': return `第 ${rounds} 回合，${lost}无子可动，困毙判负`
     case 'resign': return `${lost}认输`
@@ -97,7 +116,10 @@ export const engine: GameEngine<XiangqiState, XiangqiAction, XiangqiOptions> = {
     const odds: Odds = typeof options.odds === 'string' && Object.hasOwn(ODDS, options.odds) ? options.odds : 'none'
     const who = odds === 'none' ? options.red : options.giver
     const red = who === 'random' ? randInt(rngFrom(seed), 2) : who === 'guest' ? 1 - host : host
-    return { board: opening(odds), red, odds, turn: red, moves: [], quiet: 0, offer: null, offered: [null, null], over: null, hotseat: !!options.hotseat }
+    const river = options.extVersion === 1 && (options.xRiverCommand === 2 || options.xRiverCommand === 3) ? options.xRiverCommand : 0
+    const palace = options.extVersion === 1 && options.xPalaceSignal === true
+    return { board: opening(odds), red, odds, turn: red, moves: [], quiet: 0, offer: null, offered: [null, null], over: null, hotseat: !!options.hotseat,
+      ...(river && !palace ? { river } : {}), ...(palace && !river ? { palace } : {}) }
   },
   active: (s) => (s.over ? [] : [s.offer === null ? s.turn : 1 - s.offer]),
   validate(s, seat, action) {
@@ -130,12 +152,17 @@ export const engine: GameEngine<XiangqiState, XiangqiAction, XiangqiOptions> = {
     const { from, to } = action, side = sideAt(s, seat)
     const piece = s.board[from]!, taken = s.board[to]!
     const board = moved(s.board, from, to), check = inCheck(board, -side as Side)
-    const moves = [...s.moves, { from, to, piece, taken, check, text: notation(s.board, from, to) }]
+    const signal = signalOf(s, side, from, to)
+    const text = notation(s.board, from, to) + (signal === undefined ? '' : `·烽${side > 0 ? 9 - colOf(signal) : 1 + colOf(signal)}路`)
+    const moves = [...s.moves, { from, to, piece, taken, check, text, ...(signal === undefined ? {} : { signal }) }]
     const quiet = taken ? 0 : s.quiet + 1
     const events: GameEvent[] = [{ type: 'move', seat, from, to, piece, taken, check, double: check && checkers(board, -side as Side).length > 1 }]
     const state: XiangqiState = { ...s, board, moves, quiet, turn: 1 - seat }
     const over = verdict(board, moves, quiet, seat, side)
-    return over ? end(state, over.kind, over.winner, events) : { state, events }
+    if (over) return end(state, over.kind, over.winner, events)
+    if (s.river && !check && riverFiles(board, -side as Side) >= s.river) return end(state, 'river', state.turn, events)
+    if (signal !== undefined && signals(moves, side).size >= 2) return end(state, 'signal', seat, events)
+    return { state, events }
   },
   result(s) {
     if (!s.over) return null
@@ -145,7 +172,25 @@ export const engine: GameEngine<XiangqiState, XiangqiAction, XiangqiOptions> = {
     const level = LEVELS[difficulty]
     const odds = s.odds ?? 'none'
     if (s.offer !== null) return { type: 'answer', accept: considerDraw(s.board, -sideAt(s, seat) as Side, s.moves, s.quiet, rng, sideAt(s, seat) > 0 ? -evaluate(opening(odds)) : 0) }
-    const { from, to } = bestMove(s.board, sideAt(s, seat), s.moves, level, rng, odds === 'none')
+    const side = sideAt(s, seat), foe = -side as Side
+    const { from, to } = bestMove(s.board, side, s.moves, level, rng, odds === 'none')
+    if (s.river || s.palace) {
+      const defend = s.river && riverFiles(s.board, foe) >= s.river
+      const recorded = signals(s.moves, side)
+      let best = -Infinity, answer = { from, to }
+      for (const move of legalMoves(s.board, side)) {
+        const a = fromOf(move), b = toOf(move)
+        const signal = signalOf(s, side, a, b)
+        const board = moved(s.board, a, b)
+        const normal = from === a && to === b
+        let value = normal ? 50 : 0
+        if (defend && riverFiles(board, foe) >= s.river! && !inCheck(board, foe)) value -= 1000
+        if (signal !== undefined && !recorded.has(signal)) value += 100
+        if (s.river && riverFiles(board, side) >= s.river) value += 60
+        if (value > best) { best = value; answer = { from: a, to: b } }
+      }
+      return { type: 'move', ...answer }
+    }
     return { type: 'move', from, to }
   },
   score: (s, seat) => sideName(sideAt(s, seat)),

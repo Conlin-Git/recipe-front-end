@@ -1,7 +1,9 @@
+import { extensionFields } from '../core/extensions'
 import type { CustomModule } from '../core/registry'
 
 export default {
   custom: true,
+  options: [...extensionFields('nes')],
   view: () => import('./View.vue'),
   rules: [
     { title: '一个人玩', items: ['选内置的开源卡带，或者把自己的 .nes（FC）、.gba（GBA）、.sfc / .smc（SFC）文件拖进屏幕，会自动换成对应的主机。文件只保存在你的浏览器里，不会上传。', '键盘 WASD 移动，动作键写在屏幕下方；支持蓝牙和有线手柄，手机上有触屏按键。', '「存档」有三个档位，随时存取。GBA 可以开 2 倍速。'] },

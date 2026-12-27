@@ -1,3 +1,4 @@
+import { extensionFields } from '../core/extensions'
 import type { GameModule } from '../core/registry'
 import { drawerOf, engine, type DrawAction, type DrawState } from './engine'
 import { guide } from './guide'
@@ -9,8 +10,9 @@ export default {
   options: [
     { key: 'rounds', label: '每人画几次', type: 'select', choices: [1, 2, 3, 4].map((value) => ({ value, label: `${value} 次` })) },
     { key: 'seconds', label: '作画时间', type: 'select', choices: [60, 80, 120].map((value) => ({ value, label: `${value} 秒` })) },
+    ...extensionFields('draw'),
   ],
-  explain: (s: DrawState, _seat, a: DrawAction) => ({ text: a.type === 'choose' ? `选了「${s.choices[a.index]?.text ?? ''}」来画` : a.type === 'guess' ? `猜「${a.text}」` : a.type === 'giveup' ? '跳过这一幅' : a.type === 'away' ? '暂时离开' : '时间到' }),
+  explain: (s: DrawState, _seat, a: DrawAction) => ({ text: a.type === 'choose' ? `选了「${s.choices[a.index]?.text ?? ''}」来画` : a.type === 'guess' ? `猜「${a.text}」` : a.type === 'assist' ? '画手求援，提前公开提示' : a.type === 'giveup' ? '跳过这一幅' : a.type === 'away' ? '暂时离开' : '时间到' }),
   guide,
   rules: [
     { title: '怎么玩', items: ['轮流当画手。画手从三个词里挑一个画出来，不能写字。', '其他人在下面输入答案抢答，同音不同字不算。', '画手可以跳过这一幅；他中途走了也会自动跳过，直接公布答案换下一位。', '时间过三成会公布类别，过七成会翻开一个字。'] },

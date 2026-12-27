@@ -15,6 +15,7 @@ export function explain(s: BurgundyState, seat: Seat, a: BurgundyAction): Explai
       return { text: `${dice}把${describe(tile).name}放到 ${land.dice[a.at]} 点的格子`, why: left ? describe(tile).text : `正好填满 ${region.length} 格区域，拿区域分和阶段分`, targets: [`[data-store="${a.slot}"]`, `[data-cell="${a.at}"]`] }
     }
     case 'sell': return { text: `${dice}卖掉 ${p.goods[a.good]} 块${GOODS_NAME[a.good]}`, why: `得 ${p.goods[a.good]! * sellRate(s)} 分，外加货款`, targets: [`[data-good="${a.good}"]`] }
+    case 'salvage': return { text: '拆掉' + describe(p.store[a.slot]!).name + '，获得两名工人', targets: buttons }
     case 'workers': return { text: `${dice}雇工人`, why: '工人能调整骰点，下一轮更灵活', targets: buttons }
     case 'ship': return { text: `从 ${a.depot + 1} 号${has(p, SHIP_TWO) ? `和 ${((a.depot + 1) % 6) + 1} 号` : ''}仓库搬走 ${shipLoad(s, p, a.depot).reduce((x, y) => x + y, 0)} 块货物`, why: '攒够同种货物再一起卖更划算', targets: [`.burg .depot:nth-child(${a.depot + 1})`] }
     case 'skip': return { text: '放弃这个连锁效果', targets: buttons }

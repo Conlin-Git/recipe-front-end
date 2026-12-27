@@ -21,7 +21,7 @@ import { FABRICS, TOKENS } from './fabrics'
 import { U } from './outline'
 import PatchArt from './PatchArt.vue'
 import QuiltBoard from './QuiltBoard.vue'
-import { advanceBy, buyReason, cellsOf, emptyOf, gridOf, incomeOf, offers, placeReason, scoreOf, turnOf, type PwAction, type PwState, type Sewn } from './rules'
+import { canRush, advanceBy, buyReason, cellsOf, emptyOf, gridOf, incomeOf, offers, placeReason, scoreOf, turnOf, type PwAction, type PwState, type Sewn } from './rules'
 import Scenery from './Scenery.vue'
 import TimeTrack from './TimeTrack.vue'
 import Tucked from './Tucked.vue'
@@ -100,7 +100,8 @@ async function perform(e: GameEvent, all: GameEvent[]) {
     edit((s) => {
       const i = s.ring.indexOf(e.id), p = s.players[e.seat]!
       s.ring = [...s.ring.slice(i + 1), ...s.ring.slice(0, i)]
-      p.buttons -= e.price
+      p.buttons -= e.price - (e.refund ?? 0)
+      if (e.quick) p.rushed = true
       p.sewn.push(e.piece)
     })
     leaving.value = null
@@ -174,7 +175,10 @@ const hand = computed(() => (holding.value ? LEATHER : active.value ? chosen.val
 const placing = usePlacing({ shape: () => (hand.value === null ? null : cellsOf(hand.value)), h: SIZE, w: SIZE, legal: (cells) => !placeReason(grid.value, cells) })
 /** 点过格子后布就停在那里，鼠标移开也不跟着走 */
 const pinned = ref(false)
-watch(hand, () => { pinned.value = false })
+const quick = ref(false)
+const rushable = computed(() => hand.value !== null && canRush(shown.value, me.value, hand.value))
+watch(hand, () => { pinned.value = false; quick.value = false })
+watch(rushable, on => { if (!on) quick.value = false })
 watch(active, (on) => { if (!on) chosen.value = null })
 // 断线重连后局面可能已经变了，选中的布不在前三块里就放下
 watch(() => shown.value.ring, () => { if (chosen.value !== null && !offers(shown.value).includes(chosen.value)) chosen.value = null })
@@ -187,7 +191,7 @@ const gaps = computed<Cell[]>(() => (holding.value && !ghost.value ? Array.from(
 const action = computed<PwAction | null>(() => {
   const g = ghost.value
   if (!g?.ok) return null
-  return g.id === LEATHER ? { type: 'leather', row: g.row, col: g.col } : { type: 'buy', pick: shown.value.ring.indexOf(g.id), turn: g.turn, flipped: g.flipped, row: g.row, col: g.col }
+  return g.id === LEATHER ? { type: 'leather', row: g.row, col: g.col } : { type: 'buy', ...(quick.value && rushable.value ? { quick: true } : {}), pick: shown.value.ring.indexOf(g.id), turn: g.turn, flipped: g.flipped, row: g.row, col: g.col }
 })
 const board = ref<HTMLElement | null>(null)
 /** 点了不能点的东西：提示行抖一下并说明原因 */
@@ -245,7 +249,7 @@ const steps = computed(() => (turn.value === buyer.value && shown.value.holding 
 const plan = computed(() => {
   if (!active.value || holding.value) return null
   const at = mine.value.at
-  return chosen.value !== null ? { seat: me.value, to: Math.min(END, at + PATCHES[chosen.value]!.time) } : eyeing.value ? { seat: me.value, to: at + steps.value } : null
+  return chosen.value !== null ? { seat: me.value, to: Math.min(END, at + PATCHES[chosen.value]!.time - Number(quick.value)), alt: rushable.value ? Math.min(END, at + PATCHES[chosen.value]!.time - Number(!quick.value)) : undefined } : eyeing.value ? { seat: me.value, to: at + steps.value } : null
 })
 const trouble = computed(() => (ghost.value && !ghost.value.ok ? placeReason(grid.value, placing.placed.value) ?? '' : ''))
 const tip = computed(() => {
@@ -261,7 +265,7 @@ const tip = computed(() => {
   if (trouble.value) return trouble.value
   if (action.value) return [holding.value ? '可以缝在这里' : `放得下：走到第 ${plan.value?.to} 格`, ...outcome(s, seat, action.value)].join('，')
   if (holding.value) return `${together.value ? who : '你'}拿到一块皮补丁：点一个空格缝上去`
-  if (chosen.value !== null) { const p = PATCHES[chosen.value]!; return `付 ${p.price} 枚、走 ${p.time} 格。点被子上的格子预放` }
+  if (chosen.value !== null) { const p = PATCHES[chosen.value]!; return `付 ${p.price + (quick.value ? 2 : 0)} 枚、走 ${p.time - Number(quick.value)} 格。点被子上的格子预放` }
   const lead = `${together.value ? who : '你'}${place}`
   return shelf.value.every((o) => o.reason) ? `${lead}。${shelf.value.length ? '眼前的布都买不了' : '布已经卖完'}，只能前进` : `${lead}，选一块布，或前进换纽扣`
 })
@@ -353,7 +357,8 @@ onBeforeUnmount(() => { alive = false; observer?.disconnect(); clearTimeout(sett
           <div class="facts">
             <p class="name"><i class="chip-token" :class="`t${seat}`" :style="{ '--fill': TOKENS[seat]!.fill, '--deep': TOKENS[seat]!.deep }" /><b>{{ nameOf(seat) }}</b><em v-if="shown.square === seat">7×7</em></p>
             <p class="money"><span class="wallet" :data-wallet="seat" data-tip="纽扣|用来买布，结束时每枚 1 分"><svg class="coin" viewBox="0 0 20 20"><use href="#pw-coin" /></svg><RollingNumber :value="mine.buttons" /><FloatingDelta class="delta" :value="mine.buttons" /></span><span class="earn" data-tip="收入|每过一个收入点领这么多纽扣"><svg viewBox="0 0 20 20"><use href="#pw-sewn" /></svg>+{{ incomeOf(mine) }}</span></p>
-            <p class="now" data-tip="如果现在结束|剩余纽扣 − 空格数 × 2 + 7×7 奖励">现在结算 <strong class="num"><RollingNumber :value="scoreOf(shown, seat)" /></strong><span class="spare">还空 {{ emptyOf(mine) }} 格</span></p>
+            <p class="now"><span data-tip="如果现在结束|剩余纽扣 − 空格数 × 2 + 7×7 奖励">结算 <strong class="num"><RollingNumber :value="scoreOf(shown, seat)" /></strong></span><span v-if="shown.rebate" data-tip-tap tabindex="0" data-tip="连片缝|贴到两块不同旧布就返纽扣，最多返布价，不算皮补丁。">缝返{{ shown.rebate }}</span><span v-if="shown.quick && !rushable" data-tip-tap tabindex="0" data-tip="赶工针|时间至少两格的布可多付两枚纽扣少走一格，每人一次。">针{{ mine.rushed ? 0 : 1 }}</span><span v-if="!shown.rebate && !shown.quick" class="spare">还空 {{ emptyOf(mine) }} 格</span></p>
+
           </div>
         </section>
 
@@ -372,7 +377,9 @@ onBeforeUnmount(() => { alive = false; observer?.disconnect(); clearTimeout(sett
             <TilePreview :shape="cellsOf(hand)" :turn="placing.turn.value" :flipped="placing.flipped.value" :unit="hand === LEATHER ? 30 : 12" :controls="hand !== LEATHER" class="preview" @rotate="turnIt('rotate')" @mirror="turnIt('mirror')">
               <template #cell="{ index }"><svg class="bit" :viewBox="`${cellsOf(hand)[index]![1] * U} ${cellsOf(hand)[index]![0] * U} ${U} ${U}`" :style="{ transform: `rotate(${placing.turn.value * 90}deg) scaleX(${placing.flipped.value ? -1 : 1})` }"><ClothShape :id="hand" /></svg></template>
             </TilePreview>
-            <span class="keys"><UiButton v-if="hand !== LEATHER" size="sm" @click="chosen = null"><X :size="16" />重选</UiButton><UiButton size="sm" variant="primary" :disabled="!action || !ready" :loading="session.busy" @click="confirm"><Check :size="17" />缝上</UiButton></span>
+            <span class="keys" :class="{ compact:rushable }">
+              <UiButton v-if="hand !== LEATHER" size="sm" aria-label="重选" @click="chosen = null"><X :size="16" /><template v-if="!rushable">重选</template></UiButton>
+              <UiButton v-if="rushable" size="sm" :aria-pressed="quick" :variant="quick ? 'primary' : 'secondary'" @click="quick = !quick">{{ quick ? '取消' : '赶工+2' }}</UiButton><UiButton size="sm" variant="primary" :disabled="!action || !ready" :loading="session.busy" @click="confirm"><Check v-if="!rushable" :size="17" />缝上</UiButton></span>
           </template>
           <p v-else-if="active && roomy" class="idle-keys">选中布后：R 旋转，F 翻面，方向键微调，回车确认</p>
         </section>
@@ -451,6 +458,8 @@ onBeforeUnmount(() => { alive = false; observer?.disconnect(); clearTimeout(sett
 .tools { align-items: center; justify-content: space-between; gap: 10px; min-height: 64px; padding: 6px 10px; border: 1.5px solid var(--accent-border); border-radius: 14px; background: var(--surface); box-shadow: 0 2.5px 0 var(--edge-3d); }
 .keys { display: flex; gap: 8px; margin-left: auto; }
 .keys .ui-button { min-height: 42px; }
+.keys.compact { gap:clamp(2px, 1vmin, 6px); }
+.keys.compact .ui-button { min-width: 34px; padding-inline: clamp(4px, 1.5vmin, 10px); }
 .bit { position: absolute; inset: 0; width: 100%; height: 100%; transition: transform .24s var(--ease-spring); }
 .mat { display: grid; place-items: center; min-width: 0; min-height: 0; container-type: size; outline: none; }
 .mine-quilt { width: min(100cqw, 100cqh); aspect-ratio: 1; filter: drop-shadow(0 3px 0 #8a452f) drop-shadow(0 8px 12px rgba(38, 28, 16, .22)); }

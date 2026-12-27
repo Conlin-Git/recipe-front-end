@@ -4,9 +4,11 @@ import { KIND_NAMES, MAX_FEATS, MEN, STEP, TURNED, TYPES, type FeatKind } from '
 
 export interface Placed { t: number; x: number; y: number; r: number; /** 起始块没有主人 */ seat: Seat | null }
 export interface Man { seat: Seat; tile: number; feat: number }
-export type Points = Record<FeatKind, number>
-export interface CcOptions { noFarmers: boolean; quick: boolean }
+export type Points = Record<FeatKind, number> & { fill?: number }
+export interface CcOptions { noFarmers: boolean; quick: boolean; extVersion?: number; xInfill?: number; xRecall?: number }
 export interface CcState extends CcOptions {
+  fill?: number
+  recalls?: number[]
   players: number
   /** 按放下的先后排列，序号就是编号；第 0 块是起始块 */
   tiles: Placed[]
@@ -23,7 +25,7 @@ export interface CcState extends CcOptions {
   stage: 'tile' | 'man' | 'over'
 }
 export interface Spot { x: number; y: number; r: number }
-export type CcAction = ({ type: 'place' } & Spot) | { type: 'claim'; feat: number } | { type: 'skip' }
+export type CcAction = ({ type: 'place' } & Spot) | { type: 'claim'; feat: number } | { type: 'skip' } | { type:'recall'; tile:number; feat:number }
 
 /** 一座城、一条路、一片草地，或一座修道院 */
 export interface Group {
@@ -150,6 +152,21 @@ export function claimProblem(s: CcState, seat: Seat, feat: number): string | nul
 /** 刚放下的这块上还能占哪些地方 */
 export const claimable = (s: CcState, seat: Seat) => TYPES[s.tiles[s.tiles.length - 1]!.t]!.feats.map((_, i) => i).filter((i) => !claimProblem(s, seat, i))
 
+export function adjacencies(tiles: Placed[], spot: Pick<Spot, 'x' | 'y'>) {
+  const board = boardOf(tiles)
+  return STEP.filter(([dx,dy]) => board.at.has(cellKey(spot.x + dx, spot.y + dy))).length
+}
+export const infill = (s: CcState) => s.fill && adjacencies(s.tiles, s.tiles.at(-1)!) >= 3 ? s.fill : 0
+
+export function recallable(s: CcState, seat: Seat) {
+  if (!s.recalls?.[seat] || s.stage !== 'man') return []
+  const board = boardOf(s.tiles)
+  return s.men.filter(m => {
+    const g = board.groups[board.of[m.tile]![m.feat]!]!
+    return m.seat === seat && !closed(g) && (g.kind === 'city' || g.kind === 'road')
+  })
+}
+
 // ---------------- 算分 ----------------
 
 /** 闭合时的分 */
@@ -182,7 +199,7 @@ export function finals(s: Pick<CcState, 'tiles' | 'men'>): Settled[] {
     return { group, points: finalPoints(board, group), winners: leaders(there), men: there }
   }).sort((a, b) => order.indexOf(a.group.kind) - order.indexOf(b.group.kind) || a.points - b.points || a.group.id - b.group.id)
 }
-export const totalOf = (p: Points) => p.city + p.road + p.cloister + p.field
+export const totalOf = (p: Points) => p.city + p.road + p.cloister + p.field + (p.fill ?? 0)
 export function award(points: Points[], settled: Settled[]): Points[] {
   const out = points.map((p) => ({ ...p }))
   for (const { group, points: n, winners } of settled) for (const seat of winners) out[seat]![group.kind] += n

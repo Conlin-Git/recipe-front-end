@@ -14,6 +14,9 @@ export const SLACK = 1500
 const MAX_FAILS = 3
 
 export interface DdzOptions {
+  extVersion?: number
+  xBombCap?: number
+  xTimeBank?: number
   rounds: number
   /** 抢地主 */
   rob: boolean
@@ -34,6 +37,8 @@ export interface Bid {
 /** 桌上某人这一圈的牌；cards 为空是「不出」 */
 export interface Laid { cards: string[]; combo: Combo | null }
 export interface RoundRecord {
+  /** 实际参与翻倍的炸弹数，仅限倍局记录。 */
+  countedBombs?: number
   landlord: Seat
   /** 叫分；抢地主固定是 1 */
   bid: number
@@ -86,10 +91,13 @@ export interface DdzState {
   restUntil: number
   /** 当前这一步最晚什么时候走；不限时为 0 */
   turnUntil: number
+  /** 本小局尚未使用留时牌的座位 */
+  bank?: boolean[]
   /** 加不加倍的暗选：没定地主时是 null，选完以后三家的都公开。没开加倍就没有这一项 */
   stakes?: Picks<boolean> | null
 }
 export type DdzAction =
+  | { type: 'extend'; until: number }
   | { type: 'bid'; value: number }
   | { type: 'double'; on: boolean }
   | { type: 'play'; cards: string[] }
@@ -103,7 +111,10 @@ type Events = GameEvent[]
 
 export const nextOf = (seat: Seat) => (seat + 1) % SEATS
 export const totalsOf = (s: DdzState): number[] => s.records.reduce((sum, r) => sum.map((n, i) => n + r.gains[i]!), Array<number>(SEATS).fill(0))
-export const timesOf = (s: DdzState) => Math.max(1, s.bid) * 2 ** (s.robs + s.bombs.reduce((a, b) => a + b, 0))
+export const bombCount = (s: DdzState) => s.bombs.reduce((a, b) => a + b, 0)
+export const countedBombs = (s: DdzState) => Math.min(bombCount(s), s.options.xBombCap || Infinity)
+export const bombBudget = (s: DdzState) => s.options.xBombCap ? Math.max(0, s.options.xBombCap - bombCount(s)) : undefined
+export const timesOf = (s: DdzState) => Math.max(1, s.bid) * 2 ** (s.robs + countedBombs(s))
 /** 选加不加倍时还没选的人 */
 export const deciding = (s: DdzState): Seat[] => (s.phase === 'double' && s.stakes ? waiting(s.stakes) : [])
 /** 这个农民和地主之间的倍数：地主加倍、他自己加倍，各翻一次 */
@@ -152,6 +163,7 @@ export function deal(s: DdzState, fresh: boolean, rng: () => number, now: number
   s.counts = [17, 17, 17]
   s.bottom = sortCards(cards.slice(51))
   if (fresh) { s.round++; s.fails = 0 }
+  if (s.options.xTimeBank && fresh) s.bank = [...s.humans]
   s.first = s.turn = first
   Object.assign(s, { phase: 'bid', bids: [], forced: false, landlord: null, bid: 0, robs: 0, bombs: [0, 0, 0], last: null, table: [null, null, null], passes: 0, moves: [], ready: [false, false, false], restUntil: 0, ...(s.options.double ? { stakes: null } : {}) } satisfies Partial<DdzState>)
   events.push({ type: 'deal', round: s.round, first: s.first, again: !fresh, fails: s.fails })
@@ -265,7 +277,8 @@ function finish(s: DdzState, out: Seat, now: number, events: Events) {
   // 两个农民分别和地主算，地主拿的是两份的合计，三家加起来总是 0
   const gains = [0, 1, 2].map((i) => (i === landlord ? 0 : -sign * times * stakeOf(landlord, i, doubled)))
   gains[landlord] = -gains.reduce((a, b) => a + b, 0)
-  s.records.push({ landlord, bid: s.bid, robs: s.robs, bombs: [...s.bombs], spring, times, out, gains, ...(doubled ? { doubled } : {}) })
+  s.records.push({ landlord, bid: s.bid, robs: s.robs, bombs: [...s.bombs], spring, times, out, gains,
+    ...(s.options.xBombCap ? { countedBombs: countedBombs(s) } : {}), ...(doubled ? { doubled } : {}) })
   s.phase = s.round >= s.options.rounds ? 'over' : 'rest'
   s.turnUntil = 0
   s.restUntil = s.phase === 'rest' ? now + REST_MS : 0

@@ -101,7 +101,11 @@ function down(e: PointerEvent) {
 }
 function move(e: PointerEvent) {
   const i = at(e)
-  if (e.pointerType === 'mouse' && i !== hover) { hover = i; draw() }
+  if (e.pointerType === 'mouse' && i !== hover) {
+    hover = i
+    canvas.value!.title = i < 0 ? '' : '列 ' + (i % size.value + 1) + ' · 行 ' + (Math.floor(i / size.value) + 1)
+    draw()
+  }
   if (!drawing || i < 0 || i === previous) return
   // 快速划过时补上中间漏掉的格子
   const n = size.value, x0 = previous % n, y0 = Math.floor(previous / n), x1 = i % n, y1 = Math.floor(i / n), steps = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0))
@@ -190,8 +194,8 @@ function onKey(e: KeyboardEvent) {
   const next = ({ b: 'pen', e: 'erase', g: 'fill', i: 'pick' } as Record<string, Tool>)[e.key.toLowerCase()]
   if (next) tool.value = next
 }
-onMounted(() => { draw(); addEventListener('keydown', onKey) })
-onBeforeUnmount(() => { clearTimeout(saver); removeEventListener('keydown', onKey); photo.value?.close() })
+onMounted(() => { draw(); addEventListener('resize', up); addEventListener('keydown', onKey) })
+onBeforeUnmount(() => { removeEventListener('resize', up); clearTimeout(saver); removeEventListener('keydown', onKey); photo.value?.close() })
 const TOOLS = [{ id: 'pen', icon: Pencil, name: '画笔 B' }, { id: 'erase', icon: Eraser, name: '橡皮 E' }, { id: 'fill', icon: PaintBucket, name: '填充 G' }, { id: 'pick', icon: Pipette, name: '取色 I' }] as const
 </script>
 
@@ -251,4 +255,15 @@ header { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content:
   .set { grid-template-columns: 1.25fr 1fr; gap: 8px; } .set :deep(button) { padding: 0 6px; }
   .out { grid-template-columns: repeat(3, 1fr); gap: 8px; } .out > * { min-height: 42px; padding-inline: 6px; font-size: 13px; } .out :deep(svg) { display: none; } .wide-btn { grid-column: auto; } .side > .tip { display: none; }
 }
+.fit-page { max-width: 68rem; margin-inline: auto; }
+@media (orientation: landscape) and (max-height: 500px) {
+  .fit-page { overflow: auto; }
+  .page-lead { display: none; }
+  .cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 49%); gap: 2vmin; }
+  .paper { width: min(100%, 70dvh); min-width: 0; }
+  .side { max-height: 71dvh; min-width: 0; overflow: auto; gap: 2vmin; }
+  .tools { grid-template-columns: repeat(auto-fit, minmax(2.25rem, 1fr)); gap: 1vmin; }
+  .colors { grid-template-columns: repeat(auto-fill, minmax(1.8rem, 1fr)); gap: 1vmin; }
+}
+@media (hover: hover) { .tool:hover { outline: 2px solid var(--accent); } }
 </style>

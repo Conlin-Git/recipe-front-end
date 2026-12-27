@@ -15,7 +15,7 @@ import PipDie from './PipDie.vue'
 import PyramidArt from './PyramidArt.vue'
 import { spotStyle } from './ring'
 import {
-  BLACK, CAMEL_NAMES, FINISH, finalHand, isCrazy, LEG_ROLLS, nameOfCamel, nextTicket, PALE, PRIZES, RACERS, ranking, relocate, SPACES, spaceOf, takenOf, ticketsOf, tileReason,
+  holders, nextStation, BLACK, CAMEL_NAMES, FINISH, finalHand, isCrazy, LEG_ROLLS, nameOfCamel, nextTicket, PALE, PRIZES, RACERS, ranking, relocate, SPACES, spaceOf, takenOf, ticketsOf, tileReason,
   type CamelAction, type CamelState, type LegReport, type Pile, type TileKind,
 } from './rules'
 import SettleBoard, { type Settle } from './SettleBoard.vue'
@@ -138,9 +138,10 @@ async function perform(e: GameEvent, all: GameEvent[]) {
       break
     }
     case 'trap': {
-      news.value = `停在${nameOf(e.seat)}的${e.kind > 0 ? '绿洲，再走' : '沙漠，退'} 1 格，${nameOf(e.seat)}得 1 枚`
+      news.value = `停在${nameOf(e.seat)}的${e.kind > 0 ? '绿洲，再走' : '沙漠，退'} 1 格，${nameOf(e.seat)}得 ${e.station ? 2 : 1} 枚`
       if (e.seat === who.value) await fly(find(`[data-board-tile="${e.seat}"] .toll`), find('[data-wallet] .gold'), 420)
       earn(e.seat)
+      if (e.station) { earn(e.seat); edit(s => { s.station = 0 }) }
       await wait(300)
       break
     }
@@ -205,14 +206,14 @@ async function perform(e: GameEvent, all: GameEvent[]) {
       await wait(SETTLE_HOLD)
       settle.value = null
       hurry = false
-      edit((s) => { s.dice = []; s.tiles = s.tiles.map(() => null); s.leg = e.leg; for (const p of s.players) p.bets = [] })
+      edit((s) => { s.dice = []; s.tiles = s.tiles.map(() => null); s.leg = e.leg; if (s.station !== undefined) s.station = nextStation(s.track); for (const p of s.players) p.bets = [] })
       news.value = `第 ${e.leg} 赛段开始，票和地形板都收回了`
       play('slide')
       await wait(420)
       break
   }
 }
-const legSettle = (r: LegReport, open: number, still = false): Settle => ({ title: `第 ${r.leg} 赛段结算`, heads: [{ camel: r.first, label: '第一' }, { camel: r.second, label: '第二' }], cards: r.items.map((t) => ({ seat: t.seat, camel: t.camel, mark: t.value, delta: t.delta })), open, secret: false, still })
+const legSettle = (r: LegReport, open: number, still = false): Settle => ({ title: `第 ${r.leg} 赛段结算`, heads: [{ camel: r.first, label: '第一' }, { camel: r.second, label: '第二' }], cards: r.items.map((t) => ({ seat: t.seat, camel: t.camel, mark: t.bonus ? '独' : t.value, delta: t.delta })), open, secret: false, still })
 function skip() { hurry = true; wake() }
 /** 回看上一赛段：金币按当时的数字显示 */
 const review = ref(false)
@@ -242,7 +243,7 @@ const dozer = computed(() => (idle.value ? herd.value.filter((c) => !c.level && 
 const cells = computed(() => Array.from({ length: SPACES }, (_, i) => {
   const at = i + 1, stack = shown.value.track[at]!, tile = shown.value.tiles.findIndex((t) => t?.at === at)
   const text = stack.length ? `从下到上：${stack.map((c) => CAMEL_NAMES[c]).join('、')}` : tile >= 0 ? `${nameOf(tile)}的${shown.value.tiles[tile]!.kind > 0 ? '绿洲：骆驼停到这里再走 1 格' : '沙漠：骆驼停到这里退 1 格'}` : at === 1 ? '起点，不能放地形板' : '空格'
-  return { at, text }
+  return { at, text: shown.value.station === at ? `观测站，首次踩板多得 1 币。${tileReason(shown.value, who.value, at) ?? '可放地形板'}。${text}` : text }
 }))
 const slots = computed(() => [...RACERS, ...(shown.value.crazy ? [BLACK] : [])].map((d) => ({ d, rolled: shown.value.dice.find((x) => Math.min(x.camel, BLACK) === d) ?? null })))
 
@@ -312,7 +313,7 @@ const tip = computed(() => {
   if (refusal.value) return refusal.value
   if (c?.type === 'bet') return `${nameOfCamel(c.camel)}本赛段第一得 ${nextTicket(s, c.camel)} 枚，第二得 1 枚，否则扣 1 枚`
   if (c?.type === 'final') return `押${nameOfCamel(c.camel)}夺冠还是垫底？押对按先后得 ${PRIZES.join(' / ')} 枚，押错扣 1 枚`
-  if (c?.type === 'tile') return s.idle >= s.players.length ? blocked(2)! : `${c.kind > 0 ? '绿洲：停到这里的骆驼再走 1 格' : '沙漠：停到这里的骆驼退 1 格'}，你得 1 枚。${c.at === null ? '点赛道上发亮的格子' : ''}`
+  if (c?.type === 'tile') return s.idle >= s.players.length ? blocked(2)! : `${c.kind > 0 ? '绿洲：停到这里的骆驼再走 1 格' : '沙漠：停到这里的骆驼退 1 格'}，你得 ${s.station === c.at ? 2 : 1} 枚。${c.at === null ? '点赛道上发亮的格子' : ''}`
   return '轮到你：摇金字塔、拿票、放地形板或终局押注'
 })
 /** 票下面每张一格：面额和拿走它的人 */
@@ -333,7 +334,7 @@ const hold = computed(() => wallet.value.bets.length + myFinals.value.length)
           <button
             v-for="c in cells" :key="c.at" type="button" class="spot cell" :class="{ start: c.at === 1, can: open.has(c.at), aim: ghostly?.at === c.at }" :style="spotStyle(c.at)" :data-space="c.at"
             :data-tip="`第 ${c.at} 格|${c.text}`" :aria-label="`第 ${c.at} 格，${c.text}`" @click="tapSpace(c.at)"
-          ><i class="way" /><b class="num">{{ c.at }}</b></button>
+          ><i class="way" /><b class="num">{{ c.at }}{{ shown.station === c.at ? '站' : '' }}</b></button>
           <span class="spot line" :style="spotStyle(1)" aria-hidden="true"><i /><small>终点</small></span>
 
           <template v-for="(t, seat) in shown.tiles" :key="seat"><span v-if="t && ghostly?.at !== t.at" class="spot plot" :class="{ leaving: ghostly && seat === who }" :style="spotStyle(t.at)" :data-board-tile="seat">
@@ -373,6 +374,7 @@ const hold = computed(() => wallet.value.bets.length + myFinals.value.length)
                 <BetCard v-if="nextTicket(shown, camel) !== null" :key="takenOf(shown, camel)" class="fresh" :camel="camel" :mark="nextTicket(shown, camel)!" :picked="choice?.type === 'bet' && choice.camel === camel" />
                 <span v-else class="gone">拿光</span>
               </button>
+              <small v-if="shown.exclusive" class="solo-count" data-table-keep data-tip-tap tabindex="0" :data-tip="`独家票|赛段结束时独持亚军票，多得 ${shown.exclusive} 币，只奖一次。`">{{ holders(shown, camel).length }} 人</small>
               <span class="takers" :class="{ four: shown.crazy }"><i v-for="(t, i) in spare(camel)" :key="i" class="num" :class="{ own: t.seat !== null && t.seat === session.mySeat, vacant: t.seat === null }" :data-taker="`${camel}-${i}`" :data-tip="t.seat === null ? `${t.value} 元票|还没人拿` : `${t.value} 元票|${nameOf(t.seat)}`"><b>{{ t.value }}</b><span v-if="t.seat !== null">{{ nameOf(t.seat) }}</span></i></span>
             </div>
           </div>
@@ -392,7 +394,7 @@ const hold = computed(() => wallet.value.bets.length + myFinals.value.length)
           </div>
         </div>
         <div class="pane p-tile">
-          <h3>我的地形板<small>骆驼每停一次得 1 枚</small></h3>
+          <h3>我的地形板<small v-if="shown.station !== undefined" data-table-keep data-tip-tap tabindex="0" :data-tip="shown.station ? `沙丘观测站|${cells[shown.station - 1]!.text}` : '沙丘观测站|本赛段已撤标或站点超出终点。'">{{ shown.station ? '第 ' + shown.station + ' 格首踩 2 枚' : '本段休站' }}</small><small v-else>骆驼每停一次得 1 枚</small></h3>
           <div class="sides">
             <button v-for="kind in ([1, -1] as const)" :key="kind" type="button" class="side" :class="{ picked: choice?.type === 'tile' && choice.kind === kind }" :aria-disabled="!ready" :aria-pressed="choice?.type === 'tile' && choice.kind === kind" @click="pickTile(kind)"><TerrainTile :kind="kind" /><span><b>{{ kind > 0 ? '绿洲' : '沙漠' }}</b><small>{{ kind > 0 ? '再走 1 格' : '退 1 格' }}</small></span></button>
           </div>
@@ -690,4 +692,6 @@ small { font-size: 11.5px; }
   .side { padding: 7px 8px; }
 }
 @container cu (min-width: 1000px) and (min-height: 700px) { .layout { grid-template-columns: minmax(0, 1fr) 340px; } .fan .slot { flex-basis: 55px; height: 68px; } .column .slot { height: 82px; } }
+.column { position: relative; }
+.solo-count { position: absolute; top: 0; right: 0; z-index: 2; color: var(--text-h); background: var(--surface); border-radius: 5px; padding: 1px 3px; font-size: 11px; }
 </style>

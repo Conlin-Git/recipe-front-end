@@ -17,7 +17,9 @@ const totals = computed(() => totalsOf(props.s))
 /** 倍数的来历：各项相乘等于总倍数 */
 const factors = computed(() => {
   const { bid, robs, bombs, spring } = r.value, blown = bombs.reduce((a, b) => a + b, 0)
-  return [props.s.options.rob ? '叫地主 1' : `叫 ${bid} 分`, robs ? `抢 ${robs} 次 ×${2 ** robs}` : '', blown ? `炸弹 ${blown} 个 ×${2 ** blown}` : '', spring ? `${spring === 'anti' ? '反春天' : '春天'} ×2` : ''].filter(Boolean)
+  const effective = r.value.countedBombs
+  const factor = effective !== undefined ? `${blown} 炸计 ${effective} 次 ×${2 ** effective}` : blown ? `炸弹 ${blown} 个 ×${2 ** blown}` : ''
+  return [props.s.options.rob ? '叫地主 1' : `叫 ${bid} 分`, robs ? `抢 ${robs} 次 ×${2 ** robs}` : '', factor, spring ? `${spring === 'anti' ? '反春天' : '春天'} ×2` : ''].filter(Boolean)
 })
 /** 有人加倍时每个人按几倍算：农民是他和地主之间的倍数，地主是两份 */
 function shareOf(seat: number): string {

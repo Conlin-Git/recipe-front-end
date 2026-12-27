@@ -44,9 +44,13 @@ describe('手机一屏', () => {
     button('榜单')!.click(); await flush()
     expect($('.lb')!.dataset.open).toBe('true')
   })
-  it('电脑上房规摊开、榜单是一张卡片', async () => {
+  it('电脑上房规按基础和扩展分组，榜单保留卡片', async () => {
     m.phone = false
     await open('uno')
-    expect([!!$('.options'), $('.house'), $('.lb')!.dataset.card, button('榜单')]).toEqual([true, null, 'true', undefined])
+    expect([!!$('.house'), $('.lb')!.dataset.card, button('榜单')]).toEqual([true, 'true', undefined])
+    $('.house')!.click(); await flush()
+    expect([...document.querySelectorAll('.options .option-list h3')].map(t => t.textContent)).toEqual(['基础玩法', '扩展玩法'])
+    expect($('[data-option=xDrawChoice]')).toBeTruthy()
+    expect($('[data-option=stack]')).toBeTruthy()
   })
 })

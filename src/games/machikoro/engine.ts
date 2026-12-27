@@ -2,7 +2,7 @@ import { randInt, rngFrom, rollDie, shuffle } from '../core/rng'
 import type { GameEngine, GameEvent } from '../core/types'
 import { chooseAction } from './ai'
 import { CARD, cardsFor, MARK, type CardId } from './cards'
-import { canPlus, canReroll, count, goal, has, minor, settle, total, type MachiAction, type MachiOptions, type MachiState, type Pile, type Town } from './rules'
+import { priceOf, refundOf, canPlus, canReroll, count, goal, has, minor, settle, total, type MachiAction, type MachiOptions, type MachiState, type Pile, type Town } from './rules'
 
 /** 每人最多 100 回合，防止随机乱玩拖不到结局 */
 const TURN_LIMIT = 100
@@ -43,6 +43,8 @@ export const engine: GameEngine<MachiState, MachiAction, MachiOptions> = {
     const deck: CardId[] = harbor ? shuffle(rng, supply.flatMap((p) => Array<CardId>(p.left).fill(p.card))) : []
     refill(piles, deck, highlow)
     return {
+      ...(options.extVersion === 1 && options.xLastShop === true ? { lastShop: true } : {}),
+      ...(options.extVersion === 1 && options.xLocalTrain === true ? { localTrain: true } : {}),
       harbor, towns: players.map(() => ({ coins: 3, cards: { wheat: 1, bakery: 1 }, marks: [] })),
       turn: randInt(rng, players.length), turns: 0, phase: 'roll', dice: [], plus: 0, rerolled: false, again: false, piles, deck, deckLeft: deck.length, winner: null, highlow,
     }
@@ -82,7 +84,8 @@ export const engine: GameEngine<MachiState, MachiAction, MachiOptions> = {
         if (!pile || !pile.left) return '这种建筑已经卖完了'
         const def = CARD[pile.card]
         if (def.color === 'purple' && count(me, def.id)) return '紫色建筑每种只能有一张'
-        return me.coins < def.cost ? `还差 ${def.cost - me.coins} 块` : null
+        const cost = priceOf(s, pile.card)
+        return me.coins < cost ? `还差 ${cost - me.coins} 块` : null
       }
       case 'build': {
         if (s.phase !== 'buy') return '先掷骰子再建'
@@ -136,9 +139,10 @@ export const engine: GameEngine<MachiState, MachiAction, MachiOptions> = {
       case 'notrade': openShop(s, events); break
       case 'buy': {
         const pile = s.piles.find((p) => p.card === action.card)!
-        me.coins -= CARD[action.card].cost
+        const cost = priceOf(s, action.card), refund = refundOf(s, action.card)
+        me.coins += refund - cost
         me.cards[action.card] = count(me, action.card) + 1
-        events.push({ type: 'buy', seat, card: action.card })
+        events.push({ type: 'buy', seat, card: action.card, ...(s.lastShop || s.localTrain ? { cost, refund } : {}) })
         if (--pile.left === 0 && s.harbor) {
           s.piles = s.piles.filter((p) => p !== pile)
           const before = s.piles.map((p) => p.card)

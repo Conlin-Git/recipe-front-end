@@ -5,7 +5,7 @@ import { decide } from './ai'
 import { COLORS, DECK, GLOBE_BONUS, KINDS, LOCO, LONGEST_BONUS, POINTS, TICKETS, TRACKS } from './data'
 import { longest } from './graph'
 import {
-  canDeck, canDraw, FLUSH, isMade, LOW, MARKET, minKeep, OFFER, ownedBy, passReason, payments, START_CARDS, spend, sum, takeReason, trackReason, TRAINS,
+  HUBS, hubBonus, canDeck, canDraw, FLUSH, isMade, LOW, MARKET, minKeep, OFFER, ownedBy, passReason, payments, START_CARDS, spend, sum, takeReason, trackReason, TRAINS,
   type Player, type RailAction, type RailOptions, type RailState,
 } from './rules'
 
@@ -99,13 +99,16 @@ export const engine: GameEngine<RailState, RailAction, RailOptions> = {
     // 每人两张普通票加一张长线；没发出去的长线不再使用，免得中途抽到根本来不及修
     const long = shuffle(rng, TICKETS.filter((t) => t.long).map((t) => t.id)), pile = shuffle(rng, TICKETS.filter((t) => !t.long).map((t) => t.id))
     const trains = isInt(options.trains, 61) && options.trains >= 10 ? options.trains : TRAINS
+    const hub = options.extVersion === 1 && (options.xHubBonus === 2 || options.xHubBonus === 3) ? options.xHubBonus : 0
+    const interline = options.extVersion === 1 && (options.xInterline === 1 || options.xInterline === 2) ? options.xInterline : 0
     const s: RailState = {
+      ...(hub ? { hub:{ city:HUBS[randInt(rngFrom(seed), HUBS.length)]!, bonus:hub, winner:null } } : {}),
       phase: 'setup', turn: randInt(rng, n), owner: TRACKS.map(() => null), market: Array<null>(MARKET).fill(null), deck, deckLeft: 0, discard: Array<number>(KINDS).fill(0), pile, pileLeft: 0,
       lastTurns: null, lastBy: null, passes: 0, turns: 0, tally: null, globe: !!options.globe,
       players: players.map((): Player => {
         const hand = Array<number>(KINDS).fill(0)
         for (const card of deck.splice(-START_CARDS)) hand[card]!++
-        return { trains, score: 0, hand, cards: 0, tickets: [], ticketCount: 0, offer: [long.pop()!, ...pile.splice(-(OFFER - 1))], offerCount: 0, seen: Array<number>(KINDS).fill(0) }
+        return { ...(interline ? { interline } : {}), trains, score: 0, hand, cards: 0, tickets: [], ticketCount: 0, offer: [long.pop()!, ...pile.splice(-(OFFER - 1))], offerCount: 0, seen: Array<number>(KINDS).fill(0) }
       }),
     }
     refill(s, rng, [])
@@ -142,7 +145,7 @@ export const engine: GameEngine<RailState, RailAction, RailOptions> = {
         if (!isInt(locos, len + 1)) return '机车张数不对'
         if (locos === len ? color !== null : !isInt(color, LOCO)) return locos === len ? '全部用机车时不用再选颜色' : '请选择用哪种颜色的车厢'
         if (color !== null && paint !== null && color !== paint) return '颜色和这条线路对不上'
-        return payments(p.hand!, track).some((x) => x.color === color && x.locos === locos) ? null : '手里的牌不够'
+        return payments(p.hand!, track, p.interline).some(x => x.color === color && x.locos === locos && x.pair === action.pair) ? null : '手里的牌不够'
       }
       case 'tickets': return s.phase === 'second' ? '还要再摸一张车厢牌' : s.pileLeft ? null : '车票已经抽完了'
       case 'pass': return passReason(s, seat)
@@ -185,9 +188,12 @@ export const engine: GameEngine<RailState, RailAction, RailOptions> = {
         paid.forEach((n, kind) => { p.hand![kind]! -= n; s.discard[kind]! += n; p.seen[kind] = Math.max(0, p.seen[kind]! - n) })
         s.owner[action.track] = seat
         p.trains -= len
-        p.score += POINTS[len]!
+        if (action.pair !== undefined) p.interline!--
+        const bonus = hubBonus(s, seat)
+        if (bonus) s.hub = { ...s.hub!, winner:seat }
+        p.score += POINTS[len]! + bonus
         s.passes = 0
-        events.push({ type: 'claim', seat, track: action.track, paid, points: POINTS[len]! })
+        events.push({ type: 'claim', seat, track: action.track, paid, points: POINTS[len]! + bonus, ...(bonus ? { hub:bonus } : {}), ...(action.pair !== undefined ? { interline:true } : {}) })
         for (const t of p.tickets!) if (!before.includes(t) && isMade(s, seat, t)) events.push({ type: 'made', seat, ticket: t })
         refill(s, rng, events)
         endTurn(s, seat, events)

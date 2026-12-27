@@ -1,6 +1,8 @@
+import { extensionFields } from '../core/extensions'
 import type { GameModule } from '../core/registry'
 import type { Move } from '../shared/round'
 import { engine, type State } from './engine'
+import { campHint } from './preview'
 import { routes } from './engine'
 const goal = "Can't Stop · 四骰两两配对，抢先锁定三条跑道。"
 const flow = [
@@ -17,13 +19,16 @@ const flow = [
 const tip = '锁定跑道会移走该道上其他人的标记，此后所有人都不能再走这条道。白子可以经过对手。'
 export default {
   engine,
+  options: extensionFields('ridge'),
   view: () => import('./View.vue'),
   landscape: true,
   hint: true,
   undo: true,
   hotseat: true,
   secrets: false,
-  rules: [...flow.map(({ title, text }) => ({ title, items: [text] })), { title: '补充说明', items: [tip] }],
+  rules: [...flow.map(({ title, text }) => ({ title, items: [text] })), { title: '补充说明', items: [tip] },
+    { title: '单道扎营与改道重掷', items: ['本回合只开一条道且已推进至少两格，扎营多走一格，最多到顶。', '有合法配对但还没选路时，可消耗一次改道重掷四骰，之前的进度保留，重掷后无路可走照常撤回本回合进度。次数整场共用。'] },
+  ],
   guide: { goal, flow, tour: flow.slice(0, 2) },
   explain: (_s: State, seat: number, a: Move, _viewer?: number) => ({
     text:
@@ -33,8 +38,8 @@ export default {
       (a.type === 'climb'
         ? '推进 ' + routes(_s)[a.at]?.join('、') + ' 号道'
         : a.type === 'camp'
-          ? '扎营保存进度'
-          : '掷骰探路'),
+          ? (_s.soloCamp ? campHint(_s) : '扎营保存进度')
+          : a.type === 'reroll' ? '消耗一次改道，重掷四骰' : '掷骰探路'),
     why: tip,
   }),
   summarize: (s: State) => ({ breakdown: [{ label: '本局得分', values: s.scores.slice() }] }),

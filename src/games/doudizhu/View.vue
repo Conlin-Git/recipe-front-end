@@ -29,7 +29,7 @@ import MiniCards from './MiniCards.vue'
 import PlayedCards from './PlayedCards.vue'
 import RoleIcon from './RoleIcon.vue'
 import RoundRecap from './RoundRecap.vue'
-import { type DdzAction, type DdzState, deciding, nextOf, outside, playProblem, robbing, stakeOf, timesOf, totalsOf, waitingFor } from './rules'
+import { bombBudget, bombCount, countedBombs, type DdzAction, type DdzState, deciding, nextOf, outside, playProblem, robbing, stakeOf, timesOf, totalsOf, waitingFor } from './rules'
 import SeatPanel from './SeatPanel.vue'
 import { leads } from './split'
 import TableFx, { type Fx } from './TableFx.vue'
@@ -277,6 +277,7 @@ const right = computed(() => nextOf(me.value)), left = computed(() => nextOf(rig
 const totals = computed(() => totalsOf(s.value))
 const roleOf = (seat: Seat) => (s.value.landlord === null ? null : seat === s.value.landlord)
 const times = computed(() => (settled.value ? s.value.records.at(-1)!.times : timesOf(s.value)))
+const capLabel = computed(() => !s.value.options.xBombCap ? '' : bombBudget(s.value) === 0 ? '炸已满' : '炸' + countedBombs(s.value) + '/' + s.value.options.xBombCap)
 /** 有人加倍时，两个农民和地主之间各算多少倍 */
 const paired = computed(() => {
   const st = s.value, lord = st.landlord, on = st.stakes?.value
@@ -284,7 +285,8 @@ const paired = computed(() => {
   return `加倍后，${[0, 1, 2].filter((i) => i !== lord).map((i) => `${nameOf(i)}和地主之间 ${times.value * stakeOf(lord, i, on)} 倍`).join('，')}。`
 })
 const timesTip = computed(() => {
-  const st = s.value, blown = st.bombs.reduce((a, b) => a + b, 0)
+  const st = s.value, blown = bombCount(st)
+  if (st.options.xBombCap) return `炸弹限倍 · 现在 ${times.value} 倍|全桌前 ${st.options.xBombCap} 炸翻倍，含王炸。已打 ${blown} 炸，生效 ${countedBombs(st)} 次。抢地主和春天另算。${paired.value}`
   return `现在 ${times.value} 倍|${st.options.rob ? '叫地主 1' : `叫分 ${Math.max(1, st.bid)}`}${st.robs ? `，抢 ${st.robs} 次` : ''}${blown ? `，炸弹 ${blown} 个` : ''}。每个炸弹、王炸、抢地主和春天都翻一倍；地主输赢是两份。${paired.value}`
 })
 function said({ value, rob }: { value: number; rob: boolean }) { return s.value.options.rob ? (rob ? (value ? '抢地主' : '不抢') : value ? '叫地主' : '不叫') : value ? `${value} 分` : '不叫' }
@@ -407,6 +409,9 @@ const tip = computed(() => {
     return st.last && !bidding.value ? `${ready}等 ${nameOf(st.turn)} 压 ${target.value}` : `${ready}等 ${nameOf(st.turn)} ${bidding.value ? '叫牌' : '先出'}`
   }
   if (selected.value.length) {
+    if (!whyPlay.value && picked.value && isBomb(picked.value.kind) && st.options.xBombCap) {
+      return nameIn(picked.value) + (bombBudget(st) ? ' · 翻至 ' + times.value * 2 + ' 倍' : ' · 不再翻倍')
+    }
     const order = idea.value >= 0 && ideas.value[idea.value]?.join() === selected.value.join() && ideas.value.length > 1 ? `提示 ${idea.value + 1}/${ideas.value.length}：` : ''
     return whyPlay.value && canPlay.value ? whyPlay.value : `${order}${picked.value ? nameIn(picked.value) : ''}`
   }
@@ -446,7 +451,12 @@ const open = computed(() => replaying.value && !settled.value && !!(s.value.hand
 const clock = () => tableNow(props.session, props.conn)
 const deadline = () => !replaying.value && !settled.value ? s.value.turnUntil : 0
 const leftSeconds = useSeconds(deadline, clock)
-const seconds = computed(() => deadline() ? Math.min(s.value.options.limit, leftSeconds.value) : null)
+const seconds = computed(() => deadline() ? (s.value.options.xTimeBank && s.value.phase === 'play' ? leftSeconds.value : Math.min(s.value.options.limit, leftSeconds.value)) : null)
+const bankInfo = '留时牌|每小局一次。自己出牌时，点加时按钮延长本次截止时间。不能用于叫牌或加倍。'
+const hasBank = computed(() => seated.value && s.value.phase === 'play' && s.value.bank?.[me.value])
+function extend() {
+  if (hasBank.value && canPlay.value && clock() < s.value.turnUntil) send({ type: 'extend', until: s.value.turnUntil })
+}
 watch(seconds, (n) => { if (n !== null && n > 0 && n <= 5 && canAct.value) play('tick') })
 
 const waitingNames = computed(() => { const list = waitingFor(s.value).filter((x) => x !== props.session.mySeat); return list.length ? `等 ${list.map(nameOf).join('、')}` : '' })
@@ -462,7 +472,8 @@ const signed = (n: number) => `${n > 0 ? '+' : ''}${n} 分`
 
       <button class="mid toggle" type="button" data-tour="step-1" data-table-keep aria-label="底牌、倍数和记牌器"
         :aria-expanded="counting" :data-tip="timesTip" :disabled="flashBottom" @click.stop="toggleCounter">
-        <ActionMark kind="count" /><span>记牌</span><small class="num">{{ s.round }}/{{ s.options.rounds }}</small>
+        <ActionMark kind="count" /><span>记牌</span><small v-if="!capLabel" class="num">{{ s.round }}/{{ s.options.rounds }}</small>
+        <span v-else class="cap-label num" :data-tip="timesTip" data-tip-tap @click.stop>{{ capLabel }}</span>
       </button>
       <section v-if="flashBottom || counting" class="ticket" data-table-keep :class="{ flash: flashBottom }" @click.stop>
         <div class="summary">
@@ -473,7 +484,8 @@ const signed = (n: number) => `${n > 0 ? '+' : ''}${n} 分`
           </span>
           <div v-if="!flashBottom" class="factors">
             <b class="num" :class="{ hot: times > 3 }"><span v-if="!low">第 {{ s.round }} 局 ·</span><RollingNumber :value="times" /> 倍</b>
-            <small v-if="!low">{{ base }}</small>
+            <small v-if="capLabel" data-tip-tap :data-tip="timesTip">{{ bombCount(s) }} 炸计 {{ countedBombs(s) }} 次</small>
+            <small v-else-if="!low">{{ base }}</small>
             <small v-else-if="!canAct && seconds !== null" class="num" :class="{ late: seconds <= 5 }">{{ seconds }} 秒</small>
           </div>
         </div>
@@ -496,7 +508,9 @@ const signed = (n: number) => `${n > 0 ? '+' : ''}${n} 分`
         </div>
 
         <div v-if="seated" class="acts" data-tour="step-3">
-          <span v-if="canAct && seconds !== null" class="clock num" :class="{ late: seconds <= 5 }"><AlarmClock :size="16" />{{ seconds }}</span>
+          <span v-if="canAct && seconds !== null" class="clock num" :class="{ late: seconds <= 5 }" data-tip-tap :data-tip="hasBank ? bankInfo : undefined"><AlarmClock v-if="!hasBank" :size="16" />{{ seconds }}</span>
+          <UiButton v-if="hasBank && canPlay" class="act extend" data-act="extend" size="sm" :disabled="!seconds" @click="extend">+{{ s.options.xTimeBank }}秒</UiButton>
+          <span v-else-if="hasBank" class="cap-label" data-tip-tap :data-tip="bankInfo" tabindex="0">留{{ s.options.xTimeBank }}秒</span>
           <template v-if="bidding"><UiButton v-for="c in choices" :key="c.label" :data-act="`bid-${c.value}`" :variant="c.value ? 'primary' : 'secondary'" class="act" :class="{ off: !canBid || c.why }" :aria-disabled="!canBid || !!c.why" @click="call(c.value, c.why)"><ActionMark v-if="illustrated && c.value === 3" kind="bid" />{{ c.label }}</UiButton></template>
           <template v-else-if="doubling">
             <UiButton class="act" data-act="double-0" :class="{ off: !canDouble }" :aria-disabled="!canDouble" @click="raise(false)">不加倍</UiButton>
@@ -532,6 +546,8 @@ const signed = (n: number) => `${n > 0 ? '+' : ''}${n} 分`
 .mid { grid-area: mid; justify-self: center; align-self: center; }
 .mid.toggle { border-image: var(--nib-sm); background: var(--surface); color: var(--text-h); font-weight: 750; }
 .mid small { font-size: 12px; color: var(--text); }
+.cap-label { color: var(--accent); font-size: clamp(11px, 3vmin, 13px); white-space: nowrap; }
+.acts .act.extend { flex: none; padding-inline: 4px; font-size: clamp(12px, 3.5vmin, 14px); }
 .ticket {
   position: absolute; z-index: 8; top: 6px; left: 50%; transform: translateX(-50%);
   display: grid; gap: 7px; width: min(460px, calc(100% - 16px)); padding: 9px 12px;

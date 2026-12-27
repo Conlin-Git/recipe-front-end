@@ -1,3 +1,4 @@
+import { extensionFields } from '../core/extensions'
 import type { GameModule, Summary } from '../core/registry'
 import { engine } from './engine'
 import { explain } from './explain'
@@ -10,6 +11,7 @@ export default {
   options: [
     { key: 'limit', label: '每步决定限时', hint: '到时间没选的，按继续深入处理', type: 'select', choices: [{ value: 0, label: '不限' }, { value: 15, label: '15 秒' }, { value: 30, label: '30 秒' }] },
     { key: 'fixed', label: '新版遗物', hint: '五件遗物分别值 5、7、8、10、12 分，越晚洗入的越值钱，不再看第几件被带走', type: 'switch' },
+    ...extensionFields('incan'),
   ],
   soloSeats: [3, 4, 5, 6, 7, 8],
   // 全员同时暗选：一桌 AI 挨个慢慢想会让人干等
@@ -36,5 +38,6 @@ export default {
     { title: '遗物分', items: ['按全场被带走的先后计分：第 1 到 3 件各 5 分，第 4、5 件各 10 分。开了「新版遗物」就不看先后，见下面的房规。'] },
     { title: '房规', items: ['每步决定限时：可以设 15 秒或 30 秒，到时间还没选的人按「继续深入」处理。翻牌动画的时间不算在内。', '新版遗物：分值跟着遗物走，太阳金盘 5 分、羽蛇金像 7 分、翡翠面具 8 分、黄金羊驼 10 分、月亮圣杯 12 分，依次在第 1 到 5 轮洗入。仍然要独自回营才拿得到。'] },
     { title: '小技巧', items: ['塌方概率按已经翻开的牌算出来，写在陷阱旁边，每个人看到的都一样。', '人越少，每张宝石牌分得越多；别人都想走的时候，留下来往往更赚。', '路上攒了不少残留或者有遗物时，早一步独自回去可能比再翻一张更划算。'] },
+    { title: '双人绳桥与险地封袋', items: ['每轮首次恰有两人主动回营，可各得指定补给，不能取走路上残留。见到两种陷阱后，每人整场一次可随继续交 2 颗手中宝石，将其中一颗送回营地。'] },
   ],
 } satisfies GameModule

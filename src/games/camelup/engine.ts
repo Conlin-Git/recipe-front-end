@@ -3,7 +3,7 @@ import { pick, randInt, rngFrom, rollDie, shuffle } from '../core/rng'
 import type { GameEngine, GameEvent, Seat } from '../core/types'
 import { choose } from './ai'
 import {
-  advance, BLACK, crossed, diceLeft, encode, FINISH, finalDeltas, finalHand, LEG_ROLLS, mustMove, nameOfCamel, nextTicket, PALE, RACERS, ranking, SIDES, SPACES, START_COINS, ticketDelta, tileReason,
+  nextStation, holders, advance, BLACK, crossed, diceLeft, encode, FINISH, finalDeltas, finalHand, LEG_ROLLS, mustMove, nameOfCamel, nextTicket, PALE, RACERS, ranking, SIDES, SPACES, START_COINS, ticketDelta, tileReason,
   type CamelAction, type CamelOptions, type CamelState, type Ledger, type Pile, type Player,
 } from './rules'
 
@@ -22,7 +22,11 @@ function pay(p: Player, key: Exclude<keyof Ledger, 'waived'>, amount: number): n
 function settleLeg(s: CamelState, events: GameEvent[]) {
   const [first, second] = ranking(s.track) as [number, number]
   events.push({ type: 'leg', leg: s.leg, first, second })
-  const items = s.players.flatMap((p, seat) => p.bets.map((b) => ({ seat, ...b, delta: ticketDelta(b, first, second) })).sort((a, b) => b.delta - a.delta))
+  const sole = s.exclusive ? holders(s, second) : []
+  const items = s.players.flatMap((p, seat) => [
+    ...p.bets.map((b) => ({ seat, ...b, delta: ticketDelta(b, first, second) })),
+    ...(sole.length === 1 && sole[0] === seat ? [{ seat, camel: second, value: 0, bonus: true, delta: s.exclusive! }] : []),
+  ].sort((a, b) => b.delta - a.delta))
     .map((item) => { pay(s.players[item.seat]!, 'leg', item.delta); return { ...item, coins: s.players[item.seat]!.coins } })
   for (const item of items) events.push({ type: 'ticket', ...item })
   s.last = { leg: s.leg, first, second, items, coins: s.players.map((p) => p.coins) }
@@ -56,8 +60,10 @@ function roll(s: CamelState, seat: Seat, rand: number, events: GameEvent[]) {
   s.track = move.track
   events.push({ type: 'walk', camels: move.unit, from: move.from, to: move.stop, under: false })
   if (move.owner !== null) {
-    pay(s.players[move.owner]!, 'tile', 1)
-    events.push({ type: 'trap', seat: move.owner, at: move.stop, kind: s.tiles[move.owner]!.kind })
+    const station = s.station === move.stop
+    if (station) s.station = 0
+    pay(s.players[move.owner]!, 'tile', station ? 2 : 1)
+    events.push({ type: 'trap', seat: move.owner, at: move.stop, kind: s.tiles[move.owner]!.kind, ...(station ? { station: true } : {}) })
     events.push({ type: 'walk', camels: move.unit, from: move.stop, to: move.to, under: s.tiles[move.owner]!.kind < 0 })
   }
   s.fresh = 'roll'
@@ -71,6 +77,7 @@ function roll(s: CamelState, seat: Seat, rand: number, events: GameEvent[]) {
     s.dice = []
     s.tiles = s.tiles.map(() => null)
     s.leg++
+    if (s.station !== undefined) s.station = nextStation(s.track)
     s.fresh = 'leg'
     events.push({ type: 'reset', leg: s.leg })
   }
@@ -84,6 +91,8 @@ export const engine: GameEngine<CamelState, CamelAction, CamelOptions> = {
     for (const camel of shuffle(rng, RACERS)) track[rollDie(rng, SIDES)]!.push(camel)
     if (options.crazy) for (const camel of shuffle(rng, [BLACK, PALE])) track[SPACES + 1 - rollDie(rng, SIDES)]!.push(camel)
     return {
+      ...(options.extVersion === 1 && options.xDuneWatch === true ? { station: nextStation(track) } : {}),
+      ...(options.extVersion === 1 && (options.xSoloTicket === 1 || options.xSoloTicket === 2) ? { exclusive: options.xSoloTicket } : {}),
       crazy: !!options.crazy, track, tiles: players.map(() => null), dice: [], players: players.map(newPlayer), finals: { win: [], lose: [] },
       turn: randInt(rng, players.length), leg: 1, idle: 0, fresh: null, last: null, over: false,
     }

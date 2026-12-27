@@ -1,5 +1,6 @@
+import { extensionFields } from '../core/extensions'
 import type { GameModule } from '../core/registry'
-import { engine, type TypingAction } from './engine'
+import { engine, type TypingAction, type TypingState } from './engine'
 import { MODES } from './texts'
 import { guide } from './guide'
 
@@ -10,8 +11,9 @@ export default {
   options: [
     { key: 'mode', label: '内容', type: 'select', choices: MODES },
     { key: 'seconds', label: '时长', type: 'select', choices: [30, 60].map((value) => ({ value, label: `${value} 秒` })) },
+    ...extensionFields('typing'),
   ],
-  explain: (_s, _seat, a: TypingAction) => ({ text: `交卷，打对 ${a.correct} 个字` }),
+  explain: (s: TypingState, _seat, a: TypingAction) => ({ text: s.options.xBlindSec ? '已交卷' : `交卷，打对 ${a.correct} 个字` }),
   guide,
   rules: [
     { title: '怎么比', items: ['倒数结束后两个人打同一段文字，时间到自动交卷，正确字数多的人赢。', '粉色竖线是对手现在的位置。打错了可以退格改，不改也能继续。'] },

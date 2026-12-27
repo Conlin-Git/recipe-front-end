@@ -5,7 +5,7 @@ import { CARD_ART } from './art'
 import { CARD, rangeText, type CardId } from './cards'
 import Coin from './Coin.vue'
 
-defineProps<{ card: CardId; count?: number; left?: number; note?: string; dim?: boolean; picked?: boolean; pulse?: boolean; mini?: boolean }>()
+defineProps<{ card: CardId; price?: number; refund?: number; count?: number; left?: number; note?: string; dim?: boolean; picked?: boolean; pulse?: boolean; mini?: boolean }>()
 </script>
 
 <template>
@@ -16,7 +16,7 @@ defineProps<{ card: CardId; count?: number; left?: number; note?: string; dim?: 
       <svg class="pic" viewBox="0 0 48 36" aria-hidden="true" v-html="CARD_ART[card]" />
     </template></AssetImage>
     <b>{{ CARD[card].name }}</b>
-    <span v-if="!mini" class="foot"><em v-if="note" class="note">{{ note }}</em><em v-else class="cost num"><Coin />{{ CARD[card].cost }}</em><small v-if="left !== undefined" class="num">余 {{ left }}</small></span>
+    <span v-if="!mini" class="foot"><em v-if="note" class="note">{{ note }}</em><em v-else class="cost num"><Coin />{{ price && price < CARD[card].cost ? CARD[card].cost + '→' + price : CARD[card].cost }}</em><small v-if="left !== undefined" class="num">{{ refund ? '返 1' : '余 ' + left }}</small></span>
     <span v-if="count && count > 1" class="count num">×{{ count }}</span>
   </span>
 </template>

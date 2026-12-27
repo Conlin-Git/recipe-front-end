@@ -3,13 +3,15 @@ import { randInt, rngFrom, shuffle } from '../core/rng'
 import type { GameEvent, Seat } from '../core/types'
 import { CARDS, COLOR_NAME, COLORS, FACTOR, type Group, isCard, K, KIND_NAME, kindOf, LADDER, MERMAIDS, PAIR_NAME, type PairKind, pairKind, TOTAL, UNIT } from './data'
 
-export interface SeaOptions { quick: boolean }
+export interface SeaOptions { quick: boolean; extVersion?: 1; xTide?: boolean; xEarlyCall?: boolean }
 export type Phase = 'draw' | 'choose' | 'dig' | 'act' | 'rest' | 'over'
 export type Tally = Record<Group | 'bonus', number>
 /** stop 立刻停；last 最后机会；void 牌堆摸空作废；drain 连续作废到上限，按牌面分结算；mermaid 集齐美人鱼 */
 export type How = 'stop' | 'last' | 'void' | 'drain' | 'mermaid'
-export interface Recap { how: How; caller: Seat | null; success: boolean | null; gains: Tally[] }
+export interface Recap { early?: boolean; how: How; caller: Seat | null; success: boolean | null; gains: Tally[] }
 export interface SeaState {
+  tideUsed?: boolean
+  early?: boolean
   options: SeaOptions
   goal: number
   /** 第几局，作废的也算 */
@@ -46,7 +48,7 @@ export interface SeaState {
 }
 export type SeaAction =
   | { type: 'draw' }
-  | { type: 'take'; pile: number }
+  | { type: 'take'; pile: number; tide?: boolean }
   | { type: 'keep'; card: number; pile: number }
   | { type: 'pair'; cards: number[]; target?: Seat | null }
   | { type: 'dig'; card: number }
@@ -144,6 +146,9 @@ export function openPiles(s: Pick<SeaState, 'piles'>): number[] {
   const empty = s.piles.flatMap((p, i) => (p.length ? [] : [i]))
   return empty.length ? empty : s.piles.map((_, i) => i)
 }
+export const tidePile = (s: SeaState) => s.options.xTide && !s.tideUsed ? (s.round - 1) % 2 : -1
+export const canTide = (s: SeaState) => s.phase === 'draw' && tidePile(s) >= 0 && s.piles.every(p => p.length)
+export const canEarly = (s: SeaState, seat: Seat) => !!s.options.xEarlyCall && s.phase === 'act' && s.turn === seat && !s.call && pointsOf(s, seat) === 6
 export const canCall = (s: SeaState, seat: Seat) => s.phase === 'act' && s.turn === seat && s.call === null && pointsOf(s, seat) >= CALL_AT
 /** 下一局的先手：结束这一局的人的下家。喊停的按喊的人算，作废或摸空按最后行动的人算 */
 export const nextStarter = (s: Pick<SeaState, 'caller' | 'turn' | 'totals'>): Seat => ((s.caller ?? s.turn) + 1) % s.totals.length
@@ -167,6 +172,8 @@ export function newMatch(kinds: Array<'human' | 'ai'>, options: SeaOptions, star
 export function deal(s: SeaState, starter: Seat, rng: () => number, events: Events) {
   const deck = shuffle(rng, Array.from({ length: TOTAL }, (_, i) => i)), n = s.totals.length
   s.round++
+  if (s.options.xTide) s.tideUsed = false
+  if (s.options.xEarlyCall) s.early = false
   s.starter = starter
   s.piles = [[deck.pop()!], [deck.pop()!]]
   s.deck = deck
@@ -234,6 +241,17 @@ export function step(s: SeaState, seat: Seat, a: SeaAction, rand: number, now: n
       return
     }
     case 'take': {
+      if (a.tide) {
+        s.tideUsed = true
+        for (const pile of [a.pile, 1 - a.pile]) {
+          const card = s.piles[pile]!.pop()!
+          witness(s, seat, card)
+          events?.push({ type: 'take', seat, card, pile, tide: true })
+          if (gain(s, seat, card, events)) return
+        }
+        step(s, seat, { type: 'end' }, rand, now, events)
+        return
+      }
       const card = s.piles[a.pile]!.pop()!
       witness(s, seat, card)
       events?.push({ type: 'take', seat, card, pile: a.pile })
@@ -255,10 +273,11 @@ export function step(s: SeaState, seat: Seat, a: SeaAction, rand: number, now: n
       events?.push({ type: 'call', seat, call: 'stop' })
       return settle(s, 'stop', now, events)
     case 'last':
+      if (canEarly(s, seat)) s.early = true
       s.call = 'last'
       s.caller = seat
       s.queue = Array.from({ length: s.totals.length - 1 }, (_, i) => (seat + 1 + i) % s.totals.length)
-      events?.push({ type: 'call', seat, call: 'last', cards: [...s.hands[seat]!] })
+      events?.push({ type: 'call', seat, call: 'last', ...(s.early ? { early: true } : {}), cards: [...s.hands[seat]!] })
       return begin(s, s.queue[0]!)
     case 'end':
       if (s.call === 'last') {
@@ -307,9 +326,9 @@ function playPair(s: SeaState, seat: Seat, cards: number[], target: Seat | null,
 /** 结束一局：算分、累计，判断整场是否结束 */
 function settle(s: SeaState, how: Exclude<How, 'mermaid'>, now: number, events: Events) {
   const scores = s.totals.map((_, i) => { const bag = bagOf(cardsOf(s, i)); return { pair: pairsIn(bag), set: setsIn(bag), mult: multIn(bag), mermaid: mermaidIn(bag), bonus: bonusIn(bag), points: pointsIn(bag) } })
-  const success = how === 'last' ? scores.every((x) => scores[s.caller!]!.points >= x.points) : null
+  const success = how === 'last' ? scores.every((x, i) => i === s.caller || (s.early ? scores[s.caller!]!.points > x.points : scores[s.caller!]!.points >= x.points)) : null
   s.recap = {
-    how, caller: how === 'stop' || how === 'last' ? s.caller : null, success,
+    ...(s.early ? { early: true } : {}), how, caller: how === 'stop' || how === 'last' ? s.caller : null, success,
     gains: scores.map((x, i) => {
       if (how === 'void') return blank()
       const wins = how !== 'last' || (i === s.caller) === success, bonus = how === 'last' && (i === s.caller || success) ? x.bonus : 0
@@ -349,6 +368,8 @@ export function check(s: SeaState, seat: Seat, action: unknown, now: number): st
     case 'take':
       if (s.phase !== 'draw') return s.phase === 'choose' ? '先从摸到的两张里留 1 张' : '这个回合已经拿过牌了'
       if (a.pile !== 0 && a.pile !== 1) return '没有这个弃牌堆'
+      if (a.tide !== undefined && typeof a.tide !== 'boolean') return '请选择是否赶潮'
+      if (a.tide && (!canTide(s) || a.pile !== tidePile(s))) return '赶潮从标记堆开始，两堆有牌时每局全桌一次'
       return s.piles[a.pile]!.length ? null : '这个弃牌堆是空的'
     case 'keep':
       if (s.phase !== 'choose') return '现在没有要选的牌'
@@ -367,6 +388,7 @@ export function check(s: SeaState, seat: Seat, action: unknown, now: number): st
   if (a.type !== 'pair') {
     if (s.call) return '已经有人喊了最后机会，走完这一回合就比分'
     const points = pointsOf(s, seat)
+    if (canEarly(s, seat)) return a.type === 'last' ? null : '6 分只能喊最后机会'
     return points >= CALL_AT ? null : `现在 ${points} 分，满 ${CALL_AT} 分才能喊`
   }
   const { cards } = a, target = a.target ?? null

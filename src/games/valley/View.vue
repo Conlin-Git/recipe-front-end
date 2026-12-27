@@ -6,7 +6,7 @@ import RoundTable from '../shared/RoundTable.vue'
 import game from './index'
 import type { State } from './engine'
 import { computed, ref, watch } from 'vue'
-import { needSpirit } from './engine'
+import { habitatDelta, habitats, needSpirit } from './engine'
 import { allowed, patterns, full, brief, value } from './animals'
 import { board, shape, legal, names, paint, surface, landscape } from './land'
 import Tile from './Tile.vue'
@@ -31,6 +31,22 @@ const replace = computed(
   () => s.value.taken && !s.value.hand.length && s.value.fields.length === 1 && !s.value.adopted && s.value.deck.length > 0,
 )
 const terrain = computed(() => s.value.hand[token.value])
+const habitatLabel = computed(() => {
+  const points = habitats(s.value, field.value)
+  return [s.value.wetland && '湿地' + points.wetland, s.value.migration && '廊道' + points.migration].filter(Boolean).join(' · ')
+})
+const habitatTip = computed(
+  () => '版图奖励|格上数字预览本步奖励增减。' +
+    (s.value.wetland ? '树或田恰邻两格水，各加 ' + s.value.wetland + ' 分，多一格水失去奖励。' : '') +
+    (s.value.migration ? '动物和自然之灵落户格相连至少三格，每片加 3 分，连成一片后只算一次。' : ''),
+)
+const changes = computed(() =>
+  habitatLabel.value ? field.value.map((_, i) => {
+    if (!can(i)) return ''
+    const delta = habitatDelta(s.value, field.value, i, species.value ? undefined : terrain.value)
+    return delta ? (delta > 0 ? '+' : '') + delta : ''
+  }) : [],
+)
 const description = computed(
   () =>
     landscape(field.value)
@@ -144,7 +160,7 @@ function reward(id: number) {
               :key="i"
               class="plot"
               :class="{ legal: can(i), locked: field[i]!.cube }"
-              :aria-label="i + 1 + ' 格 ' + (names[surface(field[i]!)] ?? '空地')"
+              :aria-label="i + 1 + ' 格 ' + (names[surface(field[i]!)] ?? '空地') + (changes[i] ? ' 奖励' + changes[i] : '')"
               :disabled="!can(i)"
               @click="place(i)"
             >
@@ -157,13 +173,17 @@ function reward(id: number) {
                 />
               </svg>
               <Tile v-if="field[i]!.stack.length" :value="surface(field[i]!)" />
-              <span v-else>{{ can(i) ? '+' : '·' }}</span>
+              <span v-else-if="!changes[i]">{{ can(i) ? '+' : '·' }}</span>
+              <small v-if="changes[i]" class="delta">{{ changes[i] }}</small>
               <b v-if="field[i]!.stack.length > 1">{{ field[i]!.stack.length }}</b>
               <i v-if="field[i]!.cube"></i>
             </button>
           </div>
         </div>
-        <div class="label">{{ description }}</div>
+        <div class="label">
+          {{ description }}
+          <span v-if="habitatLabel" class="bonus" data-tip-tap tabindex="0" :data-tip="habitatTip">{{ habitatLabel }}</span>
+        </div>
       </template>
     </div>
     <template #controls>
@@ -290,6 +310,19 @@ function reward(id: number) {
 }
 .plot span {
   position: relative;
+}
+.bonus, .delta {
+  color: var(--accent);
+  background: var(--surface);
+  border-radius: 0.5em;
+  padding: 0 0.3em;
+  white-space: nowrap;
+}
+.bonus { cursor: help; }
+.delta {
+  position: absolute;
+  font-size: clamp(11px, 3.4vmin, 15px);
+  pointer-events: none;
 }
 .plot .hex {
   position: absolute;

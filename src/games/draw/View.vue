@@ -9,7 +9,7 @@ import { play } from '../../design-system/sound'
 import { holdToSave, inWeChat } from '../../design-system/wechat'
 import type { RoomConnection } from '../core/connection'
 import type { GameSession } from '../core/types'
-import { drawerOf, type DrawAction, type DrawState } from './engine'
+import { canAssist, drawerOf, type DrawAction, type DrawState } from './engine'
 import { eraserSize, H, Ink, PAPER, W } from './ink'
 
 const props = defineProps<{ session: GameSession<DrawState, DrawAction>; conn: RoomConnection | null }>()
@@ -122,7 +122,7 @@ const status = computed(() => {
   <div class="draw">
     <div class="head" data-tour="step-1">
       <div class="word" :class="{ open: !!s.word }"><template v-if="s.phase === 'choose' || s.phase === 'over'"><b>{{ status }}</b></template><template v-else><span v-for="(c, i) in mask" :key="i" class="cell">{{ c }}</span></template></div>
-      <p v-if="s.phase === 'draw' || s.phase === 'reveal'">{{ status }}<template v-if="s.category && !s.word">，类别是{{ s.category }}</template></p>
+      <p v-if="s.phase === 'draw' || s.phase === 'reveal'">{{ s.options.xSprintSec && s.solved.length && s.phase === 'draw' ? '冲刺 · ' : '' }}{{ status }}<template v-if="s.category && !s.word">，类别是{{ s.category }}</template></p>
       <span v-if="s.phase !== 'over'" class="clock num" :class="{ hurry: seconds <= 10 && s.phase === 'draw' }" :style="{ '--p': progress }"><i>{{ seconds }}</i></span>
     </div>
 
@@ -154,6 +154,8 @@ const status = computed(() => {
         <button class="icon-button" type="button" :aria-pressed="erasing" aria-label="橡皮" @click="erasing = !erasing"><Eraser :size="20" /></button>
         <button class="icon-button" type="button" aria-label="撤销" :disabled="empty" @click="undo"><Undo2 :size="20" /></button>
         <button class="icon-button" type="button" aria-label="清空画布" :disabled="empty" @click="clear"><Trash2 :size="20" /></button>
+        <UiButton v-if="canAssist(s, now)" size="sm" :disabled="session.busy" @click="session.dispatch({ type: 'assist' })">求援 −2</UiButton>
+        <small v-else-if="s.assisted">已求援 −2</small>
         <UiButton size="sm" @click="session.dispatch({ type: 'giveup' })"><SkipForward :size="15" />跳过</UiButton>
       </div>
     </div>

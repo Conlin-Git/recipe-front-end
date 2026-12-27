@@ -1,3 +1,4 @@
+import { extensionFields } from '../core/extensions'
 import type { GameModule } from '../core/registry'
 import { engine } from './engine'
 import { explain, summarize } from './explain'
@@ -13,7 +14,7 @@ function aiDelay(s: SeaState): number {
 export default {
   engine,
   view: () => import('./View.vue'),
-  options: [{ key: 'quick', label: '快速局', hint: '目标线减半：2 人 20 分、3 人 18 分、4 人 15 分；关掉是 40 / 35 / 30 分', type: 'switch' }],
+  options: [{ key: 'quick', label: '快速局', hint: '目标线减半：2 人 20 分、3 人 18 分、4 人 15 分；关掉是 40 / 35 / 30 分', type: 'switch' }, ...extensionFields('seasalt')],
   soloSeats: [2, 3, 4],
   aiDelay,
   // 最后一局也要逐人亮牌、分项累加，演完再弹出总结算
@@ -39,5 +40,6 @@ export default {
     ] },
     { title: '牌堆摸空', items: ['牌堆摸空后，那个回合结束时还没人喊停，这一局作废，谁都不得分，洗牌重开。', '连续作废 2 局后，第 3 局再摸空就不作废了，所有人按牌面分结算。', '极少见的情况下打满 40 局还没分出胜负，累计分最高的人获胜，同分照样比最后一局。'] },
     { title: '能看到什么', items: ['别人的手牌平时只显示张数，摸 2 选 1 时看到的两张只有本人知道，被偷的是哪张只有两名当事人知道。', '弃牌堆里有什么所有人都能翻看，点弃牌堆旁边的「翻看」就行。', '本站简化：实体版平时不能翻弃牌堆，螃蟹对只能选其中一堆来翻，挑走哪张也不用给别人看；这里两堆任选，挑走的牌大家都看得到。'] },
+    { title: '双堆赶潮与抢先喊停', items: ['每局全桌一次，奇数局从左堆、偶数局从右堆开始，各拿顶牌后直接结束回合。两堆均须有牌。', '恰好 6 分时也可喊最后机会，必须严格高于所有人。普通 7 分起仍然平手算赢。'] },
   ],
 } satisfies GameModule

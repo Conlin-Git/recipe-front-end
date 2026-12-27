@@ -1,3 +1,4 @@
+import { extensionFields } from '../core/extensions'
 import type { GameModule } from '../core/registry'
 import { engine } from './engine'
 import { explain, summarize } from './explain'
@@ -10,6 +11,7 @@ export default {
   options: [
     { key: 'target', label: '获胜分数', type: 'select', choices: [{ value: 8, label: '8 分，快一点' }, { value: 10, label: '10 分' }, { value: 12, label: '12 分，久一点' }] },
     { key: 'friendly', label: '友善强盗', type: 'switch', hint: '公开只有 2 分的人不会被强盗盯上，适合家庭局' },
+    ...extensionFields('catan'),
   ],
   explain,
   summarize,
@@ -42,5 +44,6 @@ export default {
     ] },
     { title: '特殊得分', items: ['最长道路：连续 5 条以上且最长。别人的房子会把你的路截断；长度相同时归原来的人。', '最大骑士：打出 3 张以上骑士且最多。'] },
     { title: '操作', items: ['先点要建什么，再点岛上亮起的位置；手机上第一下选中，第二下确认。', '岛屿可以双指放大、拖动。'] },
+    { title: '流动商港与雇工修路', items: ['起始建设结束后，每整轮换一个通用港停靠，拥有者每回合可一次用同种 2 张换银行 1 张异种资源，专港已享优惠时不扣次数。', '主阶段付费修路时可花一次雇工，改付木材 1、羊毛 2。起始道路和免费道路不消耗次数。'] },
   ],
 } satisfies GameModule

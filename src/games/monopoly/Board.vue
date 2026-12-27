@@ -5,7 +5,7 @@ import { computed } from 'vue'
 import { BOARD, isLot, JAIL } from './data'
 import AssetImage from '../../components/games/AssetImage.vue'
 import CardBack from '../shared/CardBack.vue'
-import type { MonopolyState } from './rules'
+import { renewalGroup, type MonopolyState } from './rules'
 import { CORNER, DECK_BACKS, GROUP_COLORS, rectOf, SEAT_COLORS, TOKENS } from './ui'
 
 const props = defineProps<{ s: MonopolyState; positions: number[]; names: string[]; focus: number | null; turn: number; hop: number; tips: string[] }>()
@@ -78,7 +78,7 @@ const tokens = computed(() => props.s.players.flatMap((p, seat) => {
       <rect :x="CORNER" :y="CORNER" :width="1000 - CORNER * 2" :height="1000 - CORNER * 2" fill="none" stroke="var(--mp-line)" stroke-width="2.4" />
       <rect :x="CORNER + 10" :y="CORNER + 10" :width="980 - CORNER * 2" :height="980 - CORNER * 2" rx="12" fill="none" stroke="var(--mp-gold)" stroke-opacity=".6" stroke-width="2" />
       <g
-        v-for="c in cells" :key="c.at" v-memo="[s.owner[c.at], s.houses[c.at], s.mortgaged[c.at], focus === c.at, tips[c.at]]" class="cell" :data-at="c.at" :data-tip="tips[c.at]" :class="{ lot: c.lot }"
+        v-for="c in cells" :key="c.at" v-memo="[s.owner[c.at], s.houses[c.at], s.mortgaged[c.at], focus === c.at, tips[c.at], renewalGroup(s), s.renewal?.paidRound]" class="cell" :data-at="c.at" :data-tip="tips[c.at]" :class="{ lot: c.lot }"
         :role="c.lot ? 'button' : undefined" :aria-label="c.lot ? `${c.lot.name}${s.owner[c.at] === null ? '，无主' : `，${names[s.owner[c.at]!]}`}` : undefined" @click="c.lot && emit('inspect', c.at)"
       >
         <rect :x="c.r.x" :y="c.r.y" :width="c.r.w" :height="c.r.h" class="tile" fill="transparent" stroke="var(--mp-line)" stroke-width="2.4" />
@@ -88,7 +88,7 @@ const tokens = computed(() => props.s.players.flatMap((p, seat) => {
           <rect v-if="c.lot.kind === 'lot'" :x="c.bar.x + 1" :y="c.bar.y + 1" :width="c.bar.w - 2" :height="c.bar.h - 2" :fill="c.color" stroke="#211b16" stroke-width="2" />
           <component :is="icon(c.at)" v-if="icon(c.at)" :x="c.cx - 19" :y="c.flat ? c.cy - 52 : c.cy - 38" :size="38" color="var(--mp-icon)" :stroke-width="1.9" />
           <text :x="c.cx" :y="c.lot.kind === 'lot' ? (c.flat ? c.cy + 2 : c.cy + 1) : c.flat ? c.cy + 14 : c.cy + 22" class="name" :class="{ long: c.lot.name.length > 2, wide: c.lot.name.length > 3 && c.flat }">{{ c.lot.name }}</text>
-          <text v-if="c.lot.kind === 'lot' || c.flat" :x="c.cx" :y="c.flat ? c.cy + (c.lot.kind === 'lot' ? 32 : 38) : c.cy + 29" class="price">{{ c.lot.price }}</text>
+          <text v-if="c.lot.kind === 'lot' || c.flat" :x="c.cx" :y="c.flat ? c.cy + (c.lot.kind === 'lot' ? 32 : 38) : c.cy + 29" class="price">{{ s.renewal && c.lot.group === renewalGroup(s) && s.renewal.paidRound !== s.round ? '翻修' : c.lot.price }}</text>
           <rect v-if="s.owner[c.at] !== null" :x="c.edge.x" :y="c.edge.y" :width="c.edge.w" :height="c.edge.h" rx="4" :fill="SEAT_COLORS[s.owner[c.at]!]" stroke="#211b16" stroke-width="1.6" />
           <template v-if="s.mortgaged[c.at]"><circle :cx="c.bar.x + c.bar.w / 2" :cy="c.bar.y + c.bar.h / 2" r="17" fill="#40362e" stroke="#fffdf7" stroke-width="2" /><text :x="c.bar.x + c.bar.w / 2" :y="c.bar.y + c.bar.h / 2 + 7.5" class="pawned">押</text></template>
           <g v-for="(h, i) in houses(c.at)" :key="`${h.hotel}${i}`" class="house" :style="{ transformOrigin: `${h.x}px ${h.y}px` }">

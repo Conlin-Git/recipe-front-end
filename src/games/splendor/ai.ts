@@ -6,10 +6,12 @@
 import { pick, randInt } from '../core/rng'
 import type { Difficulty, Seat } from '../core/types'
 import { type Card, cardOf, GOLD, NOBLE_POINTS, nobleOf } from './cards'
-import { bonusOf, GOAL, HAND_LIMIT, pointsOf, quote, RESERVE_LIMIT, type SplendorAction, type SplendorState, sum, takeCount } from './model'
+import { inShowcase, canClaim, bonusOf, GOAL, HAND_LIMIT, pointsOf, quote, RESERVE_LIMIT, type SplendorAction, type SplendorState, sum, takeCount } from './model'
 
 /** 推演用的精简局面 */
 interface Pos {
+  remaining: number
+  gifts: string[]
   gems: number[]
   bonus: number[]
   points: number
@@ -57,6 +59,7 @@ export function legalMoves(s: SplendorState, seat: Seat): SplendorAction[] {
 const posOf = (s: SplendorState, seat: Seat): Pos => {
   const p = s.players[seat]!
   return {
+    remaining: (p.commission ?? 0) - (p.selfBought ?? 0), gifts: s.table.flat().filter((id): id is string => !!id && inShowcase(s, id)),
     gems: p.gems, bonus: bonusOf(p), points: pointsOf(p), bought: p.cards.length,
     held: p.reserved.flatMap((r) => (r.id ? [cardOf(r.id)] : [])), slots: p.reserved.length,
     table: s.table.flat().flatMap((id) => (id ? [cardOf(id)] : [])), nobles: s.nobles.map((id) => nobleOf(id).cost), bank: s.bank,
@@ -163,11 +166,13 @@ function step(pos: Pos, action: SplendorAction): Pos {
   const bonus = [...pos.bonus]
   bonus[card.color]!++
   const own = pos.held.includes(card)
+  const gems = pos.gems.map((g, i) => g - pay[i]!), bank = pos.bank.map((g, i) => g + pay[i]!)
+  if (!own && pos.gifts.includes(card.id) && bank[card.color]) { gems[card.color]!++; bank[card.color]!-- }
   const guest = pos.nobles.find((n) => n.every((v, c) => bonus[c]! >= v))
   return {
     ...pos, bonus, bought: pos.bought + 1,
-    gems: pos.gems.map((g, i) => g - pay[i]!), bank: pos.bank.map((g, i) => g + pay[i]!),
-    points: pos.points + card.points + (guest ? NOBLE_POINTS : 0),
+    gems, bank, remaining: pos.remaining - Number(own),
+    points: pos.points + Number(own && pos.remaining === 1) + card.points + (guest ? NOBLE_POINTS : 0),
     nobles: guest ? pos.nobles.filter((n) => n !== guest) : pos.nobles,
     held: own ? pos.held.filter((c) => c !== card) : pos.held, slots: own ? pos.slots - 1 : pos.slots,
     table: own ? pos.table : pos.table.filter((c) => c !== card),
@@ -230,7 +235,7 @@ function normalMove(s: SplendorState, seat: Seat, rng: () => number): SplendorAc
   const pos = posOf(s, seat)
   const all = [...pos.table, ...pos.held]
   const buys = all.filter((c) => quote(pos.gems, pos.bonus, c).ok)
-  const worth = (c: Card) => c.points * 3 + 2 - sum(c.cost) * 0.12
+  const worth = (c: Card) => c.points * 3 + 2 - sum(c.cost) * 0.12 + (pos.held.includes(c) && pos.remaining === 1 ? 3 : canClaim(s, seat, c.id) ? 0.5 : 0)
   if (buys.length) return { type: 'buy', card: buys.sort((a, b) => worth(b) - worth(a))[0]!.id }
   const target = all.sort((a, b) => turnsTo(pos, a) - a.points * 0.5 - (turnsTo(pos, b) - b.points * 0.5))[0]
   const options = takes(s.bank)

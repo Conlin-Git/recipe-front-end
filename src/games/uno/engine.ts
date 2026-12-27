@@ -1,7 +1,7 @@
 import { randInt, rngFrom, shuffle } from '../core/rng'
 import type { GameEngine, GameEvent, Seat } from '../core/types'
 import { decide } from './ai'
-import { cardName, type Color, colorOf, DECK, faceOf, isColor, isWild, nextSeat, playable, pointsOf, type UnoAction, type UnoOptions, type UnoState } from './model'
+import { canChoose, canRecolor, cardName, type Color, colorOf, DECK, faceOf, isColor, isWild, nextSeat, playable, pointsOf, type UnoAction, type UnoOptions, type UnoState } from './model'
 
 const HAND = 7
 /** 回合数上限，正常对局远远用不到，只防止换牌规则下无限循环 */
@@ -52,7 +52,7 @@ function finish(s: UnoState, winner: Seat | null) {
   s.scores = points.map((p, i) => (winner === null ? (p === least ? total - p : 0) : i === winner ? total : 0))
 }
 
-const hasTurnAction = new Set(['play', 'draw', 'pass', 'color', 'challenge'])
+const hasTurnAction = new Set(['play', 'draw', 'chooseDraw', 'pass', 'color', 'challenge'])
 
 export const engine: GameEngine<UnoState, UnoAction, UnoOptions> = {
   defaultOptions: { stack: true, swap: false, playDrawn: true, drawUntil: false, challenge: false },
@@ -66,6 +66,8 @@ export const engine: GameEngine<UnoState, UnoAction, UnoOptions> = {
     const first = deck.pop()!
     const dealer = randInt(rng, n)
     const s: UnoState = {
+      ...(options.extVersion === 1 && (options.xColorGate === 3 || options.xColorGate === 6) ? {gate:options.xColorGate} : {}),
+      ...(options.extVersion === 1 && !options.drawUntil && (options.xDrawChoice === 1 || options.xDrawChoice === 2) ? {choices:players.map(() => options.xDrawChoice!)} : {}),
       options: { stack: !!options.stack, swap: !!options.swap, playDrawn: !!options.playDrawn, drawUntil: !!options.drawUntil, challenge: !!options.challenge },
       hands, counts: [], deck, left: 0, pile: [first], color: isWild(first) ? null : (colorOf(first) as Color),
       turn: dealer, dir: 1, phase: 'play', pending: 0, drawn: null, open: null, waits: 0, four: null,
@@ -90,6 +92,8 @@ export const engine: GameEngine<UnoState, UnoAction, UnoOptions> = {
     if (action.type === 'uno') return s.open === seat ? null : s.counts[seat] === 1 ? '已经来不及了，或已经喊过了' : '打到只剩一张时才需要喊'
     if (action.type === 'catch') return s.open === null ? '现在没有人漏喊 UNO' : s.open === seat ? '不能抓自己，快喊 UNO' : null
     if (seat !== s.turn) return '还没轮到你'
+    if (s.phase === 'choice') return action.type === 'keep' && (action.index === 0 || action.index === 1) ? null : '从两张中留一张'
+    if (action.type === 'chooseDraw') return canChoose(s, seat) ? null : '仅普通摸牌且牌堆至少两张时可用'
     if (action.type === 'wait') return s.open !== null && s.waits < MAX_WAITS ? null : '现在不能等待'
     if (s.phase === 'color') return action.type === 'color' ? (isColor(action.color) ? null : '请选择一种颜色') : '首张是变色牌，请先选择颜色'
     if (action.type === 'color') return '现在不需要选颜色'
@@ -107,6 +111,7 @@ export const engine: GameEngine<UnoState, UnoAction, UnoOptions> = {
       if (s.pending) return s.options.stack ? `要接 ${faceOf(s.pile.at(-1)!) === 'F' ? '+4' : '+2 或 +4'}，否则摸 ${s.pending} 张` : `先摸 ${s.pending} 张`
       return '颜色和牌面都对不上'
     }
+    if (canRecolor(s, card) && action.color !== undefined && !isColor(action.color)) return '请选择合法颜色'
     if (isWild(card) && !isColor(action.color)) return '请选择要变成的颜色'
     if (s.options.swap && faceOf(card) === '7' && s.counts[seat]! > 1) {
       const t = action.target
@@ -148,7 +153,20 @@ export const engine: GameEngine<UnoState, UnoAction, UnoOptions> = {
       else { penalize(s, seat, total + 2, rng, events, 'challenge'); pass(s) }
       return done()
     }
-    if (action.type === 'draw') {
+    if (action.type === 'chooseDraw') {
+      s.phase = 'choice'
+      s.choices = s.choices!.map((left,i) => i === seat ? left - 1 : left)
+      s.preview = s.deck.slice(-2).reverse()
+      events.push({ type:'chooseDraw', seat })
+      return done()
+    }
+    if (action.type === 'draw' || action.type === 'keep') {
+      if (action.type === 'keep') {
+        const pair = s.deck.splice(-2).reverse()
+        s.deck.unshift(pair[1-action.index]!)
+        s.deck.push(pair[action.index]!)
+        delete s.preview
+      }
       s.four = null
       if (s.pending) {
         const n = s.pending
@@ -184,7 +202,7 @@ export const engine: GameEngine<UnoState, UnoAction, UnoOptions> = {
     const guilty = face === 'F' && before.some((c) => c !== card && colorOf(c) === color && playable(s, c))
     s.hands[seat] = before.filter((c) => c !== card)
     s.pile.push(card)
-    s.color = isWild(card) ? action.color! : (colorOf(card) as Color)
+    s.color = isWild(card) || (canRecolor(s, card) && action.color) ? action.color! : (colorOf(card) as Color)
     s.stuck = 0
     if (s.lacks[seat] === s.color && !isWild(card)) s.lacks[seat] = null
     sync(s)
@@ -254,6 +272,7 @@ export const engine: GameEngine<UnoState, UnoAction, UnoOptions> = {
   view: (s, seat) => ({
     ...s,
     deck: [],
+    ...(s.preview ? {preview: s.turn === seat ? s.preview : []} : {}),
     hands: s.hands.map((h, i) => (i === seat ? h : [])),
     drawn: s.turn === seat ? s.drawn : null,
     four: s.four && { by: s.four.by, guilty: s.four.by === seat ? s.four.guilty : null },

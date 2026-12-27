@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { CloudRain, Coffee, Flame, Keyboard, Pause, Play, RotateCcw, SkipForward, Trees, TreePalm, Waves } from 'lucide-vue-next'
-import { computed, onBeforeUnmount, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { ambience, PRESETS, setPlaying, setTrack, TRACKS, usePreset, type TrackId } from '../../components/toys/ambience'
 import { LENGTHS, pause, pomodoro, reset, setMinutes, start, total } from '../../components/toys/pomodoro'
 import SegmentedControl from '../../components/ui/SegmentedControl.vue'
@@ -41,7 +41,11 @@ const part = computed(() => 1 - pomodoro.left / total.value)
 const stop = watch(clock, (text) => { document.title = pomodoro.running ? `${text} ${pomodoro.phase === 'focus' ? '专注中' : '休息中'}` : '白噪音调音台 · 方桌' })
 onBeforeUnmount(stop)
 /** 只有又窄又矮的屏幕推子是横着的，和样式里的条件一致 */
-const flat = matchMedia('(max-width: 640px) and (max-height: 599px)').matches
+const media = matchMedia('(max-width: 640px) and (max-height: 599px), (orientation: landscape) and (max-height: 500px)')
+const flat = ref(media.matches)
+const syncTrack = () => { flat.value = media.matches }
+media.addEventListener('change', syncTrack)
+onBeforeUnmount(() => media.removeEventListener('change', syncTrack))
 </script>
 
 <template>
@@ -52,7 +56,7 @@ const flat = matchMedia('(max-width: 640px) and (max-height: 599px)').matches
         <div class="presets"><button v-for="p in PRESETS" :key="p.name" type="button" class="chip" :aria-pressed="active(p.mix)" data-silent @click="usePreset(p.mix); play('stamp')">{{ p.name }}</button></div>
         <div class="tracks">
           <div v-for="t in TRACKS" :key="t.id" class="track" :style="{ '--v': ambience.mix[t.id], '--c': HUES[t.id] }" :class="{ live: ambience.playing && ambience.mix[t.id] > 0 }">
-            <div class="fader" role="slider" tabindex="0" :aria-label="t.name" :aria-orientation="flat ? 'horizontal' : 'vertical'" aria-valuemin="0" aria-valuemax="100" :aria-valuenow="Math.round(ambience.mix[t.id] * 100)" @pointerdown="drag(t.id, $event)" @pointermove="drag(t.id, $event)" @keydown="onKey(t.id, $event)"><i class="fill" /><component :is="ICONS[t.id]" class="icon" :size="24" :stroke-width="1.8" /></div>
+            <div class="fader" :title="t.name + ' · ' + Math.round(ambience.mix[t.id] * 100) + '%'" role="slider" tabindex="0" :aria-label="t.name" :aria-orientation="flat ? 'horizontal' : 'vertical'" aria-valuemin="0" aria-valuemax="100" :aria-valuenow="Math.round(ambience.mix[t.id] * 100)" @pointerdown="drag(t.id, $event)" @pointermove="drag(t.id, $event)" @keydown="onKey(t.id, $event)"><i class="fill" /><component :is="ICONS[t.id]" class="icon" :size="24" :stroke-width="1.8" /></div>
             <b>{{ t.name }}</b>
           </div>
         </div>
@@ -87,7 +91,7 @@ circle { fill: none; stroke-width: 12; } .base { stroke: var(--surface-3); } .ru
 .dial div { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; } .dial strong { font-size: clamp(38px, 5vw, 52px); line-height: 1; letter-spacing: -.03em; color: var(--text-h); } .dial small { margin-top: 6px; font-size: 15px; }
 .ctl { display: flex; align-items: center; gap: 17px; } .done { font-size: 14px; }
 @media (max-width: 860px) { .cols { grid-template-columns: minmax(0, 1fr); } }
-@media (max-width: 640px) and (max-height: 599px) {
+@media (max-width: 640px) and (max-height: 599px), (orientation: landscape) and (max-height: 500px) {
   .mixer, .timer { padding: 15px; } .mixer { gap: 18px; }
   .presets { flex-wrap: nowrap; margin-inline: -15px; padding: 0 15px 3px; overflow-x: auto; scrollbar-width: none; } .presets .chip { flex: none; }
   .tracks { grid-template-columns: minmax(0, 1fr); gap: 13px; } .track { grid-template-columns: 62px minmax(0, 1fr); align-items: center; } .track b { order: -1; justify-self: start; }
@@ -105,4 +109,15 @@ circle { fill: none; stroke-width: 12; } .base { stroke: var(--surface-3); } .ru
   .timer > :first-child { grid-area: len; } .timer :deep(.segmented button) { padding: 0 8px; } .dial { grid-area: dial; align-self: center; width: 108px; } .dial strong { font-size: 27px; } .dial small { margin-top: 3px; font-size: 12px; }
   .ctl { grid-area: ctl; gap: 8px; } .done { grid-area: done; font-size: 12.5px; }
 }
+.fit-page { max-width: 72rem; margin-inline: auto; }
+@media (orientation: landscape) and (max-height: 500px) {
+  .fit-page { overflow: auto; }
+  .page-lead { display: none; }
+  .cols { grid-template-columns: minmax(0, 1fr) minmax(12rem, 38%); gap: 2vmin; align-items: start; }
+  .mixer, .timer { padding: 2vmin; gap: 2vmin; min-width: 0; max-height: 76dvh; overflow: auto; }
+  .presets { margin: 0; padding-inline: 0; }
+  .dial { width: min(45vmin, 80%); } .dial strong { font-size: clamp(1.2rem, 7vmin, 2rem); }
+  .ctl, .tracks { gap: 1vmin; } .fader { height: clamp(2rem, 9vmin, 3rem); }
+}
+@media (hover: hover) { .fader:hover { border-color: var(--accent); } }
 </style>

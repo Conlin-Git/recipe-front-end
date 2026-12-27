@@ -6,7 +6,7 @@
  */
 import type { Difficulty, Seat } from '../core/types'
 import { isBomb, pickCards, rankOf, tally } from './combos'
-import { type Bid, type DdzAction, type DdzState, nextOf, outside, robbing } from './rules'
+import { bombBudget, type Bid, type DdzAction, type DdzState, nextOf, outside, robbing } from './rules'
 import { type Choice, rank, SPARE, steady, type Table } from './policy'
 import { advance, moves, rollout, solve, type World } from './sim'
 import { type Group, groupSize, type Memo, split, useOf } from './split'
@@ -44,7 +44,7 @@ function odds(s: DdzState, seat: Seat, samples: number, rng: () => number): numb
     const c = [0, 1, 2].map(() => Array<number>(18).fill(0)), a = nextOf(seat), b = nextOf(a)
     c[seat] = [...mine]
     pool.forEach((r, i) => { c[i < 3 ? seat : i < 20 ? a : b]![r]!++ })
-    won += rollout({ c, n: [0, 1, 2].map((i) => (i === seat ? 20 : 17)), landlord: seat, turn: seat, last: null, by: seat, passes: 0, bombs: 0, hands: [0, 0, 0] }, memo, steady) > 0 ? 1 : 0
+    won += rollout({ c, n: [0, 1, 2].map((i) => (i === seat ? 20 : 17)), landlord: seat, turn: seat, last: null, by: seat, passes: 0, bombs: 0, cap: bombBudget(s), hands: [0, 0, 0] }, memo, steady) > 0 ? 1 : 0
     played++
   }
   return won / Math.max(1, played)
@@ -91,7 +91,7 @@ function edge(s: DdzState, seat: Seat, samples: number, rng: () => number): numb
     pool.forEach((r, i) => { c[i < 17 ? first : second]![r]!++ })
     if (power(c[landlord]!) < least) continue
     for (const card of fixed) c[landlord]![rankOf(card)]!++
-    sum += rollout({ c, n: [...s.counts], landlord, turn: landlord, last: null, by: landlord, passes: 0, bombs: 0, hands: [0, 0, 0] }, memo, steady)
+    sum += rollout({ c, n: [...s.counts], landlord, turn: landlord, last: null, by: landlord, passes: 0, bombs: 0, cap: bombBudget(s), hands: [0, 0, 0] }, memo, steady)
     played++
   }
   return ((seat === landlord ? 1 : -1) * sum) / Math.max(1, played)
@@ -102,7 +102,7 @@ function edge(s: DdzState, seat: Seat, samples: number, rng: () => number): numb
 function tableOf(s: DdzState, seat: Seat): Table {
   const landlord = s.landlord!, foes = [0, 1, 2].filter((i) => (seat === landlord ? i !== seat : i === landlord))
   const by = s.last?.seat ?? null
-  return { seat, landlord, count: tally(s.hands[seat]!), last: s.last?.combo ?? null, mate: by !== null && by !== landlord && seat !== landlord, landlordNext: nextOf(seat) === landlord, n: s.counts, pool: tally(outside(s, seat)), foes, memo: new Map() }
+  return { seat, landlord, capped: bombBudget(s) === 0, count: tally(s.hands[seat]!), last: s.last?.combo ?? null, mate: by !== null && by !== landlord && seat !== landlord, landlordNext: nextOf(seat) === landlord, n: s.counts, pool: tally(outside(s, seat)), foes, memo: new Map() }
 }
 function choose(s: DdzState, seat: Seat, difficulty: Difficulty, rng: () => number, samples: number): Group | null {
   const t = tableOf(s, seat)
@@ -176,7 +176,7 @@ function deep(s: DdzState, t: Table, ranked: Choice[], rng: () => number, sample
     for (const arm of live) {
       // 超时就丢掉这一批没比完的，按已有的样本定
       if (clock() > until) return leader(live).g
-      const w: World = { c: [[...c[0]!], [...c[1]!], [...c[2]!]], n: [...t.n], landlord, turn: seat, last: t.last, by: s.last?.seat ?? seat, passes: s.passes, bombs: 0, hands: [0, 1, 2].map((i) => s.moves.filter((m) => m.seat === i && m.cards.length).length) }
+      const w: World = { c: [[...c[0]!], [...c[1]!], [...c[2]!]], n: [...t.n], landlord, turn: seat, last: t.last, by: s.last?.seat ?? seat, passes: s.passes, bombs: 0, cap: bombBudget(s), hands: [0, 1, 2].map((i) => s.moves.filter((m) => m.seat === i && m.cards.length).length) }
       w.c[seat] = [...t.count]
       advance(w, arm.g)
       const value = (total <= EXACT ? solve(w, 1200, t.memo) : null) ?? rollout(w, t.memo, steady)

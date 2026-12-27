@@ -8,7 +8,7 @@ import type { State } from './engine'
 import { computed, ref, watch, onMounted, onBeforeUnmount } from 'vue'
 import BaseDialog from '../../components/common/BaseDialog.vue'
 import { covered } from '../../design-system/rest'
-import { targets } from './engine'
+import { accusedBy, nextSpeaker, targets } from './engine'
 const props = defineProps<{ session: GameSession<State, Move>; conn: unknown }>()
 const { s, me, mine, send, chosen, who } = useRound(props, 'wood', (state) => state.phase)
 const show = ref(false)
@@ -57,7 +57,11 @@ function status(i: number) {
   return s.value.phase !== 'night' && suspected >= 0 ? '疑 ' + (suspected + 1) + ' 号' : '在场'
 }
 const task = computed(() => {
-  if (s.value.phase === 'talk') return '请语音发言，再选择怀疑对象或跳过'
+  if (s.value.defending) return (s.value.turn + 1) + ' 号自辩，可改指认或跳过'
+  if (s.value.phase === 'talk') {
+    const next = nextSpeaker(s.value)
+    return '请语音发言，再选择怀疑对象或跳过' + (s.value.first != null && next !== null ? ' · 下位 ' + (next + 1) + ' 号' : '')
+  }
   if (s.value.phase === 'vote') return '选择放逐对象，最高票平票无人出局'
   if (!show.value) return '私下查看身份，8 秒后收起'
   if (role.value === '狼人') return '与同伴选择袭击对象'
@@ -101,7 +105,7 @@ const task = computed(() => {
           @click="chosen = i"
         >
           <b>{{ i + 1 }} · {{ who(i).slice(0, 4) }}</b>
-          <small>{{ status(i) }}</small>
+          <small>{{ status(i) }}{{ s.phase !== 'night' && s.first === i ? ' · 首谈' : '' }}{{ s.phase !== 'night' && s.defenseMin && accusedBy(s, i) ? ' · 被指 ' + accusedBy(s, i) : '' }}{{ s.defending && s.turn === i ? ' · 自辩' : '' }}</small>
         </button>
       </div>
       <span class="label">{{ s.history.at(-1) || '守卫可自守，狼人同票随机选择' }}</span>
@@ -114,7 +118,7 @@ const task = computed(() => {
     <template #controls>
       <div class="strip" data-tour="step-2">
         <button v-if="s.phase === 'talk' || !available.length" class="piece" :disabled="!mine" @click="submit(-2)">
-          {{ s.phase === 'talk' ? '发言结束' : '闭眼' }}
+          {{ s.defending ? '跳过自辩' : s.phase === 'talk' ? '发言结束' : '闭眼' }}
         </button>
         <button v-if="available.length" class="piece commit" :disabled="chosen < 0 || !mine" @click="submit(chosen)">
           {{ chosen < 0 ? '请选一人' : '确认选择 ' + (chosen + 1) + ' 号' }}

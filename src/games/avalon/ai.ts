@@ -8,7 +8,7 @@ import { pick } from '../core/rng'
 import type { Difficulty, Seat } from '../core/types'
 import { approval, type Belief, bestFor, bits, has, maskOf, read, type Reading, subsets, willing } from './belief'
 import { GOAL, needOf, type Role, sizeOf } from './data'
-import { type AvalonAction, type AvalonState, checkedBy, isEvil, lookable, playersOf, questsOf, tallyOf } from './rules'
+import { teamProblem, type AvalonAction, type AvalonState, checkedBy, isEvil, lookable, playersOf, questsOf, tallyOf } from './rules'
 
 type Rng = () => number
 const seatsIn = (mask: number, n: number): Seat[] => Array.from({ length: n }, (_, i) => i).filter((i) => has(mask, i))
@@ -46,8 +46,13 @@ function welcome(m: Mind, open: Belief, crew: number): (team: number) => number 
   const judges = seatsIn(~crew, m.n).map((seat) => ({ seat, best: bestFor(open, seat, m.size, m.need) }))
   return (team) => judges.reduce((sum, { seat, best }) => sum + willing(best > 0 ? open.clean(team, m.need, seat) / best : 1, m.s.round, m.s.rejects), 0) / judges.length
 }
+export function legalTeams(s: AvalonState) {
+  const n = playersOf(s)
+  return subsets(n, sizeOf(n, s.round)).filter(mask => !teamProblem(s, seatsIn(mask, n)))
+}
+export const randomTeam = (s: AvalonState, rng: Rng) => seatsIn(pick(rng, legalTeams(s)), playersOf(s))
 function evilTeam(m: Mind, r: Reading): Seat[] {
-  const crew = gang(m), all = subsets(m.n, m.size)
+  const crew = gang(m), all = legalTeams(m.s)
   const loaded = all.filter((t) => bits(t & crew) >= m.need), options = loaded.length ? loaded : all.filter((t) => has(t, m.me))
   if (m.level === 'easy') { const own = options.filter((t) => has(t, m.me)); return seatsIn(pick(m.rng, own.length ? own : options), m.n) }
   const liked = welcome(m, r.open, crew)
@@ -100,7 +105,7 @@ function stab(m: Mind): Seat {
 const failures = (m: Mind) => questsOf(m.s).reduce((mask, q) => (q.ok ? mask : mask | maskOf(q.team)), 0) & ~(1 << m.me)
 
 function goodTeam(m: Mind, r: Reading): Seat[] {
-  const { rng } = m, all = subsets(m.n, m.size)
+  const { rng } = m, all = legalTeams(m.s)
   if (m.level === 'easy') {
     // 带上自己，尽量不带搞砸过任务的；知道是坏人的不带
     const known = maskOf([...m.s.marks.flatMap((mark, i) => (mark === 'evil' ? [i] : [])), ...caught(m)]), blamed = failures(m)

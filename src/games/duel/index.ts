@@ -1,3 +1,4 @@
+import { extensionFields } from '../core/extensions'
 import type { GameModule } from '../core/registry'
 import { engine } from './engine'
 import { explain, summarize } from './explain'
@@ -5,6 +6,7 @@ import { guide } from './guide'
 
 export default {
   engine,
+  options: extensionFields('duel'),
   view: () => import('./View.vue'),
   hotseat: true,
   explain,

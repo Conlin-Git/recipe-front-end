@@ -1,6 +1,7 @@
 import { randInt, rngFrom } from '../core/rng'
 import type { GameEngine, GameEvent } from '../core/types'
 import { chooseAction } from './ai'
+import { bandCol, cleanFloor, cleanReady } from './rules'
 import { bonuses, CENTER, COLORS, colOf, FACTORIES, FLOOR, floorPenalty, fullRows, MARKER, placeScore, rowReason, type AzulAction, type AzulState } from './rules'
 
 /** 正常对局 5–9 轮结束；人人都往地板扔时靠它兜底 */
@@ -31,10 +32,12 @@ function deal(s: AzulState, rng: () => number): boolean {
 
 export const engine: GameEngine<AzulState, AzulAction> = {
   defaultOptions: {},
-  init(players, seed) {
+  init(players, seed, options) {
     const rng = rngFrom(seed)
     const first = randInt(rng, players.length)
     const s: AzulState = {
+      ...(options.extVersion === 1 && (options.xWindowBand === 1 || options.xWindowBand === 2) ? { band: options.xWindowBand } : {}),
+      ...(options.extVersion === 1 && options.xCleanFloor === true ? { clean: true } : {}),
       boards: players.map(() => ({ score: 0, wall: Array(25).fill(0), lines: Array.from({ length: 5 }, () => ({ color: -1, count: 0 })), floor: [], lost: 0 })),
       factories: Array.from({ length: FACTORIES[players.length] ?? 9 }, () => []), center: [], marker: true,
       turn: first, first, round: 1, bag: Array(COLORS).fill(20), bagLeft: 100, lid: Array(COLORS).fill(0), lidLeft: 0, over: false,
@@ -59,7 +62,7 @@ export const engine: GameEngine<AzulState, AzulAction> = {
   reduce(prev, seat, action, ctx) {
     const s: AzulState = {
       ...prev, factories: prev.factories.map((f) => [...f]), center: [...prev.center], bag: [...prev.bag], lid: [...prev.lid],
-      boards: prev.boards.map((b) => ({ score: b.score, wall: [...b.wall], lines: b.lines.map((l) => ({ ...l })), floor: [...b.floor], lost: b.lost ?? 0 })),
+      boards: prev.boards.map((b) => ({ ...b, wall: [...b.wall], lines: b.lines.map((l) => ({ ...l })), floor: [...b.floor], lost: b.lost ?? 0 })),
     }
     const events: GameEvent[] = []
     const { from, color, row } = action
@@ -88,16 +91,25 @@ export const engine: GameEngine<AzulState, AzulAction> = {
 
     // 轮末铺墙：逐人从上到下，立即计分
     s.boards.forEach((board, i) => {
+      const clean = s.clean && cleanFloor(board) && cleanReady(board) >= 2
       board.lines.forEach((line, r) => {
         if (line.count <= r) return
         const col = colOf(r, line.color)
         board.wall[r * 5 + col] = 1
-        const { points, across, down } = placeScore(board.wall, r, col)
+        const { points: base, across, down } = placeScore(board.wall, r, col)
+        const window = col === bandCol(s) ? s.band! : 0
+        if (window) board.extra = (board.extra ?? 0) + window
+        const points = base + window
         board.score += points
         discard(line.color, r)
         events.push({ type: 'tile', seat: i, row: r, col, color: line.color, points, across, down, score: board.score })
         board.lines[r] = { color: -1, count: 0 }
       })
+      if (clean) {
+        board.extra = (board.extra ?? 0) + 2
+        board.score += 2
+        events.push({ type: 'clean', seat: i, points: 2, score: board.score })
+      }
       if (!board.floor.length) return
       const points = floorPenalty(board.floor.length)
       const before = board.score

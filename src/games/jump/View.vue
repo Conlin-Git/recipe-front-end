@@ -18,9 +18,10 @@ import { reach } from '../../utils/trophies'
 import type { GameMeta } from '../catalog'
 import type { RoomConnection } from '../core/connection'
 import type { CustomModule, GameGuide } from '../core/registry'
+import { JumpChallenge, type JumpOptions } from './rules'
 import { JumpWorld } from './world'
 
-defineProps<{ conn: RoomConnection | null; meta: GameMeta; rules: CustomModule['rules']; guide?: GameGuide }>()
+const props = defineProps<{ options?: JumpOptions; conn: RoomConnection | null; meta: GameMeta; rules: CustomModule['rules']; guide?: GameGuide }>()
 const emit = defineEmits<{ exit: [] }>()
 const help = ref(false)
 const more = ref(false)
@@ -31,6 +32,18 @@ const canvas = ref<HTMLCanvasElement | null>(null)
 const box = ref<HTMLElement | null>(null)
 const score = ref(0)
 const combo = ref(0)
+const challengeOptions = props.conn ? {} : props.options
+const challenge = new JumpChallenge(challengeOptions)
+const practice = challenge.active
+const ring = ref(false), chosen = ref(false), tickets = ref(challenge.supply)
+function syncChallenge() {
+  if (!world || !practice) return
+  ring.value = world.challenge.ring
+  chosen.value = world.challenge.chosen
+  tickets.value = world.challenge.tickets
+}
+function toggleTicket() { world?.toggleTicket(); syncChallenge() }
+function cancel() { world?.cancel?.() }
 const over = ref(false)
 const best = ref(0)
 const record = ref(false)
@@ -54,6 +67,7 @@ async function finish(final: number, jumps: number) {
   over.value = true
   failed.value = ''
   record.value = false
+  if (practice) return
   know(final)
   if (!final) return void loadBoard()
   reach('jump', final)
@@ -80,42 +94,46 @@ function onKey(e: KeyboardEvent) {
 }
 onMounted(() => {
   ui.immersive = true
-  world = new JumpWorld(canvas.value!, { score: (s, c) => { score.value = s; combo.value = c; if (s) draftScore({ id: run, game: 'jump', proof: world?.proof?.(), score: capped(s), detail: { jumps: world?.jumps } }) }, over: finish })
+  world = new JumpWorld(canvas.value!, { score: (s, c) => { score.value = s; combo.value = c; syncChallenge(); if (s && !practice) draftScore({ id: run, game: 'jump', proof: world?.proof?.(), score: capped(s), detail: { jumps: world?.jumps } }) }, over: finish }, challengeOptions)
   world.setDark(theme.value === 'dark')
-  observer = new ResizeObserver(([e]) => world?.resize(e!.contentRect.width, e!.contentRect.height))
+  observer = new ResizeObserver(([e]) => { cancel(); world?.resize(e!.contentRect.width, e!.contentRect.height) })
   observer.observe(box.value!)
-  addEventListener('keydown', onKey); addEventListener('keyup', onKey); addEventListener('pointerup', up); addEventListener('pointercancel', up); addEventListener('blur', up)
-  void loadBoard()
+  addEventListener('keydown', onKey); addEventListener('keyup', onKey); addEventListener('pointerup', up); addEventListener('pointercancel', cancel); addEventListener('blur', cancel)
+  if (!practice) void loadBoard()
 })
 watch(theme, (t) => world?.setDark(t === 'dark'))
 onBeforeUnmount(() => {
-  if (!over.value && score.value) { reach('jump', score.value); void leaveWithScore({ id: run, game: 'jump', proof: world?.proof?.(), score: capped(score.value), detail: { jumps: world?.jumps } }, '跳一跳') }
+  if (!practice && !over.value && score.value) { reach('jump', score.value); void leaveWithScore({ id: run, game: 'jump', proof: world?.proof?.(), score: capped(score.value), detail: { jumps: world?.jumps } }, '跳一跳') }
   ui.immersive = false
   world?.destroy(); observer?.disconnect()
-  removeEventListener('keydown', onKey); removeEventListener('keyup', onKey); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); removeEventListener('blur', up)
+  removeEventListener('keydown', onKey); removeEventListener('keyup', onKey); removeEventListener('pointerup', up); removeEventListener('pointercancel', cancel); removeEventListener('blur', cancel)
 })
 </script>
 
 <template>
-  <div class="jump">
+  <div class="jump" :class="{ practice }">
     <div ref="box" class="stage" @pointerdown="down" @contextmenu.prevent>
       <canvas ref="canvas" data-tour="step-1" aria-label="跳一跳" />
       <button class="icon-button back" type="button" aria-label="返回" @pointerdown.stop @click="emit('exit')"><ChevronLeft :size="22" /></button>
       <button class="icon-button help" type="button" aria-label="规则" @pointerdown.stop @click="help = true"><BookOpen :size="19" /></button>
       <button class="icon-button extra" type="button" aria-label="更多：小工具、去别处" title="更多" @pointerdown.stop @click="more = true"><Ellipsis :size="20" /></button>
       <div class="hud"><strong :key="score" class="num" data-tour="step-2">{{ score }}</strong><span v-if="combo > 1">连击 ×{{ combo }}</span></div>
+      <div v-if="practice && !over" class="challenge" @pointerdown.stop @pointerup.stop>
+        <span v-if="ring">下台瞄环</span>
+        <UiButton v-if="tickets" size="sm" :aria-pressed="chosen" :disabled="!combo" @click="toggleTicket">{{ chosen ? '已选保连' : '保连' }} ×{{ tickets }}</UiButton>
+      </div>
       <p v-if="hint" class="hint">按住蓄力，松开起跳。落在正中心有连击加分。</p>
       <Transition name="over">
         <div v-if="over" class="over" @pointerdown.stop>
           <div class="card">
             <small>{{ record ? '新纪录' : '这一局' }}</small><strong class="num">{{ score }}</strong>
-            <p v-if="failed" role="alert">{{ failed }}</p><p v-else-if="best">个人最好 {{ best }}<template v-if="myRank">，全站第 {{ myRank }}</template></p><p v-else>跳上第一块平台就能上榜</p>
+            <p v-if="practice">扩展练习 · 本局不计入榜单</p><p v-else-if="failed" role="alert">{{ failed }}</p><p v-else-if="best">个人最好 {{ best }}<template v-if="myRank">，全站第 {{ myRank }}</template></p><p v-else>跳上第一块平台就能上榜</p>
             <UiButton variant="primary" size="lg" block @click="restart"><RotateCcw :size="17" />再来一次</UiButton>
           </div>
         </div>
       </Transition>
     </div>
-    <aside class="card board" aria-label="排行榜">
+    <aside v-if="!practice" class="card board" aria-label="排行榜">
       <h2><Trophy :size="17" />排行榜</h2>
       <ol v-if="board.length"><li v-for="(r, i) in board" :key="r.user_id" :class="{ me: r.user_id === auth.user?.id }"><span class="num">{{ i + 1 }}</span><UserAvatar role="user" :avatar-url="r.avatar" :size="28" /><b>{{ r.name }}</b><em class="num">{{ r.score }}</em></li></ol>
       <p v-else>还没有人上榜，第一名等你</p>
@@ -156,4 +174,6 @@ li em { font-size: 16px; font-style: normal; font-weight: 700; color: var(--text
 .board p { font-size: 14px; }
 @media (max-width: 900px) { .jump { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; padding: 0; gap: 0; } .stage { border-radius: 0; } .board { max-height: 132px; margin: 8px 10px max(10px, env(safe-area-inset-bottom)); padding: 10px 14px; border-radius: 16px; } h2 { margin-bottom: 4px; font-size: 14px; } }
 @media (max-height: 480px) { .board { display: none; } }
+.jump.practice { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+.challenge { position: absolute; top: clamp(5rem, 17vmin, 8rem); left: 1rem; display: flex; gap: .4em; align-items: center; color: var(--text-h); }
 </style>

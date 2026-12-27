@@ -1,7 +1,7 @@
 import type { Explained, Summary } from '../core/registry'
 import type { Seat } from '../core/types'
 import { lotAt } from './data'
-import { BAIL, claimsOf, groupOf, mortgageValue, ownedBy, redeemCost, takeoverFee, type MonopolyAction, type MonopolyState } from './rules'
+import { renewalRefund, signRefund, BAIL, claimsOf, groupOf, mortgageValue, ownedBy, redeemCost, takeoverFee, type MonopolyAction, type MonopolyState } from './rules'
 import { bundleText, money } from './ui'
 
 export function explain(s: MonopolyState, seat: Seat, a: MonopolyAction): Explained {
@@ -13,9 +13,9 @@ export function explain(s: MonopolyState, seat: Seat, a: MonopolyAction): Explai
     case 'pardon': return { text: '用出狱卡离开监狱', targets: acts }
     case 'buy': return { text: `买下${lotAt(s.forSale!).name}`, why: progress(s.forSale!), targets: at(s.forSale!) }
     case 'decline': return { text: s.auctions ? `不买${lotAt(s.forSale!).name}，拿去拍卖` : `不买${lotAt(s.forSale!).name}`, why: '留住现金，避免付不起租', targets: acts }
-    case 'bid': return { text: `出价 ${money(a.amount)}`, why: `${lotAt(s.auction!.at).name}标价 ${money(lotAt(s.auction!.at).price)}`, targets: acts }
+    case 'bid': return { text: `${a.sign ? '用首拍签' : ''}出价 ${money(a.amount)}${a.sign || s.auction?.signed === seat ? `，此价拍得返 ${money(signRefund(a.amount))}` : ''}`, why: `${lotAt(s.auction!.at).name}标价 ${money(lotAt(s.auction!.at).price)}`, targets: acts }
     case 'pass': return { text: '放弃竞价', why: '再加价就不划算了', targets: acts }
-    case 'build': return { text: `在${lotAt(a.at).name}${s.houses[a.at] === 4 ? '升级酒店' : '盖房'}`, why: `花 ${money(lotAt(a.at).house)}，租金涨到 ${money(lotAt(a.at).rent[s.houses[a.at]! + 1]!)}`, targets: at(a.at) }
+    case 'build': return { text: `在${lotAt(a.at).name}${s.houses[a.at] === 4 ? '升级酒店' : '盖房'}`, why: `花 ${money(lotAt(a.at).house)}${renewalRefund(s, a.at) ? `，翻修返 ${money(renewalRefund(s, a.at))}` : ''}，租金涨到 ${money(lotAt(a.at).rent[s.houses[a.at]! + 1]!)}`, targets: at(a.at) }
     case 'sell': return { text: `拆掉${lotAt(a.at).name}的一级建筑`, why: `换回 ${money(lotAt(a.at).house / 2)}`, targets: at(a.at) }
     case 'mortgage': return { text: `抵押${lotAt(a.at).name}`, why: `换 ${money(mortgageValue(a.at))} 应急`, targets: at(a.at) }
     case 'redeem': return { text: `赎回${lotAt(a.at).name}`, why: `付 ${money(redeemCost(a.at))}，恢复收租`, targets: at(a.at) }

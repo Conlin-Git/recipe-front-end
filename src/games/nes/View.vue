@@ -22,9 +22,10 @@ import { rtcSupported, StreamHost, StreamViewer, type ViewerState } from '../cor
 import type { VoiceRoom } from '../core/voice'
 import { BUILTIN, CoreMissing, Emulator, importRom, localRoms, readGamepad, removeRom, slotKey, systemOf, type Cartridge, type SaveSlot } from './emulator'
 import { ACCEPT, isSystem, maskOf, packInput, readInput, remoteKeys, SYSTEM_LIST, SYSTEMS, type PadButton, type System } from './systems'
+import { PracticeClock, type PracticeOptions } from './practice'
 import TouchPad from './TouchPad.vue'
 
-const props = defineProps<{ conn: RoomConnection | null; meta: GameMeta; voice?: VoiceRoom | null }>()
+const props = defineProps<{ options?: PracticeOptions; conn: RoomConnection | null; meta: GameMeta; voice?: VoiceRoom | null }>()
 const emit = defineEmits<{ exit: [] }>()
 const ui = useUiStore()
 const isPlayer1 = computed(() => !props.conn || props.conn.isHost)
@@ -48,6 +49,26 @@ const crt = ref(readCrt())
 const carts = ref<Cartridge[]>([])
 const slots = ref<Array<(SaveSlot & { url?: string }) | null>>([null, null, null])
 const saving = ref(false)
+const timer = new PracticeClock(props.conn ? {} : props.options)
+const practice = timer.duration > 0
+const timeLabel = ref(timer.label)
+const showTime = ref(false)
+const records = ref<string[]>([])
+const loaded = ref(false)
+function clockTick() {
+  if (!practice) return
+  if (timer.tick(performance.now(), !!emulator.value && !document.hidden && !paused.value)) toast.success('练习时间到，可继续自由练习或再开一段')
+  timeLabel.value = timer.label
+}
+function newPractice() {
+  timer.reset()
+  records.value = []
+  loaded.value = false
+  showTime.value = false
+  clockTick()
+}
+function showPractice() { showTime.value = true }
+function markSplit() { clockTick(); timer.split(); records.value = timer.records; loaded.value = false }
 const chat = ref(false)
 const more = ref(false)
 const viewer = ref<ViewerState>('waiting')
@@ -82,6 +103,7 @@ async function launch(cart: Cartridge) {
     if (own !== boot) { next.exit(); canvas.remove(); return }
     emulator.value = next
     paused.value = turbo.value = false
+    newPractice()
     await readSlots()
     if (own !== boot) return
     if (props.conn && rtcSupported()) {
@@ -132,9 +154,9 @@ async function readSlots() {
   }))
 }
 async function save(i: number) { try { await emulator.value!.save(i); await readSlots(); play('success'); toast.success(`已存到 ${i + 1} 号档`) } catch { toast.error('存档失败，请再试一次') } }
-async function load(i: number) { try { if (await emulator.value!.load(i)) { play('pop'); saving.value = false } } catch { toast.error('读档失败') } }
+async function load(i: number) { try { if (await emulator.value!.load(i)) { timer.loaded = loaded.value = true; play('pop'); saving.value = false } } catch { toast.error('读档失败') } }
 function toggleTurbo() { emulator.value?.toggleTurbo(); turbo.value = !!emulator.value?.turbo; play('tick') }
-function togglePause() { emulator.value?.toggle(); paused.value = !!emulator.value?.paused }
+function togglePause() { emulator.value?.toggle(); paused.value = !!emulator.value?.paused; clockTick() }
 
 // ---------------- 2P 与观众 ----------------
 let seq = 0
@@ -162,6 +184,7 @@ function onKey(e: KeyboardEvent) {
 const releaseKeys = () => keyboard.clear()
 let raf = 0
 function loop() {
+  clockTick()
   raf = requestAnimationFrame(loop)
   const now = performance.now()
   if (isPlayer1.value) {
@@ -199,6 +222,7 @@ function rescale() { const el = screen.value; if (el) canvasBox.value?.style.set
 watch(spec, rescale, { flush: 'post' })
 onMounted(() => {
   ui.immersive = true
+  if (practice) document.addEventListener('visibilitychange', clockTick)
   award('nes') // 没有输赢，坐下来就有一件纪念品
   fit = new ResizeObserver(rescale)
   fit.observe(screen.value!)
@@ -209,6 +233,7 @@ onMounted(() => {
 })
 onBeforeUnmount(() => {
   ui.immersive = false
+  document.removeEventListener('visibilitychange', clockTick)
   cancelAnimationFrame(raf)
   removeEventListener('keydown', onKey); removeEventListener('keyup', onKey); removeEventListener('blur', releaseKeys)
   fit?.disconnect()
@@ -258,9 +283,10 @@ const VIEWER_TEXT: Record<ViewerState, string> = { waiting: '等房主插上卡�
           <div v-if="dragging" class="msg drop">松手插入卡带</div>
         </div>
         <div v-if="isPlayer1" class="panel">
+          <button v-if="emulator && practice" type="button" class="sw timer" aria-label="练习计时" @click="showPractice">{{ timeLabel }}</button>
           <button type="button" class="sw red" :disabled="!emulator" @click="stop(); refresh()"><Power :size="15" />换卡</button>
           <button type="button" class="sw" :disabled="!emulator" @click="togglePause"><Play v-if="paused" :size="15" /><Pause v-else :size="15" />{{ paused ? '继续' : '暂停' }}</button>
-          <button type="button" class="sw" :disabled="!emulator" @click="emulator?.restart(); paused = false"><RotateCcw :size="15" />重启</button>
+          <button type="button" class="sw" :disabled="!emulator" @click="emulator?.restart(); paused = false; newPractice()"><RotateCcw :size="15" />重启</button>
           <button v-if="spec.turbo" type="button" class="sw" :class="{ lit: turbo }" :disabled="!emulator" :aria-pressed="turbo" @click="toggleTurbo"><FastForward :size="15" />2×</button>
           <button type="button" class="sw" :disabled="!emulator" @click="saving = true"><Save :size="15" />存档</button>
           <span class="led" :class="{ lit: !!emulator }" />
@@ -271,6 +297,12 @@ const VIEWER_TEXT: Record<ViewerState, string> = { waiting: '等房主插上卡�
       <p v-else-if="!touch" class="keys"><template v-if="isPlayer1">{{ spec.two ? '1P：' : '' }}{{ spec.help[1] }}<template v-if="!conn && spec.help[2]"><br />2P（同屏）：{{ spec.help[2] }}</template></template><template v-else-if="isPlayer2 && spec.two">{{ spec.help[1] }}，也可以接手柄</template></p>
     </div>
 
+    <BaseDialog :open="showTime" title="本次练习" @close="showTime = false">
+      <p>{{ timeLabel }}{{ loaded ? ' · 本段已读档' : '' }}</p>
+      <p v-for="line in records" :key="line" class="num">{{ line }}</p>
+      <UiButton v-if="timer.splits" :disabled="records.length >= 5" @click="markSplit">记一段 {{ records.length }}/5</UiButton>
+      <UiButton @click="newPractice">再开一段</UiButton>
+    </BaseDialog>
     <BaseDialog :open="saving" title="即时存档" @close="saving = false">
       <ul class="slots"><li v-for="(s, i) in slots" :key="i"><span class="shot"><img v-if="s?.url" :src="s.url" alt="" /><template v-else>空</template></span><div><b>{{ i + 1 }} 号档</b><small>{{ s ? new Date(s.at).toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '还没有存档' }}</small></div><UiButton size="sm" @click="save(i)">存</UiButton><UiButton size="sm" :disabled="!s" @click="load(i)">读</UiButton></li></ul>
     </BaseDialog>
@@ -351,4 +383,6 @@ video { width: 100%; height: 100%; object-fit: contain; image-rendering: pixelat
 /* 矮屏（手机横屏、分屏窗口）：画面按高度铺满，控制按钮排在右侧 */
 @media (max-height: 500px) and (orientation: landscape) { .deck { flex-direction: row; justify-content: center; padding-block: 2px 6px; } .tv { flex-direction: row; gap: 10px; width: auto; height: 100cqh; padding: 8px; } .screen { height: calc(100cqh - 16px); } .panel { flex-direction: column; flex-wrap: nowrap; justify-content: center; padding: 0; } .keys { display: none; } }
 @media (pointer: coarse) and (orientation: landscape) { .deck > .pad { position: absolute; left: 0; right: 0; bottom: 0; pointer-events: none; } .deck > .pad > :deep(*) { pointer-events: auto; opacity: .75; } }
+.sw.timer { color: var(--key-ink); font-variant-numeric: tabular-nums; }
+@media (max-width: 540px), (orientation: landscape) and (max-height: 500px) { .panel:has(.timer) .sw { padding-inline: .4em; } .panel:has(.timer) svg { display: none; } }
 </style>

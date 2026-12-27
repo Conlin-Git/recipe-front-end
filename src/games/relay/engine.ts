@@ -19,6 +19,9 @@ export interface State extends Round {
   detector: boolean[]
   tools: number[]
   reply: Reply | null
+  doubleReport?: boolean
+  priority?: number
+  returned?: boolean
 }
 export const red = (v: number) => v % 10 === 5
 export const yellow = (v: number) => v % 10 === 1
@@ -42,7 +45,8 @@ function moves(s: State, p: number) {
   const own = left(s, p),
     list: Move[] = []
   if (s.marking) {
-    for (const i of own) if (isBlue(s.wires[i]!.value)) list.push(move('mark', i))
+    for (const i of own) if (!s.wires[i]!.known && isBlue(s.wires[i]!.value)) list.push(move('mark', i))
+    if (s.doubleReport && s.detector[p] && list.length >= 2) list.push(...list.map(a => move('share', a.at)))
     return list.length ? list : [move('skip')]
   }
   const safe = own.filter((i) => !red(s.wires[i]!.value))
@@ -90,6 +94,11 @@ function resolve(s: State, p: number, own: number, j: number) {
   if (kind(s.wires[own]!.value) === kind(wire.value)) {
     wire.cut = s.wires[own]!.cut = true
     s.news = p + 1 + ' 号配对成功 · ' + tag(wire.value)
+    if (s.priority != null) {
+      s.returned = wire.rack === s.priority
+      if (s.returned) { s.lives++; s.news += ' · 优先排引信 +1' }
+      delete s.priority
+    }
   } else {
     s.lives--
     wire.known = true
@@ -149,6 +158,8 @@ export const engine = round<State>({
         .slice(0, n)
         .map((i) => i + 1),
       reply: null,
+      ...(o.extVersion === 1 && o.xDoubleReport === true ? { doubleReport: true } : {}),
+      ...(o.extVersion === 1 && o.xPriorityRow === true ? { priority: Math.floor(rng() * order.length) } : {}),
     }
   },
   view: (s, p) => ({
@@ -162,6 +173,12 @@ export const engine = round<State>({
   moves,
   apply(s, p, a) {
     if (s.marking) {
+      if (a.type === 'share') {
+        s.detector[p] = false
+        s.wires[a.at]!.known = true
+        s.news = '并线报告 · 再公开一根不同的蓝线'
+        return
+      }
       if (a.type === 'mark') s.wires[a.at]!.known = true
       next(s)
       s.marking = s.turn !== 0
@@ -212,12 +229,13 @@ export const engine = round<State>({
   },
   rate(s, _p, a, d) {
     if (a.type === 'solo') return 200
+    if (a.type === 'share') return s.markers.length ? -100 : 2
     if (a.type === 'mark') return -Math.abs(s.wires[a.at]!.value - 35)
     if (a.type === 'probe') return d === 'hard' ? 45 : 17
     if (a.type !== 'cut') return 1
     const [i, j, k] = unpack(a.at),
       v = s.wires[i]!.value
-    const score = rankTarget(s, j, v)
+    const score = rankTarget(s, j, v) + (s.priority === s.wires[j]!.rack ? 1 : 0)
     return k < 0 ? score : Math.max(score, rankTarget(s, k, v)) + 4
   },
 })

@@ -5,7 +5,7 @@ import { onBeforeUnmount, ref } from 'vue'
 import { vibrate } from '../../design-system/sound'
 import type { Key } from './sim'
 
-defineProps<{ /** 横屏：左右手各一组，夹着场地 */ flat?: boolean }>()
+defineProps<{ /** 横屏：左右手各一组，夹着场地 */ flat?: boolean; cooldown?: number }>()
 const emit = defineEmits<{ key: [key: Key, down: boolean] }>()
 const GROUPS = [
   { name: 'move', keys: [{ key: 'left', label: '左移', icon: ArrowLeft }, { key: 'right', label: '右移', icon: ArrowRight }, { key: 'soft', label: '软降', icon: ArrowDown }] },
@@ -32,8 +32,8 @@ onBeforeUnmount(() => { for (const key of held.value.values()) emit('key', key, 
 <template>
   <div class="pad" :class="{ flat }" data-silent @contextmenu.prevent>
     <div v-for="g in GROUPS" :key="g.name" class="group" :class="g.name">
-      <button v-for="k in g.keys" :key="k.key" type="button" tabindex="-1" :class="[`k-${k.key}`, { on: isOn(k.key) }]" @pointerdown.prevent="down($event, k.key)" @pointerup="up" @pointercancel="up" @lostpointercapture="up">
-        <component :is="k.icon" :size="22" aria-hidden="true" /><small>{{ k.label }}</small>
+      <button v-for="k in g.keys" :key="k.key" type="button" tabindex="-1" :disabled="k.key === 'hold' && !!cooldown" :class="[`k-${k.key}`, { on: isOn(k.key) }]" @pointerdown.prevent="down($event, k.key)" @pointerup="up" @pointercancel="up" @lostpointercapture="up">
+        <component :is="k.icon" :size="22" aria-hidden="true" /><small>{{ k.key === 'hold' && cooldown ? '冷却 ' + cooldown : k.label }}</small>
       </button>
     </div>
   </div>

@@ -2,7 +2,7 @@
 import { rngFrom, randInt, shuffle } from '../core/rng'
 import type { GameEngine, GameEvent, Seat } from '../core/types'
 import { think } from './ai'
-import { arrange, COLOR_NAMES, COLORS, conceal, gapsFor, handSize, hiddenCount, JOKER, rankOf, type Color, type DavinciAction, type DavinciOptions, type DavinciState, type Tile } from './rules'
+import { relayColor, arrange, COLOR_NAMES, COLORS, conceal, gapsFor, handSize, hiddenCount, JOKER, rankOf, type Color, type DavinciAction, type DavinciOptions, type DavinciState, type Tile } from './rules'
 
 const copy = (s: DavinciState): DavinciState => ({
   ...s, rows: s.rows.map((row) => row.map((t) => ({ ...t }))), pool: [[...s.pool[0]], [...s.pool[1]]], left: [...s.left], ready: [...s.ready],
@@ -64,6 +64,8 @@ export const engine: GameEngine<DavinciState, DavinciAction, DavinciOptions> = {
     const dealt = players.length * hand
     const pool = COLORS.map((c) => deck.slice(dealt).filter((t) => t.c === c).map((t) => t.n)) as [number[], number[]]
     return {
+      ...(options.extVersion === 1 && options.xColorRelay === true ? { relay:true } : {}),
+      ...(options.extVersion === 1 && (options.xDecoy === 1 || options.xDecoy === 2) ? { decoys: players.map(() => options.xDecoy!) } : {}),
       options: { joker }, rows, pool, left: [pool[0].length, pool[1].length], phase: joker ? 'ready' : 'draw', ready: players.map(() => !joker),
       turn: randInt(rng, players.length), drawn: null, streak: 0, turns: 0, dealt, out: [], log: [],
     }
@@ -99,11 +101,13 @@ export const engine: GameEngine<DavinciState, DavinciAction, DavinciOptions> = {
         const target = s.rows[a.to]!
         if (!inRange(a.at, target.length)) return '没有这块牌'
         if (target[a.at]!.up) return '这块牌已经亮出来了'
+        if (relayColor(s) !== null && relayColor(s) !== target[a.at]!.c) return '黑白接力必须换色，或选择停手'
         if (a.n === JOKER && !s.options.joker) return '这局没有百搭牌'
         return inRange(a.n, 13) ? null : '数字要在 0 到 11 之间'
       }
       case 'stop': return s.phase !== 'guess' ? '现在不能停手' : s.streak ? null : '至少要猜一次'
       case 'place': return s.phase !== 'place' ? '现在不用插牌' : inRange(a.at, row.length + 1) && gapsFor(row, s.drawn!).includes(a.at) ? null : '放在这里就不是从小到大了'
+      case 'showDrawn': return s.phase === 'reveal' && s.drawn ? null : '当前不能亮新牌'
       case 'reveal':
         if (s.phase !== 'reveal') return '现在不用亮牌'
         return !inRange(a.at, row.length) ? '没有这块牌' : row[a.at]!.up ? '这块牌已经亮出来了' : null
@@ -136,6 +140,7 @@ export const engine: GameEngine<DavinciState, DavinciAction, DavinciOptions> = {
         events.push({ type: 'guess', seat, to: a.to, k: tile.k, c: tile.c, n: a.n, ok, streak: s.streak })
         if (ok) { tile.up = true; knock(s, a.to, events); break }
         if (s.drawn) {
+          if (s.decoys?.[seat] && hiddenCount(s.rows[seat]!)) { s.phase = 'reveal'; break }
           s.drawn.up = true
           events.push({ type: 'flip', seat, k: s.drawn.k, c: s.drawn.c, n: s.drawn.n })
           settle(s, events)
@@ -149,7 +154,21 @@ export const engine: GameEngine<DavinciState, DavinciAction, DavinciOptions> = {
       }
       case 'stop': events.push({ type: 'stop', seat }); settle(s, events); break
       case 'place': insert(s, a.at, events); nextTurn(s); break
-      case 'reveal': expose(s, a.at, events); break
+      case 'showDrawn':
+        s.drawn!.up = true
+        events.push({ type: 'flip', seat, k: s.drawn!.k, c: s.drawn!.c, n: s.drawn!.n })
+        settle(s, events)
+        break
+      case 'reveal': {
+        if (!s.drawn) { expose(s, a.at, events); break }
+        const tile = s.rows[seat]![a.at]!
+        tile.up = true
+        s.decoys = s.decoys!.map((v, i) => i === seat ? v - 1 : v)
+        events.push({ type: 'reveal', seat, k: tile.k, c: tile.c, n: tile.n, decoy: true })
+        // 即使刚亮出了最后一块旧暗牌，新抽牌仍在手，不能淘汰。
+        settle(s, events)
+        break
+      }
     }
     return { state: s, events }
   },
@@ -162,5 +181,5 @@ export const engine: GameEngine<DavinciState, DavinciAction, DavinciOptions> = {
 
   ai: think,
   view: conceal,
-  score: (s, seat) => hiddenCount(s.rows[seat]!) || '出局',
+  score: (s, seat) => hiddenCount(s.rows[seat]!) || (s.turn === seat && s.drawn && !s.drawn.up ? 1 : '出局'),
 }

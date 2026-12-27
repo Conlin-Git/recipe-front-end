@@ -8,6 +8,9 @@ import {
 export type Phase = 'setup-town' | 'setup-road' | 'roll' | 'discard' | 'robber' | 'steal' | 'main' | 'roads' | 'trade' | 'over'
 export interface Trade { give: number[]; want: number[]; /** null 表示还没回应 */ replies: Array<boolean | null>; until: number }
 export interface CatanState {
+  firstPort?: number
+  portUsed?: boolean
+  contracts?: number[]
   /** 19 块地形：资源编号，沙漠为 -1 */
   lands: number[]
   /** 数字圆片，沙漠为 0 */
@@ -57,13 +60,13 @@ export interface CatanState {
   friendly?: boolean
 }
 export type CatanAction =
-  | { type: 'town'; at: number } | { type: 'road'; at: number } | { type: 'city'; at: number } | { type: 'card' }
+  | { type: 'town'; at: number } | { type: 'road'; at: number; contract?: boolean } | { type: 'city'; at: number } | { type: 'card' }
   | { type: 'roll' } | { type: 'discard'; cards: number[] } | { type: 'robber'; at: number } | { type: 'steal'; from: Seat }
   | { type: 'knight' } | { type: 'roads' } | { type: 'plenty'; a: number; b: number } | { type: 'monopoly'; res: number }
   | { type: 'bank'; give: number; want: number }
   | { type: 'offer'; give: number[]; want: number[] } | { type: 'reply'; yes: boolean } | { type: 'deal'; with: Seat } | { type: 'cancel' }
   | { type: 'stop' } | { type: 'end' }
-export interface CatanOptions { target: number; /** 友善强盗 */ friendly: boolean }
+export interface CatanOptions { extVersion?: 1; xVisitingPort?: boolean; xContractRoad?: 0 | 1 | 2; target: number; /** 友善强盗 */ friendly: boolean }
 
 /** 兜底：到第 200 轮仍无人达标时按分数结算 */
 export const MAX_ROUNDS = 200
@@ -82,9 +85,12 @@ export const engine: GameEngine<CatanState, CatanAction, CatanOptions> = {
     const kinds = shuffle(rng, PORTS)
     const ports = kinds.map((kind, i) => ({ edge: COAST[(shift + i * 3 + Math.floor(i / 3)) % 30]!, kind }))
     const first = randInt(rng, n)
+    const contracts = options.extVersion === 1 && (options.xContractRoad === 1 || options.xContractRoad === 2) ? options.xContractRoad : 0
     const deck = shuffle(rng, CARD_COUNT.flatMap((c, kind) => Array<number>(c).fill(kind)))
     const target = [8, 10, 12].includes(Number(options.target)) ? Number(options.target) : 10
     return {
+      ...(options.extVersion === 1 && options.xVisitingPort === true ? { firstPort: randInt(rngFrom(seed), ports.filter(p => p.kind === ANY_PORT).length), portUsed: false } : {}),
+      ...(contracts ? { contracts: players.map(() => contracts) } : {}),
       lands, numbers, ports, robber: lands.indexOf(-1),
       roads: Array<number>(GRID.edges.length).fill(-1), owner: Array<number>(GRID.vertices.length).fill(-1), level: Array<number>(GRID.vertices.length).fill(0),
       bank: Array<number>(5).fill(BANK_EACH), hands: players.map(zero), count: players.map(() => 0), devs: players.map(zero), cards: players.map(() => 0), fresh: zero(),
@@ -196,7 +202,20 @@ export function buildSpots(s: CatanState, seat: Seat, kind: 'road' | 'town' | 'c
   return s.owner.flatMap((o, v) => (o === seat && s.level[v] === 1 ? [v] : []))
 }
 /** 用银行换某种资源需要几张：4、3 或 2 */
+export function visitingPort(s: CatanState, ahead = 0) {
+  if (s.firstPort === undefined || !s.turns) return -1
+  const all = s.ports.flatMap((p, i) => p.kind === ANY_PORT ? [i] : [])
+  return all[(s.firstPort + Math.floor((s.turns - 1) / s.hands.length) + ahead) % all.length] ?? -1
+}
 export function rate(s: CatanState, seat: Seat, res: number): number {
+  const normal = portRate(s, seat, res)
+  if (normal === 2 || s.turn !== seat || s.portUsed !== false) return normal
+  const port = s.ports[visitingPort(s)]
+  if (!port) return normal
+  const edge = GRID.edges[port.edge]!
+  return s.owner[edge.a] === seat || s.owner[edge.b] === seat ? 2 : normal
+}
+function portRate(s: CatanState, seat: Seat, res: number): number {
   let best = 4
   for (const p of s.ports) {
     const e = GRID.edges[p.edge]!
@@ -230,8 +249,10 @@ const isCards = (list: unknown): list is number[] => Array.isArray(list) && list
 const isRes = (r: unknown): r is number => Number.isInteger(r) && (r as number) >= 0 && (r as number) < 5
 const within = (n: unknown, size: number): n is number => Number.isInteger(n) && (n as number) >= 0 && (n as number) < size
 
-export function buildReason(s: CatanState, seat: Seat, kind: Build): string | null {
-  if (!covers(s.hands[seat]!, COST[kind])) return '资源不够'
+export const CONTRACT_COST = [0, 1, 2, 0, 0]
+export function buildReason(s: CatanState, seat: Seat, kind: Build, contract = false): string | null {
+  if (contract && (kind !== 'road' || s.phase !== 'main' || !s.contracts?.[seat])) return '只有主阶段付费建路且有雇工次数时可用'
+  if (!covers(s.hands[seat]!, contract ? CONTRACT_COST : COST[kind])) return '资源不够'
   if (kind === 'card') return s.deckLeft ? null : '发展卡已经卖完了'
   if (built(s, seat, kind) >= LIMIT[kind]) return '这种棋子用完了'
   return buildSpots(s, seat, kind).length ? null : '现在没有能建的位置'
@@ -271,6 +292,8 @@ function validate(s: CatanState, seat: Seat, action: CatanAction): string | null
     }
     case 'road': {
       if (!within(action.at, s.roads.length)) return '位置不对'
+      if (action.contract !== undefined && typeof action.contract !== 'boolean') return '请选择是否使用雇工'
+      if (action.contract) return buildReason(s, seat, 'road', true) ?? roadReason(s, seat, action.at)
       if (s.phase === 'setup-road' || s.phase === 'roads') return roadReason(s, seat, action.at)
       return s.phase !== 'main' ? '现在不能建造' : buildReason(s, seat, 'road') ?? roadReason(s, seat, action.at)
     }
@@ -355,9 +378,12 @@ export function apply(s: CatanState, seat: Seat, action: CatanAction, rng: () =>
       events.push({ type: 'city', seat, at: action.at })
       break
     case 'road': {
-      if (s.phase === 'main') pay(s, seat, COST.road)
+      if (s.phase === 'main') {
+        pay(s, seat, action.contract ? CONTRACT_COST : COST.road)
+        if (action.contract) s.contracts = s.contracts!.map((left, i) => i === seat ? left - 1 : left)
+      }
       s.roads[action.at] = seat
-      events.push({ type: 'road', seat, at: action.at })
+      events.push({ type: 'road', seat, at: action.at, ...(action.contract ? { contract: true } : {}) })
       roads(s, events)
       if (s.phase === 'setup-road') {
         s.step++
@@ -435,9 +461,11 @@ export function apply(s: CatanState, seat: Seat, action: CatanAction, rng: () =>
     }
     case 'bank': {
       const k = rate(s, seat, action.give)
+      const visiting = k < portRate(s, seat, action.give)
+      if (visiting) s.portUsed = true
       give(s, seat, action.give, -k); s.bank[action.give]! += k
       give(s, seat, action.want, 1); s.bank[action.want]!--
-      events.push({ type: 'bank', seat, give: action.give, n: k, want: action.want })
+      events.push({ type: 'bank', seat, give: action.give, n: k, want: action.want, ...(visiting ? { visiting } : {}) })
       break
     }
     case 'offer':
@@ -526,6 +554,7 @@ function nextTurn(s: CatanState) {
   const n = s.hands.length
   if (s.turns >= MAX_ROUNDS * n) { s.phase = 'over'; s.limit = true; return }
   s.turns++
+  if (s.portUsed !== undefined) s.portUsed = false
   s.turn = (s.turn + 1) % n
   s.phase = 'roll'
   s.dice = null

@@ -4,7 +4,7 @@ import type { Seat } from '../core/types'
 import { railCost } from './ai'
 import { cardLabel, COLOR_NAME, LOCO, POINTS, TICKETS, ticketLabel, trackLabel, TRACKS } from './data'
 import { path } from './graph'
-import { isMade, payText, trackText, type RailAction, type RailState } from './rules'
+import { hubBonus, isMade, payText, trackText, type RailAction, type RailState } from './rules'
 
 /** 占下这条线路后，手里哪张车票离完成最近、近了多少 */
 function serves(s: RailState, seat: Seat, track: number): string | null {
@@ -46,7 +46,7 @@ export function explain(s: RailState, seat: Seat, a: RailAction, viewer?: Seat):
     case 'claim': {
       const { len } = TRACKS[a.track]!, left = (s.players[seat]?.trains ?? len) - len
       return {
-        text: `占下${trackText(a.track)}，打出 ${payText(a.track, a)}`,
+        text: `占下${trackText(a.track)}，打出 ${payText(a.track, a)}${hubBonus(s, seat, a.track) ? '，枢纽 +' + hubBonus(s, seat, a.track) : ''}`,
         why: `${serves(s, seat, a.track) ?? `立即得 ${POINTS[len]} 分`}。放完还剩 ${left} 节车厢`,
         targets: [`[data-track="${a.track}"]`],
       }

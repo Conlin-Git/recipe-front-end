@@ -6,7 +6,7 @@ import game from './index'
 import RoundTable from '../shared/RoundTable.vue'
 import type { State } from './engine'
 import { finishRun } from './preview'
-import { stride, crew, powers, tactics } from './engine'
+import { canWind, stride, crew, powers, tactics } from './engine'
 const props = defineProps<{ session: GameSession<State, Move>; conn: unknown }>()
 const { s, mine, send, who } = useRound(props, 'step')
 </script>
@@ -51,7 +51,10 @@ const { s, mine, send, who } = useRound(props, 'step')
         </div>
         <strong>{{ s.scores[i] }}</strong><small>力 {{ s.energy[i] }}</small>
       </div>
-      <span class="label">终点 40 步 · 慢跑恢复 2 力，跟跑用 1 力，冲刺用 2 力</span>
+      <span v-if="s.bend || s.wind" class="label" data-table-keep data-tip-tap tabindex="0" :data-tip="`接力规则|${s.bend ? '冲刺过 10、20、30 步不补体力。' : ''}${s.wind ? '轮初落后至少 5 步时可用 1 体力借风跟跑，整场一次。' : ''}`">
+        {{ s.bend ? '10、20、30 冲刺不停 ' : '' }}{{ s.wind ? s.wind.used[s.turn] ? '借风已用' : s.wind.eligible[s.turn] ? '借风 +' + s.wind.bonus : '本轮未获借风' : '' }}
+      </span>
+      <span v-else class="label">终点 40 步 · 慢跑恢复 2 力，跟跑用 1 力，冲刺用 2 力</span>
     </div>
     <template #controls>
       <div class="strip" data-tour="step-2">
@@ -64,6 +67,10 @@ const { s, mine, send, who } = useRound(props, 'step')
         >
           {{ name }} +{{ stride(s, s.turn, i) }}
           <small>{{ finishRun(s, i) }}</small>
+        </button>
+        <button v-if="canWind(s, s.turn)" class="piece" :disabled="!mine" @click="send('wind', 1)">
+          借风 +{{ stride(s, s.turn, 1) + s.wind!.bonus }}
+          <small>{{ finishRun(s, 1, true) }}</small>
         </button>
       </div>
     </template>
@@ -146,5 +153,10 @@ const { s, mine, send, who } = useRound(props, 'step')
   .lane { padding: 1px 4px; }
   .road { height: 28px; }
   .road svg { top: -3px; }
+}
+@container (orientation:landscape) and (max-height:260px) {
+  .lane { padding: 0 4px; }
+  .road, .road svg { height: 19px; }
+  .road svg { top: 0; }
 }
 </style>

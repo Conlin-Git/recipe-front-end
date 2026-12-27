@@ -12,7 +12,7 @@ import type { GameSession, Seat } from '../core/types'
 import { vAnchor } from '../social/anchor'
 import { indexInRack, indexInSet, layRack, layTable, LIP, tall } from './layout'
 import Recap from './Recap.vue'
-import { arrange, changedSets, colorOf, isJoker, numOf, OPEN_POINTS, openingPoints, playedTiles, readSet, type RummiAction, type RummiState, splitOverlap, tableProblem, takeFrom, totalsOf, waitingFor } from './rules'
+import { arrange, changedSets, colorOf, isJoker, numOf, OPEN_POINTS, openingPoints, playedTiles, readSet, type RummiAction, type RummiState, splitOverlap, playProblem, canRearrange, lockedBy, threshold, takeFrom, totalsOf, waitingFor } from './rules'
 import { readySets } from './solver'
 import Tile from './Tile.vue'
 
@@ -39,7 +39,15 @@ const dirty = computed(() => !!draft.value && (placed.value.size > 0 || draft.va
 const reads = computed(() => table.value.map((set) => readSet(set)))
 const changed = computed(() => new Set(draft.value ? changedSets(s.value.table, draft.value) : []))
 const points = computed(() => openingPoints(s.value.table, table.value))
-const problem = computed(() => tableProblem(s.value.table, hand.value, opened.value, table.value))
+const minimum = computed(() => threshold(s.value, me.value))
+const choices = computed(() => s.value.reserves?.[me.value] ? table.value.flatMap((set, i) => reads.value[i]?.ok && set.every(t => hand.value.includes(t)) ? [i] : []) : [])
+const reserve = ref<number | undefined>()
+watch(table, () => { reserve.value = undefined }, { flush: 'sync' })
+function cycleReserve() {
+  reserve.value = reserve.value === undefined ? choices.value[0] : choices.value[choices.value.indexOf(reserve.value) + 1]
+}
+const problem = computed(() => playProblem(s.value, me.value, table.value, reserve.value))
+const lockOwner = (i: number) => lockedBy(s.value, table.value[i]![0]!)
 const picked = ref<Set<number>>(new Set())
 /** 换了回合就回到真实桌面；同步执行，避免先闪一帧旧草稿 */
 watch(() => `${s.value.round}/${s.value.turns}/${s.value.phase}`, () => {
@@ -130,9 +138,9 @@ function refuse(text: string) {
   play('error')
   later(() => { if (notice.value?.key === id) notice.value = null }, 2600)
 }
-const FROZEN = '破冰前不能动桌面上已有的牌'
-const frozen = (at: number) => !opened.value && table.value[at]!.some((t) => !placed.value.has(t))
-const movable = (t: number) => opened.value || placed.value.has(t) || hand.value.includes(t)
+const frozenReason = computed(() => !opened.value ? '破冰前不能动桌面上已有的牌' : s.value.restricted?.[me.value] ? '试摆后本回合仍只能用手牌新建组' : '这是别人的留组，本回合不能动')
+const frozen = (at: number) => lockOwner(at) !== undefined || (!canRearrange(s.value, me.value) && table.value[at]!.some((t) => !placed.value.has(t)))
+const movable = (t: number) => lockedBy(s.value, t) === undefined && (canRearrange(s.value, me.value) || placed.value.has(t) || hand.value.includes(t))
 
 function merge(base: number[], ids: number[], index: number): number[][] {
   const exact = [...base.slice(0, index), ...ids, ...base.slice(index)]
@@ -148,7 +156,7 @@ function freshSets(ids: number[]): number[][] {
 /** 拿走 ids 放到 goal；做不到时说明原因并返回 false */
 function move(ids: number[], goal: Goal): boolean {
   if (!canAct.value) { refuse(props.session.isMyTurn ? '稍等一下' : '还没轮到你，先理理手牌'); return false }
-  if (!ids.every(movable) || (goal.kind === 'set' && frozen(goal.at))) { refuse(FROZEN); return false }
+  if (!ids.every(movable) || (goal.kind === 'set' && frozen(goal.at))) { refuse(frozenReason.value); return false }
   if (goal.kind === 'hand' && ids.some((t) => setAt(t) >= 0 && !placed.value.has(t))) { refuse('桌面上原有的牌不能收回手里'); return false }
   const gone = new Set(ids), next: number[][] = []
   table.value.forEach((set, i) => {
@@ -228,7 +236,7 @@ function tap(t: number, zone: 'hand' | 'table') {
   if (!canAct.value) return
   const at = setAt(t)
   // 选的都在同一组里：继续多选，方便一次拆走几张
-  if ([...picked.value].every((x) => setAt(x) === at)) return movable(t) ? pick(t) : refuse(FROZEN)
+  if ([...picked.value].every((x) => setAt(x) === at)) return movable(t) ? pick(t) : refuse(frozenReason.value)
   putInto(at)
 }
 function tapFrame(at: number) { if (!skipClick) putInto(at) }
@@ -280,7 +288,7 @@ function lift(x: number, y: number) {
   if (!press) return
   clearTimeout(press.hold)
   const { tile, zone } = press
-  if (!movable(tile)) { refuse(FROZEN); dropPress(); return }
+  if (!movable(tile)) { refuse(frozenReason.value); dropPress(); return }
   press.mode = 'drag'
   const group = picked.value.has(tile) ? chosen() : [tile]
   drag.value = { ids: group, zone, x, y, w: zone === 'hand' ? rail.value.w : board.value.w, over: null }
@@ -353,7 +361,7 @@ function restore() {
 function finish() {
   if (!canAct.value) return
   if (problem.value) { refuse(problem.value); return }
-  props.session.dispatch({ type: 'play', table: table.value.map((set) => [...set]) })
+  props.session.dispatch({ type: 'play', ...(reserve.value !== undefined ? { reserve: reserve.value } : {}), table: table.value.map((set) => [...set]) })
 }
 function skip() {
   if (!canAct.value) return
@@ -382,8 +390,9 @@ const tip = computed(() => {
   if (!canAct.value) return seated.value && props.session.isMyTurn ? '正在提交' : `${replaying.value ? '轮到' : '等'}${nameOf(st.turn)}${replaying.value ? '' : seated.value ? '出牌，你可以先理手牌' : '出牌'}`
   if (recallable.value) return `选了 ${picked.value.size} 张刚放的牌，可以挪走或收回手里`
   if (picked.value.size) return opened.value || placed.value.size ? `选了 ${picked.value.size} 张，点一组牌放进去，点空处摆成新组` : `选了 ${picked.value.size} 张，点桌面空处摆成新组`
-  if (dirty.value) return problem.value ?? '每一组都成立了，点「完成」'
-  if (!opened.value) return ready.value.size ? `摆满 ${OPEN_POINTS} 分破冰，发亮的能成组` : `手里没有现成的组，先${st.left ? '摸一张' : '过'}`
+  if (dirty.value) return problem.value ?? (!opened.value && points.value < OPEN_POINTS ? '试摆破冰，下回合仍限新建组' : '每一组都成立了，点「完成」')
+  if (st.restricted?.[me.value]) return '试摆后的回合，只能用手牌新建组'
+  if (!opened.value) return ready.value.size ? `摆满 ${minimum.value} 分破冰，发亮的能成组` : `手里没有现成的组，先${st.left ? '摸一张' : '过'}`
   return ready.value.size ? '发亮的能直接成组，也可以拆桌面重拼' : `接牌或拆开桌面重拼，出不了就${st.left ? '摸一张' : '过'}`
 })
 const mood = computed(() => (notice.value ? 'warn' : canAct.value ? (dirty.value && !problem.value ? 'good' : 'turn') : ''))
@@ -464,7 +473,7 @@ props.session.onEvents((events) => {
           <div
             v-for="(box, i) in board.frames" :key="i" class="frame" :data-set="i" :class="{ good: reads[i]!.ok, bad: !reads[i]!.ok, touched: changed.has(i), aim: targetSet === i, call: canAct && picked.size > 0 && !frozen(i) }"
             :style="{ ...shift(box), width: `${box.w}px`, height: `${box.h}px` }" @click.stop="tapFrame(i)"
-          ><em v-if="!reads[i]!.ok" class="why" :class="{ flip: box.x > area.w * 0.55 }">{{ broken.find((b) => b.i === i)?.why }}</em></div>
+          ><em v-if="lockOwner(i) !== undefined || reserve === i" class="why lock">{{ reserve === i ? '本次留组' : nameOf(lockOwner(i)!) + '留组' }}</em><em v-if="!reads[i]!.ok" class="why" :class="{ flip: box.x > area.w * 0.55 }">{{ broken.find((b) => b.i === i)?.why }}</em></div>
           <button v-if="board.slot" type="button" class="slot" :class="{ aim: drag?.over?.kind === 'slot', call: picked.size > 0 }" :style="{ ...shift(board.slot), width: `${board.slot.w}px`, height: `${board.slot.h}px` }" aria-label="把选中的牌摆成新的一组" @click.stop="tapBlank"><Plus :size="18" /><span>新的一组</span></button>
           <button
             v-for="t in laid" :key="t.id" type="button" class="piece" data-zone="table" :data-tile="t.id" :style="shift(t.spot)"
@@ -483,12 +492,13 @@ props.session.onEvents((events) => {
         <div class="say">
           <p :key="notice?.key ?? 0" :class="{ shake: notice }" aria-live="polite">{{ notice?.text ?? tip }}</p>
           <div class="extra">
-            <div v-if="seated && s.phase === 'play' && !opened && !session.result" class="ice" :class="{ full: points >= OPEN_POINTS }"><span class="gauge" aria-hidden="true"><i :style="{ width: `${Math.min(100, (points / OPEN_POINTS) * 100)}%` }" /></span><small class="num">已凑 <RollingNumber :value="points" /> / {{ OPEN_POINTS }} 分</small></div>
+            <div v-if="seated && s.phase === 'play' && !opened && !session.result" class="ice" data-tip-tap data-table-keep tabindex="0" :data-tip="s.options.xSoftOpen ? '试摆破冰|不足 30 分时用试摆门槛破冰，下一回合仍只能用手牌新建组。' : '破冰|用手牌新建牌组，凑满 30 分。'" :class="{ full: points >= minimum }"><span class="gauge" aria-hidden="true"><i :style="{ width: `${Math.min(100, (points / minimum) * 100)}%` }" /></span><small class="num">已凑 <RollingNumber :value="points" /> / {{ minimum }} 分</small></div>
             <small v-if="s.options.rounds > 1" class="tally num">{{ s.round }}/{{ s.options.rounds }} 局 · {{ seated ? '' : nameOf(me) }}累计 <span class="mine"><RollingNumber :key="me" :value="totals[me]!" /><FloatingDelta :key="me" class="gain" :value="totals[me]!" /></span> 分</small>
           </div>
         </div>
         <div class="tools">
           <UiButton v-if="recallable" class="back-hand" variant="primary" size="sm" @click="recall"><Undo :size="16" />收回手里</UiButton>
+          <UiButton v-else-if="canAct && choices.length" class="back-hand" size="sm" :aria-pressed="reserve !== undefined" data-tip="留组|点击轮换新建组，再点取消。每局一次，完成提交后锁到自己下回合。" @click="cycleReserve">{{ reserve === undefined ? '留组' : '留第' + (reserve + 1) + '组' }}</UiButton>
           <template v-else-if="hand.length">
             <button type="button" class="sort" :class="{ on: sorting === 'color' }" :aria-pressed="sorting === 'color'" aria-label="按颜色理牌" @click="sortBy('color')"><Palette :size="17" /><span>按颜色</span></button>
             <button type="button" class="sort" :class="{ on: sorting === 'number' }" :aria-pressed="sorting === 'number'" aria-label="按数字理牌" @click="sortBy('number')"><ArrowDown01 :size="17" /><span>按数字</span></button>
@@ -652,4 +662,5 @@ button { font: inherit; }
   .bar, .acts, .pool .heap { display: none; } .whose { padding-top: 3px; font-size: 11px; white-space: nowrap; } .whose i { display: none; }
   .tops { display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: minmax(0, 1fr); gap: 4px; } .foe, .foe .name:not(:has(~ .sum)) { grid-column: auto; } .foe { grid-template: 'name' auto 'count' auto / minmax(0, 1fr); gap: 0; } .foe, .pool { min-height: 0; padding: 0 7px; } .pool { justify-content: center; } .ice-tag, .sum { display: none; } .name { font-size: 12px; } .count { justify-content: flex-start; font-size: 15px; }
 }
+.frame .why.lock { background: var(--accent-bg); color: var(--accent); }
 </style>

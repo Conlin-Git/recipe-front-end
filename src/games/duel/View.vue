@@ -18,7 +18,7 @@ import Dock from './Dock.vue'
 import Glyph from './Glyph.vue'
 import { TOKEN_ICON } from './icons'
 import MiniCard from './MiniCard.vue'
-import { builtTotal, cardQuote, cloneState, isOpen, other, statsOf, symbolsOf, type DuelAction, type DuelState } from './rules'
+import { builtTotal, cardQuote, cloneState, flipsAfter, isOpen, other, statsOf, symbolsOf, type DuelAction, type DuelState } from './rules'
 import { cardTip, resText, wonderEffect } from './text'
 import WarTrack from './WarTrack.vue'
 import WonderBanner from './WonderBanner.vue'
@@ -206,7 +206,7 @@ const picked = ref<number | null>(null)
 watch(() => [s.value.age, s.value.turn, s.value.phase], () => { picked.value = null })
 watch(s, (now) => { if (picked.value !== null && !now.board[picked.value]) picked.value = null })
 const stats = computed(() => s.value.cities.map(statsOf))
-interface Tile { i: number; row: number; x: number; id: number | null; up: boolean; peek: boolean; open: boolean; price: string; cheap: boolean; tip: string }
+interface Tile { flips: number; i: number; row: number; x: number; id: number | null; up: boolean; peek: boolean; open: boolean; price: string; cheap: boolean; tip: string }
 const tiles = computed<Tile[]>(() => {
   const age = s.value.age
   if (!age) return []
@@ -216,7 +216,8 @@ const tiles = computed<Tile[]>(() => {
     const place = PLACES[age][i]!, open = isOpen(s.value, i), peek = !b.up && b.card !== null && replaying.value
     const card = b.card !== null && (b.up || peek) ? cardOf(b.card) : null
     const q = card && open ? cardQuote(city, stats.value[seat]!, stats.value[other(seat)]!, card) : null
-    return [{ i, row: place.row, x: place.x, id: card ? card.id : null, up: b.up || peek, peek, open, price: q ? (q.free ? '连锁' : q.total ? `${q.total} 金` : '免费') : '', cheap: !!q && q.total <= city.coins, tip: card ? `${cardTip(card)}${open ? '' : '。还被别的牌压着'}` : '背面朝上|没有牌压着它时就会翻开' }]
+    const flips = flipsAfter(s.value, i)
+    return [{ flips, i, row: place.row, x: place.x, id: card ? card.id : null, up: b.up || peek, peek, open, price: q ? (q.free ? '连锁' : q.total ? `${q.total} 金` : '免费') : '', cheap: !!q && q.total <= city.coins, tip: card ? `${cardTip(card)}${open ? '' : '。还被别的牌压着'}` : '背面朝上|没有牌压着它时就会翻开' }]
   })
 })
 const grid = computed(() => ({ '--c': Math.max(...SHAPE[(s.value.age || 1) as 1 | 2 | 3].map((r) => r.length)), '--r': SHAPE[(s.value.age || 1) as 1 | 2 | 3].length - 1 }))
@@ -287,7 +288,7 @@ const tip = computed(() => {
         <div :key="s.age" class="pile" :style="grid">
           <button v-for="t in tiles" :key="t.i" type="button" class="slot" :class="{ open: t.open, live: t.open && ready && s.phase === 'play', picked: picked === t.i, peek: t.peek }" :style="{ '--x': t.x, '--row': t.row }" :data-slot="t.i" :data-tip="t.tip" :aria-label="t.tip.replace('|', '：')" @click="tap(t)">
             <span class="flip" :class="{ down: !t.up }"><span class="front"><BuildCard v-if="t.id !== null" :id="t.id" /></span><span class="rear"><AgeBack :age="s.age" /></span></span>
-            <i v-if="t.price" class="tag num" :class="{ cant: !t.cheap }">{{ t.price }}</i>
+            <i v-if="t.price" class="tag num" :class="{ cant: !t.cheap }">{{ t.flips ? '翻' + t.flips + ' +' + s.unveil + ' · ' : '' }}{{ t.price }}</i>
           </button>
         </div>
       </div>

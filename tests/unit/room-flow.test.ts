@@ -58,12 +58,19 @@ afterEach(() => { app?.unmount(); app = null; document.body.replaceChildren(); l
 describe('等待室', () => {
   it('服务端房规快照不触发回写，省略的字段恢复默认值，房主操作只发一次', async () => {
     const socket = await enter(info({ options: { stack: false, swap: true } }))
+    const settings = () => [...document.querySelectorAll('button')].find(b => b.textContent?.startsWith('设置房规'))!
+    settings().click(); await settle()
     const swap = () => [...document.querySelectorAll<HTMLButtonElement>('[role="switch"]')].find((b) => b.textContent?.startsWith('7-0 换牌'))!
     expect(swap().getAttribute('aria-checked')).toBe('true')
     socket.push({ t: 'room', room: info({ options: { stack: true } }) }); await settle()
+    await vi.advanceTimersByTimeAsync(350)
+    expect(swap()).toBeUndefined()
+    settings().click(); await settle()
     expect(swap().getAttribute('aria-checked')).toBe('false')
     expect(socket.of('options')).toEqual([])
     swap().click(); await settle()
+    expect(socket.of('options')).toEqual([])
+    button('就这样')!.click(); await settle()
     expect(socket.of('options')).toMatchObject([{ t: 'options', options: { stack: true, swap: true } }])
     socket.push({ t: 'room', room: info({ options: { stack: true, swap: true } }) }); await settle()
     expect(socket.of('options')).toHaveLength(1)

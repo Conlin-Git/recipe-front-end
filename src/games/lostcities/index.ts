@@ -1,3 +1,4 @@
+import { extensionFields } from '../core/extensions'
 import type { GameModule } from '../core/registry'
 import { engine } from './engine'
 import { explain, summarize } from './explain'
@@ -7,7 +8,7 @@ import type { LostState } from './rules'
 export default {
   engine,
   view: () => import('./View.vue'),
-  options: [{ key: 'rounds', label: '局数', hint: '三局制累计总分，后一局由上一局得分高的人先手', type: 'select', choices: [{ value: 1, label: '1 局' }, { value: 3, label: '3 局累计' }] }],
+  options: [{ key: 'rounds', label: '局数', hint: '三局制累计总分，后一局由上一局得分高的人先手', type: 'select', choices: [{ value: 1, label: '1 局' }, { value: 3, label: '3 局累计' }] }, ...extensionFields('lostcities')],
   // 出牌前留出看清上一手的时间；自己出完接着摸牌可以快一点
   aiDelay: (s: LostState) => (s.phase === 'rest' ? 3000 : s.step === 'draw' ? 700 : 950),
   // 最后一张牌飞到手里，再看一眼终局的五条线
@@ -19,6 +20,7 @@ export default {
   secrets: true,
   guide,
   rules: [
+    { title: '可选扩展', items: ['补给驿路从沙漠开始每局轮换，连续放三个相邻数字另加分，每人每局仅一次，不受押注倍率影响。','借道勘测每人每局可将一张数字牌调整一点后放入路线。新值须在二到十之间且严格递增，按调整值计分。'] },
     { title: '目标', items: ['两个人各自经营五条探险线：沙漠、深海、雨林、火山、雪山。牌堆摸完时，五条线的净分加起来更高的人获胜，相同就是平局。'] },
     { title: '牌', items: ['一共 60 张。每种颜色 12 张：数字 2–10 各 1 张，押注卡 3 张。', '每人 8 张手牌，剩下 44 张是牌堆。先手随机。'] },
     { title: '回合', items: ['第一步，出一张牌：放上自己同色的探险线，或者弃到中央同色的弃牌堆。', '第二步，摸一张牌：从牌堆摸，或者拿任意一堆弃牌最上面的那张。刚刚自己弃的那张这一手不能拿，下一次轮到你时还在就可以拿。', '两步都要做，手牌始终补回 8 张。'] },

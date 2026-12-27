@@ -15,7 +15,11 @@ export const engine: GameEngine<SeaState, SeaAction, SeaOptions> = {
   defaultOptions: { quick: false },
   init(players, seed, options) {
     const rng = rngFrom(seed), starter = randInt(rng, players.length)
-    const s = newMatch(players.map((p) => p.kind), { quick: !!options.quick }, starter)
+    const s = newMatch(players.map((p) => p.kind), {
+      quick: !!options.quick,
+      ...(options.extVersion === 1 && options.xTide === true ? { xTide: true } : {}),
+      ...(options.extVersion === 1 && options.xEarlyCall === true ? { xEarlyCall: true } : {}),
+    }, starter)
     deal(s, starter, rng, null)
     return s
   },

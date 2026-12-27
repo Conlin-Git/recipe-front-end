@@ -11,6 +11,7 @@ export interface Report { ms: number; board: string; parts: Parts; lines: number
 export type Fate = 'play' | 'dead' | 'alive' | 'gone' | 'quit'
 export interface State {
   seed: number; startAt: number
+  preview?: number; holdWait?: number
   fate: Fate[]; reports: Array<Report | null>
   /** 有人顶死后，最迟到这时出结果 */
   settleAt: number | null
@@ -54,7 +55,10 @@ function compare(a: Report, b: Report): { winners: Seat[]; reason: string } {
 
 export const engine: GameEngine<State, Action> = {
   defaultOptions: {},
-  init: (players, seed, _options, now) => ({ seed, startAt: now + COUNTDOWN, fate: players.map(() => 'play' as const), reports: players.map(() => null), settleAt: null, over: null }),
+  init: (players, seed, options, now) => ({
+    ...(options.extVersion === 1 && (options.xPreview === 1 || options.xPreview === 2) ? { preview: options.xPreview } : {}),
+    ...(options.extVersion === 1 && (options.xHoldWait === 1 || options.xHoldWait === 2) ? { holdWait: options.xHoldWait } : {}),
+    seed, startAt: now + COUNTDOWN, fate: players.map(() => 'play' as const), reports: players.map(() => null), settleAt: null, over: null }),
   active: (s) => (s.over ? [] : s.fate.flatMap((f, seat) => (f === 'play' ? [seat] : []))),
   validate(s, seat, a, ctx) {
     if (s.over) return '这一局已经结束了'

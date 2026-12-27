@@ -11,7 +11,7 @@ import CasinoCard from './CasinoCard.vue'
 import { outlook, same } from './explain'
 import FlatDie from './FlatDie.vue'
 import RoyalChip from './RoyalChip.vue'
-import { cash, CASINOS, CHIP_VALUE, chipsOf, force, handLeft, passBlock, rolled, ROUNDS, type CasinoResult, type Hand, type LvAction, type LvState, type Payout } from './rules'
+import { afterPlacement, swappedCasinos, nudgeSources, cash, CASINOS, CHIP_VALUE, chipsOf, force, handLeft, passBlock, rolled, ROUNDS, type CasinoResult, type Hand, type LvAction, type LvState, type Payout } from './rules'
 import { casinoName, diceVars } from './theme'
 import { fresh, settlePace, STEP } from './timing'
 import TumbleDie from './TumbleDie.vue'
@@ -110,6 +110,11 @@ async function perform(e: GameEvent, state: LvState) {
         dice[e.seat]! += force(e as unknown as Hand)
         if (e.big) { casino.big?.push(e.seat); hand.big = false }
         dice[s.n]! += e.neutral
+        if (e.nudgeFrom && s.nudgeLeft) {
+          s.nudgeLeft[e.seat] = false
+          s.chips[e.seat]!--
+        }
+        if (s.swap) s.swap.placed++
         hand.own -= e.own
         hand.neutral -= e.neutral
         s.roll = null
@@ -120,6 +125,13 @@ async function perform(e: GameEvent, state: LvState) {
       stage.value = 0
       break
     }
+    case 'swap':
+      edit((s) => { s.casinos = swappedCasinos(s.casinos) })
+      passed.value = `${e.pair[0]} 号与 ${e.pair[1]} 号换了头钞`
+      play('card')
+      await wait(700)
+      passed.value = ''
+      break
     case 'pass':
       picked.value = 0
       play('coin')
@@ -204,6 +216,11 @@ const me = computed(() => props.session.mySeat)
 const ready = computed(() => props.session.isMyTurn && !props.session.busy && !animating.value && !props.session.result && props.session.mode !== 'replay')
 const placing = computed(() => ready.value && shown.value.phase === 'place')
 const picked = ref(0)
+const borrowed = ref<number>()
+const sources = computed(() => placing.value && picked.value ? nudgeSources(shown.value, shown.value.turn, picked.value) : [])
+const nudgeFrom = computed(() => sources.value.includes(borrowed.value!) ? borrowed.value : undefined)
+const nextGroup = computed(() => rolled(shown.value, picked.value, nudgeFrom.value))
+watch(picked, () => { borrowed.value = undefined }, { flush: 'sync' })
 /** 一堆骰子逐颗列出来：大骰子最前，然后是自己的，搅局骰在后 */
 const diceOf = (h: Hand) => [...Array.from({ length: h.own }, (_, i) => ({ party: shown.value.turn as number, big: !!h.big && !i })), ...Array.from({ length: h.neutral }, () => ({ party: shown.value.n, big: false }))]
 /** 掷出的骰子按点数归堆 */
@@ -215,9 +232,9 @@ const groups = computed(() => {
 /** 还没掷的骰子，摆在托盘里等着 */
 const idle = computed(() => (shown.value.phase === 'roll' ? diceOf(shown.value.hands[shown.value.turn]!) : []))
 const option = (face: number) => (placing.value ? groups.value.find((g) => g.face === face) ?? null : null)
-const pendingAt = (face: number) => { const g = picked.value === face ? option(face) : null; return g && me.value !== null ? { ...g, seat: me.value } : null }
+const pendingAt = (face: number) => { const g = picked.value === face ? option(face) : null; return g && me.value !== null ? { ...nextGroup.value, seat: me.value } : null }
 // 只掷出一种点数时没得选，直接替玩家选好；轮次变化时清掉旧选择
-watch([placing, groups], () => { if (!placing.value) picked.value = 0; else if (groups.value.length === 1) picked.value = groups.value[0]!.face })
+watch([placing, groups], () => { picked.value = placing.value && groups.value.length === 1 ? groups.value[0]!.face : 0 }, { immediate: true })
 
 function act(action: LvAction) { if (ready.value) props.session.dispatch(action) }
 /** 点一下预览，再点一下同一堆（或同一座赌场）就押下 */
@@ -229,11 +246,26 @@ function choose(face: number) {
 }
 /** 开了筹码房规才显示跳过；不能跳时说明原因 */
 const passing = computed(() => (ready.value && shown.value.chips?.length ? { left: chipsOf(shown.value, shown.value.turn), blocked: passBlock(shown.value, shown.value.turn) } : null))
-function place() { if (picked.value) act({ type: 'place', face: picked.value }) }
+function place() { if (picked.value) act({ type: 'place', face: picked.value, ...(nudgeFrom.value ? { nudgeFrom: nudgeFrom.value } : {}) }) }
 
 // ---------------- 展示 ----------------
 /** 终局停在最后一次结算的样子，方便回看谁拿了什么 */
 const board = computed(() => (shown.value.phase === 'over' && shown.value.last ? shown.value.last.casinos : shown.value.casinos))
+const preview = computed(() => placing.value && picked.value && shown.value.swap?.placed === 2 ? afterPlacement(shown.value) : null)
+const swapText = computed(() => {
+  const swap = shown.value.swap
+  if (!swap || shown.value.phase === 'over') return ''
+  return swap.placed < 3 ? `再押 ${3 - swap.placed} 次换票` : '已换票'
+})
+const rules = computed(() => {
+  const s = shown.value
+  const small = board.value.flatMap((c, i) => c.smallFirst ? [i + 1] : [])
+  return [
+    ...(small.length ? [`少先 ${small.join('、')} 号，同数抵消后少的先领`] : []),
+    ...(s.swapNight ? [s.swap ? `${s.swap.pair.join('、')} 号${s.swap.placed >= 3 ? '已换票' : '第三次押下后换票'}` : '第 2、4 轮换票，同额时不换'] : []),
+    ...(s.nudgeLeft ? ['借一步，每人整局可花 1 筹码挪一颗相邻普通骰'] : []),
+  ]
+})
 const settling = computed(() => !!news.value)
 const standingOf = (seat: Seat) => shown.value.income.map((round) => round[seat]!)
 const walletTip = (seat: Seat) => {
@@ -251,7 +283,7 @@ const tip = computed(() => {
   if (!ready.value) return stage.value ? `${nameOf(s.turn)}押到${casinoName(stage.value)}` : `等${nameOf(s.turn)}${s.phase === 'roll' ? '掷骰子' : '选点数'}`
   const who = shared.value ? nameOf(s.turn) : '你'
   if (s.phase === 'roll') return `轮到${who}：掷出手上全部骰子`
-  if (picked.value) return `${casinoName(picked.value)}：${fill(outlook(s, s.turn, picked.value))}`
+  if (picked.value) return `${nudgeFrom.value ? `${nudgeFrom.value}→${picked.value} 花 1 筹码 · ` : ''}${preview.value ? '换后 · ' : ''}${fill(outlook(s, s.turn, picked.value, nudgeFrom.value))}`
   return `${who}来选：点一堆骰子，看看押下去的结果`
 })
 /** 桌面上每轮进账的小格子 */
@@ -260,10 +292,13 @@ const roundCells = (seat: Seat) => Array.from({ length: ROUNDS }, (_, i) => show
 
 <template>
   <div ref="root" class="lv" :style="{ '--clash': `${clashMs}ms` }">
-    <div class="layout">
-      <section class="wallets" :class="{ five: shown.n > 4 }" :style="{ '--n': shown.n }" data-tour="step-3" aria-label="各位玩家的现金与骰子">
+    <div class="layout" :class="{ replay: session.mode === 'replay' }">
+      <section class="wallets" :class="{ five: shown.n > 4, loans: shown.nudgeLeft }" :style="{ '--n': shown.n }" data-tour="step-3" aria-label="各位玩家的现金与骰子">
         <div v-for="(_, seat) in shown.wallets" :key="seat" class="wallet" :class="{ on: shown.turn === seat && shown.phase !== 'over' && !settling, mine: seat === me }" :style="diceVars(seat, shown.n)" :data-wallet="seat" :data-tip="walletTip(seat)">
-          <b class="name">{{ nameOf(seat) }}</b>
+          <b class="name"><span>{{ nameOf(seat) }}</span>
+            <span v-if="shown.nudgeLeft" class="tag step-token" tabindex="0" data-table-keep data-tip-tap
+              :data-tip="`借一步 · ${nameOf(seat)}|先选目标堆，再点「借」从相邻点数挪 1 颗自己的普通骰。押下时花 1 筹码，整局一次。${!shown.nudgeLeft[seat] ? '已使用。' : !chipsOf(shown, seat) ? '筹码不足。' : ''}`">{{ shown.nudgeLeft[seat] && chipsOf(shown, seat) ? '借 1' : '借 0' }}</span>
+          </b>
           <span class="cash num"><RollingNumber :value="cash(shown, seat)" /><small>万</small><FloatingDelta class="gain" :items="gains.filter((g) => g.seat === seat)" /></span>
           <span class="left num" :class="{ out: !handLeft(shown.hands[seat]!) }">
             <FlatDie :value="5" :big="shown.hands[seat]!.big" />{{ shown.hands[seat]!.own }}
@@ -276,7 +311,7 @@ const roundCells = (seat: Seat) => Array.from({ length: ROUNDS }, (_, i) => show
 
       <section class="strip" data-tour="step-2" aria-label="六座赌场">
         <CasinoCard
-          v-for="(casino, i) in board" :key="i" :face="i + 1" :casino="casino" :n="shown.n" :round="shown.round" :me="me" :name-of="nameOf"
+          v-for="(casino, i) in board" :key="i" :face="i + 1" :casino="casino" :projected="preview?.[i]?.bills" :n="shown.n" :round="shown.round" :me="me" :name-of="nameOf"
           :can="handLeft(option(i + 1) ?? { own: 0, neutral: 0 })" :picked="placing && picked === i + 1" :pending="pendingAt(i + 1)" :lit="stage === i + 1" :dim="(settling && stage !== i + 1) || (placing && !option(i + 1))"
           :clash="clash === i + 1" :gone="stage === i + 1 ? gone : []" :returning="returning === i + 1" :blocked="placing && !option(i + 1) ? `这次没有掷出 ${i + 1} 点，不能押这里` : ''" @choose="choose(i + 1)"
         />
@@ -285,6 +320,7 @@ const roundCells = (seat: Seat) => Array.from({ length: ROUNDS }, (_, i) => show
       <section class="tray" data-tour="step-1" aria-label="骰盘">
         <div class="bank num">
           <b>第 {{ shown.round }} 轮<small>共 {{ ROUNDS }} 轮</small></b>
+          <span v-if="rules.length" class="tag lv-summary" tabindex="0" data-table-keep data-tip-tap :data-tip="`本局扩展|${rules.join('。')}`">{{ swapText || `扩展 ${rules.length}` }}</span>
           <span data-deck data-tip="牌堆|剩下的钞票。没人拿走的会放回牌堆底"><Banknote :size="15" />剩 {{ shown.deckLeft }} 张</span>
           <span v-if="shown.neutral" data-discard data-tip="弃掉的钞票|搅局骰赢走的钱，不再回到游戏里"><Flame :size="15" />弃 {{ shown.discard.length }} 张</span>
         </div>
@@ -300,11 +336,15 @@ const roundCells = (seat: Seat) => Array.from({ length: ROUNDS }, (_, i) => show
         </div>
       </section>
 
-      <footer class="act">
-        <p aria-live="polite">{{ tip }}</p>
-        <span v-if="passing" class="pass" data-pass data-tip-tap :data-tip="passing.blocked ? `不能跳过|${passing.blocked}` : '花 1 枚筹码跳过|这次不押骰子，手上的骰子留着；筹码终局时每枚算 1 万'"><UiButton :disabled="!!passing.blocked" :aria-label="`花 1 枚筹码跳过，剩 ${passing.left} 枚`" @click="act({ type: 'pass' })"><RoyalChip :size="19" /><span class="long">花 1 筹码</span>跳过<small class="num">剩 {{ passing.left }}</small></UiButton></span>
+      <footer class="act" :class="{ borrowing: sources.length }">
+        <p aria-live="polite" :data-tip="tip" data-tip-tap>{{ tip }}</p>
+        <div v-if="sources.length" class="nudges">
+          <UiButton v-for="from in sources" :key="from" :data-nudge="from" data-table-keep size="sm" :aria-pressed="from === nudgeFrom"
+            :aria-label="`${nudgeFrom === from ? '取消' : '花 1 筹码'}从 ${from} 点借到 ${picked} 点`" @click="borrowed = borrowed === from ? undefined : from">{{ from === nudgeFrom ? '撤' : '借' }}{{ from }}</UiButton>
+        </div>
+        <span v-if="passing && !nudgeFrom" class="pass" data-pass data-tip-tap :data-tip="passing.blocked ? `不能跳过|${passing.blocked}` : '花 1 枚筹码跳过|这次不押骰子，手上的骰子留着；筹码终局时每枚算 1 万'"><UiButton :disabled="!!passing.blocked" :aria-label="`花 1 枚筹码跳过，剩 ${passing.left} 枚`" @click="act({ type: 'pass' })"><RoyalChip :size="19" /><span class="long">花 1 筹码</span>跳过<small class="num">剩 {{ passing.left }}</small></UiButton></span>
         <UiButton v-if="ready && shown.phase === 'roll'" variant="primary" @click="act({ type: 'roll' })"><Dices :size="18" />掷 {{ idle.length }} 颗</UiButton>
-        <UiButton v-else-if="placing" variant="primary" :disabled="!picked" @click="place">{{ picked ? `押下 ${handLeft(option(picked) ?? { own: 0, neutral: 0 })} 颗` : '先选一堆' }}</UiButton>
+        <UiButton v-else-if="placing" variant="primary" :disabled="!picked" @click="place">{{ picked ? `押下 ${handLeft(nextGroup)} 颗` : '先选一堆' }}</UiButton>
       </footer>
     </div>
     <p v-if="banner" class="banner" role="status">{{ banner }}</p>
@@ -378,7 +418,7 @@ const roundCells = (seat: Seat) => Array.from({ length: ROUNDS }, (_, i) => show
   .five .gain { top: 8px; }
 }
 /* 竖屏复盘：底部控制条占掉一截高度，骰盘压成一行（复盘时不用点），把空间留给赌场 */
-@container lv (max-width: 559px) and (max-height: 460px) {
+@container lv (orientation: portrait) and (max-width: 559px) and (max-height: 460px) {
   .layout { gap: 5px; padding-block: 2px 4px; }
   .strip { gap: 5px; }
   .tray { grid-template-columns: auto minmax(0, 1fr); }
@@ -391,11 +431,11 @@ const roundCells = (seat: Seat) => Array.from({ length: ROUNDS }, (_, i) => show
   .act p { font-size: 12.5px; -webkit-line-clamp: 1; }
 }
 /* 手机横屏：左边六座赌场，右边骰盘和按钮 */
-@container lv (min-width: 560px) and (max-height: 479px) {
+@container lv (orientation: landscape) and (max-height: 500px) {
   .layout { grid-template: "wallets wallets" auto "strip tray" minmax(0, 1fr) "strip act" auto / minmax(0, 1fr) 216px; gap: 5px 10px; padding: 2px 8px max(4px, env(safe-area-inset-bottom)); }
   .strip { grid-template: repeat(2, minmax(0, 1fr)) / repeat(3, minmax(0, 1fr)); gap: 6px; }
   .wallet { grid-template: "name left cash" auto / minmax(0, 1fr) auto auto; gap: 7px; padding-block: 3px; }
-  .tray { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); gap: 3px; }
+  .tray { grid-template-rows: auto minmax(0, 1fr); grid-template-columns: minmax(0, 1fr); gap: 3px; }
   .bank { flex-direction: row; align-items: center; justify-content: space-between; line-height: 1.2; }
   .bank b small { display: none; }
   .felt { height: auto; min-height: 0; padding: 1px 3px; }
@@ -409,13 +449,13 @@ const roundCells = (seat: Seat) => Array.from({ length: ROUNDS }, (_, i) => show
   .act :deep(button) { min-height: 40px; }
 }
 /* 横屏复盘只剩一条窄带：六座赌场排成一行，掷了什么由下方的解说说明 */
-@container lv (min-width: 560px) and (max-height: 215px) {
-  .layout { grid-template: "wallets" auto "strip" minmax(0, 1fr) / minmax(0, 1fr); }
-  .strip { grid-template: minmax(0, 1fr) / repeat(6, minmax(0, 1fr)); gap: 5px; }
-  .tray, .act { display: none; }
+@container lv (orientation: landscape) and (max-height: 215px) {
+  .layout.replay { grid-template: "wallets" auto "strip" minmax(0, 1fr) / minmax(0, 1fr); }
+  .replay .strip { grid-template: minmax(0, 1fr) / repeat(6, minmax(0, 1fr)); gap: 5px; }
+  .replay .tray, .replay .act { display: none; }
 }
 /* 桌面与平板 */
-@container lv (min-width: 720px) and (min-height: 480px) {
+@container lv (min-width: 720px) and (min-height: 501px) {
   .layout { gap: 14px; padding: 6px 20px 16px; }
   .wallets { gap: 12px; }
   .wallet { grid-template: "name cash" auto "left cash" auto "rounds rounds" auto / minmax(0, 1fr) auto; gap: 3px 10px; padding: 9px 14px 10px 17px; border-radius: 15px; background: linear-gradient(90deg, var(--fill) 6px, var(--surface) 6px) no-repeat border-box; }
@@ -446,5 +486,92 @@ const roundCells = (seat: Seat) => Array.from({ length: ROUNDS }, (_, i) => show
   .banner { padding: 20px 46px; font-size: 28px; }
 }
 /* 桌面但偏窄：十二颗骰子排不下一行时缩小一档 */
-@container lv (min-width: 720px) and (max-width: 980px) and (min-height: 480px) { .groups { font-size: 28px; gap: 6px; } .group { padding: 8px 7px; } }
+@container lv (min-width: 720px) and (max-width: 980px) and (min-height: 501px) { .groups { font-size: 28px; gap: 6px; } .group { padding: 8px 7px; } }
+
+/* 桌边的剩余次数和总览沿用全局标签，详情交给 TipLayer。 */
+.loans .name { display: flex; align-items: center; justify-content: space-between; gap: 2px; }
+.loans .name > span:first-child { min-width: 0; text-overflow: ellipsis; overflow: hidden; }
+.step-token, .bank .lv-summary { display: inline-flex; align-items: center; flex: none; padding: 1px 3px; font-size: 11px; line-height: 1.4; white-space: nowrap; color: var(--accent); background: var(--surface-2); border-radius: 6px; cursor: help; }
+.bank .lv-summary { white-space: normal; }
+.nudges { display: flex; flex: none; gap: 4px; }
+.act .nudges :deep(button) { min-width: 40px; padding-inline: 5px; }
+.act .nudges :deep(button[aria-pressed='true']) { background: var(--accent-solid); color: var(--on-accent); }
+@media (hover: hover) {
+  .step-token:hover, .bank .lv-summary:hover { box-shadow: inset 0 0 0 1px var(--accent); }
+}
+@container lv (max-width: 719px) {
+  .loans .wallet { grid-template: "name name" auto "left left" auto "cash cash" auto / minmax(0, 1fr) auto; padding: 2px 4px 2px 5px; }
+  .wallet .left, .wallet .white, .wallet .chips { gap: 1px; margin-left: 0; }
+  .loans .left { font-size: 11px; }
+  .loans .cash { font-size: 12px; line-height: 1.1; }
+  .act.borrowing { flex-wrap: wrap; gap: 4px; }
+  .act.borrowing p { flex: 1 0 100%; min-width: 100%; font-size: 12px; }
+  .act.borrowing :deep(button) { min-width: 0; padding-inline: 8px; }
+  .act.borrowing .pass :deep(button) { padding-inline: 7px; }
+  .act.borrowing .pass small { display: none; }
+}
+@container lv (max-width: 400px) {
+  .wallet .left { font-size: 11px; }
+  .wallet .chips :deep(.royal-chip) { width: 11px; height: 11px; }
+  .group .pile { gap: 0; }
+  .group .pile > * + * { margin-left: -.3em; }
+  .groups { font-size: 21px; gap: 4px; }
+  .group { min-width: 32px; min-height: 34px; padding: 3px; }
+  .waiting { gap: 3px; }
+}
+/* 实战即使比复盘还矮也保留右侧操作区，来源和主要操作各占一行。 */
+@container lv (orientation: landscape) and (max-height: 500px) {
+  .layout:not(.replay) { grid-template: "wallets wallets" auto "strip tray" minmax(0, 1fr) "strip act" auto / minmax(0, 1fr) clamp(150px, 32%, 232px); gap: 4px 8px; padding: 2px 6px 4px; }
+  .strip { gap: clamp(4px, 1.5vmin, 7px); }
+  .strip::before { inset: -3px; }
+  .wallets { gap: 3px; }
+  .wallet, .loans .wallet { grid-template: "name left cash" auto / minmax(0, 1fr) auto auto; padding: 2px 4px 2px 6px; gap: 3px; }
+  .wallet .left, .wallet .chips, .wallet .white { font-size: 11px; margin-left: 0; gap: 1px; }
+  .wallet .cash, .wallet .name { font-size: 12px; }
+  .wallet .chips :deep(.royal-chip) { width: 11px; height: 11px; }
+  .bank span[data-discard], .bank:has(.lv-summary) span[data-deck] { display: none; }
+  .bank b { font-size: clamp(11px, 4vmin, 14px); }
+  .bank .lv-summary { white-space: nowrap; padding-block: 0; }
+  .groups { font-size: clamp(15px, 6vmin, 22px); gap: 3px; }
+  .group { min-width: 33px; min-height: clamp(26px, 10vmin, 40px); padding: 3px; }
+  .group .pile > * + * { margin-left: -.48em; }
+  .act, .act.borrowing { flex-direction: row; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 3px; min-height: 0; }
+  .act p, .act.borrowing p { flex: 0 0 100%; min-width: 100%; font-size: clamp(11px, 3.8vmin, 13px); line-height: 1.3; -webkit-line-clamp: 1; white-space: nowrap; text-overflow: ellipsis; }
+  .act .nudges { width: 100%; }
+  .act .nudges :deep(button) { flex: 1; min-height: clamp(24px, 10vmin, 36px); }
+  .act :deep(button), .act .pass :deep(button) { min-height: clamp(30px, 12vmin, 42px); min-width: 0; padding: 0 6px; font-size: clamp(12px, 4.2vmin, 14px); gap: 3px; }
+  .act .pass small { display: none; }
+  .act :deep(.primary) { flex: 1; }
+}
+@container lv (orientation: landscape) and (max-width: 670px) {
+  .five .wallet, .wallets:has(> :nth-child(4)) .wallet { grid-template: "name cash" auto "left left" auto / minmax(0, 1fr) auto; gap: 0 1px; padding-block: 1px; }
+  .wallet .name, .wallet .cash, .wallet .left { font-size: 11px; line-height: 1.1; }
+  .wallet .step-token { font-size: 10px; padding: 0 1px; }
+}
+@container lv (orientation: landscape) and (max-height: 225px) {
+  .wallet, .loans .wallet { padding-block: 1px; }
+  .bank, .bank b, .bank .lv-summary { line-height: 1.15; }
+  .groups { font-size: 14px; gap: 2px; }
+  .group { min-width: 28px; min-height: 22px; padding: 1px 3px; }
+  .group.on:enabled:not(:active) { transform: none; }
+  .act :deep(button), .act .pass :deep(button) { min-height: 27px; }
+  .act .nudges :deep(button) { min-height: 22px; }
+  .banner { font-size: 14px; padding: 6px 15px; }
+}
+
+@container lv (orientation: landscape) and (max-height: 195px) {
+  .layout:not(.replay) { grid-template: "wallets tray" auto "strip tray" minmax(0, 1fr) "strip act" auto / minmax(0, 1fr) clamp(150px, 32%, 232px); }
+  .wallets .wallet, .loans .wallet { grid-template: "name cash" auto "left left" auto / minmax(0, 1fr) auto; gap: 0; padding: 1px 3px 1px 5px; }
+  .wallet .left, .wallet .name, .wallet .cash { line-height: 1.12; font-size: 11px; }
+  .tray { gap: 2px; }
+  .group { padding: 1px; min-width: 25px; }
+  .bank { line-height: 1; }
+  .group .pile > * + * { margin-left: -.52em; }
+}
+@container lv (orientation: landscape) and (max-height: 160px) {
+  .layout:not(.replay) { gap: 2px 6px; }
+  .groups { font-size: 13px; gap: 1px; }
+  .group { min-height: 20px; padding-block: 0; }
+  .act, .act.borrowing { gap: 2px; }
+}
 </style>

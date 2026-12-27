@@ -4,6 +4,7 @@ import type { GameEvent, Seat } from '../core/types'
 import { BOARD_SIZE, CAPITAL, CARDS, cardOf, COVERS, FINE, FINES, GUILDS_IN, GUILD_POOL, LAW, PLACES, POOL, RAW, T, TOKENS, tokenOf, WONDER_CAP, WONDERS, wonderOf, type Card, type Color, type GuildId, type LinkId } from './data'
 
 export interface City {
+  order?: boolean
   coins: number
   /** 建成的牌，按先后顺序 */
   cards: number[]
@@ -18,6 +19,8 @@ export interface Slot { card: number | null; up: boolean }
 export type Phase = 'draft' | 'play' | 'token' | 'library' | 'raze' | 'revive' | 'first' | 'over'
 export type How = 'military' | 'science' | 'civil'
 export interface DuelState {
+  unveil?: number
+  rewarded?: boolean
   phase: Phase
   age: 0 | 1 | 2 | 3
   turn: Seat
@@ -45,14 +48,14 @@ export interface DuelState {
 }
 export type DuelAction =
   | { type: 'pick'; wonder: number }
-  | { type: 'build'; slot: number }
-  | { type: 'sell'; slot: number }
-  | { type: 'wonder'; slot: number; wonder: number }
+  | { type: 'build'; slot: number; save?: boolean }
+  | { type: 'sell'; slot: number; order?: boolean }
+  | { type: 'wonder'; slot: number; wonder: number; save?: boolean }
   | { type: 'token'; token: number }
   | { type: 'raze'; card: number }
   | { type: 'revive'; card: number }
   | { type: 'first'; seat: Seat }
-export type DuelOptions = Record<string, never>
+export interface DuelOptions { extVersion?: number; xUnveil?: number; xSupplyOrder?: boolean }
 
 export const other = (seat: Seat): Seat => 1 - seat
 export const has = (c: City, token: number) => c.tokens.includes(token)
@@ -105,6 +108,7 @@ export interface Quote {
   /** 花在买资源上的金币 */
   trade: number
   /** 每种资源买几份 */
+  credit?: number
   buy: number[]
   prices: number[]
   /** 连锁免费 */
@@ -132,11 +136,16 @@ export function quote(mine: Stats, rival: Stats, coins: number, cost: readonly n
   for (let r = 0; r < 5; r++) trade += buy[r]! * prices[r]!
   return { total: coins + trade, coins, trade, buy, prices, free: false }
 }
-export function cardQuote(city: City, mine: Stats, rival: Stats, card: Card): Quote {
-  if (card.from && mine.links.includes(card.from)) return { total: 0, coins: 0, trade: 0, buy: [0, 0, 0, 0, 0], prices: [0, 0, 0, 0, 0], free: true }
-  return quote(mine, rival, card.coins, card.cost, card.color === 'blue' && has(city, T.masonry) ? 2 : 0)
+function discount(city: City, q: Quote, save?: boolean): Quote {
+  if (!city.order || save || !q.trade) return q
+  const credit = Math.min(3, q.trade)
+  return { ...q, credit, total: q.total - credit, trade: q.trade - credit }
 }
-export const wonderQuote = (city: City, mine: Stats, rival: Stats, id: number): Quote => quote(mine, rival, 0, wonderOf(id).cost, has(city, T.building) ? 2 : 0)
+export function cardQuote(city: City, mine: Stats, rival: Stats, card: Card, save?: boolean): Quote {
+  if (card.from && mine.links.includes(card.from)) return { total: 0, coins: 0, trade: 0, buy: [0, 0, 0, 0, 0], prices: [0, 0, 0, 0, 0], free: true }
+  return discount(city, quote(mine, rival, card.coins, card.cost, card.color === 'blue' && has(city, T.masonry) ? 2 : 0), save)
+}
+export const wonderQuote = (city: City, mine: Stats, rival: Stats, id: number, save?: boolean): Quote => discount(city, quote(mine, rival, 0, wonderOf(id).cost, has(city, T.building) ? 2 : 0), save)
 export const sellGain = (s: Stats) => 2 + s.count.yellow
 
 // ---------------- 牌阵 ----------------
@@ -177,14 +186,15 @@ export const totalOf = (t: Tally) => t.blue + t.green + t.yellow + t.guild + t.w
 export const scoresOf = (s: DuelState) => { const stats = s.cities.map(statsOf); return s.cities.map((_, seat) => totalOf(tally(s, seat, stats))) }
 
 // ---------------- 开局 ----------------
-export function newGame(seed: number): DuelState {
+export function newGame(seed: number, options: DuelOptions = {}): DuelState {
   const rng = rngFrom(seed)
   const tokens = shuffle(rng, TOKENS.map((t) => t.id))
   const starter = rng() < 0.5 ? 0 : 1
   return {
+    ...(options.extVersion === 1 && (options.xUnveil === 1 || options.xUnveil === 2) ? { unveil: options.xUnveil, rewarded: false } : {}),
     phase: 'draft', age: 0, turn: starter, starter,
     draft: { round: 0, offer: shuffle(rng, WONDERS.map((w) => w.id)).slice(0, 4) },
-    board: [], cities: [0, 1].map(() => ({ coins: 7, cards: [], wonders: [], tokens: [], pairs: [] })),
+    board: [], cities: [0, 1].map(() => ({ ...(options.extVersion === 1 && options.xSupplyOrder === true ? { order: false } : {}), coins: 7, cards: [], wonders: [], tokens: [], pairs: [] })),
     pawn: 0, fines: [[true, true], [true, true]], tokens: tokens.slice(0, 5), box: tokens.slice(5).sort((a, b) => a - b), drawn: [], razing: null, discard: [], again: false, end: null,
   }
 }
@@ -195,6 +205,8 @@ export function dealAge(age: 1 | 2 | 3, rng: () => number): Slot[] {
   return deck.slice(0, BOARD_SIZE).map((card, i) => ({ card, up: PLACES[age][i]!.up }))
 }
 function openAge(s: DuelState, age: 1 | 2 | 3, rand: number, events: GameEvent[]) {
+  if (s.unveil) s.rewarded = false
+  for (const city of s.cities) if (city.order) city.order = false
   s.age = age
   s.board = dealAge(age, rngFrom(rand))
   s.phase = 'play'
@@ -202,7 +214,7 @@ function openAge(s: DuelState, age: 1 | 2 | 3, rand: number, events: GameEvent[]
 }
 
 // ---------------- 结算：以下函数直接改草稿 s ----------------
-export const cloneCity = (c: City): City => ({ coins: c.coins, cards: [...c.cards], wonders: c.wonders.map((w) => ({ id: w.id, under: w.under })), tokens: [...c.tokens], pairs: [...c.pairs] })
+export const cloneCity = (c: City): City => ({ ...(c.order !== undefined ? { order: c.order } : {}), coins: c.coins, cards: [...c.cards], wonders: c.wonders.map((w) => ({ id: w.id, under: w.under })), tokens: [...c.tokens], pairs: [...c.pairs] })
 export const cloneState = (s: DuelState): DuelState => ({
   ...s, draft: { round: s.draft.round, offer: [...s.draft.offer] }, board: s.board.map((b) => (b ? { card: b.card, up: b.up } : null)), cities: s.cities.map(cloneCity),
   fines: s.fines.map((f) => [...f]), tokens: [...s.tokens], box: [...s.box], drawn: [...s.drawn], discard: [...s.discard], end: s.end ? { ...s.end } : null,
@@ -222,6 +234,7 @@ function earn(s: DuelState, seat: Seat, amount: number, why: string, events: Gam
 }
 /** 付钱：买资源的那部分，对手有「经济」时归对手，其余进银行 */
 function pay(s: DuelState, seat: Seat, q: Quote, events: GameEvent[]) {
+  if (q.credit) s.cities[seat]!.order = false
   if (q.total) { s.cities[seat]!.coins -= q.total; events.push({ type: 'coins', seat, amount: -q.total, why: 'pay' }) }
   if (q.trade && has(s.cities[other(seat)]!, T.economy)) earn(s, other(seat), q.trade, 'economy', events)
 }
@@ -292,11 +305,19 @@ function finish(s: DuelState, rand: number, events: GameEvent[]) {
   s.phase = 'first'
 }
 /** 从牌阵拿走一张，露出来的背面牌翻开 */
+export function flipsAfter(s: DuelState, slot: number) {
+  if (!s.unveil || s.rewarded || !isOpen(s, slot)) return 0
+  return s.board.filter((b, i) => b && !b.up && COVERS[s.age as 1 | 2 | 3][i]!.every(j => j === slot || !s.board[j])).length
+}
 function take(s: DuelState, slot: number, events: GameEvent[]): number {
   const card = s.board[slot]!.card!
   s.board[slot] = null
   const flipped = openSlots(s).filter((i) => !s.board[i]!.up)
   for (const i of flipped) s.board[i]!.up = true
+  if (flipped.length && s.unveil && !s.rewarded) {
+    s.rewarded = true
+    earn(s, s.turn, s.unveil, 'unveil', events)
+  }
   if (flipped.length) events.push({ type: 'flip', slots: flipped })
   return card
 }
@@ -335,7 +356,8 @@ export function apply(s: DuelState, seat: Seat, a: DuelAction, rand: number): Ga
       events.push({ type: 'first', seat, starter: a.seat })
       break
     case 'sell': {
-      const gain = sellGain(statsOf(city)), at = events.length
+      const gain = sellGain(statsOf(city)) - (a.order ? 2 : 0), at = events.length
+      if (a.order) city.order = true
       const card = take(s, a.slot, events)
       events.splice(at, 0, { type: 'take', seat, slot: a.slot, card, how: 'sell' })
       s.discard.push(card)
@@ -345,7 +367,7 @@ export function apply(s: DuelState, seat: Seat, a: DuelAction, rand: number): Ga
     }
     case 'build': {
       const card = cardOf(s.board[a.slot]!.card!)
-      const q = cardQuote(city, statsOf(city), statsOf(s.cities[other(seat)]!), card)
+      const q = cardQuote(city, statsOf(city), statsOf(s.cities[other(seat)]!), card, a.save)
       events.push({ type: 'take', seat, slot: a.slot, card: card.id, how: 'build', free: q.free })
       take(s, a.slot, events)
       pay(s, seat, q, events)
@@ -356,7 +378,7 @@ export function apply(s: DuelState, seat: Seat, a: DuelAction, rand: number): Ga
     }
     case 'wonder': {
       const w = wonderOf(a.wonder)
-      const q = wonderQuote(city, statsOf(city), statsOf(s.cities[other(seat)]!), w.id)
+      const q = wonderQuote(city, statsOf(city), statsOf(s.cities[other(seat)]!), w.id, a.save)
       const card = s.board[a.slot]!.card!
       events.push({ type: 'take', seat, slot: a.slot, card, how: 'wonder', wonder: w.id })
       take(s, a.slot, events)
@@ -425,7 +447,8 @@ export function legal(s: DuelState): DuelAction[] {
       return openSlots(s).flatMap((slot): DuelAction[] => {
         const id = s.board[slot]!.card
         const build: DuelAction[] = id !== null && cardQuote(city, mine, rival, cardOf(id)).total <= city.coins ? [{ type: 'build', slot }] : []
-        return [...build, ...wonders.map((w) => ({ type: 'wonder' as const, slot, wonder: w.id })), { type: 'sell', slot }]
+        return [...build, ...wonders.map((w) => ({ type: 'wonder' as const, slot, wonder: w.id })), { type: 'sell', slot },
+          ...(city.order === false ? [{ type: 'sell' as const, slot, order: true }] : [])]
       })
     }
   }

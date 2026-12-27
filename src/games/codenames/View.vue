@@ -122,10 +122,10 @@ const agentOf = (color: number, at: number) => `codenames/agents/${color === 0 ?
       <header class="top">
         <div v-for="t in teams" :key="t.team" class="team" :class="[`t${t.team}`, { on: s.turn === t.team && !over, won: s.winner === t.team }]">
           <b class="num left">{{ t.left }}</b>
-          <span class="who"><strong>{{ TEAM_NAME[t.team] }}</strong><small>队长 {{ t.master }}</small><small v-if="t.agents" class="agents">队员 {{ t.agents }}</small></span>
+          <span class="who"><strong>{{ TEAM_NAME[t.team] }}{{ s.carry?.[t.team] ? ' · 留 1' : '' }}</strong><small>队长 {{ t.master }}</small><small v-if="t.agents" class="agents">队员 {{ t.agents }}</small></span>
         </div>
         <div class="clue" data-tour="step-2" :class="over ? '' : `c${s.turn}`" aria-live="polite">
-          <template v-if="clue"><strong :key="s.history.length" class="word">{{ clue.word }}<i class="num">{{ countText(clue.count) }}</i></strong><small>{{ guesses }}<b v-if="seconds !== null" class="num left-time" :class="{ hurry: seconds <= 10 }">{{ seconds }} 秒</b></small></template>
+          <template v-if="clue"><strong :key="s.history.length" class="word">{{ clue.word }}<i class="num">{{ countText(clue.count) }}</i></strong><small>{{ guesses }}{{ s.left > 0 && s.relay?.includes(clue.picks.at(-1)?.at ?? -1) ? ' · 返 1' : '' }}<b v-if="seconds !== null" class="num left-time" :class="{ hurry: seconds <= 10 }">{{ seconds }} 秒</b></small></template>
           <template v-else-if="over"><strong class="word">{{ TEAM_NAME[s.winner!] }}获胜</strong></template>
           <template v-else><span class="dots" aria-hidden="true"><i /><i /><i /></span><small>{{ TEAM_NAME[s.turn] }}出线索<b v-if="seconds !== null" class="num left-time" :class="{ hurry: seconds <= 10 }">{{ seconds }} 秒</b></small></template>
         </div>
@@ -138,6 +138,7 @@ const agentOf = (color: number, at: number) => `codenames/agents/${color === 0 ?
           :aria-label="`${w}${s.key[at] === null ? '' : `，${['红队', '蓝队', '路人', '刺客'][s.key[at]!]}${s.open[at] ? '，已翻开' : ''}`}`"
           :aria-pressed="canFlip && !s.open[at] ? armed === at : undefined" :tabindex="s.open[at] ? -1 : 0" @click="tap(at)"
         >
+          <small v-if="s.relay?.includes(at) && !s.open[at]" class="relay" title="翻中己方接力格返还 1 次">接力</small>
           <span class="inner">
             <span class="face front"><AssetImage src="codenames/front-paper" class="paper" /><span class="label">{{ w }}</span><Skull v-if="s.key[at] === 3 && !s.open[at]" class="omen" :size="15" /></span>
             <span class="face back">
@@ -169,7 +170,7 @@ const agentOf = (color: number, at: number) => `codenames/agents/${color === 0 ?
         <div v-else-if="canFlip" class="give guess">
           <UiButton :disabled="armed === null || session.busy" @click="mark"><Bookmark :size="16" />{{ armed !== null && myMarks.includes(armed) ? '取消标记' : '标记' }}</UiButton>
           <UiButton variant="primary" :disabled="armed === null || session.busy" @click="flip">翻开{{ armed === null ? '' : `「${s.words[armed]}」` }}</UiButton>
-          <UiButton variant="ghost" :disabled="!clue?.picks.length || session.busy" :title="clue?.picks.length ? undefined : '每轮至少翻一张'" @click="session.dispatch({ type: 'stop' })">收手</UiButton>
+          <UiButton variant="ghost" :disabled="!clue?.picks.length || session.busy" :title="clue?.picks.length ? undefined : '每轮至少翻一张'" @click="session.dispatch({ type: 'stop' })">{{ s.carry && s.left > 0 ? '收手留 1' : '收手' }}</UiButton>
         </div>
         <p v-else-if="sees && !over" class="legend"><i class="k0" />红队<i class="k1" />蓝队<i class="k2" />路人<i class="k3" />刺客<span>色条是身份提示，翻面才算猜出</span></p>
       </footer>
@@ -226,6 +227,7 @@ const agentOf = (color: number, at: number) => `codenames/agents/${color === 0 ?
 @keyframes blink { from { opacity: .25; } }
 
 .board { flex: 1; min-height: 0; display: grid; grid-template: repeat(5, minmax(0, 1fr)) / repeat(5, minmax(0, 1fr)); gap: clamp(5px, 1cqw, 10px); width: 100%; max-width: 940px; max-height: 640px; }
+.relay { position: absolute; top: 0; left: 0; z-index: 1; color: var(--accent); background: var(--surface); border-radius: .45em; font-size: clamp(.65rem, 2.7vmin, .8rem); line-height: 1; }
 .cell { position: relative; padding: 0; border: 0; background: none; perspective: 700px; cursor: default; }
 .cell.can { cursor: pointer; }
 .inner { position: absolute; inset: 0; transform-style: preserve-3d; transition: transform .34s var(--ease-spring); }

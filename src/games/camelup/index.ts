@@ -1,3 +1,4 @@
+import { extensionFields } from '../core/extensions'
 import type { GameModule } from '../core/registry'
 import { engine } from './engine'
 import { explain } from './explain'
@@ -8,7 +9,7 @@ import { aiDelay, OUTRO } from './timing'
 export default {
   engine,
   view: () => import('./View.vue'),
-  options: [{ key: 'crazy', label: '疯狂骆驼', hint: '多一黑一白两只逆行骆驼，会把背上的骆驼往回带', type: 'switch' }],
+  options: [{ key: 'crazy', label: '疯狂骆驼', hint: '多一黑一白两只逆行骆驼，会把背上的骆驼往回带', type: 'switch' }, ...extensionFields('camelup')],
   explain,
   hint: true,
   undo: true,
@@ -38,5 +39,6 @@ export default {
     { title: '赛段结算', items: ['五颗骰子出齐就结算：押中第一名得票面金币，押中第二名每张得 1，其余每张扣 1。先收后付，金币扣到 0 为止。', '然后收回所有票和地形板，骰子装回金字塔，从下一位玩家继续。'] },
     { title: '终局结算', items: ['骆驼越过终点时先结算本赛段，再依次翻开冠军堆和垫底堆。', '押对的按先后得 8、5、3、2、1 枚，之后都是 1 枚；押错每张扣 1。两堆合起来先收后付，扣到 0 为止。'] },
     { title: '疯狂骆驼（房规）', items: ['加入黑白两只逆行骆驼，从赛道另一端出发往回走，会背着身上的骆驼一起倒退，不计名次。它们逆行越过终点线，比赛也立即结束，被背过线的骆驼算最落后。', '两只共用一颗灰骰子，每赛段最多出其中一只。六颗骰子里仍然是出满五颗就结束，会剩一颗。', '灰骰子掷出黑或白，就由那只走，有两条例外：一只正好直接压着另一只时，不看颜色，动上面那只；否则，只有一只驮着参赛骆驼时，不看颜色，动驮着的那只。', '对它们来说，绿洲是顺着自己的方向再走 1 格，沙漠是反方向退 1 格。'] },
+    { title: '沙丘观测站与独家票', items: ['每赛段开场，领先者前两格内的第 2 格设站，越界休站。地形板首次在站点被踩，板主多得 1 币。亚军票若只有一人持有，独家奖每赛段领一次。'] },
   ],
 } satisfies GameModule

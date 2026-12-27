@@ -1,7 +1,7 @@
 import type { Explained, Summary } from '../core/registry'
 import type { Seat } from '../core/types'
 import { GROUP_NAME, KIND_NAME, kindOf, nameOf, PAIR_EFFECT, PAIR_NAME, pairKind } from './data'
-import { bagOf, cardsOf, DRAIN_AT, pointsIn, scoreOf, type SeaAction, type SeaState } from './rules'
+import { pointsOf, bagOf, cardsOf, DRAIN_AT, pointsIn, scoreOf, type SeaAction, type SeaState } from './rules'
 
 /** 多了这张牌，牌面分怎么变；看不到手牌的视角里只说牌本身 */
 function benefit(s: SeaState, seat: Seat, card: number): string {
@@ -18,6 +18,7 @@ export function explain(s: SeaState, seat: Seat, a: SeaAction): Explained {
       if (s.left === 1) return { text: '摸走牌堆最后 1 张', targets: ['.sea [data-deck]'] }
       return { text: '从牌堆摸 2 张，留 1 张', why: '弃牌堆顶的牌帮助不大，两张里挑一张更划算', targets: ['.sea [data-deck]'] }
     case 'take': {
+      if (a.tide) return { text: '赶潮，拿走两堆顶牌', why: '直接结束回合，本回合不能打对子或喊停', targets: ['.sea [data-tide]'] }
       const card = s.piles[a.pile]?.at(-1)
       if (card === undefined) return { text: '从弃牌堆拿牌' }
       return { text: `拿走弃牌堆顶的${nameOf(card)}`, why: benefit(s, seat, card) || undefined, targets: [`.sea [data-pile="${a.pile}"]`] }
@@ -38,7 +39,7 @@ export function explain(s: SeaState, seat: Seat, a: SeaAction): Explained {
     }
     case 'dig': return { text: `从弃牌堆里挑走${nameOf(a.card)}`, why: benefit(s, seat, a.card) || undefined, targets: [`.sea [data-dig="${a.card}"]`] }
     case 'stop': return { text: '喊「立刻停」，所有人马上按牌面分结算', why: callWhy(s, seat, '见好就收，不给别人追分的机会'), targets: ['.sea [data-call="stop"]'] }
-    case 'last': return { text: '喊「最后机会」，其他人各再走一个回合', why: callWhy(s, seat, '比过所有人就能多拿花色奖励'), targets: ['.sea [data-call="last"]'] }
+    case 'last': return s.options.xEarlyCall && pointsOf(s, seat) === 6 ? { text: '抢先喊停，平手算输', targets: ['.sea [data-call="last"]'] } : { text: '喊「最后机会」，其他人各再走一个回合', why: callWhy(s, seat, '比过所有人就能多拿花色奖励'), targets: ['.sea [data-call="last"]'] }
     case 'end': {
       if (s.call === 'last') return { text: '结束最后一个回合，亮出手牌', targets: ['.sea [data-end]'] }
       if (!s.left) return { text: s.voids + 1 >= DRAIN_AT ? '结束回合，牌堆已空，按牌面分结算' : '结束回合，牌堆已空，本局作废', targets: ['.sea [data-end]'] }

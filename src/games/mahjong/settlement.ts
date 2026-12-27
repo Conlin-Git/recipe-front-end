@@ -90,8 +90,12 @@ export function settle(s: State, winners: number[], self: boolean) {
       values[cover ?? j]! -= amount
     }
     const label = self ? '自摸' : s.last!.rob ? '抢杠' : '接炮'
-    post(s, label, values)
-    notes.push(winds[i] + label + ' +' + values[i])
+    const gains = r.tags.filter(tag => tag === '尾灯' || tag === '换门连胡')
+    if (gains.includes('尾灯')) p.usedWallLight = true
+    if (gains.includes('换门连胡')) p.usedCrossSuit = true
+    const item = [label, ...gains].join('·')
+    post(s, item, values)
+    notes.push(winds[i] + item + ' +' + values[i])
     p.win = { ...r, from: source, tile }
     p.wins++
   }

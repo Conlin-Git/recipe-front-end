@@ -3,6 +3,8 @@ import { round, range, move, start, finish, next, type Round } from '../shared/r
 export const cols = range(11).map((i) => i + 2)
 export const top = (i: number) => 13 - 2 * Math.abs(i - 7)
 export interface State extends Round {
+  soloCamp?: boolean
+  rerolls?: number[]
   saved: number[][]
   owners: number[]
   progress: number[]
@@ -10,6 +12,10 @@ export interface State extends Round {
 }
 export const used = (s: State) => cols.filter((i) => s.progress[i])
 export const height = (s: State, i: number) => s.saved[s.turn]![i]! + s.progress[i]!
+export function campHeight(s: State, i: number) {
+  const extra = s.soloCamp && used(s).length === 1 && s.progress[i]! >= 2 ? 1 : 0
+  return Math.min(top(i), height(s, i) + extra)
+}
 // 两种顺序都试。只剩一个空位且两组都能开新道时，玩家可以二选一。
 export function routes(s: State) {
   const d = s.dice,
@@ -42,7 +48,7 @@ function pass(s: State) {
   next(s)
 }
 export const engine = round<State>({
-  setup(n, rng) {
+  setup(n, rng, opts) {
     let candidates = range(n),
       high = 0
     do {
@@ -54,6 +60,8 @@ export const engine = round<State>({
     return {
       ...start(n, turn + 1 + ' 号掷出 ' + high + ' 点先行'),
       turn,
+      ...(opts?.extVersion === 1 && opts.xRidgeCamp === true ? { soloCamp: true } : {}),
+      ...(opts?.extVersion === 1 && (opts.xRerollRoute === 1 || opts.xRerollRoute === 2) ? { rerolls: range(n).fill(opts.xRerollRoute) } : {}),
       saved: range(n).map(() => range(13).fill(0)),
       owners: range(13).fill(-1),
       progress: range(13).fill(0),
@@ -61,11 +69,16 @@ export const engine = round<State>({
     }
   },
   moves(s) {
-    if (s.dice.length) return routes(s).map((_, i) => move('climb', i))
+    if (s.dice.length) {
+      const moves = routes(s).map((_, i) => move('climb', i))
+      if (moves.length && s.rerolls?.[s.turn]) moves.push(move('reroll'))
+      return moves
+    }
     return used(s).length ? [move('roll'), move('camp')] : [move('roll')]
   },
   apply(s, p, a, rng) {
-    if (a.type === 'roll') {
+    if (a.type === 'roll' || a.type === 'reroll') {
+      if (a.type === 'reroll') s.rerolls![p]!--
       s.dice = range(4).map(() => rollDie(rng))
       s.news = s.dice.join(' · ')
       if (!routes(s).length) {
@@ -80,7 +93,7 @@ export const engine = round<State>({
     } else {
       const won: number[] = []
       for (const i of used(s)) {
-        s.saved[p]![i] = height(s, i)
+        s.saved[p]![i] = campHeight(s, i)
         if (s.saved[p]![i] === top(i)) {
           s.owners[i] = p
           won.push(i)
@@ -101,7 +114,8 @@ export const engine = round<State>({
         (v, i) => v + 10 / top(i) + height(s, i) * 0.15 + (height(s, i) + 1 === top(i) ? 6 : 0),
         0,
       )
+    if (a.type === 'reroll') return routes(s).every(r => r.length === 1) && used(s).length < 3 ? 3 : 0
     if (a.type === 'roll') return d === 'hard' ? 6 : 4
-    return used(s).reduce((v, i) => v + s.progress[i]! + (height(s, i) >= top(i) ? 10 : 0), 0) + Number(s.scores[p] === 2)
+    return used(s).reduce((v, i) => v + s.progress[i]! + (campHeight(s, i) - height(s, i)) + (campHeight(s, i) >= top(i) ? 10 : 0), 0) + Number(s.scores[p] === 2)
   },
 })

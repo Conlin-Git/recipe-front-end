@@ -9,7 +9,7 @@ import { pick, shuffle } from '../core/rng'
 import type { Difficulty, Seat } from '../core/types'
 import { CITIES, COLORS, DECK, KINDS, LOCO, LONGEST_BONUS, otherEnd, POINTS, TICKETS, TOUCH, TRACKS } from './data'
 import { connected, longest, path, spread } from './graph'
-import { canDeck, claimable, LOW, minKeep, NARROW, ownedBy, payments, spend, sum, takeReason, type Payment, type RailAction, type RailState } from './rules'
+import { hubBonus, canDeck, claimable, LOW, minKeep, NARROW, ownedBy, payments, spend, sum, takeReason, type Payment, type RailAction, type RailState } from './rules'
 
 type Rng = () => number
 
@@ -181,9 +181,9 @@ function draw(s: RailState, seat: Seat, goals: readonly number[], rng: Rng, care
 function cheapest(s: RailState, seat: Seat, track: number, goals: readonly number[]): { pay: Payment; waste: number } | null {
   const hand = s.players[seat]!.hand!, rest = goals.filter((t) => t !== track), before = shortage(hand, rest)
   let best: { pay: Payment; waste: number } | null = null
-  for (const pay of payments(hand, track)) {
+  for (const pay of payments(hand, track, s.players[seat]!.interline)) {
     const cards = spend(track, pay), after = hand.map((n, c) => n - cards[c]!)
-    const waste = shortage(after, rest) - before + pay.locos * 0.3
+    const waste = shortage(after, rest) - before + pay.locos * 0.3 + (pay.pair !== undefined ? 1 : 0)
     if (!best || waste < best.waste) best = { pay, waste }
   }
   return best
@@ -242,7 +242,7 @@ function fallback(s: RailState, seat: Seat): RailAction {
   if (canDeck(s)) return { type: 'deck' }
   if (slot >= 0) return { type: 'take', slot }
   const track = claimable(s, seat)[0]
-  if (track !== undefined) return claim(track, payments(s.players[seat]!.hand!, track)[0]!)
+  if (track !== undefined) return claim(track, payments(s.players[seat]!.hand!, track, s.players[seat]!.interline)[0]!)
   return s.pileLeft ? { type: 'tickets' } : { type: 'pass' }
 }
 function easy(s: RailState, seat: Seat, rng: Rng): RailAction {
@@ -250,8 +250,8 @@ function easy(s: RailState, seat: Seat, rng: Rng): RailAction {
   const next = p.tickets!.find((t) => !connected(own, TICKETS[t]!.a, TICKETS[t]!.b) && path(TICKETS[t]!.a, TICKETS[t]!.b, (x) => cost[x]!))
   const goals = next === undefined ? [] : path(TICKETS[next]!.a, TICKETS[next]!.b, (x) => cost[x]!)!.tracks.filter((t) => cost[t]! > 0)
   const ready = goals.filter((t) => can.includes(t))
-  if (ready.length && rng() < 0.8) { const t = pick(rng, ready); return claim(t, pick(rng, payments(p.hand!, t))) }
-  if (can.length && rng() < (goals.length ? 0.16 : 0.6)) { const t = pick(rng, can); return claim(t, payments(p.hand!, t)[0]!) }
+  if (ready.length && rng() < 0.8) { const t = pick(rng, ready); return claim(t, pick(rng, payments(p.hand!, t, p.interline))) }
+  if (can.length && rng() < (goals.length ? 0.16 : 0.6)) { const t = pick(rng, can); return claim(t, payments(p.hand!, t, p.interline)[0]!) }
   if (rng() < 0.5) return draw(s, seat, goals, rng, false) ?? fallback(s, seat)
   const open = s.market.flatMap((_, i) => (takeReason(s, i) ? [] : [i]))
   return open.length && rng() < 0.6 ? { type: 'take', slot: pick(rng, open) } : fallback(s, seat)
@@ -294,6 +294,7 @@ export function decide(s: RailState, seat: Seat, level: Difficulty, rng: Rng): R
       v = POINTS[len]! * 0.55 - deal.waste * 1.5 - 1.2 + (hurt[t]! * 1.1) / (s.players.length - 1) + (late < 1 && plan.need.length ? -3 : 0)
       if (s.lastTurns !== null && time <= 1) v = POINTS[len]!
     }
+    v += hubBonus(s, seat, t)
     if (v > top) { top = v; best = claim(t, deal.pay) }
   }
   const bar = s.lastTurns !== null && time <= 1 ? 0 : smart ? 1.6 : 0

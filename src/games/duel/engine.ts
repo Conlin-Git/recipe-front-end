@@ -25,19 +25,20 @@ function validate(s: DuelState, seat: Seat, action: DuelAction): string | null {
       if (s.phase !== 'play') return wrong
       if (!int(a.slot) || a.slot < 0 || a.slot >= s.board.length || !s.board[a.slot]) return '请选牌阵里的一张牌'
       if (!isOpen(s, a.slot)) return '这张牌还被别的牌压着'
-      if (a.type === 'sell') return null
+      if (a.type === 'sell') return a.order === undefined || (a.order === true && s.cities[seat]!.order === false) ? null : '不能再存备料单'
+      if (a.save !== undefined && (a.save !== true || !s.cities[seat]!.order)) return '没有备料单'
       const city = s.cities[seat]!, mine = statsOf(city), rival = statsOf(s.cities[other(seat)]!)
       if (a.type === 'build') {
         const id = s.board[a.slot]!.card
         if (id === null) return '这张牌还没翻开'
-        const q = cardQuote(city, mine, rival, cardOf(id))
+        const q = cardQuote(city, mine, rival, cardOf(id), a.save)
         return q.total > city.coins ? `要付 ${q.total} 金，还差 ${q.total - city.coins} 金` : null
       }
       const w = int(a.wonder) ? city.wonders.find((x) => x.id === a.wonder) : undefined
       if (!w) return '这不是你的奇迹'
       if (w.under !== null) return '这座奇迹已经建成'
       if (builtTotal(s) >= WONDER_CAP) return `双方已经建成 ${WONDER_CAP} 座奇迹，剩下的作废`
-      const q = wonderQuote(city, mine, rival, w.id)
+      const q = wonderQuote(city, mine, rival, w.id, a.save)
       return q.total > city.coins ? `要付 ${q.total} 金，还差 ${q.total - city.coins} 金` : null
     }
     default: return '没有这种操作'
@@ -48,7 +49,7 @@ export const REASON = { military: '军事胜利：冲突标记推到了对方首
 
 export const engine: GameEngine<DuelState, DuelAction, DuelOptions> = {
   defaultOptions: {},
-  init: (_players, seed) => newGame(seed),
+  init: (_players, seed, options) => newGame(seed, options),
   active: (s) => (s.phase === 'over' ? [] : [s.turn]),
   validate,
   reduce(state, seat, action, ctx) {

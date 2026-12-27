@@ -7,24 +7,31 @@ import { COLOR_NAME, COLORS, LOCO, POINTS, trackLabel, TRACKS } from './data'
 import { GREY, MARK_INK, MARKS, PAINT } from './palette'
 import { payments, payText, type Payment } from './rules'
 
-const props = defineProps<{ track: number; hand: number[] | null; reason: string | null; ready: boolean }>()
+const props = defineProps<{ interline?: number; bonus?: number; track: number; hand: number[] | null; reason: string | null; ready: boolean }>()
 const emit = defineEmits<{ claim: [pay: Payment]; close: []; swap: [track: number] }>()
 const info = computed(() => TRACKS[props.track]!)
-const ways = computed(() => (props.reason || !props.hand ? [] : payments(props.hand, props.track)))
+const ways = computed(() => (props.reason || !props.hand ? [] : payments(props.hand, props.track, props.interline)))
 /** 颜色选项；LOCO 表示全用机车 */
 const paints = computed(() => [...COLORS.filter((c) => ways.value.some((w) => w.color === c)), ...(ways.value.some((w) => w.color === null) ? [LOCO] : [])])
 const paint = ref<number | null>(null)
 const locos = ref(0)
-const counts = computed(() => ways.value.filter((w) => w.color === paint.value).map((w) => w.locos))
+const pair = ref<Payment['pair']>()
+const pairs = computed(() => ways.value.filter(w => w.color === paint.value && w.pair !== undefined))
+const counts = computed(() => ways.value.filter(w => w.color === paint.value && w.pair === undefined).map(w => w.locos))
 /** 默认：机车用得最少，同样少时用手里最多的那种颜色 */
 function reset() {
   const first = [...ways.value].sort((a, b) => a.locos - b.locos || (props.hand![b.color ?? LOCO]! - props.hand![a.color ?? LOCO]!))[0]
   paint.value = first ? first.color ?? LOCO : null
   locos.value = first?.locos ?? 0
+  pair.value = first?.pair
 }
 watch(() => [props.track, props.hand, props.reason], reset, { immediate: true })
-function choose(c: number) { paint.value = c; locos.value = c === LOCO ? info.value.len : Math.min(...ways.value.filter((w) => w.color === c).map((w) => w.locos)) }
-const pay = computed<Payment | null>(() => (paint.value === null ? null : { color: paint.value === LOCO ? null : (paint.value as Payment['color']), locos: locos.value }))
+function choose(c: number) {
+  paint.value = c
+  locos.value = c === LOCO ? info.value.len : counts.value[0] ?? 0
+  pair.value = counts.value.length ? undefined : pairs.value[0]?.pair
+}
+const pay = computed<Payment | null>(() => (paint.value === null ? null : { color: paint.value === LOCO ? null : (paint.value as Payment['color']), locos: pair.value === undefined ? locos.value : 0, ...(pair.value !== undefined ? {pair:pair.value} : {}) }))
 const mark = computed(() => info.value.color)
 </script>
 
@@ -41,10 +48,14 @@ const mark = computed(() => info.value.color)
       <div v-if="paints.length > 1" class="row" role="radiogroup" aria-label="用哪种颜色">
         <button v-for="c in paints" :key="c" type="button" role="radio" class="paint" :aria-checked="paint === c" :style="{ '--c': PAINT[c], '--ink': MARK_INK[c] }" @click="choose(c)"><svg viewBox="-6 -6 12 12" aria-hidden="true"><path :d="MARKS[c]" :fill="MARK_INK[c]" /></svg>{{ c === LOCO ? '全用机车' : COLOR_NAME[c] }}</button>
       </div>
-      <div v-if="counts.length > 1" class="row" role="radiogroup" aria-label="用几张机车">
-        <span class="cap">机车</span><button v-for="n in counts" :key="n" type="button" role="radio" class="count num" :aria-checked="locos === n" @click="locos = n">{{ n }} 张</button>
+      <div v-if="counts.length > 1 || (counts.length && pairs.length)" class="row" role="radiogroup" aria-label="用几张机车">
+        <span class="cap">机车</span><button v-for="n in counts" :key="n" type="button" role="radio" class="count num" :aria-checked="pair === undefined && locos === n" @click="pair = undefined; locos = n">{{ n }} 张</button>
       </div>
-      <UiButton v-if="pay" class="go" variant="primary" :disabled="!ready" data-claim @click="emit('claim', pay)">打出 {{ payText(track, pay) }}，得 {{ POINTS[info.len] }} 分</UiButton>
+      <div v-if="pairs.length" class="row" role="radiogroup" aria-label="临时联运">
+        <span class="cap" data-tip-tap tabindex="0" data-tip="临时联运|两张同色的其他普通牌抵一张主色牌，不混用机车，按线路长度扣车厢。">联运 ×{{ interline }}</span>
+        <button v-for="p in pairs" :key="p.pair" type="button" role="radio" class="count" :aria-checked="pair === p.pair" @click="pair = p.pair">{{ COLOR_NAME[p.pair!] }} ×2</button>
+      </div>
+      <UiButton v-if="pay" class="go" variant="primary" :disabled="!ready" data-claim @click="emit('claim', pay)">打出 {{ payText(track, pay) }}，走 {{ info.len }} 节，得 {{ POINTS[info.len]! + (bonus ?? 0) }} 分</UiButton>
     </template>
   </section>
 </template>

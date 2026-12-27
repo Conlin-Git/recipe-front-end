@@ -6,7 +6,7 @@ import { pickPair } from './words'
 export type Role = 'civilian' | 'undercover' | 'blank'
 export const ROLE_NAME: Record<Role, string> = { civilian: '平民', undercover: '卧底', blank: '白板' }
 /** blankGuess：白板被投出后能猜一次平民词；holdout：卧底要撑到平民只剩 1 人；llm：由大模型现编词语，默认用内置词库 */
-export interface UndercoverOptions { blank: boolean; seconds: number; theme: string; blankGuess?: boolean; holdout?: boolean; llm?: boolean }
+export interface UndercoverOptions { blank: boolean; seconds: number; theme: string; blankGuess?: boolean; holdout?: boolean; llm?: boolean; extVersion?: number; xSayLimit?: number; xRevealTogether?: boolean }
 export interface UndercoverState {
   options: UndercoverOptions
   /** guess：刚被投出的白板在猜平民词 */
@@ -34,6 +34,7 @@ export interface UndercoverState {
 }
 export type UndercoverAction = { type: 'words'; civilian: string; undercover: string } | { type: 'say'; text: string } | { type: 'vote'; target: number } | { type: 'guess'; text: string } | { type: 'pass' } | { type: 'time' }
 
+const GAG_SAY = '（禁言中，没有发言）'
 const DEAL_MS = 25_000, REVEAL_MS = 7_000, GUESS_MS = 25_000
 /** 比对时不看空格和标点，和后端 hub.py 的 _bare 同一套 */
 const clean = (text: string) => text.replace(/[\s，。！？,.!?~～·-]/g, '').toLowerCase()
@@ -81,7 +82,10 @@ export const engine: GameEngine<UndercoverState, UndercoverAction, UndercoverOpt
     if (options.blank && n >= 5) bad.push('blank')
     const roles = shuffle(rngFrom(seed), [...bad, ...Array.from({ length: n - bad.length }, () => 'civilian' as Role)])
     return {
-      options: { blank: !!options.blank, seconds: Math.min(180, Math.max(20, Number(options.seconds) || 60)), theme: String(options.theme ?? '').slice(0, 20), blankGuess: !!options.blankGuess, holdout: !!options.holdout, llm: !!options.llm },
+      options: { blank: !!options.blank, seconds: Math.min(180, Math.max(20, Number(options.seconds) || 60)), theme: String(options.theme ?? '').slice(0, 20), blankGuess: !!options.blankGuess, holdout: !!options.holdout, llm: !!options.llm,
+        ...(options.extVersion === 1 && (options.xSayLimit === 8 || options.xSayLimit === 12) ? { xSayLimit: options.xSayLimit } : {}),
+        ...(options.extVersion === 1 && options.xRevealTogether === true ? { xRevealTogether: true } : {}),
+      },
       phase: 'deal', roles, words: null, mine: null, round: 1, order: [], turn: 0, alive: roles.map(() => true), says: [], votes: roles.map(() => null), tie: null, out: null, guess: null, tally: [], endsAt: now + DEAL_MS, winner: null,
     }
   },
@@ -99,6 +103,7 @@ export const engine: GameEngine<UndercoverState, UndercoverAction, UndercoverOpt
       case 'say': {
         if (s.phase !== 'describe' || speaker(s) !== seat) return '还没轮到你描述'
         if (typeof action.text !== 'string' || !action.text.trim()) return '说点什么吧'
+        if (s.options.xSayLimit && action.text !== GAG_SAY && [...action.text.trim()].length > s.options.xSayLimit) return '请缩短到 ' + s.options.xSayLimit + ' 字以内'
         if (action.text.length > 40) return '一句话就够，最多 40 个字'
         const mine = s.words && (s.roles[seat] === 'undercover' ? s.words.undercover : s.roles[seat] === 'civilian' ? s.words.civilian : '')
         return mine && action.text.includes(mine) ? '描述里不能出现你的词' : null
@@ -129,7 +134,7 @@ export const engine: GameEngine<UndercoverState, UndercoverAction, UndercoverOpt
     const settle = (state: UndercoverState) => ({ state, events: [{ type: state.phase === 'vote' ? 'tie' : 'out', seat: state.out?.seat ?? null }] })
     switch (action.type) {
       case 'words': return { state: describe({ ...s, words: { civilian: action.civilian.trim(), undercover: action.undercover.trim() } }, ctx.now, ctx.rand), events: [{ type: 'deal' }] }
-      case 'say': return { state: speak(s, action.text.trim()), events: [{ type: 'say', seat }] }
+      case 'say': return { state: speak(s, s.options.xSayLimit && action.text === GAG_SAY ? '……' : action.text.trim()), events: [{ type: 'say', seat }] }
       case 'vote': {
         const next = { ...s, votes: s.votes.map((v, i) => (i === seat ? action.target : v)) }
         return seatsAlive(next).every((i) => next.votes[i] !== null) ? settle(count(next, ctx.now)) : { state: next, events: [{ type: 'vote', seat }] }
@@ -158,6 +163,9 @@ export const engine: GameEngine<UndercoverState, UndercoverAction, UndercoverOpt
     const open = s.phase === 'over' || (s.phase === 'reveal' && s.winner !== null)
     return {
       ...s, words: open ? s.words : null,
+      says: s.options.xRevealTogether && s.phase === 'describe'
+        ? s.says.map(x => x.round === s.round && x.seat !== seat ? { ...x, text: '已交' } : x)
+        : s.says,
       mine: !s.words || seat === null ? null : role === 'blank' ? '' : role === 'undercover' ? s.words.undercover : s.words.civilian,
       roles: s.roles.map((r, i) => (open || !s.alive[i] ? r : null)),
       votes: s.phase === 'vote' ? s.votes.map((v, i) => (v === null || i === seat ? v : -2)) : s.votes,
@@ -168,7 +176,7 @@ export const engine: GameEngine<UndercoverState, UndercoverAction, UndercoverOpt
   ai(s, _seat, _difficulty, rng) {
     if (s.phase === 'vote') return { type: 'vote', target: -1 }
     if (s.phase === 'guess') return { type: 'pass' }
-    if (s.phase === 'describe') return { type: 'say', text: '（暂时离开，先跳过）' }
+    if (s.phase === 'describe') return { type: 'say', text: s.options.xSayLimit || s.options.xRevealTogether ? '……' : '（暂时离开，先跳过）' }
     const [civilian, undercover] = pickPair(rng, s.options.theme)
     return { type: 'words', civilian, undercover }
   },

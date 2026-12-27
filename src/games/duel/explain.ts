@@ -27,16 +27,16 @@ export function explain(s: DuelState, seat: Seat, a: DuelAction): Explained {
     case 'first': return a.seat === seat ? { text: '这个时代自己先手', why: '先挑露出来的牌', targets: ['[data-first="me"]'] } : { text: `这个时代让 @${rival} 先手`, why: '第一行没有急着要的，等对方翻开下面的牌', targets: ['[data-first="rival"]'] }
     case 'sell': {
       const id = s.board[a.slot]?.card ?? null
-      return { text: `弃掉${id === null ? '一张牌' : cardOf(id).name}，换 ${sellGain(mine)} 金`, why: id !== null && cardQuote(city, mine, theirs, cardOf(id)).total > city.coins ? '眼下买不起，先换成金币' : '这张用处不大，也不留给对手', targets: [slotAt(a.slot), '[data-act="sell"]'] }
+      return { text: `弃掉${id === null ? '一张牌' : cardOf(id).name}，换 ${sellGain(mine) - (a.order ? 2 : 0)} 金${a.order ? '并存备料单' : ''}`, why: id !== null && cardQuote(city, mine, theirs, cardOf(id)).total > city.coins ? '眼下买不起，先换成金币' : '这张用处不大，也不留给对手', targets: [slotAt(a.slot), '[data-act="sell"]'] }
     }
     case 'build': {
       const id = s.board[a.slot]?.card ?? null
       if (id === null) return { text: '建造一张牌', targets: [slotAt(a.slot)] }
-      const c = cardOf(id), q = cardQuote(city, mine, theirs, c)
+      const c = cardOf(id), q = cardQuote(city, mine, theirs, c, a.save)
       return { text: `建造${c.name}，${q.free ? `凭「${LINKS[c.from!]}」标记免费` : q.total ? `付 ${q.total} 金` : '不花钱'}`, why: buildWhy(s, seat, c), targets: [slotAt(a.slot), '[data-act="build"]'] }
     }
     case 'wonder': {
-      const w = wonderOf(a.wonder), q = wonderQuote(city, mine, theirs, w.id), id = s.board[a.slot]?.card ?? null
+      const w = wonderOf(a.wonder), q = wonderQuote(city, mine, theirs, w.id, a.save), id = s.board[a.slot]?.card ?? null
       return { text: `把${id === null ? '一张牌' : cardOf(id).name}压在${w.name}下，${q.total ? `付 ${q.total} 金建成` : '不花钱建成'}`, why: `${wonderEffect(w)}${w.again || !city.tokens.includes(T.theology) ? '' : '，神学让你再动一次'}。${payText(q)}`, targets: [slotAt(a.slot), `[data-act="wonder-${w.id}"]`] }
     }
     case 'token': return { text: `选发展标记「${tokenOf(a.token).name}」`, why: tokenOf(a.token).text, targets: [`[data-choice="${a.token}"]`] }

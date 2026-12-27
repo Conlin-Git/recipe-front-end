@@ -3,9 +3,10 @@ import type { GameEngine, Seat } from '../core/types'
 
 export type SoupVerdict = 'yes' | 'no' | 'both' | 'irrelevant' | 'close' | 'solved' | 'invalid'
 export interface SoupPuzzle { id: string; title: string; surface: string; level: string }
-export interface SoupLine { seat: Seat; question: string; guess: boolean; verdict: SoupVerdict; label: string; note: string }
+export interface SoupLine { seat: Seat; question: string; guess: boolean; verdict: SoupVerdict; label: string; note: string; refunded?: boolean }
 export interface SoupState {
   seats: number
+  budget?: { left: number; finalUsed: boolean; refunds: string[] | null }
   phase: 'pick' | 'ask' | 'over'
   puzzle: SoupPuzzle | null
   lines: SoupLine[]
@@ -34,13 +35,23 @@ export const voters = (s: SoupState) => s.giveup.filter((seat) => !s.gone?.inclu
 export const needed = (s: SoupState) => Math.floor((s.seats - (s.gone?.length ?? 0)) / 2) + 1
 export const lineCount = (s: SoupState) => s.lines.length + (s.dropped?.reduce((sum, n) => sum + n, 0) ?? 0)
 
+function budgetFor(options: { extVersion?: number; xQuestions?: number; xRefund?: boolean }) {
+  if (options.extVersion !== 1 || (options.xQuestions !== 12 && options.xQuestions !== 20)) return {}
+  return { budget: { left: options.xQuestions, finalUsed: false, refunds: options.xRefund === true ? [] as string[] : null } }
+}
+
 export const engine: GameEngine<SoupState, SoupAction, object> = {
   defaultOptions: {},
-  init: (players) => ({ seats: players.length, phase: 'pick', puzzle: null, lines: [], giveup: [], gone: [], answer: null, winner: null }),
+  init: (players, _seed, options) => ({ ...budgetFor(options), seats: players.length, phase: 'pick', puzzle: null, lines: [], giveup: [], gone: [], answer: null, winner: null }),
   active: () => [],
   validate(s, seat, a) {
     if (a?.type === 'pick') return s.phase !== 'pick' ? '已经端上一碗汤了' : str(a.puzzle?.id, 40) && str(a.puzzle.title, 20) && str(a.puzzle.surface, 400) && str(a.puzzle.level, 8) ? null : '这碗汤不完整'
     if (s.phase !== 'ask') return '现在不能提问'
+    if (a?.type === 'line' && s.budget) {
+      if (s.budget.finalUsed) return '最后推理已用完，可以投票看汤底'
+      if (!s.budget.left && !a.line?.guess) return '问签用完了，仅能提交最后推理'
+      if (typeof a.line?.guess !== 'boolean' || typeof a.line.question !== 'string' || a.line.question.trim().length < 2) return '提问格式不正确'
+    }
     if (a?.type === 'line') return str(a.line?.question, 300) && VERDICTS.includes(a.line.verdict) && str(a.line.label, 20) && typeof a.line.note === 'string' && a.line.note.length <= 80 && (a.line.verdict !== 'solved' || str(a.answer, 1000)) ? null : '提问格式不正确'
     if (a?.type === 'giveup') return null
     if (a?.type === 'gone') {
@@ -54,8 +65,16 @@ export const engine: GameEngine<SoupState, SoupAction, object> = {
     if (a.type === 'pick') return { state: { ...s, phase: 'ask', puzzle: { id: a.puzzle.id, title: a.puzzle.title, surface: a.puzzle.surface, level: a.puzzle.level } }, events: [{ type: 'serve' }] }
     if (a.type === 'line') {
       const { question, guess, verdict, label, note } = a.line
-      const lines = [...s.lines, { seat, question, guess: !!guess, verdict, label, note }]
+      const line: SoupLine = { seat, question, guess: !!guess, verdict, label, note }
+      const lines = [...s.lines, line]
       const state = { ...s, lines }
+      if (s.budget && verdict !== 'invalid') {
+        const { left, refunds } = s.budget
+        const key = question.trim()
+        const refund = !guess && verdict === 'irrelevant' && refunds && refunds.length < 2 && !refunds.includes(key)
+        if (refund) line.refunded = true
+        state.budget = { left: left ? left - (refund ? 0 : 1) : 0, finalUsed: left === 0, refunds: refund ? [...refunds, key] : refunds }
+      }
       if (lines.length > 200) {
         const first = lines.shift()!.seat
         const dropped = s.dropped?.slice() ?? Array<number>(s.seats).fill(0)

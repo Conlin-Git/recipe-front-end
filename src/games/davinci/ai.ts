@@ -6,7 +6,7 @@
 import { pick, shuffle } from '../core/rng'
 import type { Difficulty, Seat } from '../core/types'
 import { exposed, infer, type Slot } from './infer'
-import { arrange, blockedAt, COLORS, gapsFor, JOKER, type Color, type DavinciAction, type DavinciState, type Tile } from './rules'
+import { relayColor, arrange, blockedAt, COLORS, gapsFor, JOKER, type Color, type DavinciAction, type DavinciState, type Tile } from './rules'
 
 type Rng = () => number
 /** 猜过某个数字的人，自己还拿着同一块牌的可能性打这个折：大多数人不会拿自己有的牌去猜，但可能是骗人 */
@@ -74,6 +74,7 @@ export function think(s: DavinciState, seat: Seat, difficulty: Difficulty, rng: 
       return { type: 'place', at: hard ? hide(gaps, (at) => inserted(row, s.drawn!, at), s, seat, rng) : pick(rng, gaps) }
     }
     case 'reveal': {
+      if (s.drawn && s.drawn.n !== JOKER && rng() < 0.4) return { type:'showDrawn' }
       const mine = row.flatMap((t, at) => (t.up ? [] : [at]))
       return { type: 'reveal', at: hard ? hide(mine, (at) => row.map((t, i) => (i === at ? { ...t, up: true } : t)), s, seat, rng) : pick(rng, mine) }
     }
@@ -82,14 +83,17 @@ export function think(s: DavinciState, seat: Seat, difficulty: Difficulty, rng: 
 }
 
 function guess(s: DavinciState, seat: Seat, difficulty: Difficulty, rng: Rng): DavinciAction {
+  const color = relayColor(s)
+  const allowed = (t: Tile) => !t.up && (color === null || t.c === color)
+  if (color !== null && !s.rows.some((row,i) => i !== seat && row.some(allowed))) return { type:'stop' }
   if (difficulty === 'easy') {
     if (s.streak && rng() < 0.7) return { type: 'stop' }
-    const { to, at } = pick(rng, s.rows.flatMap((row, to) => (to === seat ? [] : row.flatMap((t, at) => (t.up ? [] : [{ to, at }])))))
+    const { to, at } = pick(rng, s.rows.flatMap((row, to) => (to === seat ? [] : row.flatMap((t, at) => (!allowed(t) ? [] : [{ to, at }])))))
     // 只排除一眼就知道不对的数字
     const open = blockedAt(s, seat, to, at).flatMap((reason, n) => (reason ? [] : [n]))
     return { type: 'guess', to, at, n: open.length ? pick(rng, open) : 0 }
   }
-  const { slot, n, p } = likeliest(difficulty === 'hard' ? master(s, seat) : infer(s, seat), rng)
+  const { slot, n, p } = likeliest((difficulty === 'hard' ? master(s, seat) : infer(s, seat)).filter(x => allowed(s.rows[x.seat]![x.at]!)), rng)
   if (s.streak && p < (difficulty === 'hard' ? threshold(s, seat) : 0.5)) return { type: 'stop' }
   return { type: 'guess', to: slot.seat, at: slot.at, n }
 }

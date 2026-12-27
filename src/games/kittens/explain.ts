@@ -5,7 +5,7 @@ import { attackTurns, bombOdds, type KittensAction, type KittensState, type Move
 
 export const MOVE_NAMES: Record<Move, string> = { attack: '攻击', favor: '索取', shuffle: '洗牌', skip: '跳过', future: '透视未来', pair: '两张同名牌', triple: '三张同名牌', five: '五张不同的牌' }
 /** 「对谁用了什么」；人名由 who 给出。hit：这次攻击生效后由谁连续进行几个回合 */
-export function phrase(p: Pick<Pending, 'what' | 'target' | 'want'>, who: (seat: Seat) => string, hit?: { seat: Seat; turns: number }): string {
+export function phrase(p: Pick<Pending, 'what' | 'target' | 'want' | 'broadcast'>, who: (seat: Seat) => string, hit?: { seat: Seat; turns: number }): string {
   switch (p.what) {
     case 'favor': return `向${who(p.target!)}索取一张牌`
     case 'pair': return `用两张同名牌偷${who(p.target!)}一张牌`
@@ -14,7 +14,7 @@ export function phrase(p: Pick<Pending, 'what' | 'target' | 'want'>, who: (seat:
     case 'attack': return hit ? `攻击${who(hit.seat)}，要${who(hit.seat)}连续进行 ${hit.turns} 个回合` : '打出攻击，把回合推给下家'
     case 'skip': return '打出跳过，这回合不摸牌'
     case 'shuffle': return '打出洗牌'
-    case 'future': return '打出透视未来，要看最上面 3 张'
+    case 'future': return p.broadcast ? '公开预报，若通过则公开顶牌并私看后三张' : '打出透视未来，要看最上面 3 张'
   }
 }
 const at = (seat: Seat) => ` @${seat} `
@@ -29,8 +29,9 @@ export function explain(s: KittensState, seat: Seat, a: KittensAction, viewer?: 
     if (a.type === 'bury') return { text: '把炸弹猫偷偷塞回牌堆，没人知道塞在哪里' }
   }
   switch (a.type) {
-    case 'play': return explainPlay(s, seat, a.cards, a.target ?? null, a.want ?? null)
+    case 'play': return a.broadcast ? { text: '公开预报', why: '若未被否决，公开顶牌并私看后三张' } : explainPlay(s, seat, a.cards, a.target ?? null, a.want ?? null)
     case 'draw': {
+      if (a.bottom) return { text: '从底摸一张', why: '保留当前堆顶，消耗一次底摸机会', targets: ['.kit [data-bottom]'] }
       const odds = bombOdds(s, seat), cure = s.hands[seat]?.some((c) => kindOf(c) === 'defuse')
       return { text: '摸一张牌，结束这个回合', why: odds === 0 ? '你知道最上面这张不是炸弹' : `下一张是炸弹的概率 ${percent(odds)}${cure ? '，手里还有拆弹兜底' : '，暂时不值得用掉躲避牌'}`, targets: ['.kit [data-deck]'] }
     }

@@ -11,7 +11,7 @@ import { U } from './outline'
 import PatchArt from './PatchArt.vue'
 import { snake, spiral } from './track'
 
-const props = defineProps<{ at: number[]; top: Seat; leathers: number[]; names: string[]; roomy: boolean; /** 格子够大时才写格号，字太小不如不写 */ numbered?: boolean; /** 预告：这位玩家会走到哪 */ plan?: { seat: Seat; to: number } | null }>()
+const props = defineProps<{ at: number[]; top: Seat; leathers: number[]; names: string[]; roomy: boolean; /** 格子够大时才写格号，字太小不如不写 */ numbered?: boolean; /** 预告：这位玩家会走到哪 */ plan?: { seat: Seat; to: number; alt?: number } | null }>()
 const cols = computed(() => (props.roomy ? 9 : 18))
 const rows = computed(() => (END + 1) / cols.value)
 const cells = computed(() => (props.roomy ? spiral(cols.value, rows.value) : snake(cols.value)))
@@ -33,6 +33,7 @@ const route = computed(() => (props.plan && props.plan.to > props.at[props.plan.
     <svg class="tape" :viewBox="`0 0 ${cols * U} ${rows * U}`" aria-hidden="true">
       <path :d="line(0, END)" class="ink" /><path :d="line(0, END)" class="edge" /><path :d="line(0, END)" class="face" /><path :d="line(0, END)" class="grain" />
       <path v-if="route" :d="route" class="route" />
+      <circle v-if="plan?.alt !== undefined" :cx="x(plan.alt)" :cy="y(plan.alt)" r="8" fill="none" stroke="var(--accent)" stroke-dasharray="3 2" stroke-width="2" />
       <path :d="ticks" class="ticks" />
       <template v-if="numbered"><text v-for="i in END" v-show="i !== END && !INCOME_AT.includes(i) && !leathers.includes(i)" :key="i" :x="x(i)" :y="y(i) + 2" class="no">{{ i }}</text></template>
     </svg>

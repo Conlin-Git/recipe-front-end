@@ -74,13 +74,14 @@ export interface OptionField {
   hint?: string
   type: 'switch' | 'select'
   /** 仅在关联选项匹配时展示。隐藏时保留选择，切回来可继续调整。 */
+  excludes?: string[]
   when?: Record<string, string | number | boolean | string[]>
   choices?: Array<{ value: string | number; label: string }>
 }
 
 export function visibleOptions(fields: OptionField[], settings: Record<string, unknown>) {
-  return fields.filter(({ when }) => !when || Object.entries(when).every(([key, value]) =>
-    Array.isArray(value) ? value.includes(String(settings[key])) : settings[key] === value))
+  return fields.filter(({ when, excludes }) => !excludes?.some(k => !!settings[k]) && (!when || Object.entries(when).every(([key, value]) =>
+    Array.isArray(value) ? value.includes(String(settings[key])) : settings[key] === value)))
 }
 
 /** 传给游戏界面组件的统一会话对象，本地与联机实现相同。 */

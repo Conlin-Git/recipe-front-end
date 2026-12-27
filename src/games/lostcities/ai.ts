@@ -6,7 +6,7 @@
  */
 import { pick, shuffle } from '../core/rng'
 import type { Difficulty, Seat } from '../core/types'
-import { COLORS, DECK_SIZE, type LostAction, type LostState } from './rules'
+import { COLORS, colorOf, DECK_SIZE, routeBlock, routeScore, valueOf, type LostAction, type LostState } from './rules'
 import { FROM_DECK, Table, TOSS, TUNED, type Weights } from './sim'
 
 /** 轻松档：爱开线、不看对手 */
@@ -23,7 +23,15 @@ export function tableFrom(s: LostState, seat: Seat): Table {
   const t = new Table()
   for (const card of s.hands[seat]!) t.hand[seat * 5 + Math.floor(card / 12)]! |= 1 << card % 12
   for (const card of s.known[1 - seat]!) t.hand[(1 - seat) * 5 + Math.floor(card / 12)]! |= 1 << card % 12
-  s.lines.forEach((own, who) => own.forEach((line) => line.forEach((card) => t.lay(who, card))))
+  s.lines.forEach((own, who) => own.forEach((line) => line.forEach((card) => {
+    t.lay(who, card)
+    const survey = s.surveys?.[who]
+    if (survey?.card === card) {
+      const i = who * 5 + colorOf(card)
+      t.top[i]! += survey.shift
+      t.sum[i]! += survey.shift
+    }
+  })))
   s.piles.forEach((pile, color) => pile.forEach((card) => t.put(color, card)))
   t.left = s.left
   t.turn = seat
@@ -94,5 +102,21 @@ export function decide(s: LostState, seat: Seat, difficulty: Difficulty, rng: ()
     move = (easy && !drawing && rng() < 0.12 ? pick(rng, list) : list[0]!).move
   }
   if (drawing) return { type: 'draw', from: move === FROM_DECK ? 'deck' : COLORS[move]! }
+  if (s.camp || s.surveys) {
+    let best = 0, action: LostAction | undefined
+    for (const card of s.hands[seat]!) {
+      const line = s.lines[seat]![colorOf(card)]!, before = routeScore(s, seat, line)
+      if (!before.count) continue
+      for (const shift of [undefined, -1, 1]) {
+        if (routeBlock(s, seat, card, shift)) continue
+        const after = routeScore(s, seat, [...line, card], shift)
+        const bonus = after.camp - before.camp
+        const safeRaise = card === move && shift === 1 && !s.hands[seat]!.includes(card+1) && (before.times > 1 || s.left <= 8 || valueOf(card) === 9)
+        const value = bonus + (safeRaise ? 1 : 0) - (shift ? 0.25 : 0)
+        if (value > best) { best = value; action = { type:'play', card, to:'line', ...(shift ? { shift } : {}) } }
+      }
+    }
+    if (action) return action
+  }
   return { type: 'play', card: move % TOSS, to: move < TOSS ? 'line' : 'pile' }
 }

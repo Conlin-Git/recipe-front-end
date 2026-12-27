@@ -27,6 +27,7 @@ import { lostTable, owner, voiceWasOn } from '../../games/core/comeback'
 import { RoomConnection, type RoomInfo } from '../../games/core/connection'
 import { attend, clearDesk, desk, endSocial, hangUp, park, takeBack, unattend } from '../../games/core/keeper'
 import { lendMic } from '../../games/core/micLoan'
+import { normalizeRoomOptions } from '../../games/core/extensions'
 import { isCustom, loadGame, type GameModule, type RoomModule } from '../../games/core/registry'
 import { dropSolo, findSolo, replaySolo, saveSolo, type Save, type SoloSetup } from '../../games/core/saves'
 import { LocalSession, OnlineSession } from '../../games/core/session'
@@ -280,10 +281,10 @@ async function reopen() {
   creating.value = true
   try { if (!module.value && !(await prepare(own))) return } catch (e) { toast.error(e instanceof Error ? e.message : '加载失败，请重试'); return } finally { creating.value = false }
   // 只带房规：开局时现出的题目、词语也存在选项里，不能带到新的一桌。不知道原来几个座位就开满，开局时空位会自动去掉
-  const rulesOf = (engine.value?.options ?? []).filter((f) => table && f.key in table.options).map((f) => [f.key, table!.options[f.key]])
+  const rulesOf = (module.value?.options ?? []).filter((f) => table && f.key in table.options).map((f) => [f.key, table!.options[f.key]])
   // 「看得见对面的手」不是规则，没登记在上面；关掉过的要接着关
   if (table?.options.hands === false && hasHands(kind.value)) rulesOf.push(['hands', false])
-  await create({ size: table?.size ?? meta.value!.players[1], password: '', options: Object.fromEntries(rulesOf) })
+  await create({ size: table?.size ?? meta.value!.players[1], password: '', options: normalizeRoomOptions(kind.value, Object.fromEntries(rulesOf)) })
 }
 
 async function solo(setup: SoloSetup) {
@@ -335,9 +336,11 @@ async function start(size?: number) {
   if (!c || starting.value) return
   starting.value = true
   try {
+    const { optionsRev } = c.room.info ?? {}
     const options = { ...engine.value?.engine.defaultOptions, ...c.room.info?.options }
     const ready = engine.value?.prepare ? await engine.value.prepare(options, { room: c.code }) : options
-    if (!c.send({ t: 'start', options: ready, size })) throw new Error('网络断了，正在重连，连上后再点一次')
+    if (optionsRev !== c.room.info?.optionsRev) throw new Error('房规已变化，请重新确认开局')
+    if (!c.send({ t: 'start', options: ready, size, ...(optionsRev != null ? { optionsRev } : {}) })) throw new Error('网络断了，正在重连，连上后再点一次')
   } catch (e) { starting.value = false; toast.error(e instanceof Error ? e.message : '开局失败，请重试') }
 }
 function toLobby() { if (!conn.value?.send({ t: 'lobby' })) toast.error('网络断了，正在重连，连上后再点一次') }
@@ -416,7 +419,7 @@ const waiting = computed(() => conn.value?.room.info?.status === 'waiting')
     <SealedInvite v-else-if="sealed && preview && meta && !conn && !auth.isLoggedIn" :preview="preview" :meta="meta" @open="unseal" />
     <div v-else-if="!module || !view || !meta" class="center"><div class="skeleton load" /></div>
     <GuestJoin v-else-if="preview && !conn" :preview="preview" :meta="meta" @guest="onGuest" @member="connect(code, '', $event)" />
-    <component :is="view" v-else-if="isCustom(module) && (customSolo || conn?.room.info)" ref="custom" :conn="conn" :meta="meta" :rules="module.rules" :guide="module.guide" :voice="voice" @exit="tryPart" />
+    <component :is="view" v-else-if="isCustom(module) && (customSolo || conn?.room.info)" ref="custom" :conn="conn" :options="conn ? conn.room.info?.options : desk.lastSolo?.options" :meta="meta" :rules="module.rules" :guide="module.guide" :voice="voice" @exit="tryPart" />
     <GameTable v-else-if="session?.state && !waiting" :meta="meta" :module="engine!" :view="view" :session="session" :conn="conn" :voice="voice" @again="again" @lobby="toLobby" @exit="exit" @dissolve="dissolve" @intend="desk.intent = $event" />
     <div v-else-if="redealing && conn?.room.info && !waiting" class="center"><EmptyState :mood="conn.status.phase === 'open' ? 'happy' : 'mend'" :title="conn.status.phase === 'open' ? '重新发牌…' : '线断了，方糖正在重新系上'"><UiButton size="sm" variant="ghost" @click="exit">离开房间</UiButton></EmptyState></div>
     <RoomLobby v-else-if="conn?.room.info" :conn="conn" :meta="meta" :module="module" :starting="starting" :voice="voice" @start="start()" @exit="exit" @dissolve="dissolve" />

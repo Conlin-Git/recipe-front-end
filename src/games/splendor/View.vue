@@ -16,7 +16,7 @@ import { engine } from './engine'
 import GemChip from './GemChip.vue'
 import GemIcon from './GemIcon.vue'
 import NobleArt from './NobleArt.vue'
-import { bonusOf, HAND_LIMIT, pointsOf, quote, RESERVE_LIMIT, type SplendorAction, type SplendorState, sum } from './model'
+import { canClaim, inShowcase, showcaseSlot, bonusOf, HAND_LIMIT, pointsOf, quote, RESERVE_LIMIT, type SplendorAction, type SplendorState, sum } from './model'
 import Scenery from './Scenery.vue'
 
 const props = defineProps<{ session: GameSession<SplendorState, SplendorAction> }>()
@@ -27,7 +27,7 @@ const me = computed(() => props.session.mySeat ?? 0)
 const mine = computed(() => s.value.players[me.value]!)
 const live = computed(() => props.session.mode !== 'replay' && props.session.mySeat !== null && !props.session.result)
 const canAct = computed(() => live.value && props.session.isMyTurn && !props.session.busy)
-const boards = computed(() => s.value.players.map((p, seat) => ({ seat, name: props.session.players[seat]?.name ?? `玩家 ${seat + 1}`, gems: p.gems, total: sum(p.gems), bonus: bonusOf(p), points: pointsOf(p), reserved: p.reserved, nobles: p.nobles.length })))
+const boards = computed(() => s.value.players.map((p, seat) => ({ seat, name: props.session.players[seat]?.name ?? `玩家 ${seat + 1}`, gems: p.gems, total: sum(p.gems), bonus: bonusOf(p), points: pointsOf(p), commission: p.commission, selfBought: p.selfBought, reserved: p.reserved, nobles: p.nobles.length })))
 const my = computed(() => boards.value[me.value]!)
 /** 从自己的下家开始排，和出手顺序一致 */
 const rivals = computed(() => Array.from({ length: s.value.players.length - 1 }, (_, i) => boards.value[(me.value + 1 + i) % s.value.players.length]!))
@@ -94,6 +94,7 @@ const reserveAction = computed<SplendorAction | null>(() => {
   return s.value.table.some((r) => r.includes((focus.value as { card: string }).card)) ? { type: 'reserve', card: focus.value.card } : null
 })
 const canPass = computed(() => canAct.value && s.value.phase === 'main' && !why({ type: 'pass' }))
+const gift = computed(() => !!focused.value && canClaim(s.value, me.value, focused.value))
 const payment = computed(() => (focused.value ? quotes.value.get(focused.value) ?? null : null))
 const nameOf = (seat: Seat) => boards.value[seat]?.name ?? ''
 
@@ -101,6 +102,8 @@ const hint = computed(() => {
   const p = payment.value
   if (props.session.result || s.value.over) return '对局结束'
   if (focused.value && p && !p.ok) return `还差 ${p.gap} 颗${my.value.gems[GOLD] ? '（已算上黄金）' : ''}`
+  if (focused.value && p && inShowcase(s.value, focused.value)) return `${gift.value ? `可领 1 颗${GEM_NAMES[cardOf(focused.value).color]}` : '展柜缺货'} · ${sum(p.pay) ? '支付' : '免费'}`
+  if (focused.value && mine.value.commission && (mine.value.selfBought ?? 0) + 1 === mine.value.commission && mine.value.reserved.some(r => r.id === focused.value)) return '完成委托 +1 声望'
   if (focused.value && p) return sum(p.pay) ? '支付' : '折扣已经全部抵扣，免费'
   if (props.session.mode === 'replay') return `轮到 ${nameOf(s.value.turn)}`
   if (!props.session.isMyTurn) return `等 ${nameOf(s.value.turn)} 行动`
@@ -143,7 +146,8 @@ props.session.onEvents((events) => {
     }
     if (e.type === 'buy') {
       const { color, points } = cardOf(e.card)
-      score(e.seat, points)
+      score(e.seat, points + Number(!!e.commission))
+      if (e.showcase) later(() => { void fly(at(`[data-bank="${color}"]`), spot(e.seat, color)); play('gem', color) }, 400)
       const own = e.held !== null && e.seat === me.value
       void fly(at(e.held === null || own ? `[data-card="${e.card}"]` : `[data-hold="${e.seat}"]`), at(`[data-bonus="${e.seat}-${color}"]`), { duration: 520 })
       play('card')
@@ -179,7 +183,7 @@ const onHover = (e: PointerEvent, id: string | null) => { if (e.pointerType === 
     <div class="grid" :class="{ act: canAct && s.phase === 'main' }">
       <section class="rivals" aria-label="对手">
         <article v-for="b in rivals" :key="b.seat" class="rival" :class="{ on: session.active.includes(b.seat) }">
-          <header><b>{{ b.name }}</b><span v-if="b.nobles" class="tag"><Crown :size="11" />{{ b.nobles }}</span><span class="tag" :data-hold="b.seat" :title="`保留 ${b.reserved.length} 张`"><Bookmark :size="11" />{{ b.reserved.length }}</span><strong class="num"><RollingNumber :value="b.points" /><FloatingDelta class="delta" :items="gainsOf(b.seat)" /></strong></header>
+          <header><b>{{ b.name }}</b><span v-if="b.nobles" class="tag"><Crown :size="11" />{{ b.nobles }}</span><span class="tag" :data-hold="b.seat" :title="`保留 ${b.reserved.length} 张`"><Bookmark :size="11" />{{ b.reserved.length }}</span><span v-if="b.commission" class="tag" data-table-keep data-tip-tap tabindex="0" data-tip="熟客委托|累计购买指定数量的自留卡，首次达标加 1 声望">委{{ b.selfBought }}/{{ b.commission }}</span><strong class="num"><RollingNumber :value="b.points" /><FloatingDelta class="delta" :items="gainsOf(b.seat)" /></strong></header>
           <div class="cells">
             <span v-for="(n, c) in b.gems" :key="c" class="cell">
               <i v-if="c < GOLD" class="bonus num" :class="[`c${c}`, { zero: !b.bonus[c] }]" :data-bonus="`${b.seat}-${c}`">{{ b.bonus[c] }}</i><i v-else class="sum num" :title="`共 ${b.total} 个`">{{ b.total }}</i>
@@ -200,10 +204,11 @@ const onHover = (e: PointerEvent, id: string | null) => { if (e.pointerType === 
       <section class="market" data-tour="step-2" aria-label="发展卡">
         <div v-for="level in ROWS" :key="level" class="row">
           <button type="button" class="deck back" :class="{ focus: focus && 'level' in focus && focus.level === level, out: !s.left[level] }" :data-deck="level" :disabled="!s.left[level]" :aria-label="`${level + 1} 级牌堆，剩 ${s.left[level]} 张`" @click="tapDeck(level)"><CardBack :seal="'I'.repeat(level + 1)" :tone="BACKS[level]" /><small class="num">{{ s.left[level] }}</small></button>
-          <template v-for="(id, i) in s.table[level]" :key="id ?? `e${i}`">
+          <div class="stock" v-for="(id, i) in s.table[level]" :key="id ?? `e${i}`">
             <button v-if="id" type="button" class="slot" :class="{ up: focused === id }" :data-card="id" :data-open-zone="`card-${level}-${i}`" @click="tapCard(id)" @pointerenter="onHover($event, id)" @pointerleave="onHover($event, null)"><DevCard :id="id" :ok="affordable(id)" :focus="focused === id" :short="shortOf(id)" /></button>
             <span v-else class="slot empty" />
-          </template>
+            <span v-if="level === 2 && i === showcaseSlot(s)" class="gift tag" tabindex="0" data-table-keep data-tip-tap data-tip="巡回展柜|直接买下本列任一张卡，可领一颗同色宝石。缺货不赠，保留卡不参与，每轮向右一列。">赠 1</span>
+          </div>
         </div>
       </section>
 
@@ -216,14 +221,15 @@ const onHover = (e: PointerEvent, id: string | null) => { if (e.pointerType === 
 
       <section class="mine" :class="{ on: session.isMyTurn, hosting: won }">
         <Court v-if="won" :nobles="court" />
-        <div class="bar">
+        <div class="bar" :class="{ claiming: live && gift }">
           <p aria-live="polite"><span v-if="s.final && !s.over" class="last">最后一轮</span>{{ hint }}<template v-if="payment?.ok"><i v-for="x in costs(payment.pay)" :key="x.c" class="pay num"><span><GemIcon :color="x.c" /></span>{{ x.n }}</i><template v-if="payment.pay[GOLD]"><small class="cover">代</small><i v-for="x in costs(payment.short)" :key="`s${x.c}`" class="pay sub num"><span><GemIcon :color="x.c" /></span>{{ x.n }}</i></template></template></p>
-          <div v-if="live" class="acts">
+          <div v-if="live" class="acts" :class="{ claiming: gift }">
             <button v-if="picks.length || focus || sum(drops)" type="button" class="undo" aria-label="取消选择" @click="clear"><X :size="19" /></button>
             <template v-if="canAct && s.phase === 'main'">
               <UiButton v-if="picks.length" variant="primary" :disabled="!!takeIssue" @click="send({ type: 'take', colors: picks })"><Check :size="17" />拿取</UiButton>
               <template v-else-if="focus">
-                <UiButton v-if="reserveAction" :disabled="mine.reserved.length >= RESERVE_LIMIT" @click="send(reserveAction)"><Bookmark :size="16" />{{ mine.reserved.length >= RESERVE_LIMIT ? '保留已满' : s.bank[GOLD] ? '保留 +1 金' : '保留' }}</UiButton>
+                <UiButton v-if="reserveAction" :disabled="mine.reserved.length >= RESERVE_LIMIT" @click="send(reserveAction)"><Bookmark :size="16" />{{ gift ? '保留' : mine.reserved.length >= RESERVE_LIMIT ? '保留已满' : s.bank[GOLD] ? '保留 +1 金' : '保留' }}</UiButton>
+                <UiButton v-if="focused && gift" :disabled="!buyable" @click="send({ type: 'buy', card: focused, showcase: true })">买并领</UiButton>
                 <UiButton v-if="focused" variant="primary" :disabled="!buyable" @click="send({ type: 'buy', card: focused })">买下</UiButton>
               </template>
               <UiButton v-else-if="canPass" variant="primary" @click="send({ type: 'pass' })">跳过</UiButton>
@@ -246,7 +252,7 @@ const onHover = (e: PointerEvent, id: string | null) => { if (e.pointerType === 
             </template>
             <span v-for="i in RESERVE_LIMIT - mine.reserved.length" :key="`f${i}`" class="keep free"><Bookmark :size="15" /></span>
           </div>
-          <div class="total"><small>{{ session.mySeat === null ? my.name : '声望' }}</small><b :key="me" class="num"><RollingNumber :value="my.points" /><FloatingDelta class="delta" :items="gainsOf(me)" /></b><span v-if="my.nobles" class="tag"><Crown :size="11" />{{ my.nobles }}</span></div>
+          <div class="total"><small v-if="mine.commission" class="commission" data-table-keep data-tip-tap tabindex="0" data-tip="熟客委托|买下自己的保留卡，首次达到目标加 1 声望，公开和暗留都算。">委 {{ mine.selfBought }}/{{ mine.commission }}</small><small v-else>{{ session.mySeat === null ? my.name : '声望' }}</small><b :key="me" class="num"><RollingNumber :value="my.points" /><FloatingDelta class="delta" :items="gainsOf(me)" /></b><span v-if="my.nobles" class="tag"><Crown :size="11" />{{ my.nobles }}</span></div>
         </div>
       </section>
     </div>
@@ -447,5 +453,14 @@ button.keep { cursor: pointer; }
   .tray { grid-template: 'purse stash total' auto / minmax(0, 1fr) auto auto; gap: 6px; margin-top: 2px; }
   .own { flex-direction: column; gap: 0; height: 52px; } .own .disc { width: 22px; } .own b { left: auto; right: 0; bottom: auto; top: 0; margin: 0; transform: none; } .own .bonus { width: 20px; height: 15px; font-size: 12px; }
   .keep { width: 36px; height: 50px; } .total { padding: 0 4px; } .total b { font-size: 24px; } .total small { display: none; }
+}
+.stock { position: relative; display: flex; }
+.stock .gift { position: absolute; z-index: 3; top: 0; left: 50%; transform: translate(-50%, -25%); padding-inline: 4px; background: var(--accent-bg); color: var(--accent); white-space: nowrap; }
+.acts.claiming { gap: 4px; }
+.acts.claiming :deep(.ui-button) { padding-inline: clamp(4px, 1.3vmin, 10px); }
+.total .commission { display: inline-block; white-space: nowrap; }
+@container (max-width: 560px) {
+  .bar.claiming { flex-wrap: wrap; }
+  .bar.claiming p { flex-basis: 100%; }
 }
 </style>

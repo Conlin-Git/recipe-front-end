@@ -239,6 +239,7 @@ interface HostHandover { version: number; state: any; seed: number; status: stri
 
 export class OnlineSession extends BaseSession {
   readonly mode = 'online' as const
+  get roomOptions() { return this.conn.room.info?.options }
   private readonly conn: RoomConnection
   private readonly offs: Array<() => void> = []
   /** 仅房主持有完整状态 */

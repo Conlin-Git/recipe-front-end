@@ -1,3 +1,4 @@
+import { extensionFields } from '../core/extensions'
 import type { GameModule } from '../core/registry'
 import type { Move } from '../shared/round'
 import { engine, type State } from './engine'
@@ -15,16 +16,17 @@ const flow = [
 
 export default {
   engine,
+  options: extensionFields('burrow'),
   view: () => import('./View.vue'),
   landscape: true,
   hint: true,
   undo: true,
   hotseat: true,
   secrets: false,
-  rules: [...flow.map(({ title, text }) => ({ title, items: [text] })), { title: '小窍门', items: [tip] }],
+  rules: [...flow.map(({ title, text }) => ({ title, items: [text] })), { title: '小窍门', items: [tip] }, { title: '弯道补给与压线借风', items: ['跨 10、20、30 步时冲刺不停靠补给，40 步照常。每人整场一次，轮初落后至少 5 步可用借风跟跑，耗 1 力，再加设定步数。'] }],
   guide: { goal, flow, tour: [flow[0]!, flow[1]!] },
   explain: (_s: State, seat: number, a: Move, _viewer?: number) => ({
-    text: '@' + seat + ' ' + ['慢跑', '跟跑', '冲刺'][a.at],
+    text: '@' + seat + ' ' + (a.type === 'wind' ? '借风跟跑' : ['慢跑', '跟跑', '冲刺'][a.at]),
     why: tip,
   }),
   summarize: (s: State) => ({ breakdown: [{ label: '本局得分', values: s.scores.slice() }] }),

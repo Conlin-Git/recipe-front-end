@@ -2,7 +2,7 @@ import { pick } from '../core/rng'
 import type { Difficulty, Seat } from '../core/types'
 import { BOARD, GROUPS, isLot, lotAt, LOTS, STATION, UTILITY } from './data'
 import {
-  alive, BAIL, buildProblem, canOffer, claimsOf, groupOf, hasSet, liquid, minBid, mortgageProblem, mortgageValue, ownedBy, redeemCost, redeemProblem, rentOf, sellProblem, takeoverFee, tradable, tradeProblem,
+  renewalRefund, canSign, signRefund, alive, BAIL, buildProblem, canOffer, claimsOf, groupOf, hasSet, liquid, minBid, mortgageProblem, mortgageValue, ownedBy, redeemCost, redeemProblem, rentOf, sellProblem, takeoverFee, tradable, tradeProblem,
   type Bundle, type MonopolyAction, type MonopolyState,
 } from './rules'
 
@@ -104,10 +104,12 @@ function bid(s: MonopolyState, seat: Seat, level: Difficulty, rng: () => number)
     const value = Math.max(gainOf(s, seat, a.at) * (completes(s, seat, a.at) ? 0.75 : 1), price + (threat - price) * 0.5)
     limit = Math.min(cash - (completes(s, seat, a.at) ? 10 : 40), value)
   }
+  const signed = canSign(s, seat)
+  if (signed || a.signed === seat) limit = Math.min(cash, limit + signRefund(Math.max(0, limit)))
   const least = minBid(a)
   if (limit < least) return { type: 'pass' }
   // 起步低、小步加：既不多花钱，也不至于拖太久
-  return { type: 'bid', amount: Math.max(least, Math.min(Math.floor(limit), round10(a.bid ? a.bid + price * 0.08 : price * 0.3))) }
+  return { type: 'bid', ...(signed ? { sign: true } : {}), amount: Math.max(least, Math.min(Math.floor(limit), round10(a.bid ? a.bid + price * 0.08 : price * 0.3))) }
 }
 
 /** 接手抵押地：10% 反正要付，现金宽裕就当场赎回，省得以后再付一次。留多少现金参照 develop 里的赎回 */
@@ -154,7 +156,7 @@ function develop(s: MonopolyState, seat: Seat, level: Difficulty, rng: () => num
   const value = (at: number) => {
     const lot = lotAt(at), h = s.houses[at]!
     const gain = h < 3 ? (lot.rent[3]! - (h ? lot.rent[h]! : lot.rent[0]! * 2)) / (3 - h) : lot.rent[h + 1]! - lot.rent[h]!
-    return (gain * TRAFFIC[lot.group]!) / lot.house
+    return (gain * TRAFFIC[lot.group]!) / (lot.house - renewalRefund(s, at))
   }
   const wanted = mine.filter((at) => { const p = buildProblem(s, seat, at); return !p || p === '现金不够' }).sort((a, b) => value(b) - value(a))
   const site = wanted.find((at) => cash - lotAt(at).house >= safe)

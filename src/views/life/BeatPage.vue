@@ -52,8 +52,8 @@ async function share() {
   if (await copyText(url)) toast.success('旋律链接已复制')
   else toast.error('复制失败，可以直接复制地址栏')
 }
-onMounted(() => { addEventListener('pointerup', up); addEventListener('pointercancel', up); addEventListener('hashchange', onHash) })
-onBeforeUnmount(() => { player.stop(); cancelAnimationFrame(raf); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); removeEventListener('hashchange', onHash) })
+onMounted(() => { addEventListener('resize', up); addEventListener('pointerup', up); addEventListener('pointercancel', up); addEventListener('hashchange', onHash) })
+onBeforeUnmount(() => { player.stop(); cancelAnimationFrame(raf); removeEventListener('resize', up); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); removeEventListener('hashchange', onHash) })
 </script>
 
 <template>
@@ -65,7 +65,7 @@ onBeforeUnmount(() => { player.stop(); cancelAnimationFrame(raf); removeEventLis
         <div class="right"><UiButton :disabled="empty" @click="clear"><Eraser :size="16" />清空</UiButton><UiButton :disabled="empty" @click="share"><Share2 :size="16" />分享</UiButton></div></div>
       <div class="grid" @pointerdown.prevent="down" @pointermove="move">
         <template v-for="r in ROWS" :key="r"><span class="name">{{ ROW_NAMES[r - 1] }}</span>
-          <button v-for="s in STEPS" :key="`${r}-${s}`" type="button" :data-cell="`${r - 1}-${s - 1}`" data-silent class="cell" :class="[`row${r - 1}`, { on: on(r - 1, s - 1), now: step === s - 1, beat: (s - 1) % 4 === 0 }]" :aria-pressed="on(r - 1, s - 1)" :aria-label="`${ROW_NAMES[r - 1]} 第 ${s} 步`" @keydown.enter.prevent="put(r - 1, s - 1, !on(r - 1, s - 1))" @keydown.space.prevent="put(r - 1, s - 1, !on(r - 1, s - 1))" /></template>
+          <button v-for="s in STEPS" :key="`${r}-${s}`" type="button" :data-cell="`${r - 1}-${s - 1}`" data-silent class="cell" :title="ROW_NAMES[r - 1] + ' · 第 ' + s + ' 步'" :class="[`row${r - 1}`, { on: on(r - 1, s - 1), now: step === s - 1, beat: (s - 1) % 4 === 0 }]" :aria-pressed="on(r - 1, s - 1)" :aria-label="`${ROW_NAMES[r - 1]} 第 ${s} 步`" @keydown.enter.prevent="put(r - 1, s - 1, !on(r - 1, s - 1))" @keydown.space.prevent="put(r - 1, s - 1, !on(r - 1, s - 1))" /></template>
       </div>
       <div class="bar low"><SegmentedControl v-model="song.wave" small label="音色" :options="WAVES" /><SegmentedControl v-model="song.scale" small label="音阶" :options="(Object.keys(SCALES) as ScaleId[]).map((k) => ({ value: k, label: SCALES[k].name }))" /></div>
     </section>
@@ -106,4 +106,17 @@ header { margin-bottom: 18px; }
   .low { gap: 6px; } .low :deep(button) { padding: 0 8px; font-size: 12px; }
   .demos { flex: none; flex-wrap: nowrap; gap: 9px; margin-top: 11px; font-size: 13px; white-space: nowrap; overflow-x: auto; scrollbar-width: none; } .demos > * { flex: none; }
 }
+.fit-page { max-width: 72rem; margin-inline: auto; }
+@media (orientation: landscape) and (max-height: 500px) {
+  .fit-page { min-height: 0; overflow: auto; }
+  .page-lead { display: none; }
+  .deck { display: grid; grid-template-columns: minmax(0, 1fr) minmax(9rem, 27%); gap: 2vmin; padding: 2vmin; }
+  .grid { grid-area: 1 / 1 / 3 / 2; grid-auto-flow: row; grid-template-columns: 3em repeat(16, minmax(0, 1fr)); grid-template-rows: repeat(8, minmax(1rem, 1fr)); gap: .8vmin; margin: 0; }
+  .cell { height: 100%; aspect-ratio: auto; }
+  .bar { flex-direction: column; gap: 1vmin; }
+  .right, .bpm { margin-inline: 0; flex-wrap: wrap; gap: 1vmin; }
+  .bpm input { min-width: 3rem; width: 4rem; }
+  .low { overflow-x: auto; }
+}
+@media (hover: hover) { .cell:hover { outline: 2px solid var(--accent); } }
 </style>

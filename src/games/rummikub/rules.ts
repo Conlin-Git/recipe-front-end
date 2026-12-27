@@ -1,9 +1,9 @@
 /** 拉密的牌、牌组判定与共用类型。纯逻辑，界面、引擎、AI 共用同一份判定。 */
 import type { Seat } from '../core/types'
 
-export interface RummiOptions { /** 打几局 */ rounds: number; /** 每回合限时秒数，0 为不限 */ limit: number }
+export interface RummiOptions { extVersion?: 1; xSoftOpen?: 0 | 24 | 27; xReserveSet?: boolean; /** 打几局 */ rounds: number; /** 每回合限时秒数，0 为不限 */ limit: number }
 export type RummiAction =
-  | { type: 'play'; table: number[][] }
+  | { type: 'play'; table: number[][]; reserve?: number }
   | { type: 'draw' }
   | { type: 'pass' }
   /** 到点由房主代为提交：自动摸一张，牌池空了就过 */
@@ -20,6 +20,9 @@ export interface RoundRecord {
   how: 'out' | 'stuck'
 }
 export interface RummiState {
+  restricted?: boolean[]
+  reserves?: boolean[]
+  locks?: Array<{ seat: Seat; tiles: number[] }>
   options: RummiOptions
   /** rest：一局结束，等大家看完结果 */
   phase: 'play' | 'rest' | 'over'
@@ -189,7 +192,7 @@ export function openingPoints(before: readonly number[][], after: readonly numbe
   return after.reduce((sum, ids) => { const set = readSet(ids); return sum + (set.ok && !ids.some((t) => old.has(t)) ? set.points : 0) }, 0)
 }
 /** 一个新桌面为什么不能提交；能提交返回 null。hand 是出牌前的手牌 */
-export function tableProblem(before: readonly number[][], hand: readonly number[], opened: boolean, after: readonly number[][]): string | null {
+export function tableProblem(before: readonly number[][], hand: readonly number[], opened: boolean, after: readonly number[][], minimum = OPEN_POINTS): string | null {
   const flat = after.flat(), seen = new Set(flat)
   if (seen.size < flat.length) return '同一张牌出现了两次'
   const lost = before.flat().filter((t) => !seen.has(t))
@@ -205,7 +208,22 @@ export function tableProblem(before: readonly number[][], hand: readonly number[
   if (bad.length) return bad.length > 1 ? `有 ${bad.length} 组还不成立` : `有一组还不成立：${bad[0]!.why}`
   if (!opened) {
     const points = openingPoints(before, after)
-    if (points < OPEN_POINTS) return `破冰要满 ${OPEN_POINTS} 分，还差 ${OPEN_POINTS - points} 分`
+    if (points < minimum) return `破冰要满 ${minimum} 分，还差 ${minimum - points} 分`
+  }
+  return null
+}
+
+export const threshold = (s: RummiState, seat: Seat) => s.opened[seat] ? 0 : s.options.xSoftOpen || OPEN_POINTS
+export const canRearrange = (s: RummiState, seat: Seat) => !!s.opened[seat] && !s.restricted?.[seat]
+export const lockedBy = (s: RummiState, tile: number) => s.locks?.find(lock => lock.tiles.includes(tile))?.seat
+/** 先检查实体牌、破冰与整桌合法性，再校验原锁和本次新锁。 */
+export function playProblem(s: RummiState, seat: Seat, table: number[][], reserve?: number) {
+  const issue = tableProblem(s.table, s.hands[seat]!, canRearrange(s, seat), table, threshold(s, seat))
+  if (issue) return issue
+  if (s.locks?.some(lock => !table.some(set => keyOf(set) === keyOf(lock.tiles)))) return '留组在主人下回合开始前不能拆分、追加或替换'
+  if (reserve !== undefined) {
+    if (!s.reserves?.[seat]) return '本局没有可用的留组机会'
+    if (!Number.isInteger(reserve) || !table[reserve]?.every(t => s.hands[seat]!.includes(t))) return '只能留本回合全部用手牌新建的组'
   }
   return null
 }

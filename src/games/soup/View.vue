@@ -24,6 +24,7 @@ const cooking = ref(false)
 const asking = ref(false)
 const text = ref('')
 const mode = ref<'ask' | 'guess'>('ask')
+watch(() => s.value.budget?.left, left => { if (left === 0) mode.value = 'guess' }, { immediate: true })
 const log = ref<HTMLElement | null>(null)
 
 onMounted(async () => { if (s.value.phase === 'pick') try { menu.value = await listSoups() } catch (e) { toast.error(e instanceof Error ? e.message : '汤单加载失败') } })
@@ -43,7 +44,7 @@ async function cook() {
 }
 async function ask() {
   const question = text.value.trim(), puzzle = s.value.puzzle
-  if (question.length < 2 || !puzzle || asking.value) return
+  if (question.length < 2 || !puzzle || asking.value || s.value.budget?.finalUsed) return
   asking.value = true
   const guess = mode.value === 'guess'
   try {
@@ -114,22 +115,22 @@ props.session.onEvents((events) => {
     </section>
 
     <template v-else-if="s.puzzle">
-      <section class="surface"><header><b>{{ s.puzzle.title }}</b><small>{{ s.puzzle.level }}</small></header><p>{{ s.puzzle.surface }}</p>
+      <section class="surface"><header><b>{{ s.puzzle.title }}</b><small v-if="s.budget">{{ s.budget.left ? '余 ' + s.budget.left + ' 问' : s.budget.finalUsed ? '问签已用完' : '最后推理' }}</small><small>{{ s.puzzle.level }}</small></header><p>{{ s.puzzle.surface }}</p>
         <Transition name="open"><div v-if="s.answer" class="answer"><b>汤底</b><p>{{ s.answer }}</p></div></Transition></section>
       <ol ref="log" class="log" data-tour="step-2" aria-live="polite">
         <li v-if="!s.lines.length" class="none">还没有人提问。可以先问：故事里有几个人？</li>
         <li v-for="(l, i) in s.lines" :key="i" :class="[l.verdict, { mine: l.seat === session.mySeat }]">
           <p><small v-if="session.players.length > 1">{{ nameOf(l.seat) }}</small><i v-if="l.guess">推理</i>{{ l.question }}</p>
-          <span><b>{{ l.label }}</b><template v-if="l.note">{{ l.note }}</template></span>
+          <span><b>{{ l.label }}</b><i v-if="l.refunded">返 1</i><template v-if="l.note">{{ l.note }}</template></span>
         </li>
         <li v-if="asking" class="pending"><LoaderCircle :size="16" />主持人在想</li>
       </ol>
       <form v-if="s.phase === 'ask' && seated" class="dock" data-tour="step-3" @submit.prevent="ask">
-        <div class="row"><SegmentedControl v-model="mode" small label="提问方式" :options="[{ value: 'ask', label: '提问' }, { value: 'guess', label: '说出真相' }]" />
+        <div class="row"><small v-if="s.budget?.left === 0">{{ s.budget.finalUsed ? '最后推理已提交' : '全桌仅剩一次推理' }}</small><SegmentedControl v-else v-model="mode" small label="提问方式" :options="[{ value: 'ask', label: '提问' }, { value: 'guess', label: '说出真相' }]" />
           <UiButton v-if="!agreed" size="sm" variant="ghost" @click="giveup">{{ yes.includes(session.mySeat!) ? '再想想' : '看汤底' }}<template v-if="s.seats > 1"> {{ yes.length }}/{{ needed(s) }}</template></UiButton>
           <UiButton v-else size="sm" @click="reveal">揭晓汤底</UiButton></div>
         <p v-if="gagged" class="hush">禁言中，不能打字。可以看大家问，也能投票看汤底</p>
-        <div v-else class="row"><textarea v-if="mode === 'guess'" v-model="text" class="input" rows="2" maxlength="300" placeholder="把整件事的来龙去脉讲清楚" aria-label="你的推理" />
+        <div v-else-if="!s.budget?.finalUsed" class="row"><textarea v-if="mode === 'guess'" v-model="text" class="input" rows="2" maxlength="300" placeholder="把整件事的来龙去脉讲清楚" aria-label="你的推理" />
           <input v-else v-model="text" class="input" maxlength="100" autocomplete="off" enterkeyhint="send" placeholder="问一个能用是或不是回答的问题" aria-label="问题" />
           <UiButton type="submit" variant="primary" :disabled="text.trim().length < 2 || asking" aria-label="发送"><SendHorizontal :size="18" /></UiButton></div>
       </form>

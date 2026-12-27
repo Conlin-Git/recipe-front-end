@@ -145,12 +145,13 @@ const hint = computed(() => {
 // ---------------- 牌堆 ----------------
 const viewer = computed(() => props.session.mySeat)
 const odds = computed(() => (over.value ? 0 : bombOdds(s.value, viewer.value)))
-const sure = computed(() => viewer.value !== null && (s.value.known[viewer.value]?.[0] ?? null) !== null)
+const sure = computed(() => s.value.publicTop != null || viewer.value !== null && (s.value.known[viewer.value]?.[0] ?? null) !== null)
 const oddsText = computed(() => (over.value ? '警报解除' : s.value.phase === 'bury' ? '有一张炸弹等着塞回' : sure.value ? (odds.value ? '下一张就是炸弹' : '你知道下一张安全') : '下一张是炸弹'))
 /** 知道位置的牌：透视过的、自己塞回去的；复盘全明牌时直接列出最上面几张 */
 const memo = computed(() => {
   // 手机竖屏复盘高度紧张，否决面板出现时先收起
   if (replaying.value && s.value.pending && size.value.h < 480) return []
+  if (viewer.value === null && s.value.publicTop != null && !replaying.value) return [{ at: 1, kind: kindOf(s.value.publicTop) }]
   const top = replaying.value && s.value.deck.length ? s.value.deck.slice(-3).reverse() : s.value.known[me.value]!
   const list = top.flatMap((card, i) => (card === null ? [] : [{ at: i + 1, kind: kindOf(card) }]))
   if (replaying.value) return list.slice(0, 3)
@@ -235,7 +236,7 @@ props.session.onEvents((events: GameEvent[]) => {
       case 'peek':
         play('gem', 3)
         if (e.cards && !replaying.value) peek.value = (e.cards as number[]).map(kindOf)
-        else show({ kind: 'word', title: '透视未来', note: `${nameOf(e.seat)}看了最上面 3 张`, ms: 900, icon: Eye })
+        else show({ kind: 'word', title: '透视未来', note: e.publicTop != null ? `预报顶牌 · ${INFO[kindOf(e.publicTop)].name}` : `${nameOf(e.seat)}看了最上面 3 张`, ms: 900, icon: Eye })
         break
       case 'draw':
         void flyTo(find('[data-deck] .layer:last-of-type'), seatEl(e.seat), { duration: 380 })
@@ -283,7 +284,7 @@ const danger = computed(() => ({ '--p': odds.value.toFixed(3), '--beat': `${(1.7
 <template>
   <div ref="root" class="kit" :class="{ shaking, hot: odds >= 0.3, rerun: replaying }" :style="danger">
     <Playroom />
-    <div class="board">
+    <div class="board" :class="{ expanded: s.bottom || s.publicTop !== undefined }">
       <section class="rivals" aria-label="对手">
         <SeatPanel
           v-for="seat in rivals" :key="seat" v-anchor.main="session.players[seat]?.id" :seat="seat" :name="nameOf(seat)" :count="s.counts[seat]!" :alive="s.alive[seat]!" :on="!over && s.turn === seat" :turns="!over && s.turn === seat ? s.turns : 0" :attacked="s.attacked"
@@ -306,9 +307,9 @@ const danger = computed(() => ({ '--p': odds.value.toFixed(3), '--beat': `${(1.7
             <span class="heap" :class="{ voided }"><span v-for="c in heap" :key="c.id" class="tossed" :style="c.style"><KittyCard :kind="kindOf(c.id)" /></span></span>
             <strong v-if="voided" :key="s.pending!.nopes.length" class="seal"><OctagonX :size="17" />已否决</strong>
           </button>
-          <p class="odds plain">弃牌 {{ s.pile.length }} 张<span class="tail">点开看记录</span></p>
+          <p class="odds plain">弃牌 {{ s.pile.length }} 张<span v-if="s.publicTop !== undefined || s.bottom" data-tip-tap data-table-keep tabindex="0" :data-tip="`牌堆扩展|${s.bottom ? '底摸须余两张，保留顶牌。' : ''}${s.publicTop !== undefined ? '透视可公开顶牌，换看四张。' : ''}`">房规</span><span v-else class="tail">点开看记录</span></p>
         </div>
-        <ul v-if="memo.length" class="memo" :aria-label="replaying ? '牌堆最上面的牌' : '你知道的牌堆位置'"><li class="cap"><Eye :size="14" />{{ replaying ? '牌堆' : '你知道' }}</li><li v-for="m in memo" :key="m.at" :class="{ bad: m.kind === 'bomb' }">第 {{ m.at }} 张<b>{{ INFO[m.kind].name }}</b></li></ul>
+        <ul v-if="memo.length" class="memo" :aria-label="replaying ? '牌堆最上面的牌' : '你知道的牌堆位置'"><li class="cap"><Eye :size="14" />{{ replaying ? '牌堆' : '你知道' }}</li><li v-for="m in memo" :key="m.at" :class="{ bad: m.kind === 'bomb' }">{{ m.at === 1 && s.publicTop != null ? '公开' : `第 ${m.at} 张` }}<b>{{ INFO[m.kind].name }}</b></li></ul>
       </div></section>
 
       <section class="bar" data-tour="step-3">
@@ -319,10 +320,14 @@ const danger = computed(() => ({ '--p': odds.value.toFixed(3), '--beat': `${(1.7
           <div v-if="acting" class="acts">
             <template v-if="aiming"><UiButton @click="aiming = null"><X :size="17" />取消</UiButton></template>
             <template v-else-if="chosen.length">
+              <button v-if="s.publicTop !== undefined && chosen.length === 1 && kindOf(chosen[0]!) === 'future'" type="button" class="act ok" :disabled="s.left < 4" data-tip="公开预报|未被否决才公开堆顶，自己再看后三张，至少剩四张" @click="send({ type: 'play', cards: chosen, broadcast: true })">预报</button>
               <button v-for="b in buttons" :key="b.key" type="button" class="act" :class="{ ok: !('why' in b.plan) }" :aria-disabled="'why' in b.plan" :data-tip="'why' in b.plan ? `${b.label}|${b.plan.why}` : undefined" @click="launch(b.plan)">{{ b.label }}</button>
               <button type="button" class="act close" aria-label="取消选择" @click="picked = []"><X :size="18" /></button>
             </template>
-            <UiButton v-else variant="primary" @click="draw"><Hand :size="17" />摸一张牌</UiButton>
+            <template v-else>
+              <UiButton v-if="s.bottom" data-bottom :disabled="!s.bottom[me] || s.left < 2" @click="send({ type: 'draw', bottom: true })">底 ×{{ s.bottom[me] }}</UiButton>
+              <UiButton variant="primary" @click="draw"><Hand :size="17" />摸一张牌</UiButton>
+            </template>
           </div>
           <div v-else-if="giving" class="acts"><UiButton variant="primary" :disabled="!picked.length" @click="giveCard()">{{ picked.length ? `交出${INFO[kindOf(Number(picked[0]))].name}` : '先选一张' }}</UiButton></div>
         </div>
@@ -351,7 +356,7 @@ const danger = computed(() => ({ '--p': odds.value.toFixed(3), '--beat': `${(1.7
     <Stretch v-if="won" />
     <div v-if="burying && !alarmed" class="veil"><BuryDialog :left="s.left" :mine="s.turns - 1" :heir="nameOf(heir)" :busy="session.busy" @bury="(at) => send({ type: 'bury', at })" /></div>
     <div v-else-if="peek && !fx" class="veil" @click="peek = null">
-      <div class="peek" role="dialog" aria-label="牌堆最上面的牌"><h3>牌堆最上面 {{ peek.length }} 张</h3><div><span v-for="(k, i) in peek" :key="i" :style="{ '--i': i }"><KittyCard :kind="k" /><em>第 {{ i + 1 }} 张</em></span></div><p>只有你看得到，点一下收起。位置会一直标在牌堆旁边。</p></div>
+      <div class="peek" :class="{ broadcast: peek.length === 4 }" role="dialog" aria-label="牌堆最上面的牌"><h3>牌堆最上面 {{ peek.length }} 张</h3><div><span v-for="(k, i) in peek" :key="i" :style="{ '--i': i }"><KittyCard :kind="k" /><em>{{ peek.length === 4 && !i ? '全桌公开' : `第 ${i + 1} 张` }}</em></span></div><p>{{ peek.length === 4 ? '顶牌公开，后三张仅自己可见。' : '只有你看得到。' }}点一下收起。</p></div>
     </div>
     <div v-else-if="wanting" class="veil" @click.self="wanting = null"><WantSheet :pile="wanting.five ? pileKinds(s) : undefined" :foes="foes.map((seat) => ({ seat, name: nameOf(seat), count: s.counts[seat]! }))" @ask="demand" @close="wanting = null" /></div>
     <div v-else-if="logOpen" class="veil" @click.self="logOpen = false"><PlayLog :log="s.log" :who="nameOf" :total="s.pile.length" :missing="s.missing" :away="replaying ? s.away : undefined" @close="logOpen = false" /></div>
@@ -463,4 +468,16 @@ em, i { font-style: normal; }
 }
 /* 横屏复盘：只剩一条窄缝，保住局面本身 */
 @container kit (max-height: 199.98px) { .bar, .memo, .stock .odds { display: none; } .middle, .rerun .middle:not(.bare) { --keep: 12px; } .board { grid-template: 'center rivals' auto 'center mine' minmax(0, 1fr) / 38% minmax(0, 1fr); } .mine { min-height: 0; overflow: hidden; } .mine .none { min-height: 0; } .mine :deep(.card-fan) { padding-top: 7px; } .tags { z-index: 6; top: auto; bottom: 5px; left: auto; right: 10px; max-width: 110px; } .tags span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } }
+.peek.broadcast span:not(.kitty-card) { width: min(110px, 18cqw, 28cqh); }
+.peek.broadcast > div { gap: clamp(3px, 1vmin, 10px); }
+.expanded .act { min-width: 0; padding-inline: clamp(4px, 1.8vmin, 14px); }
+.expanded .acts { gap: clamp(3px, 1vmin, 8px); }
+@container kit (max-height: 199.98px) {
+  .board.expanded { grid-template: 'center rivals' auto 'center bar' minmax(35px, 1fr) 'center mine' minmax(50px, 1.35fr) / 36% minmax(0, 1fr); }
+  .expanded .bar { display: grid; min-height: 0; padding: 1px; overflow-y: auto; }
+  .expanded .hint { display: none; }
+  .expanded .act, .expanded .acts :deep(.ui-button) { min-height: 32px; padding-inline: 4px; font-size: clamp(11px, 6vmin, 13px); }
+  .peek.broadcast { gap: 3px; padding: 4px; }
+  .peek.broadcast p { display: none; }
+}
 </style>

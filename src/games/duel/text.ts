@@ -52,6 +52,7 @@ export const wonderTip = (w: Wonder) => `${w.name}|${wonderEffect(w)}。造价�
 
 /** 付款明细：「造价 3 金，买泥砖×2（每份 3 金）」。cost 是资源造价，用来区分「不需要资源」和「资源自给」 */
 export function payText(q: Quote, cost?: readonly number[]): string {
+  if (q.credit) return '造价 ' + q.coins + ' 金，购料 ' + (q.trade + q.credit) + ' 金，备料抵 ' + q.credit + ' 金'
   if (q.free) return '连锁免费'
   if (cost && !cost.some((n) => n)) return q.coins ? `造价 ${q.coins} 金` : '没有造价'
   const bought = q.buy.flatMap((n, r) => (n ? [`${RES[r]}×${n}（每份 ${q.prices[r]} 金）`] : []))

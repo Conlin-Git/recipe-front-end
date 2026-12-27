@@ -41,7 +41,12 @@ describe('房规与可见性', () => {
     expect(fields({ ...gd, ghost: 'red' })).toContain('hardWin')
     expect(fields({ ...gd, style: 'push' })).not.toContain('chow')
     expect(normalize({ multiplier: 7, cap: 99, jokerTile: 2 })).toMatchObject({ multiplier: 1, cap: 4, jokerTile: -1 })
-    expect(Object.keys(defaults).sort()).toEqual(game.options.map(f => f.key).sort())
+    const keys = game.options.map(f => f.key)
+    expect(Object.keys(defaults).sort()).toEqual(keys.filter(k => !/^x[A-Z]/.test(k)).sort())
+    expect(keys.filter(k => /^x[A-Z]/.test(k)).sort()).toEqual(['xCrossSuit', 'xWallLight'])
+    expect(fields({ sea: false, mode: 'flow' })).toEqual(expect.arrayContaining(['xWallLight', 'xCrossSuit']))
+    expect(fields({})).not.toContain('xWallLight')
+    expect(fields({ ...gd, mode: 'flow' })).not.toContain('xCrossSuit')
   })
   it('手牌、牌墙、换牌、未揭晓的缺门与暗杠不泄露', () => {
     let s = init()

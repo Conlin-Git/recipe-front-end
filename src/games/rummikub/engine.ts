@@ -2,7 +2,7 @@
 import { randInt, rngFrom, shuffle } from '../core/rng'
 import type { GameEngine, GameEvent, Seat } from '../core/types'
 import { think } from './ai'
-import { changedSets, HAND, isTile, openingPoints, playedTiles, type RoundRecord, type RummiAction, type RummiOptions, type RummiState, sumPips, tableProblem, TILES, totalsOf, waitingFor } from './rules'
+import { changedSets, HAND, isTile, openingPoints, playedTiles, type RoundRecord, type RummiAction, type RummiOptions, type RummiState, sumPips, playProblem, OPEN_POINTS, TILES, totalsOf, waitingFor } from './rules'
 
 const ROUNDS = [1, 3], LIMITS = [0, 60, 120]
 /** 上一手的动效演完才开始计时 */
@@ -30,6 +30,8 @@ function deal(s: RummiState, first: Seat, rng: () => number, now: number) {
   s.left = deck.length
   s.table = []
   s.opened = s.hands.map(() => false)
+  if (s.options.xSoftOpen) s.restricted = s.hands.map(() => false)
+  if (s.options.xReserveSet) { s.reserves = s.hands.map(() => true); s.locks = [] }
   s.passes = 0
   s.marks = s.hands.map(() => [])
   s.fresh = s.hands.map(() => null)
@@ -64,6 +66,7 @@ function finish(s: RummiState, how: RoundRecord['how'], now: number, events: Gam
 }
 function pass(s: RummiState, now: number) {
   s.turn = (s.turn + 1) % s.humans.length
+  if (s.locks) s.locks = s.locks.filter(lock => lock.seat !== s.turn)
   s.turns++
   s.dueAt = due(s, now)
 }
@@ -73,7 +76,10 @@ export const engine: GameEngine<RummiState, RummiAction, RummiOptions> = {
   init(players, seed, options, now) {
     const rounds = Number(options?.rounds), limit = Number(options?.limit), rng = rngFrom(seed)
     const s: RummiState = {
-      options: { rounds: ROUNDS.includes(rounds) ? rounds : 1, limit: LIMITS.includes(limit) ? limit : 0 },
+      options: {
+        ...(options?.extVersion === 1 && (options.xSoftOpen === 24 || options.xSoftOpen === 27) ? { xSoftOpen: options.xSoftOpen } : {}),
+        ...(options?.extVersion === 1 && options.xReserveSet === true ? { xReserveSet: true } : {}),
+        rounds: ROUNDS.includes(rounds) ? rounds : 1, limit: LIMITS.includes(limit) ? limit : 0 },
       phase: 'play', round: 0, first: 0, turn: 0, turns: 0, hands: [], counts: [], pool: [], left: 0, table: [], opened: [], passes: 0, marks: [], fresh: [], dueAt: null,
       rounds: [], humans: players.map((p) => p.kind === 'human'), ready: [], restUntil: 0,
     }
@@ -101,7 +107,7 @@ export const engine: GameEngine<RummiState, RummiAction, RummiOptions> = {
     // 先按总张数封顶，再逐张检查：联机时动作来自别人的浏览器，不能让超大的数组拖慢房主
     if (!Array.isArray(table) || table.length > TILES || !table.every((set) => Array.isArray(set) && set.length > 0 && set.length <= TILES)) return '桌面格式不正确'
     if (table.reduce((sum, set) => sum + set.length, 0) > TILES || !table.every((set) => Array.from(set).every(isTile))) return '桌面上有不存在的牌'
-    return tableProblem(s.table, s.hands[seat]!, s.opened[seat]!, table)
+    return playProblem(s, seat, table, action.reserve)
   },
   reduce(state, seat, action, ctx) {
     const s = clone(state), events: GameEvent[] = []
@@ -113,6 +119,7 @@ export const engine: GameEngine<RummiState, RummiAction, RummiOptions> = {
       }
       return { state: s, events }
     }
+    if (s.restricted?.[seat]) s.restricted = s.restricted.map((v, i) => i !== seat && v)
     if (action.type === 'play') {
       const tiles = playedTiles(s.table, action.table), opening = !s.opened[seat], kept = new Set(s.table.flat())
       const points = opening ? openingPoints(s.table, action.table) : 0
@@ -121,10 +128,15 @@ export const engine: GameEngine<RummiState, RummiAction, RummiOptions> = {
       s.hands[seat] = s.hands[seat]!.filter((t) => !tiles.includes(t))
       s.counts[seat] = s.hands[seat]!.length
       s.opened[seat] = true
+      if (s.restricted && opening && points < OPEN_POINTS) s.restricted = s.restricted.map((v, i) => i === seat || v)
+      if (action.reserve !== undefined) {
+        s.locks = [...s.locks!, { seat, tiles: [...action.table[action.reserve]!] }]
+        s.reserves = s.reserves!.map((v, i) => i !== seat && v)
+      }
       s.passes = 0
       s.marks[seat] = tiles
       s.fresh[seat] = null
-      events.push({ type: 'play', seat, tiles, moved, opening, points })
+      events.push({ type: 'play', seat, tiles, moved, opening, points, ...(action.reserve !== undefined ? { reserve: action.reserve } : {}) })
       if (!s.counts[seat]) finish(s, 'out', ctx.now, events)
       else pass(s, ctx.now)
       return { state: s, events }

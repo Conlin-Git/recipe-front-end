@@ -27,6 +27,8 @@ export interface CodenamesState {
   phase: 'clue' | 'guess' | 'over'
   /** 本轮还能翻几张，UNLIMITED 为不限 */
   left: number
+  relay?: number[]
+  carry?: number[]
   history: ClueRecord[]
   /** 各座位标记的格子，只有本队可见 */
   marks: number[][]
@@ -40,7 +42,7 @@ export interface CodenamesState {
   endsAt?: number
 }
 export type CodenamesAction = { type: 'clue'; word: string; count: number } | { type: 'flip'; at: number } | { type: 'mark'; at: number } | { type: 'stop' } | { type: 'time' }
-export interface CodenamesOptions { aiSpymaster: boolean; llm?: boolean; seconds?: number }
+export interface CodenamesOptions { aiSpymaster: boolean; llm?: boolean; seconds?: number; extVersion?: number; xCarryGuess?: boolean; xRelayCells?: number }
 const LIMITS = [0, 90, 180]
 
 export const teamOf = (seat: Seat): Team => (seat % 2) as Team
@@ -68,7 +70,9 @@ export function clueProblem(s: CodenamesState, word: unknown, count: unknown): s
 const until = (s: CodenamesState, now: number) => (s.seconds ? now + s.seconds * 1000 : 0)
 function giveClue(s: CodenamesState, word: string, count: number, now: number, events: GameEvent[]): CodenamesState {
   events.push({ type: 'clue', team: s.turn, word, count })
-  return { ...s, phase: 'guess', endsAt: until(s, now), left: count === UNLIMITED || count === 0 ? UNLIMITED : count + 1, history: [...s.history, { team: s.turn, word, count, picks: [] }] }
+  const bonus = count > 0 ? s.carry?.[s.turn] ?? 0 : 0
+  const spent = bonus ? { carry: s.carry!.map((n, i) => i === s.turn ? 0 : n) } : {}
+  return { ...s, ...spent, phase: 'guess', endsAt: until(s, now), left: count === UNLIMITED || count === 0 ? UNLIMITED : count + 1 + bonus, history: [...s.history, { team: s.turn, word, count, picks: [] }] }
 }
 /** 开始某队的回合；没有真人或 AI 能出线索时由系统直接给 */
 function beginTurn(s: CodenamesState, team: Team, rng: () => number, now: number, events: GameEvent[]): CodenamesState {
@@ -94,6 +98,10 @@ export const engine: GameEngine<CodenamesState, CodenamesAction, CodenamesOption
       words: shuffle(rng, WORDS).slice(0, 25), key, open: Array<boolean>(25).fill(false), seats, auto, clerk, first, turn: first,
       phase: 'clue', left: 0, history: [], marks: seats.map(() => []), winner: null, reason: '', llm: !!options.llm,
       seconds: LIMITS.includes(Number(options.seconds)) ? Number(options.seconds) : 0, endsAt: 0,
+    }
+    if (options.extVersion === 1 && options.xCarryGuess === true) state.carry = [0, 0]
+    if (options.extVersion === 1 && (options.xRelayCells === 1 || options.xRelayCells === 2)) {
+      state.relay = shuffle(rngFrom(seed ^ 0x52454c59), state.words.map((_, i) => i)).slice(0, options.xRelayCells)
     }
     return beginTurn(state, first, rng, now, [])
   },
@@ -136,7 +144,10 @@ export const engine: GameEngine<CodenamesState, CodenamesAction, CodenamesOption
       const marks = s.marks.map((list, i) => (i === seat ? (on ? [...list, action.at] : list.filter((at) => at !== action.at)) : list))
       return { state: { ...s, marks }, events: [{ type: 'mark', seat, at: action.at, on }] }
     }
-    if (action.type === 'stop') return { state: beginTurn(s, foe, rngFrom(ctx.rand), ctx.now, events), events }
+    if (action.type === 'stop') {
+      const saved = s.carry && s.left > 0 ? { ...s, carry: s.carry.map((n, i) => i === s.turn ? 1 : n) } : s
+      return { state: beginTurn(saved, foe, rngFrom(ctx.rand), ctx.now, events), events }
+    }
 
     const { at } = action
     const color = s.key[at]!
@@ -153,6 +164,10 @@ export const engine: GameEngine<CodenamesState, CodenamesAction, CodenamesOption
     if (color === ASSASSIN) win(foe, `${TEAM_NAME[s.turn]}翻到了刺客「${s.words[at]}」`)
     else if (!remaining(next, RED)) win(RED, '红队的特工全部现身')
     else if (!remaining(next, BLUE)) win(BLUE, '蓝队的特工全部现身')
+    else if (color === s.turn && next.left !== UNLIMITED && s.relay?.includes(at)) {
+      next.left++
+      events.push({ type: 'relay', at })
+    }
     else if (color !== s.turn || next.left === 0) next = beginTurn(next, foe, rngFrom(ctx.rand), ctx.now, events)
     return { state: next, events }
   },
@@ -234,7 +249,7 @@ function thinkGuess(s: CodenamesState, _seat: Seat, difficulty: Difficulty, rng:
   const noise = difficulty === 'easy' ? 7 : difficulty === 'normal' ? 2.2 : 0.01
   // 数字 0 表示「和我方词都无关」，反着猜
   const sign = clue.count === 0 ? -1 : 1
-  const ranked = s.words.map((word, at) => ({ at, score: sign * relate(clue.word, word) + rng() * noise })).filter(({ at }) => !s.open[at]).sort((a, b) => b.score - a.score)
+  const ranked = s.words.map((word, at) => ({ at, score: sign * relate(clue.word, word) + rng() * noise + (s.left > 0 && s.relay?.includes(at) ? 0.1 : 0) })).filter(({ at }) => !s.open[at]).sort((a, b) => b.score - a.score)
   const goal = clue.count === UNLIMITED ? 3 : Math.max(1, clue.count)
   const best = ranked[0]!
   if (clue.picks.length >= goal || (clue.picks.length && best.score < 3)) return { type: 'stop' }

@@ -3,7 +3,7 @@ import { rngFrom, shuffle } from '../core/rng'
 import type { GameEngine, Seat } from '../core/types'
 import { WORDS, type DrawWord } from './words'
 
-export interface DrawOptions { rounds: number; seconds: number }
+export interface DrawOptions { rounds: number; seconds: number; extVersion?: number; xEarlyHint?: boolean; xSprintSec?: number }
 export interface GuessLine { seat: Seat; text: string; hit: boolean; close: boolean }
 export interface DrawState {
   options: DrawOptions
@@ -24,13 +24,14 @@ export interface DrawState {
   lines: GuessLine[]
   scores: number[]
   gained: number[]
+  assisted?: boolean
   startedAt: number
   endsAt: number
   used: string[]
   /** 每一轮的答案，结束后画廊里展示 */
   history: Array<{ seat: Seat; word: string; solved: number }>
 }
-export type DrawAction = { type: 'choose'; index: number } | { type: 'guess'; text: string } | { type: 'giveup' } | { type: 'away' } | { type: 'time' }
+export type DrawAction = { type: 'choose'; index: number } | { type: 'guess'; text: string } | { type: 'assist' } | { type: 'giveup' } | { type: 'away' } | { type: 'time' }
 
 const CHOOSE_MS = 15_000
 const REVEAL_MS = 6_000
@@ -40,7 +41,7 @@ const clean = (text: string) => text.replace(/[\s，。！？,.!?~～·-]/g, '')
 function deal(s: DrawState, rand: number, now: number): DrawState {
   const fresh = WORDS.filter((w) => !s.used.includes(w.text))
   const choices = shuffle(rngFrom(rand), fresh.length >= 3 ? fresh : WORDS).slice(0, 3)
-  return { ...s, phase: 'choose', choices, word: null, length: 0, category: null, opened: [], solved: [], away: [], lines: [], gained: s.scores.map(() => 0), startedAt: now, endsAt: now + CHOOSE_MS }
+  return { ...s, ...(s.options.xEarlyHint ? { assisted: false } : {}), phase: 'choose', choices, word: null, length: 0, category: null, opened: [], solved: [], away: [], lines: [], gained: s.scores.map(() => 0), startedAt: now, endsAt: now + CHOOSE_MS }
 }
 function begin(s: DrawState, index: number, now: number): DrawState {
   const word = s.choices[index]!
@@ -49,7 +50,7 @@ function begin(s: DrawState, index: number, now: number): DrawState {
 function reveal(s: DrawState, now: number): DrawState {
   const drawer = drawerOf(s)
   const gained = [...s.gained]
-  gained[drawer] = Math.min(12, s.solved.length * 4)
+  gained[drawer] = Math.max(0, Math.min(12, s.solved.length * 4) - (s.assisted ? 2 : 0))
   return { ...s, phase: 'reveal', gained, opened: [...s.word!.text], category: s.word!.hint, scores: s.scores.map((v, i) => v + gained[i]!), endsAt: now + REVEAL_MS, history: [...s.history, { seat: drawer, word: s.word!.text, solved: s.solved.length }] }
 }
 /** 过半时给类别，剩四分之一时翻开一个字（两字以上）。 */
@@ -60,6 +61,16 @@ function hintDue(s: DrawState): { at: number; kind: 'category' | 'char' } | null
   return null
 }
 
+export function canAssist(s: DrawState, now: number) {
+  const hint = hintDue(s)
+  return s.phase === 'draw' && !!s.options.xEarlyHint && !s.assisted && !!hint && now < Math.min(hint.at, s.endsAt)
+}
+function publishHint(s: DrawState, rand: number): DrawState {
+  if (s.category === null) return { ...s, category: s.word!.hint }
+  const at = rand % s.length
+  return { ...s, opened: [...s.word!.text].map((c, i) => i === at ? c : null) }
+}
+
 export const engine: GameEngine<DrawState, DrawAction, DrawOptions> = {
   defaultOptions: { rounds: 2, seconds: 80 },
   init(players, seed, options, now) {
@@ -68,6 +79,8 @@ export const engine: GameEngine<DrawState, DrawAction, DrawOptions> = {
       options: { rounds: Math.min(4, Math.max(1, Number(options.rounds) || 2)), seconds: Math.min(180, Math.max(40, Number(options.seconds) || 80)) },
       seats: players.length, turn: 0, phase: 'choose', choices: [], word: null, length: 0, category: null, opened: [], solved: [], away: [], lines: [], scores: zero, gained: zero, startedAt: now, endsAt: now, used: [], history: [],
     }
+    if (options.extVersion === 1 && options.xEarlyHint === true) base.options.xEarlyHint = true
+    if (options.extVersion === 1 && (options.xSprintSec === 10 || options.xSprintSec === 15)) base.options.xSprintSec = options.xSprintSec
     return deal(base, seed, now)
   },
   active(s) {
@@ -83,7 +96,9 @@ export const engine: GameEngine<DrawState, DrawAction, DrawOptions> = {
       case 'choose':
         if (s.phase !== 'choose' || seat !== drawer) return '现在不能选词'
         return Number.isInteger(action.index) && s.choices[action.index] ? null : '没有这个词'
+      case 'assist': return drawer === seat && canAssist(s, ctx.now) ? null : '当前不能提前提示'
       case 'guess':
+        if (s.options.xSprintSec && ctx.now >= s.endsAt) return '作画已截止'
         if (s.phase !== 'draw') return '还没开始画'
         if (seat === drawer) return '画手不能猜'
         if (s.solved.includes(seat)) return '你已经猜中了'
@@ -100,6 +115,7 @@ export const engine: GameEngine<DrawState, DrawAction, DrawOptions> = {
   reduce(s, seat, action, ctx) {
     switch (action.type) {
       case 'choose': return { state: begin(s, action.index, ctx.now), events: [{ type: 'start' }] }
+      case 'assist': return { state: { ...publishHint(s, ctx.rand), assisted: true }, events: [{ type: 'hint' }] }
       case 'giveup': return { state: reveal(s, ctx.now), events: [{ type: 'reveal' }] }
       case 'away': {
         const next: DrawState = { ...s, away: [...s.away.filter((i) => i !== seat), seat] }
@@ -115,10 +131,11 @@ export const engine: GameEngine<DrawState, DrawAction, DrawOptions> = {
         const lines = [...s.lines, { seat, text: hit ? '猜中了' : action.text.trim(), hit, close }].slice(-40)
         const away = s.away.filter((i) => i !== seat)
         if (!hit) return { state: { ...s, lines, away }, events: [{ type: 'guess', seat, close }] }
-        const left = Math.max(0, (s.endsAt - ctx.now) / (s.options.seconds * 1000))
+        const endsAt = !s.solved.length && s.options.xSprintSec ? Math.min(s.endsAt, ctx.now + s.options.xSprintSec * 1000) : s.endsAt
+        const left = Math.max(0, (s.startedAt + s.options.seconds * 1000 - ctx.now) / (s.options.seconds * 1000))
         const gained = [...s.gained]
         gained[seat] = Math.round(4 + left * 6) + (s.solved.length ? 0 : 2)
-        const next: DrawState = { ...s, lines, gained, away, solved: [...s.solved, seat] }
+        const next: DrawState = { ...s, lines, gained, away, endsAt, solved: [...s.solved, seat] }
         const all = next.solved.length + away.length >= s.seats - 1
         return { state: all ? reveal(next, ctx.now) : next, events: [{ type: 'hit', seat }, ...(all ? [{ type: 'reveal' }] : [])] }
       }
@@ -127,9 +144,7 @@ export const engine: GameEngine<DrawState, DrawAction, DrawOptions> = {
         if (s.phase === 'draw') {
           const hint = ctx.now >= s.endsAt - 50 ? null : hintDue(s)
           if (!hint) return { state: reveal(s, ctx.now), events: [{ type: 'reveal' }] }
-          if (hint.kind === 'category') return { state: { ...s, category: s.word!.hint }, events: [{ type: 'hint' }] }
-          const at = ctx.rand % s.length
-          return { state: { ...s, opened: [...s.word!.text].map((c, i) => (i === at ? c : null)) }, events: [{ type: 'hint' }] }
+          return { state: publishHint(s, ctx.rand), events: [{ type: 'hint' }] }
         }
         const turn = s.turn + 1
         if (turn >= s.seats * s.options.rounds) return { state: { ...s, phase: 'over' }, events: [] }

@@ -12,6 +12,7 @@ export const BONUS = { row: 2, col: 7, color: 10 } as const
 
 export interface Line { color: number; count: number }
 export interface Board {
+  extra?: number
   score: number
   /** 25 格墙面，1 表示已铺 */
   wall: number[]
@@ -22,6 +23,8 @@ export interface Board {
   lost?: number
 }
 export interface AzulState {
+  band?: number
+  clean?: boolean
   boards: Board[]
   factories: number[][]
   center: number[]
@@ -41,6 +44,9 @@ export interface AzulState {
 export interface AzulAction { type: 'take'; from: number; color: number; row: number }
 
 export const colOf = (row: number, color: number) => (color + row) % COLORS
+export const bandCol = (s: AzulState) => s.band ? (s.round - 1) % COLORS : -1
+export const cleanFloor = (b: Board) => b.floor.every(c => c === MARKER)
+export const cleanReady = (b: Board) => b.lines.filter((l, r) => l.count > r).length
 export const colorAt = (row: number, col: number) => (col - row + COLORS) % COLORS
 export const floorPenalty = (n: number) => FLOOR.slice(0, n).reduce((a, b) => a + b, 0)
 

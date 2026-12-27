@@ -1,3 +1,4 @@
+import { extensionFields } from '../core/extensions'
 import type { GameModule } from '../core/registry'
 import { BARON, GUARD, KING, PRINCE } from './data'
 import { engine } from './engine'
@@ -16,7 +17,7 @@ function aiDelay(s: LoveState): number {
 export default {
   engine,
   view: () => import('./View.vue'),
-  options: [{ key: 'fast', label: '快速局', hint: '目标徽章减到 2 人 4 枚、3 人 3 枚、4 人 2 枚；关掉是 2 人 7 枚、3 人 5 枚、4 人 4 枚', type: 'switch' }],
+  options: [{ key: 'fast', label: '快速局', hint: '目标徽章减到 2 人 4 枚、3 人 3 枚、4 人 2 枚；关掉是 2 人 7 枚、3 人 5 枚、4 人 4 枚', type: 'switch' }, ...extensionFields('loveletter')],
   soloSeats: [2, 3, 4],
   aiDelay,
   // 最后一手演完要三四秒，再留一会儿看终局小结
@@ -28,6 +29,7 @@ export default {
   secrets: true,
   guide,
   rules: [
+    { title: '可选扩展', items: ['公开搜查每人每小局一次。卫兵亮出自己的留牌，可猜同一目标的两个不同角色，不能猜卫兵。','侍女探路可放弃保护私看牌堆顶一张，不能看开局暗弃牌。无牌可看时仍获得保护。'] },
     { title: '目标', items: ['一整场由很多小局组成，赢一局得 1 枚好感徽章，先集齐的人赢得整场。同一局里几个人同时集齐就并列获胜。', '标准目标：2 人 7 枚、3 人 5 枚、4 人 4 枚。快速局：2 人 4 枚、3 人 3 枚、4 人 2 枚。'] },
     { title: '开局', items: ['一共 16 张牌。每局先暗弃 1 张，谁都不知道是什么；两人局再明弃 3 张。', '每人发 1 张。第一局随机先手，之后由上一局的胜者先手。'] },
     { title: '回合', items: ['轮到你时自动摸 1 张，从两张里选 1 张打出，马上结算效果，然后轮到下家。', '打出的牌一直摆在各自面前，所有人都看得到。', '出局的人亮出手牌放进弃牌区，这一局不再行动，下一局照常参加。'] },

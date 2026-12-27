@@ -6,7 +6,7 @@ export type { PwAction, PwState } from './rules'
 
 export const engine: GameEngine<PwState, PwAction> = {
   defaultOptions: {},
-  init: (_players, seed) => init(seed),
+  init: (_players, seed, options) => init(seed, options),
   active: (s) => { const turn = turnOf(s); return turn === null ? [] : [turn] },
   validate,
   reduce,

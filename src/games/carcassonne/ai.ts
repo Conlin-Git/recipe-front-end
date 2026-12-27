@@ -5,7 +5,7 @@
  */
 import type { Difficulty, Seat } from '../core/types'
 import { KINDS, MAX_FEATS, STEP, TILE_TOTAL, TURNED, TYPES } from './data'
-import { freeMen, spotsFor, totalOf, type CcAction, type CcState, type Placed, type Spot } from './rules'
+import { adjacencies, recallable, infill, freeMen, spotsFor, totalOf, type CcAction, type CcState, type Placed, type Spot } from './rules'
 
 const W = 256, HALF = 128
 const cell = (x: number, y: number) => (y + HALF) * W + x + HALF
@@ -386,6 +386,8 @@ export function chooseAction(s: CcState, seat: Seat, difficulty: Difficulty, rng
   const skill = SKILL[difficulty], scratch = new Float64Array(s.players), choices: Choice[] = []
   const sim = new Sim(s, s.tiles, skill)
   if (s.stage === 'man') {
+    const man = recallable(s, seat)[0]
+    if (man && !freeMen(s,seat) && !infill(s) && s.left >= s.players) return { type:'recall', tile:man.tile, feat:man.feat }
     if (rng() < skill.blind * 0.5) return { type: 'skip' }
     weighMen(sim, seat, s, null, scratch, choices)
   } else {
@@ -396,6 +398,9 @@ export function chooseAction(s: CcState, seat: Seat, difficulty: Difficulty, rng
       weighMen(sim, seat, s, spot, scratch, choices)
       sim.take(mark)
     }
+  }
+  if (s.fill) for (const c of choices) {
+    if (c.feat < 0 && adjacencies(s.tiles, c.spot ?? s.tiles.at(-1)!) >= 3) c.score += s.fill
   }
   if (skill.noise) for (const c of choices) c.score += (rng() + rng() + rng() - 1.5) * skill.noise * 2
   choices.sort((a, b) => b.score - a.score)

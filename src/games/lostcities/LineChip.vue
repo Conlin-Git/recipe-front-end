@@ -4,15 +4,27 @@ import { computed } from 'vue'
 import FloatingDelta from '../../components/ui/FloatingDelta.vue'
 import RollingNumber from '../../components/ui/RollingNumber.vue'
 import { signed } from './art'
-import { BONUS, COST, LONG, scoreLine, TERRAINS } from './rules'
+import { BONUS, COST, LONG, routeScore, valueOf, campColor, type LostState, TERRAINS } from './rules'
 import TerrainIcon from './TerrainIcon.vue'
 
-const props = defineProps<{ cards: number[]; color: number; owner: string; /** 刚刚从负分翻正，闪一下 */ turned?: boolean }>()
-const s = computed(() => scoreLine(props.cards))
+const props = defineProps<{ state: LostState; seat: number; cards: number[]; color: number; owner: string; /** 刚刚从负分翻正，闪一下 */ turned?: boolean }>()
+const s = computed(() => routeScore(props.state, props.seat, props.cards))
 const terrain = computed(() => TERRAINS[props.color]!)
 /** 还要多少点数字才回本 */
 const short = computed(() => Math.ceil(-s.value.net / s.value.times))
+const camp = computed(() => props.color === campColor(props.state))
+const streak = computed(() => {
+  const { digits, camp: won } = s.value, end = digits.at(-1)
+  if (won) return '驿 +' + won
+  if (!end) return '驿路'
+  if (end === 10) return '驿止'
+  return (digits.at(-2) === end-1 ? (end-1) + '·' : '') + end + '→' + (end+1)
+})
 const note = computed(() => (s.value.net < 0 ? `差 ${short.value} 回本` : s.value.count >= LONG ? `满八 +${BONUS}` : `${s.value.count}/${LONG} 张`))
+const surveyed = computed(() => {
+  const change = props.state.surveys?.[props.seat]
+  return change && props.cards.includes(change.card) ? '。勘测 ' + valueOf(change.card) + '→' + (valueOf(change.card) + change.shift) : ''
+})
 const tip = computed(() => {
   const { count, sum, wagers, times, bonus, net } = s.value, head = `${props.owner}的${terrain.value.name}线`
   if (!count) return `${head}，还没开|放下第一张就先欠 ${COST} 分，之后把数字加回来`
@@ -21,9 +33,9 @@ const tip = computed(() => {
 </script>
 
 <template>
-  <span class="line-chip" :class="[s.count ? (s.net < 0 ? 'owing' : 'earning') : 'closed', { turned, long: s.count >= LONG }]" :data-tip="tip" data-tip-tap>
-    <template v-if="s.count"><span class="net"><RollingNumber :value="s.net" :format="signed" /><b v-if="s.wagers" class="times">×{{ s.times }}</b></span><small>{{ note }}</small></template>
-    <template v-else><TerrainIcon class="glyph" :color="color" /><small>{{ terrain.name }}</small></template>
+  <span class="line-chip" :class="[s.count ? (s.net < 0 ? 'owing' : 'earning') : 'closed', { turned, long: s.count >= LONG }]" :data-tip="tip + surveyed + (camp ? '。补给驿路连续三个相邻数字另加 ' + state.camp + ' 分，不乘押注倍数。' : '')" data-tip-tap tabindex="0">
+    <template v-if="s.count"><span class="net"><RollingNumber :value="s.net" :format="signed" /><b v-if="s.wagers" class="times">×{{ s.times }}</b></span><small>{{ camp ? streak : note }}</small></template>
+    <template v-else><TerrainIcon class="glyph" :color="color" /><small>{{ camp ? terrain.name + '驿' : terrain.name }}</small></template>
     <FloatingDelta :value="s.net" />
   </span>
 </template>

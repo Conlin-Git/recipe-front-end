@@ -54,7 +54,7 @@ export function infer(s: LoveState, me: Seat): Belief {
     const t = m.target
     if (t === null) continue
     const a = like[m.seat]!, b = like[t]!
-    if (m.card === GUARD && !m.hit) b[m.guess!] = 0
+    if (m.card === GUARD && !m.hit) { b[m.guess!] = 0; if (m.second) b[m.second] = 0 }
     if (m.card === PRIEST) sees[m.seat]![t] = true
     if (m.card === BARON) {
       if (m.loser === null) {

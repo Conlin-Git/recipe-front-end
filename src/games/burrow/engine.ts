@@ -16,6 +16,8 @@ export interface State extends Round {
   energy: number[]
   pace: number
   lap: number
+  bend?: boolean
+  wind?: { bonus: number; eligible: boolean[]; used: boolean[] }
 }
 export function stride(s: State, p: number, a: number) {
   const id = s.runners[p]!,
@@ -26,9 +28,21 @@ export function stride(s: State, p: number, a: number) {
   if (id === 1 && s.scores.includes(pos + steps)) steps += 2
   return steps
 }
+export const canWind = (s: State, p: number) => !!(s.wind?.eligible[p] && !s.wind.used[p] && s.energy[p])
+export function route(s: State, p: number, tactic: number, wind = false) {
+  const before = s.scores[p]!
+  const steps = stride(s, p, tactic) + (wind ? s.wind!.bonus : 0)
+  const end = before + steps
+  const crossed = Math.floor(end / 10) > Math.floor(before / 10)
+  const supplies = crossed && !(s.bend && tactic === 2 && end < 40)
+  const left = Math.min(5, s.energy[p]! + (tactic === 0 ? 2 : -tactic) + (supplies ? (s.runners[p] === 2 ? 2 : 1) : 0))
+  return { steps, end, left, supplies }
+}
 export const engine = round<State>({
-  setup(n, rng) {
+  setup(n, rng, opts) {
     return {
+      ...(opts.extVersion === 1 && opts.xBendStop === true ? { bend: true } : {}),
+      ...(opts.extVersion === 1 && (opts.xSlipstream === 1 || opts.xSlipstream === 2) ? { wind: { bonus: opts.xSlipstream, eligible: Array<boolean>(n).fill(false), used: Array<boolean>(n).fill(false) } } : {}),
       ...start(n, '接力赛起跑！每过十格补充体力'),
       runners: shuffle(rng, range(6)).slice(0, n),
       energy: range(n).fill(3),
@@ -39,23 +53,25 @@ export const engine = round<State>({
   moves: (s, p) =>
     range(3)
       .filter((a) => a <= s.energy[p]!)
-      .map((a) => move('run', a)),
+      .map((a) => move('run', a))
+      .concat(canWind(s, p) ? [move('wind', 1)] : []),
   apply(s, p, a, rng) {
-    const steps = stride(s, p, a.at),
-      before = s.scores[p]!
-    s.scores[p]! += steps
-    const supplies = Math.floor(s.scores[p]! / 10) > Math.floor(before / 10)
-    s.energy[p] = Math.min(5, s.energy[p]! + (a.at === 0 ? 2 : -a.at) + (supplies ? (s.runners[p] === 2 ? 2 : 1) : 0))
-    s.news = crew[s.runners[p]!] + ' ' + tactics[a.at] + ' ' + steps + ' 步' + (supplies ? '，经过补给站' : '')
+    const wind = a.type === 'wind'
+    const { steps, end, left, supplies } = route(s, p, a.at, wind)
+    if (wind) s.wind!.used[p] = true
+    s.scores[p] = end
+    s.energy[p] = left
+    s.news = crew[s.runners[p]!] + ' ' + (wind ? '借风跟跑' : tactics[a.at]) + ' ' + steps + ' 步' + (supplies ? '，经过补给站' : '')
     next(s)
     if (!s.turn) {
       if (Math.max(...s.scores) >= 40) return finish(s, '本轮冲线，跑得最远的选手获胜')
+      if (s.wind) s.wind.eligible = s.scores.map(d => Math.max(...s.scores) - d >= 5)
       s.lap++
       s.pace = rollDie(rng, 4)
     }
   },
   rate(s, p, a) {
-    const d = stride(s, p, a.at)
-    return d + (s.scores[p]! + d >= 40 ? 4 : a.at === 0 && s.energy[p]! <= 2 ? 3.5 : -a.at)
+    const { steps: d, left } = route(s, p, a.at, a.type === 'wind')
+    return d + (s.bend && !left ? -1.5 : 0) + (s.scores[p]! + d >= 40 ? 4 : a.at === 0 && s.energy[p]! <= 2 ? 3.5 : -a.at)
   },
 })

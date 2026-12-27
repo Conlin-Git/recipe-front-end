@@ -17,11 +17,11 @@ export function explain(s: LoveState, seat: Seat, a: LoveAction): Explained {
   switch (card) {
     case GUARD: {
       const guess = a.guess ?? PRINCESS, left = unseen(s, seat)[guess] ?? 0
-      return { text: `用卫兵猜 @${target} 是${nameOfCard(guess)}`, why: known === guess ? '你知道他手里就是这张' : `${nameOfCard(guess)}还有 ${Math.max(0, left)} 张没露面，${s.players[target!]!.pile.length ? '结合他打过的牌来看可能性大' : '他还没出过牌，先挑容易猜中的'}`, targets }
+      return { text: `用卫兵猜 @${target} 是${nameOfCard(guess)}${a.second ? '或' + nameOfCard(a.second) + '，公开留牌' : ''}`, why: known === guess ? '你知道他手里就是这张' : `${nameOfCard(guess)}还有 ${Math.max(0, left)} 张没露面，${s.players[target!]!.pile.length ? '结合他打过的牌来看可能性大' : '他还没出过牌，先挑容易猜中的'}`, targets }
     }
     case PRIEST: return { text: `用神父看 @${target} 的手牌`, why: '看清他手里的牌，下回合就能用卫兵、男爵或王子对付他', targets }
     case BARON: return { text: `用男爵和 @${target} 比手牌`, why: known !== null && kept !== null && kept > known ? `你知道他手里是${nameOfCard(known)}，比你的${nameOfCard(kept)}小` : kept !== null && kept >= PRINCE ? `你留着的${nameOfCard(kept)}点数够大，赢面不小` : '另一张更不适合现在打出', targets }
-    case MAID: return { text: '打出侍女，下个回合前不能被选中', why: '先保住手里这张牌', targets }
+    case MAID: return a.scout ? { text:'放弃保护，私看牌堆顶', targets } : { text: '打出侍女，下个回合前不能被选中', why: '先保住手里这张牌', targets }
     case PRINCE:
       if (target === seat) return { text: '用王子让自己弃牌重摸', why: blocked ? '其他人都被侍女保护着，王子只能对自己用' : '手里这张点数小，换一张碰碰运气', targets }
       return { text: `用王子让 @${target} 弃掉手牌重摸`, why: known === PRINCESS ? '你知道他手里是公主，弃掉就出局' : '打乱他的手牌，碰上公主还能直接让他出局', targets }
@@ -36,10 +36,10 @@ export function outcome(m: Move, name: (seat: Seat) => string): string {
   if (needsTarget(m.card) && m.target === null) return '没有可选目标，无效果'
   const t = m.target === null ? '' : m.target === m.seat ? '自己' : name(m.target)
   switch (m.card) {
-    case GUARD: return `猜${t}是${nameOfCard(m.guess!)}，${m.hit ? '猜中了' : '没猜中'}`
+    case GUARD: return `${m.shown ? '亮出' + nameOfCard(m.shown) + '，' : ''}猜${t}是${nameOfCard(m.guess!)}${m.second ? '或' + nameOfCard(m.second) : ''}，${m.hit ? '猜中了' : '没猜中'}`
     case PRIEST: return `看了${t}的手牌`
     case BARON: return m.loser === null ? `和${t}比牌，点数相同` : `和${t}比牌，${name(m.loser)}出局`
-    case MAID: return '下回合前不能被选'
+    case MAID: return m.scout ? '放弃保护并私看牌堆顶' : '下回合前不能被选'
     case PRINCE: return `让${t}弃掉${nameOfCard(m.drop!)}${m.drop === PRINCESS ? '，出局' : '，重摸一张'}`
     case KING: return `和${t}交换手牌`
     case COUNTESS: return '没有效果'

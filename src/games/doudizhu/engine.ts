@@ -11,6 +11,11 @@ export const engine: GameEngine<DdzState, DdzAction, DdzOptions> = {
   defaultOptions: { rounds: 3, rob: false, limit: 0, lazy: false, double: false },
   init(players, seed, options, now) {
     const s = newMatch(players.map((p) => p.kind === 'human'), { rounds: among(options.rounds, [3, 6, 9], 3), rob: !!options.rob, limit: among(options.limit, [0, 20, 30], 0), ...(options.lazy === true ? { lazy: true } : {}), ...(options.double === true ? { double: true } : {}) })
+    if (options.extVersion === 1) {
+      if (options.xBombCap === 1 || options.xBombCap === 2) s.options.xBombCap = options.xBombCap
+      if ((options.limit === 20 || options.limit === 30) && (options.xTimeBank === 5 || options.xTimeBank === 10)) s.options.xTimeBank = options.xTimeBank
+      if (s.options.xTimeBank || s.options.xBombCap) s.options.extVersion = 1
+    }
     deal(s, true, rngFrom(seed), now, [])
     return s
   },
@@ -31,6 +36,10 @@ export const engine: GameEngine<DdzState, DdzAction, DdzOptions> = {
       return pickProblem(s.stakes, seat) ?? (typeof action.on === 'boolean' ? null : '只能加倍或不加倍')
     }
     if (seat !== s.turn) return '还没轮到你'
+    if (action.type === 'extend') {
+      if (s.phase !== 'play' || !s.options.xTimeBank || !s.bank?.[seat]) return '现在没有可用的留时牌'
+      return s.turnUntil === action.until && ctx.now < s.turnUntil ? null : '这次出牌已到时或截止时间已变'
+    }
     if (action.type === 'timeout') return s.turnUntil && ctx.now >= s.turnUntil - SLACK ? null : '时间还没到'
     if (s.phase === 'bid') {
       if (action.type !== 'bid') return '先决定叫不叫地主'
@@ -49,6 +58,11 @@ export const engine: GameEngine<DdzState, DdzAction, DdzOptions> = {
   reduce(state, seat, action, ctx) {
     const s = clone(state), events: GameEvent[] = [], rng = rngFrom(ctx.rand)
     switch (action.type) {
+      case 'extend':
+        s.bank![seat] = false
+        s.turnUntil += s.options.xTimeBank! * 1000
+        events.push({ type: 'extend', seat, until: s.turnUntil })
+        break
       case 'bid': bid(s, seat, action.value, ctx.now, rng, events); break
       case 'double': double(s, seat, action.on, ctx.now, events); break
       case 'play': play(s, seat, action.cards, ctx.now, events); break

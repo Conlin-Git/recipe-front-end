@@ -8,7 +8,7 @@
 import { randInt, shuffle } from '../core/rng'
 import type { Difficulty, Seat } from '../core/types'
 import { CARDS, K, TOTAL } from './data'
-import { type Bag, bagOf, bonusIn, canCall, cardsOf, openPiles, pairsIn, pairsOf, pointsIn, preyOf, pull, put, type SeaAction, type SeaState, step } from './rules'
+import { canEarly, canTide, tidePile, type Bag, bagOf, bonusIn, canCall, cardsOf, openPiles, pairsIn, pairsOf, pointsIn, preyOf, pull, put, type SeaAction, type SeaState, step } from './rules'
 
 type Rng = () => number
 /** 推演的热路径：先取成本模块的常量 */
@@ -248,11 +248,16 @@ function weighCall(s: SeaState, seat: Seat, rng: Rng): SeaAction {
 
 export function decide(s: SeaState, seat: Seat, level: Difficulty, rng: Rng): SeaAction {
   if (s.phase === 'rest') return { type: 'ready' }
+  if (canTide(s)) {
+    const mine = cardsOf(s, seat)
+    if (pointsIn(bagOf([...mine, ...s.piles.map(p => p.at(-1)!)])) > pointsIn(bagOf(mine))) return { type: 'take', pile: tidePile(s), tide: true }
+  }
   if (s.phase === 'draw') return chooseSource(s, seat, level, rng)
   if (s.phase === 'choose') return chooseKeep(s, seat, level, rng)
   if (s.phase === 'dig') return chooseDig(s, seat, level, rng)
   const pair = level === 'easy' && rng() < 0.45 ? null : choosePair(s, seat, rng, level !== 'easy')
   if (pair) return pair
+  if (canEarly(s, seat) && (s.left < 4 || s.counts.every((n, i) => i === seat || n + 1 < s.counts[seat]!))) return { type: 'last' }
   if (!canCall(s, seat)) return { type: 'end' }
   if (level === 'easy') return rng() < 0.3 ? { type: 'stop' } : rng() < 0.15 ? { type: 'last' } : { type: 'end' }
   return level === 'hard' ? chooseCall(s, seat, rng, TIMES) : weighCall(s, seat, rng)

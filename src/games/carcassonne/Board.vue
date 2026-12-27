@@ -17,6 +17,7 @@ import { KIND_NAMES, TYPES } from './data'
 import Villager from './Villager.vue'
 
 const props = defineProps<{
+  recalls?: Man[]
   tiles: Placed[]; men: Man[]; world: World; scale: number
   cells: Array<{ x: number; y: number }>; hand: number | null; ghost: Ghost | null; ghostNote: { text: string; color: string } | null
   /** 刚落下的块；-1 没有 */
@@ -25,7 +26,7 @@ const props = defineProps<{
   /** 赢家的旗：升在哪几座城上、什么颜色 */
   flags?: { color: string; at: ReadonlyArray<readonly [tile: number, feat: number]> } | null
 }>()
-const emit = defineEmits<{ press: [x: number, y: number]; hover: [cell: { x: number; y: number } | null]; claim: [feat: number] }>()
+const emit = defineEmits<{ press: [x: number, y: number]; hover: [cell: { x: number; y: number } | null]; claim: [feat: number]; recall:[m:Man] }>()
 const root = ref<HTMLElement | null>(null)
 defineExpose({ root })
 
@@ -110,6 +111,7 @@ function onMove(e: PointerEvent) { if (e.pointerType === 'mouse' && props.cells.
     <span v-for="p in poles" :key="`flag-${p.key}`" class="pole" :style="p.style" aria-hidden="true"><svg viewBox="0 0 40 60"><path d="M9 58V4" stroke="#211b16" stroke-width="5" stroke-linecap="round" /><path d="M9 58V4" stroke="#e2b574" stroke-width="2" stroke-linecap="round" /><g class="cloth"><path d="M10.500 7q8-5 15 0t13 0v19q-6 5-13 0t-15 0Z" stroke="#211b16" stroke-width="2.400" stroke-linejoin="round" /><path d="M14 11q6-3 10 0" fill="none" stroke="#fffdf7" stroke-opacity=".7" stroke-width="2" stroke-linecap="round" /></g><circle cx="9" cy="4" r="3" fill="#f6d365" stroke="#211b16" stroke-width="1.600" /></svg></span>
     <b v-for="s in signs" :key="s.key" class="sign num" :style="{ ...s.style, '--c': s.color }">{{ s.text }}</b>
     <b v-if="ghost && ghostNote" class="sign num" :style="{ left: `${(ghost.x - world.x0 + .5) * CELL}px`, top: `${(ghost.y - world.y0) * CELL + 12}px`, '--c': ghostNote.color }">{{ ghostNote.text }}</b>
+    <button v-for="m in recalls" :key="'r-'+m.tile+'-'+m.feat" class="dot" type="button" :style="place(m.tile,m.feat)" @click.stop="emit('recall',m)">返乡</button>
     <button v-for="d in dots" :key="d.feat" type="button" class="dot" :class="[d.kind, { off: !d.open }]" :style="place(newest, d.feat)" :data-feat="d.feat" :data-tip="`${KIND_NAMES[d.kind]}|${d.tip}`" :data-tip-tap="d.open ? undefined : ''" :aria-disabled="!d.open" @click.stop="d.open && emit('claim', d.feat)"><b>{{ KIND_NAMES[d.kind] }}</b><small>{{ d.note }}</small></button>
   </div>
 </template>

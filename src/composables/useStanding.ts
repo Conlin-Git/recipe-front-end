@@ -4,6 +4,7 @@
  */
 import { ref, watch } from 'vue'
 import { getLeaderboard, type BoardMode } from '../api/rooms'
+import { isExtensionGame } from '../games/core/extensions'
 import { scoreProof } from '../games/core/scoreProof'
 import { boardValue } from '../games/boards'
 import type { GameMeta } from '../games/catalog'
@@ -25,6 +26,10 @@ export function useStanding(source: () => { meta: GameMeta; session: LocalSessio
     const own = ++run
     standing.value = null
     const { meta, session, realtime } = source(), seat = session.mySeat
+    if (result && isExtensionGame(session instanceof LocalSession ? session.replay.options : session.roomOptions)) {
+      standing.value = { fresh: false, text: '扩展局 · 不计入经典排行榜' }
+      return
+    }
     if (!result || seat === null || !(auth.isLoggedIn || (player !== null && session instanceof LocalSession)) || meta.board === 'none') return
     const alone = session.players.filter((p) => p.kind === 'human').length < 2
     const mode: BoardMode = alone ? 'solo' : 'online'

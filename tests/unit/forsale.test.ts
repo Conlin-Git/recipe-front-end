@@ -333,7 +333,7 @@ describe('健壮性', () => {
     for (let h = 2; h <= 30; h++) expect(worth(h)).toBeGreaterThan(worth(h - 1))
   })
   it('模块齐全：选项与引擎默认值对得上，AI 等结算动画', () => {
-    expect(game.options.map((o) => o.key)).toEqual(Object.keys(engine.defaultOptions))
+    expect(game.options.map((o) => o.key)).toEqual([...Object.keys(engine.defaultOptions), 'xExitVoucher', 'xMidSale'])
     expect(game.guide.tour).toHaveLength(3)
     const s = market([[5, 8], [2, 30], [12, 13]], [3, 9, 14])
     expect(game.aiDelay({ ...s, picks: { ...s.picks, done: [true, false, false] } })).toBe(120)

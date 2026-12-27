@@ -7,7 +7,7 @@ import game from './index'
 import type { State } from './engine'
 import { computed } from 'vue'
 import { flipHint } from './preview'
-import { name, numbers, targets, roundScore } from './engine'
+import { name, numbers, targets, roundScore, stopScore, fourBonus, canRisk } from './engine'
 const props = defineProps<{ session: GameSession<State, Move>; conn: unknown }>()
 const { s, mine, send, who, me } = useRound(props, 'card')
 
@@ -32,7 +32,7 @@ const palette = ['#fbcc64', '#a9d6ce', '#f8ac99', '#bdd7e9', '#f5d9af']
     </template>
 
     <div class="sea" data-tour="step-1">
-      <div class="deck">
+      <div class="deck" :class="{ expanded: s.fourStop || s.risk }">
         <svg viewBox="0 0 55 50" width="46" height="42" stroke="#30231b" stroke-width="2" stroke-linejoin="round">
           <path d="M1 10 29 2 40 40 13 48Z" fill="#f9d36f" />
           <path d="M18 4 49 9 43 48 12 42Z" fill="#6db6b1" />
@@ -40,6 +40,8 @@ const palette = ['#fbcc64', '#a9d6ce', '#f8ac99', '#bdd7e9', '#f5d9af']
         </svg>
         <b>{{ who(s.turn).slice(0, 6) }} · {{ roundScore(s, s.turn) }} 分</b>
         <span>余 {{ s.pile.length }} 张</span>
+        <span v-if="s.fourStop" class="label" tabindex="0" data-tip-tap data-table-keep data-tip="四张小满|恰有四张数字且含 0 至 4 时主动停牌得奖。冻结不算，奖励不翻倍。">{{ fourBonus(s, s.turn) ? '可收' : '四张' }} +{{ s.fourStop }}</span>
+        <span v-if="s.risk" class="label" tabindex="0" data-tip-tap data-table-keep data-tip="舍盾加码|每轮一次，弃第二次机会翻新数字另加 6 分，奖励不翻倍，爆牌全失。">{{ s.risk[s.turn] === -1 ? '舍盾' : s.risk[s.turn] ? '加码 +6' : '已舍盾' }}</span>
       </div>
       <div class="line">
         <div
@@ -98,9 +100,10 @@ const palette = ['#fbcc64', '#a9d6ce', '#f8ac99', '#bdd7e9', '#f5d9af']
         </button>
         <template v-else>
           <button class="piece" :disabled="!mine || !face.length" @click="send('stay')">
-            停牌 +{{ roundScore(s, s.turn) }}
+            停牌 +{{ stopScore(s, s.turn) }}
           </button>
           <button class="piece commit mainAction" :disabled="!mine" @click="send('hit')">要牌</button>
+          <button v-if="canRisk(s, s.turn)" class="piece" :disabled="!mine" @click="send('risk')">舍盾要牌</button>
         </template>
       </div></template
     >
@@ -275,5 +278,10 @@ const palette = ['#fbcc64', '#a9d6ce', '#f8ac99', '#bdd7e9', '#f5d9af']
   .seat {
     line-height: 1.25;
   }
+}
+.deck .label { flex: none; background: var(--accent-bg); color: var(--accent); border-radius: 6px; padding: 1px 4px; font-size: clamp(11px, 3vmin, 13px); }
+@container (max-width: 500px) {
+  .deck.expanded { gap: 4px; flex-wrap: wrap; }
+  .deck.expanded svg { display: none; }
 }
 </style>

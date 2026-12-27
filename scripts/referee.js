@@ -1,6 +1,7 @@
 import { createInterface } from 'node:readline'
 import { GAMES } from '../src/games/catalog'
 import { rngFrom } from '../src/games/core/rng'
+import { extensionError } from '../src/games/core/extensions'
 import { rulesOnly } from '../src/games/social/handZones'
 import { Tetris, STEP } from '../src/games/tetris/sim'
 import { replayJumps } from '../src/games/jump/rules'
@@ -37,6 +38,8 @@ function typing(p, d, score) {
 
 function verify({ kind, proof: p, score, won, detail: d }, engine) {
   if (!p || !d || !uint(p.seed)) return false
+  // 扩展战报留在本桌，不能用不同玩法刷新经典成绩。
+  if (Object.keys(p.options ?? {}).some(k => k === 'extVersion' || /^x[A-Z]/.test(k))) return false
   if (kind === 'jump') return !won && Array.isArray(p.distances) && p.distances.length === d.jumps &&
     replayJumps(rngFrom(p.seed), p.distances) === score
   if (kind === 'tetris') return !won && blocks(p, d, score)
@@ -64,6 +67,12 @@ function verify({ kind, proof: p, score, won, detail: d }, engine) {
 function rule(q) {
   const { kind, op, seat, state, players } = q
   const engine = engines[`../src/games/${kind}/engine.ts`]
+  if (op === 'options' || op === 'init') {
+    const error = extensionError(kind, q.options ?? {}, engine?.defaultOptions ?? {})
+    if (error) return { error }
+    if ((kind === 'jump' || kind === 'nes') && q.options?.extVersion) return { error: '此扩展仅限单人练习' }
+    if (op === 'options') return { valid: true }
+  }
   if (op === 'verify') return { valid: verify(q, engine) }
   const plan = s => ({ active: engine.active(s), due: engine.deadline?.(s) ?? null })
   if (op === 'plan') return plan(state)

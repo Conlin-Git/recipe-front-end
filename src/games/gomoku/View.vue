@@ -4,7 +4,7 @@ import { computed, ref } from 'vue'
 import UiButton from '../../components/ui/UiButton.vue'
 import { play, vibrate } from '../../design-system/sound'
 import type { GameSession } from '../core/types'
-import { SIZE, type GomokuAction, type GomokuState } from './engine'
+import { SIZE, tooNear, type GomokuAction, type GomokuState } from './engine'
 
 const props = defineProps<{ session: GameSession<GomokuState, GomokuAction> }>()
 const STEP = 40, PAD = 30, FULL = PAD * 2 + STEP * (SIZE - 1)
@@ -15,7 +15,13 @@ const armed = ref<number | null>(null)
 const s = computed(() => props.session.state)
 const last = computed(() => s.value.moves.at(-1))
 const myColor = computed(() => (props.session.mySeat === s.value.black ? 1 : 2))
-const ghost = computed(() => { const at = armed.value ?? hover.value; return at !== null && !s.value.board[at] && props.session.isMyTurn ? at : null })
+const ghost = computed(() => { const at = armed.value ?? hover.value; return at !== null && !s.value.board[at] && !tooNear(s.value, at) && props.session.isMyTurn ? at : null })
+const fence = computed(() => {
+  if (!s.value.outer || s.value.moves.length !== 2 || props.session.result) return null
+  const p = xy(s.value.moves[0]!), radius = STEP * 3.5
+  const x = Math.max(10, p.x - radius), y = Math.max(10, p.y - radius)
+  return { x, y, width: Math.min(FULL - 10, p.x + radius) - x, height: Math.min(FULL - 10, p.y + radius) - y }
+})
 const stones = computed(() => s.value.moves.map((at, i) => ({ at, n: i + 1, color: s.value.board[at], ...xy(at) })))
 const lineEnds = computed(() => { const l = s.value.line; return l.length ? { a: xy(l[0]!), b: xy(l.at(-1)!) } : null })
 /** 联机时只能收回自己刚下、对方还没应的那一手 */
@@ -40,7 +46,7 @@ function locate(e: PointerEvent) {
 function onMove(e: PointerEvent) { if (e.pointerType === 'mouse') hover.value = locate(e) }
 function onUp(e: PointerEvent) {
   const at = locate(e)
-  if (at === null || !props.session.isMyTurn || props.session.busy || s.value.board[at]) return
+  if (at === null || !props.session.isMyTurn || props.session.busy || s.value.board[at] || tooNear(s.value, at)) return
   if (e.pointerType !== 'mouse' && armed.value !== at) { armed.value = at; play('tick'); return }
   props.session.dispatch({ type: 'place', at })
   // 联机时棋子先摆上去等确认，虚影用完了
@@ -61,6 +67,8 @@ function onUp(e: PointerEvent) {
       <path class="rings" :d="RINGS" />
       <g stroke="var(--gm-line)" stroke-width="1.3"><path v-for="i in SIZE" :key="i" :d="`M${PAD} ${PAD + (i - 1) * STEP}H${FULL - PAD}M${PAD + (i - 1) * STEP} ${PAD}V${FULL - PAD}`" /></g>
       <circle v-for="p in [48, 56, 112, 168, 176]" :key="p" :cx="xy(p).x" :cy="xy(p).y" r="4" fill="var(--gm-line)" />
+      <path v-for="at in s.stones" :key="'stone'+at" :d="`M${xy(at).x-10} ${xy(at).y-10}l20 20m-20 0l20-20`" stroke="var(--gm-line)" stroke-width="7" data-tip-tap data-tip="石阵|双方均不可落在叉号上，连线到此中断。" />
+      <rect v-if="fence" v-bind="fence" fill="none" stroke="var(--gm-line)" stroke-dasharray="12 5" stroke-width="4" pointer-events="none" />
       <!-- 墨晕单独垫在所有棋子下面：跟着每枚子一起挂载，悔棋时留下的子不会重放 -->
       <circle v-for="m in stones" :key="`w${m.n}-${m.at}`" class="wash" :cx="m.x" :cy="m.y" r="17" :style="{ transformOrigin: `${m.x}px ${m.y}px` }" />
       <g v-for="m in stones" :key="`${m.n}-${m.at}`" class="stone" :class="{ wait: session.previewing && m.at === last }" :style="{ transformOrigin: `${m.x}px ${m.y}px` }">
@@ -72,6 +80,7 @@ function onUp(e: PointerEvent) {
       <line v-if="lineEnds" class="five" :x1="lineEnds.a.x" :y1="lineEnds.a.y" :x2="lineEnds.b.x" :y2="lineEnds.b.y" pathLength="1" />
     </svg>
     <footer data-tour="step-3">
+      <small v-if="s.outer && s.moves.length <= 2" tabindex="0" data-tip-tap data-tip="远近开局|黑方第二子须在框外，横向或纵向距首子至少四格。">{{ fence ? '落框外' : '远近' }}</small>
       <p data-tour="step-2"><i :class="s.board && s.turn === s.black ? 'b' : 'w'" />{{ session.result ? '对局结束' : armed !== null ? '再点一次确认落子' : session.isMyTurn ? `轮到你，执${myColor === 1 ? '黑' : '白'}` : `等 ${names[s.turn]} 落子` }}</p>
       <template v-if="session.mySeat !== null && !session.result && session.mode !== 'replay'">
         <UiButton v-if="s.undo" size="sm" :disabled="!canUndo" @click="session.dispatch({ type: 'undo' })"><Undo2 :size="15" />悔棋</UiButton>

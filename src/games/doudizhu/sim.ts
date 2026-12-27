@@ -13,8 +13,9 @@ export interface World {
   /** last 是谁出的 */
   by: Seat
   passes: number
-  /** 从现在起打出的炸弹数 */
+  /** 从现在起能计入翻倍的炸弹数及其上限 */
   bombs: number
+  cap?: number
   /** 各家出过几手，判断春天 */
   hands: number[]
 }
@@ -95,7 +96,7 @@ export function advance(w: World, g: Group | null) {
     w.by = seat
     w.passes = 0
     w.hands[seat]!++
-    if (isBomb(g.kind)) w.bombs++
+    if (isBomb(g.kind) && (w.cap === undefined || w.bombs < w.cap)) w.bombs++
   } else if (++w.passes === 2) { w.last = null; w.passes = 0 }
   w.turn = (seat + 1) % 3
 }

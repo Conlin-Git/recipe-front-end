@@ -1,10 +1,11 @@
 import type { GameModule } from '../core/registry'
+import { extensionFields } from '../core/extensions'
 import { engine } from './engine'
 import { nameOf, suits, type Action, type State } from './rules'
 import { options } from './settings'
 
 export default {
-  engine, options, soloSeats: [4], secrets: true, hint: true, undo: true,
+  engine, options: [...options, ...extensionFields('mahjong')], soloSeats: [4], secrets: true, hint: true, undo: true,
   view: () => import('./View.vue'),
   landscape: true,
   aiDelay: (s: State) => s.phase === 'play' ? 660 : 310,
@@ -42,6 +43,7 @@ export default {
     return { breakdown: [...rows].map(([label, values]) => ({ label, values })) }
   },
   rules: [
+    { title: '扩展房规', items: ['关闭海底后可设尾灯。最后 8 或 12 张可摸牌中自摸加一番，含杠补，每人一次。马牌预留部分不计。', '换门连胡仅川麻血流可用。和张与上次胡牌花色不同加一番，每人一次。可同获尾灯，仍按原规则起胡和封顶。'] },
     { title: '四人一局，积分最高获胜', items: [
       '东家坐庄。每人发 13 张，庄家先摸。凑成四组加一对将，或指定特殊牌型即可胡。顺子是同门相连三张，字牌不成顺。刻子是三张相同的牌。',
       '点牌选中，再点一次打出。下家可按房规吃顺子，任何一家可碰、明杠。摸牌后可以暗杠四张相同的牌，或给碰牌补杠。杠后从牌尾补一张。',

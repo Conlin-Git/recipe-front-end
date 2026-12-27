@@ -15,7 +15,7 @@ import Board, { type Dot, type Ghost, type Glow } from './Board.vue'
 import { CELL, useCamera, type World } from './camera'
 import { MEN, TYPES } from './data'
 import { facing, outlookOf, outlookText, PARTS, spotNote } from './explain'
-import { award, castles, finals, freeMen, spotsFor, totalOf, type CcAction, type CcState, type Settled } from './rules'
+import { adjacencies, recallable, infill, award, castles, finals, freeMen, spotsFor, totalOf, type CcAction, type CcState, type Settled } from './rules'
 import Scenery from './Scenery.vue'
 import TileArt from './TileArt.vue'
 import TileDefs from './TileDefs.vue'
@@ -85,6 +85,17 @@ async function perform(e: GameEvent, state: CcState) {
     play('wood')
     if (mine) vibrate(10)
     await wait((mine ? 440 : 640) * pace())
+  }
+  if (e.type === 'recall') {
+    shown.value = { ...s, men:s.men.filter(m => m.tile !== e.tile || m.feat !== e.feat), recalls:state.recalls }
+    news.value = nameOf(e.seat) + '召回一枚米宝'
+    await wait(350 * pace())
+  }
+  if (e.type === 'infill') {
+    shown.value = { ...s, points:s.points.map((p,i) => i === e.seat ? { ...p, fill:(p.fill ?? 0) + e.points } : p) }
+    delta(e.seat, e.points)
+    news.value = nameOf(e.seat) + '补缺 +' + e.points
+    await wait(350 * pace())
   }
   if (e.type === 'claim') {
     freshMan.value = `${e.tile}-${e.feat}`
@@ -165,13 +176,16 @@ const me = computed<Seat>(() => props.session.mySeat ?? 0)
 /** 同屏多人时每个人都坐在这台设备前，用名字而不是「我」 */
 const shared = computed(() => props.session.mode === 'local' && props.session.players.filter((p) => p.kind === 'human').length > 1)
 const nameOf = (seat: Seat) => (seat === props.session.mySeat && !shared.value ? '我' : props.session.players[seat]?.name ?? `玩家 ${seat + 1}`)
-const folks = computed(() => shown.value.points.map((p, seat) => ({ seat, name: nameOf(seat), free: freeMen(shown.value, seat), total: totalOf(p), tip: `${nameOf(seat)}（${SEAT_NAMES[seat]}）|${PARTS.map(({ kind, label }) => `${label} ${p[kind]}`).join('，')}。手上还有 ${freeMen(shown.value, seat)} 个米宝` })))
+const folks = computed(() => shown.value.points.map((p, seat) => ({ seat, name: nameOf(seat), free: freeMen(shown.value, seat), total: totalOf(p), tip: `${nameOf(seat)}（${SEAT_NAMES[seat]}）|${PARTS.map(({ kind, label }) => `${label} ${p[kind]}`).join('，')}。手上还有 ${freeMen(shown.value, seat)} 个米宝${shown.value.fill ? '，补缺 ' + (p.fill ?? 0) + ' 分' : ''}${shown.value.recalls ? '，返乡余 ' + shown.value.recalls[seat] + ' 次' : ''}` })))
 const deltasOf = (seat: Seat) => deltas.value.filter((d) => d.seat === seat)
 
 // ---------------- 预放地形块 ----------------
 const ready = computed(() => props.session.isMyTurn && !props.session.busy && !animating.value && !props.session.result && props.session.mode !== 'replay')
 const placing = computed(() => ready.value && shown.value.stage === 'tile' && shown.value.hand !== null)
 const claiming = computed(() => ready.value && shown.value.stage === 'man')
+const recalling = ref(false)
+const recalls = computed(() => claiming.value ? recallable(shown.value, me.value) : [])
+watch(claiming, () => { recalling.value = false })
 const legal = computed(() => {
   const out = new Map<string, { x: number; y: number; turns: number[] }>()
   if (placing.value) for (const { x, y, r } of spotsFor(shown.value.tiles, shown.value.hand!)) { const k = `${x},${y}`; if (!out.has(k)) out.set(k, { x, y, turns: [] }); out.get(k)!.turns.push(r) }
@@ -193,6 +207,10 @@ const ghost = computed<Ghost | null>(() => (target.value ? { x: target.value.x, 
 const ghostNote = computed(() => {
   const o = outlook.value
   if (!o) return null
+  if (shown.value.fill && spot.value) {
+    const n = adjacencies(shown.value.tiles, spot.value)
+    return { text:n + ' 边' + (n >= 3 ? ' · 不放 +' + shown.value.fill : ''), color:'var(--accent)' }
+  }
   if (o.scoring.length) return { text: o.scoring.map((d) => `${d.winners.map(nameOf).join('、')} +${d.points}`).join('，'), color: colorOf([...new Set(o.scoring.flatMap((d) => d.winners))]) }
   const free = freeMen(shown.value, me.value)
   return o.vacant.length && free ? { text: `可得 ${Math.max(...o.vacant.map((d) => d.points))} 分`, color: '#e6ae47' } : null
@@ -226,7 +244,7 @@ function onKey(e: KeyboardEvent) {
 }
 
 const dots = computed<Dot[]>(() => {
-  if (!claiming.value) return []
+  if (!claiming.value || recalling.value) return []
   const s = shown.value, t = TYPES[s.tiles[s.tiles.length - 1]!.t]!
   return t.feats.map((f, feat) => ({ feat, kind: f.kind, ...spotNote(s, feat, nameOf) })).filter((d) => d.kind !== 'field' || !s.noFarmers)
 })
@@ -243,6 +261,11 @@ const world = computed<World>(() => {
   return { x0, y0, cols, rows }
 })
 const camera = useCamera(zoomer, land, () => world.value)
+watch(recalling, on => {
+  const tile = shown.value.tiles.at(-1)!
+  if (on) camera.whole()
+  else if (claiming.value) camera.close(tile.x,tile.y)
+})
 const fitPx = computed(() => camera.fitOf(world.value))
 const maxScale = computed(() => Math.max(2.5, (260 / fitPx.value) * camera.NUDGE))
 watch(() => [camera.view.value.w, camera.view.value.h], ([w, h]) => { least.value = { cols: Math.max(5, Math.round(w! / 122)), rows: Math.max(3, Math.round(h! / 122)) } })
@@ -260,6 +283,7 @@ const tip = computed<{ head: string; note: string }>(() => {
   if (s.stage === 'over') return { head: '对局结束', note: '染了色的是有主的草地' }
   if (props.session.mode === 'replay' || animating.value || !props.session.isMyTurn) return { head: s.stage === 'man' ? (animating.value && s.turn === props.session.mySeat ? '看看有没有闭合…' : `${who}在考虑派不派米宝`) : `${props.session.mode === 'replay' || animating.value ? '' : '等'}${who}放「${t?.name ?? ''}」`, note: props.session.mySeat === null && props.session.mode !== 'replay' ? '你在观战' : `还剩 ${s.left} 张` }
   if (!ready.value) return { head: '正在确认…', note: '' }
+  if (recalling.value) return {head:'点返乡召回一枚米宝',note:'本手不能再派遣或获补缺奖'}
   if (s.stage === 'man') return { head: `${shared.value ? who : '你'}要派米宝吗？`, note: `点圆点放上去，还剩 ${freeMen(s, me.value)} 个` }
   if (!target.value) return { head: `${shared.value ? who : '你'}摸到「${t!.name}」`, note: `点亮起的格子，${cells.value.length} 处能放` }
   const text = outlookText(outlook.value!, freeMen(s, me.value), nameOf)
@@ -287,7 +311,7 @@ onBeforeUnmount(() => { alive = false; clearTimeout(due); timers.forEach(clearTi
       <section class="field" data-tour="step-2" aria-label="棋盘">
         <PanZoom ref="zoomer" :width="world.cols * CELL" :height="world.rows * CELL" :max-scale="maxScale">
           <template #default="{ scale }">
-            <Board ref="board" :tiles="shown.tiles" :men="shown.men" :world="world" :scale="scale" :cells="cells" :hand="shown.hand" :ghost="ghost" :ghost-note="ghostNote" :fresh="fresh" :newest="newest" :fresh-man="freshMan" :glows="glows" :meadows="meadows" :dots="dots" :flags="flags" @press="press" @hover="peek = $event" @claim="claim" />
+            <Board ref="board" :recalls="recalling ? recalls : []" @recall="m => session.dispatch({type:'recall', tile:m.tile,feat:m.feat})" :tiles="shown.tiles" :men="shown.men" :world="world" :scale="scale" :cells="cells" :hand="shown.hand" :ghost="ghost" :ghost-note="ghostNote" :fresh="fresh" :newest="newest" :fresh-man="freshMan" :glows="glows" :meadows="meadows" :dots="dots" :flags="flags" @press="press" @hover="peek = $event" @claim="claim" />
           </template>
         </PanZoom>
       </section>
@@ -302,7 +326,7 @@ onBeforeUnmount(() => { alive = false; clearTimeout(due); timers.forEach(clearTi
           <button type="button" class="turn-key" aria-label="换个方向" title="换方向（R）" :disabled="!canTurn" @click="rotate"><RotateCw :size="20" /></button>
           <UiButton variant="primary" :disabled="!pin" @click="put"><Check :size="17" />放这里</UiButton>
         </div>
-        <div v-else-if="claiming" class="keys"><UiButton data-skip @click="skip"><X :size="17" />不放</UiButton></div>
+        <div v-else-if="claiming" class="keys"><UiButton v-if="recalls.length" size="sm" @click="recalling = !recalling">{{ recalling ? '取消' : '返乡 ×' + shown.recalls![me] }}</UiButton><UiButton v-if="!recalling" data-skip @click="skip"><X :size="17" />不放{{ infill(shown) ? ' +' + infill(shown) : '' }}</UiButton></div>
       </footer>
     </div>
   </div>

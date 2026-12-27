@@ -1,5 +1,5 @@
 import type { Difficulty } from '../core/types'
-import { choices, counts, discardable, pattern, quads, suit, winning, type Action, type Player, type State } from './rules'
+import { bonusTags, choices, counts, discardable, pattern, quads, remaining, suit, winning, type Action, type Player, type State } from './rules'
 import { joker, type Options } from './settings'
 
 function keep(hand: number[], t: number, o: Options) {
@@ -53,7 +53,10 @@ export function bot(s: State, i: number, difficulty: Difficulty, rng: () => numb
       for (let j = o.region === 'guangdong' && o.style === 'short' ? 9 : 0; j < (o.region === 'sichuan' ? 27 : 34); j++) {
         if (visible[j]! >= 4) continue
         const win = pattern({ ...p, hand }, o, j, i, false)
-        if (win) value -= (4 - visible[j]!) * (12 + win.fan)
+        if (win) {
+          const extra = bonusTags(p, o, j, true, remaining(s) - 1).length
+          value -= (4 - visible[j]!) * (12 + Math.min(o.cap, win.fan + extra))
+        }
       }
     }
     return value

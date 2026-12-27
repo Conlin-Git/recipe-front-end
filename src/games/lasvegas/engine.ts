@@ -2,7 +2,7 @@
 import { randInt, rngFrom, rollDie, shuffle } from '../core/rng'
 import type { GameEngine, GameEvent, Seat } from '../core/types'
 import { chooseAction } from './ai'
-import { BILLS, CASINOS, cash, CHIPS, DICE, force, handLeft, MIN_POT, neutralEach, passBlock, rolled, ROUNDS, settleCasino, sum, type LvAction, type LvOptions, type LvState } from './rules'
+import { afterPlacement, markSwap, nudgeSources, BILLS, CASINOS, cash, CHIPS, DICE, force, handLeft, MIN_POT, neutralEach, passBlock, rolled, ROUNDS, settleCasino, sum, type LvAction, type LvOptions, type LvState } from './rules'
 
 /**
  * 给六座赌场发钞票，直接改传入的副本。
@@ -14,6 +14,12 @@ function deal(s: LvState) {
     while (sum(bills) < MIN_POT && s.deck.length) bills.push(s.deck.shift()!)
     return { bills: bills.sort((a, b) => b - a), dice: Array<number>(s.n + 1).fill(0), ...(s.big ? { big: [] } : {}) }
   })
+  for (const face of s.smallPlan?.[s.round - 1] ?? []) s.casinos[face - 1]!.smallFirst = true
+  delete s.swap
+  if (s.swapNight && s.round % 2 === 0) {
+    const pair = markSwap(s.casinos)
+    if (pair) s.swap = { pair, placed: 0 }
+  }
   s.deckLeft = s.deck.length
   s.hands = Array.from({ length: s.n }, () => ({ own: DICE, neutral: s.neutral, ...(s.big ? { big: true } : {}) }))
 }
@@ -69,6 +75,15 @@ export const engine: GameEngine<LvState, LvAction, LvOptions> = {
       casinos: [], hands: [], roll: null, wallets: Array.from({ length: n }, () => []), income: [], last: null,
       chips: options.chips !== false ? Array<number>(n).fill(CHIPS) : [], passStreak: 0, big: !!options.big,
     }
+    if (options.extVersion === 1) {
+      const count = options.xSmallFirst
+      if (count === 1 || count === 2) {
+        const pick = rngFrom(seed ^ 0x5a17c0de)
+        s.smallPlan = Array.from({ length: ROUNDS }, () => shuffle(pick, [1, 2, 3, 4, 5, 6]).slice(0, count))
+      }
+      if (options.xSwapNight === true) s.swapNight = true
+      if (options.xNudge === true && options.chips === true) s.nudgeLeft = Array<boolean>(n).fill(true)
+    }
     deal(s)
     return s
   },
@@ -77,11 +92,13 @@ export const engine: GameEngine<LvState, LvAction, LvOptions> = {
     if (s.phase === 'over') return '对局已经结束'
     if (seat !== s.turn) return '还没轮到你'
     if (!action || typeof action !== 'object') return '动作格式不正确'
+    if (action.type !== 'place' && 'nudgeFrom' in action) return '借一步只能随押注使用'
     if (action.type === 'pass') return passBlock(s, seat)
     if (action.type === 'roll') return s.phase === 'roll' ? null : '已经掷过了，请选一个点数押下'
     if (action.type !== 'place') return '动作格式不正确'
     if (s.phase !== 'place') return '请先掷骰子'
     if (!Number.isInteger(action.face) || action.face < 1 || action.face > CASINOS) return '请选择 1 到 6 号赌场'
+    if ('nudgeFrom' in action && !nudgeSources(s, seat, action.face).includes(action.nudgeFrom!)) return '需要剩余筹码、借步机会和相邻的自有普通骰'
     return handLeft(rolled(s, action.face)) ? null : `这次没有掷出 ${action.face} 点`
   },
   reduce(state, seat, action, ctx) {
@@ -106,7 +123,12 @@ export const engine: GameEngine<LvState, LvAction, LvOptions> = {
       s.turn = next()!
       return { state: s, events: [{ type: 'pass', seat }] }
     }
-    const put = rolled(s, action.face), { own, neutral } = put
+    const { nudgeFrom } = action
+    if (nudgeFrom !== undefined) {
+      s.nudgeLeft![seat] = false
+      s.chips[seat]!--
+    }
+    const put = rolled(s, action.face, nudgeFrom), { own, neutral } = put
     const casino = s.casinos[action.face - 1]!, { dice } = casino
     dice[seat]! += force(put)
     dice[s.n]! += neutral
@@ -116,7 +138,11 @@ export const engine: GameEngine<LvState, LvAction, LvOptions> = {
     s.roll = null
     s.phase = 'roll'
     s.passStreak = 0
-    const events: GameEvent[] = [{ type: 'place', seat, face: action.face, own, neutral, ...(put.big ? { big: true } : {}) }]
+    const events: GameEvent[] = [{ type: 'place', seat, face: action.face, own, neutral, ...(nudgeFrom !== undefined ? { nudgeFrom } : {}), ...(put.big ? { big: true } : {}) }]
+    if (s.swap) {
+      s.casinos = afterPlacement(s)
+      if (++s.swap.placed === 3) events.push({ type: 'swap', pair: [...s.swap.pair] })
+    }
     const after = next()
     if (after === undefined) settle(s, events)
     else s.turn = after
@@ -127,6 +153,6 @@ export const engine: GameEngine<LvState, LvAction, LvOptions> = {
   },
   ai: chooseAction,
   /** 牌堆顺序谁都不知道，只告诉还剩几张；事件里没有秘密 */
-  view: (s) => ({ ...s, deck: [] }),
+  view: ({ smallPlan: _plan, ...s }) => ({ ...s, deck: [] }),
   score: (s, seat) => `${cash(s, seat)} 万`,
 }

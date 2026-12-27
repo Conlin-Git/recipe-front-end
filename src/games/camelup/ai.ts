@@ -6,7 +6,7 @@
 import { pick, randInt } from '../core/rng'
 import type { Difficulty, Seat } from '../core/types'
 import { legBranches, legOdds, raceOdds, type LegOdds } from './odds'
-import { finalHand, nextTicket, PRIZES, RACERS, ranking, SPACES, takenOf, ticketsOf, tileReason, type CamelAction, type CamelState, type Pile, type TileKind } from './rules'
+import { holders, finalHand, nextTicket, PRIZES, RACERS, ranking, SPACES, takenOf, ticketsOf, tileReason, type CamelAction, type CamelState, type Pile, type TileKind } from './rules'
 
 /** 一张票的期望收支 */
 export const ticketValue = (odds: Pick<LegOdds, 'first' | 'second'>, camel: number, value: number) => {
@@ -63,6 +63,10 @@ function casual(s: CamelState, seat: Seat, rng: () => number): CamelAction {
   return { type: 'roll' }
 }
 /** 能放地形板的格子；放回原位不算 */
+function soloValue(s: CamelState, camel: number, odds: LegOdds) {
+  return s.exclusive && !holders(s, camel).length ? s.exclusive * odds.second[camel]! : 0
+}
+const tileValue = (s: CamelState, at: number, hits: number) => hits + (s.station === at ? Math.min(1, hits) : 0)
 const spaces = (s: CamelState, seat: Seat) => Array.from({ length: SPACES }, (_, i) => i + 1).filter((at) => s.tiles[seat]?.at !== at && !tileReason(s, seat, at))
 /** 假设我的地形板换个位置 */
 const withTile = (s: CamelState, seat: Seat, tile: { at: number; kind: TileKind } | null): CamelState => ({ ...s, tiles: s.tiles.map((t, i) => (i === seat ? tile : t)) })
@@ -82,8 +86,8 @@ function finals(s: CamelState, seat: Seat, rng: () => number, rounds: number, fl
 function greedy(s: CamelState, seat: Seat, rng: () => number): Option[] {
   const odds = legOdds(s), fuzz = () => (rng() - 0.5) * 0.5
   const out: Option[] = [{ action: { type: 'roll' }, value: 1 }]
-  for (const camel of RACERS) { const value = nextTicket(s, camel); if (value !== null) out.push({ action: { type: 'bet', camel }, value: ticketValue(odds, camel, value) + fuzz() }) }
-  if (!s.tiles[seat]) for (const at of spaces(s, seat)) out.push({ action: { type: 'tile', at, kind: 1 }, value: odds.hits[at]! + fuzz() })
+  for (const camel of RACERS) { const value = nextTicket(s, camel); if (value !== null) out.push({ action: { type: 'bet', camel }, value: ticketValue(odds, camel, value) + soloValue(s, camel, odds) + fuzz() }) }
+  if (!s.tiles[seat]) for (const at of spaces(s, seat)) out.push({ action: { type: 'tile', at, kind: 1 }, value: tileValue(s, at, odds.hits[at]!) + fuzz() })
   return [...out, ...finals(s, seat, rng, 200, 0.6, 1.2)]
 }
 
@@ -100,15 +104,15 @@ function planned(s: CamelState, seat: Seat, rng: () => number): Option[] {
   const out: Option[] = [{ action: { type: 'roll' }, value: 1 - discount * legBranches(s).reduce((sum, b) => sum + b.p * bestTicket(s, b), 0) }]
   for (const camel of RACERS) {
     const value = nextTicket(s, camel)
-    if (value !== null) out.push({ action: { type: 'bet', camel }, value: ticketValue(odds, camel, value) - discount * bestTicket(s, odds, camel) })
+    if (value !== null) out.push({ action: { type: 'bet', camel }, value: ticketValue(odds, camel, value) + soloValue(s, camel, odds) - discount * bestTicket(s, odds, camel) })
   }
   // 地形板：先按「没有我这块板」时每格的落脚次数挑几格，再把两种朝向都代进去重算概率
   const bare = s.tiles[seat] ? legOdds(withTile(s, seat, null)) : odds
-  const current = s.tiles[seat] ? odds.hits[s.tiles[seat]!.at]! : 0
+  const current = s.tiles[seat] ? tileValue(s, s.tiles[seat]!.at, odds.hits[s.tiles[seat]!.at]!) : 0
   const spots = spaces(s, seat).filter((at) => bare.hits[at]! > 0.25).sort((a, b) => bare.hits[b]! - bare.hits[a]!).slice(0, 4)
   for (const at of spots) for (const kind of [1, -1] as const) {
     const next = legOdds(withTile(s, seat, { at, kind }))
-    out.push({ action: { type: 'tile', at, kind }, value: next.hits[at]! - current + (held(s, seat, next) - mine) - (rivals(next) - theirs) - discount * bestTicket(s, next) })
+    out.push({ action: { type: 'tile', at, kind }, value: tileValue(s, at, next.hits[at]!) - current + (held(s, seat, next) - mine) - (rivals(next) - theirs) - discount * bestTicket(s, next) })
   }
   return [...out, ...finals(s, seat, rng, 1000, 0.4, n === 2 ? WAIT.duel : WAIT.table).map((o) => ({ ...o, value: o.value - discount * now }))]
 }

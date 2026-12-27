@@ -14,7 +14,7 @@ import BuildingCard from './BuildingCard.vue'
 import { CARD, MARK, rangeText, type CardId, type Color, type MarkId } from './cards'
 import Coin from './Coin.vue'
 import Die from './Die.vue'
-import { canPlus, canReroll, count, goal, has, minor, settle, total, type MachiAction, type MachiState, type Town } from './rules'
+import { priceOf, refundOf, canPlus, canReroll, count, goal, has, minor, settle, total, type MachiAction, type MachiState, type Town } from './rules'
 import Scenery from './Scenery.vue'
 import TownStreet from './TownStreet.vue'
 
@@ -120,8 +120,10 @@ async function perform(e: GameEvent, all: GameEvent[]) {
     case 'airport': news.value = '机场：没有购买，领取 10 块'; await pay(null, e.seat, e.amount); break
     case 'buy': {
       const card = e.card as CardId
-      edit((s) => { s.towns[e.seat]!.coins -= CARD[card].cost })
-      gain(e.seat, -CARD[card].cost)
+      const cost = e.cost ?? CARD[card].cost
+      edit((s) => { s.towns[e.seat]!.coins -= cost })
+      gain(e.seat, -cost)
+      if (e.refund) { news.value = '买空一摞，返还 1 块'; await pay(null, e.seat, e.refund) }
       play('card')
       await fly(find(`[data-pile="${card}"]`), cardIn(e.seat, card), 520)
       edit((s) => { const t = s.towns[e.seat]!; t.cards[card] = count(t, card) + 1; const pile = s.piles.find((p) => p.card === card); if (pile) pile.left-- })
@@ -172,7 +174,8 @@ function shortage(t: Town, p: Pick): string {
   if (p.kind === 'mark') return has(t, p.id) ? '已建成' : t.coins < MARK[p.id].cost ? `差 ${MARK[p.id].cost - t.coins}` : ''
   if (!shown.value.piles.some((x) => x.card === p.id && x.left)) return '售罄'
   if (CARD[p.id].color === 'purple' && count(t, p.id)) return '已有'
-  return t.coins < CARD[p.id].cost ? `差 ${CARD[p.id].cost - t.coins}` : ''
+  const cost = priceOf(shown.value, p.id)
+  return t.coins < cost ? `差 ${cost - t.coins}` : ''
 }
 /** 轮到我买时标出差几块；其他时候只标售罄和已有 */
 function noteOf(id: CardId): string { const why = shortage(myTown.value, { kind: 'card', id }); return why.startsWith('差') && phase.value !== 'buy' ? '' : why }
@@ -180,7 +183,9 @@ const detail = computed(() => {
   const p = picked.value
   if (!p) return null
   const def = p.kind === 'card' ? CARD[p.id] : MARK[p.id]
-  return { name: def.name, text: def.text, cost: def.cost, tag: p.kind === 'card' ? `${rangeText(CARD[p.id])} 点` : '地标', tone: p.kind === 'card' ? CARD[p.id].color : 'mark', why: shortage(myTown.value, p) }
+  const cost = p.kind === 'card' ? priceOf(shown.value, p.id) : def.cost
+  const note = (cost < def.cost ? `慢车道 ${def.cost}→${cost} 块。` : '') + (p.kind === 'card' && refundOf(shown.value, p.id) ? '购后返 1 块。' : '')
+  return { name: def.name, text: note + def.text, cost, tag: p.kind === 'card' ? `${rangeText(CARD[p.id])} 点` : '地标', tone: p.kind === 'card' ? CARD[p.id].color : 'mark', why: shortage(myTown.value, p) }
 })
 function buy() {
   const p = picked.value
@@ -254,7 +259,7 @@ const tip = computed(() => {
 
       <section class="mid" aria-label="骰子与结算" :style="{ '--spin': `${spin}s` }">
         <TownStreet strip class="front" :town="myTown" :harbor="shown.harbor" :lit="won" />
-        <span class="bank" data-bank><Coin /><Coin /><Coin /><small>银行</small></span>
+        <span class="bank" data-bank><Coin /><Coin /><Coin /><small v-if="shown.lastShop || shown.localTrain" tabindex="0" data-table-keep data-tip-tap :data-tip="`市场房规|${shown.localTrain ? '已建车站后只掷一颗，最终 1 或 2 点时买蓝绿建筑少付一块，最低一块。' : ''}${shown.lastShop ? '最后一张普通建筑付清再返一块，紫色与地标不参加。' : ''}`">房规</small><small v-else>银行</small></span>
         <span class="dice"><Die v-for="(v, i) in shown.dice.length ? shown.dice : [1]" :key="i" :value="v" :roll="roll" :index="i" :faded="!shown.dice.length" /></span>
         <span class="sum"><b class="num">{{ rolling || !shown.dice.length ? '·' : sum }}</b><small v-if="shown.plus && !rolling">含港口 +2</small></span>
         <span class="track">
@@ -271,8 +276,8 @@ const tip = computed(() => {
           <div v-for="seat in rivals" :key="seat"><h4>拿{{ nameOf(seat) }}的</h4><div class="line"><button v-for="id in cardsOf(shown.towns[seat]!).filter(minor)" :key="id" type="button" @click="picked = null; swap = { ...swap, target: seat, take: id }"><BuildingCard mini :card="id" :count="count(shown.towns[seat]!, id)" :picked="swap.target === seat && swap.take === id" /></button></div></div>
         </div>
         <TransitionGroup v-else tag="div" name="pile" class="market" :class="{ few: shown.piles.length <= 10 }">
-          <button v-for="p in shown.piles" :key="p.card" type="button" class="pile" :data-pile="p.card" :data-tip="tipOf(p.card)" :aria-label="`${CARD[p.card].name}，${rangeText(CARD[p.card])} 点，${CARD[p.card].cost} 块，余 ${p.left} 张。${CARD[p.card].text}`" @click="choose({ kind: 'card', id: p.card })">
-            <BuildingCard :card="p.card" :left="p.left" :picked="isCard(p.card)" :note="noteOf(p.card)" :dim="!!noteOf(p.card)" />
+          <button v-for="p in shown.piles" :key="p.card" type="button" class="pile" :data-pile="p.card" :data-tip="tipOf(p.card)" :aria-label="`${CARD[p.card].name}，${rangeText(CARD[p.card])} 点，${priceOf(shown, p.card)} 块${refundOf(shown, p.card) ? '，买后返 1' : ''}，余 ${p.left} 张。${CARD[p.card].text}`" @click="choose({ kind: 'card', id: p.card })">
+            <BuildingCard :card="p.card" :price="priceOf(shown, p.card)" :refund="refundOf(shown, p.card)" :left="p.left" :picked="isCard(p.card)" :note="noteOf(p.card)" :dim="!!noteOf(p.card)" />
           </button>
         </TransitionGroup>
       </section>
@@ -303,7 +308,7 @@ const tip = computed(() => {
         </div>
         <div v-if="ready" class="btns">
           <template v-if="phase === 'roll'">
-            <UiButton variant="primary" @click="act({ type: 'roll', dice: 1 })"><Dices :size="18" />{{ has(myTown, 'station') ? '掷 1 颗' : '掷骰子' }}</UiButton>
+            <UiButton variant="primary" @click="act({ type: 'roll', dice: 1 })"><Dices :size="18" />{{ has(myTown, 'station') ? '掷 1 颗' : '掷骰子' }}<small v-if="shown.localTrain && has(myTown, 'station')">1–2 点减价</small></UiButton>
             <UiButton v-if="has(myTown, 'station')" variant="primary" @click="act({ type: 'roll', dice: 2 })"><Dices :size="18" />掷 2 颗</UiButton>
           </template>
           <template v-else-if="phase === 'rolled'">

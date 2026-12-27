@@ -5,7 +5,7 @@
 import type { Difficulty, Seat } from '../core/types'
 import { placements } from '../shared/polyomino'
 import { END, HOLE_COST, INCOME_AT, LEATHER, PATCHES, SIZE, SQUARE, SQUARE_BONUS } from './data'
-import { cellsOf, emptyOf, gridOf, incomeOf, turnOf, type PwAction, type PwState } from './rules'
+import { canRush, cellsOf, emptyOf, gridOf, incomeOf, seam, turnOf, walk, type PwAction, type PwState } from './rules'
 
 const FULL = (1 << SIZE) - 1
 const BITS = Uint8Array.from({ length: FULL + 1 }, (_, n) => { let count = 0; for (let v = n; v; v &= v - 1) count++; return count })
@@ -228,5 +228,17 @@ export function ai(s: PwState, seat: Seat, difficulty: Difficulty, rng: () => nu
     const { row, col } = list[difficulty === 'easy' ? Math.floor(rng() * list.length) : 0]!.spot
     return { type: 'leather', row, col }
   }
-  return difficulty === 'hard' ? master(s, seat) : greedy(s, seat, rng, difficulty === 'easy')
+  const action = difficulty === 'hard' ? master(s, seat) : greedy(s, seat, rng, difficulty === 'easy')
+  if (action.type !== 'buy' || (!s.quick && !s.rebate)) return action
+  const id = s.ring[action.pick]!, at = s.players[seat]!.at, t = PATCHES[id]!.time
+  if (s.rebate && !seam(s, seat, { ...action, id }).refund) {
+    const spots = ranked(quiltOf(s, seat), id)
+    const better = spots.slice(0, 12).find(x => x.value + seam(s, seat, { ...x.spot, id }).refund > spots[0]!.value)
+    if (better) Object.assign(action, buy(action.pick, better.spot))
+  }
+  if (canRush(s, seat, id) && at + t - 1 === s.players[1 - seat]!.at && at + t <= END) {
+    const skipped = walk(s, at + t - 1, 1)
+    if (!skipped.incomes.length && !skipped.leathers.length) action.quick = true
+  }
+  return action
 }

@@ -39,9 +39,11 @@ export const cardName = (card: number) => `${terrainOf(card).name}${isWager(card
 export const sorted = (cards: readonly number[]) => [...cards].sort((a, b) => a - b)
 
 // ---------------- 状态 ----------------
-export interface LostOptions { rounds: 1 | 3 }
+export interface LostOptions { rounds: 1 | 3; extVersion?: number; xBaseCamp?: number; xSurveyPass?: boolean }
+export type Survey = { card: number; shift: number } | null
 /** 一局的得分记录 */
 export interface RoundScore {
+  camps?: number[]
   /** nets[座位][颜色]：每条线的净分，不含满八奖励 */
   nets: number[][]
   /** 各座位拿到的满八奖励合计 */
@@ -57,6 +59,8 @@ export interface Move {
   from: 'deck' | Color | null
 }
 export interface LostState {
+  camp?: number
+  surveys?: Survey[]
   options: LostOptions
   /** 第几局，从 1 开始 */
   round: number
@@ -93,7 +97,7 @@ export interface LostState {
   restUntil: number
 }
 export type LostAction =
-  | { type: 'play'; card: number; to: 'line' | 'pile' }
+  | { type: 'play'; card: number; to: 'line' | 'pile'; shift?: number }
   | { type: 'draw'; from: 'deck' | Color }
   /** 看完上一局的结果了 */
   | { type: 'ready' }
@@ -125,7 +129,28 @@ export function scoreLine(cards: readonly number[]): LineScore {
   return { count: cards.length, sum, wagers, times: 1 + wagers, base, bonus, net: base + bonus }
 }
 /** 某座位这一局桌面上的净分 */
-export const tableOf = (s: Pick<LostState, 'lines'>, seat: Seat) => s.lines[seat]!.reduce((n, line) => n + scoreLine(line).net, 0)
+export const tableOf = (s: LostState, seat: Seat) => s.lines[seat]!.reduce((n, line) => n + routeScore(s, seat, line).net, 0)
+export const campColor = (s: LostState) => s.camp ? (s.round - 1) % COLORS.length : -1
+/** 有效点数只用于计分与比较。手牌、探险线、弃牌堆保留原编号。 */
+export function adjusted(s: LostState, seat: Seat, line: number[], shift = 0) {
+  const change = s.surveys?.[seat]
+  if (!change && !shift) return line
+  return line.map((card,i) => card + (card === change?.card ? change.shift : i === line.length - 1 ? shift : 0))
+}
+export function routeScore(s: LostState, seat: Seat, line: number[], shift = 0) {
+  const cards = adjusted(s, seat, line, shift), score = scoreLine(cards)
+  const digits = cards.filter(c => !isWager(c)).map(valueOf)
+  const camp = s.camp && cards.length && colorOf(cards[0]!) === campColor(s) && digits.some((n,i) => i >= 2 && digits[i-2] === n-2) ? s.camp : 0
+  return { ...score, camp, net: score.net + camp, digits }
+}
+export function routeBlock(s: LostState, seat: Seat, card: number, shift?: number) {
+  if (shift !== undefined) {
+    if (!s.surveys || s.surveys[seat] || (shift !== 1 && shift !== -1) || isWager(card)) return '每局限勘测一张数字牌，调整一点'
+    const value = valueOf(card) + shift
+    if (value < 2 || value > 10) return '勘测后数字须在 2 至 10 之间'
+  }
+  return lineBlock(adjusted(s, seat, s.lines[seat]![colorOf(card)]!), card + (shift ?? 0))
+}
 /** 整场累计：结束的各局，加上正在打的这一局 */
 export const totalOf = (s: LostState, seat: Seat) => s.history.reduce((n, r) => n + r.scores[seat]!, 0) + (s.phase === 'play' ? tableOf(s, seat) : 0)
 
@@ -159,6 +184,7 @@ export function newMatch(kinds: Array<'human' | 'ai'>, options: LostOptions): Lo
 export function deal(s: LostState, starter: Seat, rng: () => number, events: Events) {
   const deck = shuffle(rng, Array.from({ length: DECK_SIZE }, (_, i) => i))
   s.round++
+  if (s.surveys) s.surveys = [null, null]
   s.hands = s.hands.map(() => deck.splice(-HAND))
   s.counts = s.hands.map((h) => h.length)
   s.known = s.hands.map(() => [])
@@ -177,7 +203,7 @@ export function deal(s: LostState, starter: Seat, rng: () => number, events: Eve
   events?.push({ type: 'deal', round: s.round, starter })
 }
 /** 出一张：放上自己的探险线，或弃到中央 */
-export function playCard(s: LostState, seat: Seat, card: number, to: 'line' | 'pile', events: Events) {
+export function playCard(s: LostState, seat: Seat, card: number, to: 'line' | 'pile', events: Events, shift?: number) {
   const color = colorOf(card), hand = s.hands[seat]!, line = s.lines[seat]![color]!
   hand.splice(hand.indexOf(card), 1)
   s.counts[seat] = hand.length
@@ -190,9 +216,10 @@ export function playCard(s: LostState, seat: Seat, card: number, to: 'line' | 'p
     events?.push({ type: 'play', seat, card, to })
     return
   }
-  const before = scoreLine(line)
+  const before = routeScore(s, seat, line)
+  if (shift && s.surveys) s.surveys[seat] = { card, shift }
   line.push(card)
-  const after = scoreLine(line)
+  const after = routeScore(s, seat, line)
   s.tossed = null
   s.stall = 0
   events?.push({ type: 'play', seat, card, to, opened: before.count === 0, turned: before.net < 0 && after.net >= 0, full: after.count === LONG })
@@ -213,8 +240,9 @@ export function drawCard(s: LostState, seat: Seat, from: 'deck' | Color, now: nu
   s.turn = 1 - seat
 }
 function finishRound(s: LostState, now: number, events: Events) {
-  const lines = s.lines.map((own) => own.map(scoreLine))
+  const lines = s.lines.map((own, seat) => own.map(line => routeScore(s, seat, line)))
   const score: RoundScore = { nets: lines.map((own) => own.map((l) => l.base)), bonus: lines.map((own) => own.reduce((n, l) => n + l.bonus, 0)), scores: s.lines.map((_, seat) => tableOf(s, seat)) }
+  if (s.camp) score.camps = lines.map(own => own[campColor(s)]!.camp)
   s.history.push(score)
   s.phase = s.history.length >= s.options.rounds ? 'over' : 'rest'
   // 只有一位真人时由他自己决定什么时候继续；两个人才限时，免得等掉线的人

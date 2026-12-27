@@ -1,3 +1,4 @@
+import { extensionFields } from '../core/extensions'
 import type { GameModule } from '../core/registry'
 import { engine } from './engine'
 import { explain } from './explain'
@@ -11,6 +12,7 @@ export default {
   options: [
     { key: 'trains', label: '每人车厢', hint: '车厢越少，一局越快结束', type: 'select', choices: [{ value: 20, label: '20 节 · 快局' }, { value: 30, label: '30 节 · 标准' }] },
     { key: 'globe', label: '环球旅客', hint: '终局时完成车票张数最多的人加 15 分，并列都加', type: 'switch' },
+    ...extensionFields('ticket'),
   ],
   soloSeats: [2, 3, 4, 5],
   explain,
@@ -33,6 +35,7 @@ export default {
     ] }
   },
   rules: [
+    { title: '可选扩展', items: ['换乘枢纽全桌只奖一次。首位用自己的线路把标记城市直连两个不同邻城的玩家立刻得分。','临时联运允许用两张同色的其他普通牌抵一张主色牌，仅限三节及以上线路，不能混用机车。'] },
     { title: '目标', items: ['在 24 座城市之间占铁路，完成手里的秘密车票。分数来自线路、车票和最长铁路，总分最高的人获胜。', '地图是为这款游戏设计的示意图，线路和长度都不对应真实铁路。'] },
     { title: '开局', items: ['每人 30 节车厢（快局 20 节）、4 张车厢牌，再发 3 张车票：两张普通、一张长线。至少留下 2 张，大家同时选。', '长线只在开局发，退掉和没发出去的都不再使用。'] },
     { title: '你的回合：三选一', items: ['摸车厢牌、占一条铁路、抽车票，每回合只做一件。', '三件都做不了时才可以跳过。所有人连着跳过，对局就结束。'] },

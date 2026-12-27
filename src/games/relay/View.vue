@@ -45,7 +45,7 @@ const ok = computed(
 )
 const hint = computed(() => {
   if (action.value === 'answer') return '请选择回应的电线'
-  if (action.value === 'mark') return '点自己的蓝线，向队友公开号码'
+  if (action.value === 'mark') return s.value.detector[me.value] ? '点自己的蓝线，向队友公开号码' : '再点一根不同的蓝线完成标记'
   if (probe.value) return '点一根未知线，公开它的颜色或号码'
   if (action.value !== 'cut') return labels[action.value]
   if (chosen.value < 0) return '先选自己的一根非红线'
@@ -73,7 +73,7 @@ function can(i: number) {
   if (!mine.value || w.cut) return false
   if (s.value.reply) return s.value.reply.options.includes(i)
   if (probe.value) return !w.known && w.owner !== me.value
-  if (w.owner === me.value) return s.value.marking ? isBlue(w.value) : !red(w.value)
+  if (w.owner === me.value) return s.value.marking ? !w.known && isBlue(w.value) : !red(w.value)
   return (
     action.value === 'cut' &&
     chosen.value >= 0 &&
@@ -102,7 +102,7 @@ function play() {
     :session="session"
     :rules="game.rules"
     color="#ba5c37"
-    :title="missions[s.mission]!.name + ' · 引信 ' + s.lives"
+    :title="missions[s.mission]!.name + ' · 引信 ' + s.lives + (s.returned ? ' · 已返1' : '')"
     :hint="hint"
   >
     <template #seal>
@@ -121,7 +121,7 @@ function play() {
         ><b v-for="v in s.markers" :key="v" :class="{ danger: red(v) }">{{ v / 10 }}</b>
       </div>
       <div v-for="({ row, owner }, k) in racks" :key="k" class="rack" :class="{ active: owner === s.turn }">
-        <strong :title="who(owner)">{{ owner === me ? '你' : owner + 1 + '号' }}</strong>
+        <strong :title="who(owner)">{{ s.priority === k ? '优先' : owner === me ? '你' : owner + 1 + '号' }}</strong>
         <button
           v-for="i in row"
           :key="i"
@@ -143,6 +143,8 @@ function play() {
     </div>
     <template #controls>
       <div class="strip" data-tour="step-2">
+        <button v-if="mine && s.marking && s.doubleReport && s.detector[me] && own.filter(i => isBlue(s.wires[i]!.value)).length >= 2"
+          class="piece" :disabled="chosen < 0" @click="send('share', chosen)">弃双探测 · 加标一根</button>
         <template v-if="mine && !s.marking && !s.reply && action !== 'reveal'">
           <button v-if="s.detector[me] && !solo" class="piece" :class="{ marked: double }" @click="toggled('double')">
             {{ double ? '取消' : '双探测' }}

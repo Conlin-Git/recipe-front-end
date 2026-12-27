@@ -7,7 +7,8 @@ import RoundTable from '../shared/RoundTable.vue'
 import type { State } from './engine'
 import { computed, ref, watch } from 'vue'
 import { plotPreview } from '../shared/parcelPreview'
-import { faces, points } from './engine'
+import { place } from '../shared/parcel'
+import { faces, points, marketBonus, pairs, tourRow } from './engine'
 import Tile from './Tile.vue'
 const props = defineProps<{ session: GameSession<State, Move>; conn: unknown }>()
 const { s, mine, send, chosen, who } = useRound(props, 'ceramic')
@@ -26,9 +27,19 @@ const p = computed(() => (looking.value < 0 ? s.value.turn : looking.value))
 const board = computed(() => s.value.map[p.value]!)
 const hover = ref(-1)
 watch([chosen, p], () => { hover.value = -1 })
+const score = (b: number[]) => points(b) + marketBonus(s.value, p.value, b)
 const preview = computed(() => mine.value && chosen.value >= 0 && p.value === s.value.turn
-  ? plotPreview(board.value, s.value.stock[chosen.value]!, points, hover.value)
+  ? plotPreview(board.value, s.value.stock[chosen.value]!, score, hover.value)
   : null)
+const projection = computed(() => {
+  const at = preview.value?.focus ?? -1
+  return at < 0 ? board.value : place(board.value, at, s.value.stock[chosen.value]!)
+})
+const pairCells = computed(() => s.value.pairBonus ? pairs(projection.value).flatMap(i => [i, 4, 8 - i]) : [])
+const bonus = computed(() => [
+  s.value.pairBonus ? '对街 ' + pairCells.value.length / 3 + '/2' : '',
+  s.value.tours ? '巡第' + (tourRow(s.value.round) + 1) + '排 · 余' + (3 - (s.value.round - 1) % 3) + '轮' : '',
+].filter(Boolean).join(' · '))
 const colors = ['#bddec5', '#f4d3ab', '#ffd3d8', '#edd2eb', '#ffe2a2']
 </script>
 
@@ -62,7 +73,7 @@ const colors = ['#bddec5', '#f4d3ab', '#ffd3d8', '#edd2eb', '#ffe2a2']
           v-for="(x, i) in board"
           :key="i"
           class="plot"
-          :class="{ best: preview?.best.includes(i), focus: preview?.focus === i, linked: preview?.linked.includes(i) }"
+          :class="{ award: pairCells.includes(i) || s.tours?.[p]?.includes(i), touring: s.tours && Math.floor(i / 3) === tourRow(s.round), best: preview?.best.includes(i), focus: preview?.focus === i, linked: preview?.linked.includes(i) }"
           :aria-label="preview && x < 0 ? '第 ' + (i + 1) + ' 格，增加 ' + preview.gains[i] + ' 分' + (preview.best.includes(i) ? '，本步最高' : '') : undefined"
           @pointerenter="hover = i"
           @pointerleave="hover = -1"
@@ -78,7 +89,8 @@ const colors = ['#bddec5', '#f4d3ab', '#ffd3d8', '#edd2eb', '#ffe2a2']
           <span v-else>{{ preview ? '+' + preview.gains[i] : '·' }}</span>
         </button>
       </div>
-      <span class="label" aria-live="polite">{{ preview?.text ?? '横排集三种 · 竖列凑同类 · 灯铺照亮四邻' }}</span>
+      <span v-if="s.pairBonus || s.tours" class="label" data-tip-tap tabindex="0" data-tip="扩展预览|每条对角线若两端同类、中央异类且无灯可获对街奖。每三轮按上中下排巡场，当前排新灯已有两家非灯邻铺加 2 分，每期一次。">{{ bonus }}{{ preview ? " · +" + preview.gains[preview.focus < 0 ? board.indexOf(-1) : preview.focus] : "" }}</span>
+      <span v-else class="label" aria-live="polite">{{ preview?.text ?? '横排集三种 · 竖列凑同类 · 灯铺照亮四邻' }}</span>
     </div>
     <template #controls>
       <div class="strip" data-tour="step-2">
@@ -147,6 +159,8 @@ const colors = ['#bddec5', '#f4d3ab', '#ffd3d8', '#edd2eb', '#ffe2a2']
 .plot.linked {
   border: 2px solid #357457;
 }
+.plot.touring { border-color: var(--accent); border-style: dashed; }
+.plot.award { outline: 2px solid var(--accent); outline-offset: -4px; }
 .plot small {
   font-size: 11px;
 }

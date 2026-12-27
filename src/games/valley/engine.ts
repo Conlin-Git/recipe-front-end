@@ -1,6 +1,6 @@
 import { shuffle } from '../core/rng'
 import { range, start, finish, next, round, move, type Move, type Round, type Rng } from '../shared/round'
-import { blank, board, landscape, legal, names, surface, type Cell } from './land'
+import { blank, board, groups, landscape, legal, names, surface, type Cell } from './land'
 import { allowed, full, patterns, value, type Card } from './animals'
 
 export interface State extends Round {
@@ -17,12 +17,33 @@ export interface State extends Round {
   lap: number
   islands: boolean
   spirits: boolean
+  wetland?: 2 | 3
+  migration?: true
 }
 export const sum = (xs: number[]) => xs.reduce((a, x) => a + x, 0)
 export const cubes = (s: State, p: number) => s.cards[p]!.reduce((n, c) => n + c.count, 0)
+// 两种奖励都随当前版图变化。第三格水、两片廊道连通，都会撤回原先的分数。
+export function habitats(s: State, field: Cell[]) {
+  const edges = board(field).edges
+  const wetland = s.wetland
+    ? field.filter((cell, i) => {
+        const top = surface(cell)
+        return (top === 1 || top === 2) && edges[i]!.filter((j) => surface(field[j]!) === 0).length === 2
+      }).length * s.wetland
+    : 0
+  const migration = s.migration ? groups(field, (c) => c.cube).filter((n) => n >= 3).length * 3 : 0
+  return { wetland, migration, score: wetland + migration }
+}
+export function habitatDelta(s: State, field: Cell[], i: number, tile?: number) {
+  if (tile == null ? !s.migration : !s.wetland) return 0
+  const trial = field.slice()
+  const cell = field[i]!
+  trial[i] = tile == null ? { ...cell, cube: true } : { ...cell, stack: [...cell.stack, tile] }
+  return habitats(s, trial).score - habitats(s, field).score
+}
 export const total = (s: State, p: number) => {
   const f = s.fields[p]!
-  return sum(landscape(f)) + sum(s.cards[p]!.map((c) => value(c, f)))
+  return sum(landscape(f)) + sum(s.cards[p]!.map((c) => value(c, f))) + habitats(s, f).score
 }
 export const needSpirit = (s: State, p: number) => s.spirits && !s.cards[p]!.some((c) => c.id >= 32)
 export const suns = (s: State) =>
@@ -77,6 +98,8 @@ function setup(n: number, rng: Rng, o: Record<string, unknown>): State {
     ...start(n, '任选一组三枚地形，可穿插收养和安置'),
     islands,
     spirits: o.spirits === true,
+    ...(o.extVersion === 1 && (o.xWetland === 2 || o.xWetland === 3) ? { wetland: o.xWetland } : {}),
+    ...(o.extVersion === 1 && o.xMigration === true ? { migration: true } : {}),
     lap: 1,
     final: false,
     fields: range(n).map(() => blank(islands)),
@@ -146,7 +169,7 @@ export const engine = round<State>({
   },
   rate(s, p, a, d) {
     const f = s.fields[p]!
-    if (a.type === 'settle') return 100
+    if (a.type === 'settle') return 100 + habitatDelta(s, f, a.at % 32)
     if (a.type === 'take') {
       const id = s.market[a.at]!
       return f.some((_, i) => allowed(f, id, i)) ? 80 : s.taken && !s.hand.length ? 8 : 0
@@ -160,7 +183,8 @@ export const engine = round<State>({
       const nearby = board(f).edges[i]!
       const scenic = nearby.filter((k) => surface(f[k]!) === t).length
       const habitat = s.cards[p]!.some((c) => !full(c) && [i, ...nearby].some((k) => allowed(trial, c.id, k)))
-      return 10 + scenic + Number(habitat) * 9 + (d === 'hard' ? sum(landscape(trial)) - sum(landscape(f)) : 0)
+      const extra = s.wetland ? habitats(s, trial).wetland - habitats(s, f).wetland : 0
+      return 10 + scenic + Number(habitat) * 9 + extra + (d === 'hard' ? sum(landscape(trial)) - sum(landscape(f)) : 0)
     }
     return a.type === 'end' ? 2 : 1
   },

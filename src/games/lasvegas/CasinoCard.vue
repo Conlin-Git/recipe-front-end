@@ -4,6 +4,7 @@
  * 每张钞票下面写着照现在的骰子数归谁；同数的各方圈在一起标出「抵消」。预押的骰子一起算进预览。
  */
 import { computed } from 'vue'
+import UiButton from '../../components/ui/UiButton.vue'
 import AssetImage from '../../components/games/AssetImage.vue'
 import BankNote from './BankNote.vue'
 import CasinoArt from './CasinoArt.vue'
@@ -14,6 +15,7 @@ import { casinoName, CASINO_THEMES, diceVars } from './theme'
 const props = defineProps<{
   face: number
   casino: CasinoState
+  projected?: number[]
   n: number
   round: number
   me: number | null
@@ -36,7 +38,17 @@ const emit = defineEmits<{ choose: [] }>()
 
 const theme = computed(() => CASINO_THEMES[props.face - 1]!)
 const counts = computed(() => props.casino.dice.map((d, i) => d + (props.pending ? (i === props.pending.seat ? force(props.pending) : 0) + (i === props.n ? props.pending.neutral : 0) : 0)))
-const now = computed(() => standing(counts.value, props.casino.bills))
+const bills = computed(() => props.projected ?? props.casino.bills)
+const now = computed(() => standing(counts.value, bills.value, props.casino.smallFirst))
+const mark = computed(() => {
+  const c = props.casino
+  if (c.smallFirst) return { label: '少先', tip: '小队先领|同数抵消后，从少到多领钱。大骰子算两颗，白骰也参与。' }
+  if (c.swapWith) return {
+    label: c.swapped ? '已换' : `换→${c.swapWith}`,
+    tip: `换票夜|${props.face} 号与 ${c.swapWith} 号${c.swapped ? '已换过头钞' : '在第 3 次押下后互换头钞，跳过不计'}。${props.projected ? '当前预览为换票后的金额。' : ''}`,
+  }
+  return null
+})
 /** 拿钱的按名次排在前面，抵消的按数量成组排在后面 */
 const ties = computed(() => [...new Set(now.value.tied.map((i) => counts.value[i]!))].sort((a, b) => b - a).map((count) => ({ count, parties: now.value.tied.filter((i) => counts.value[i] === count) })))
 /** 骰子行要占多宽（按大卡片的字号估算）：放不下就每方只画一颗，人多或抵消多时再缩小一档 */
@@ -50,7 +62,7 @@ const isPending = (party: number) => !!props.pending && ((party === props.pendin
 const push = (i: number, total: number) => (i === 0 ? '9px' : i === total - 1 ? '-9px' : '0px')
 const summary = computed(() => {
   const { order, takes } = now.value
-  const money = props.casino.bills.map((b, k) => `${b} 万${takes[k] === null ? '还没人拿' : `归${props.nameOf(takes[k]!)}`}`)
+  const money = bills.value.map((b, k) => `${b} 万${takes[k] === null ? '还没人拿' : `归${props.nameOf(takes[k]!)}`}`)
   const inside = order.map((i) => `${props.nameOf(i)} ${counts.value[i]} 颗${huge.value.has(i) ? '（大骰子算 2 颗）' : ''}`)
   const off = ties.value.map((t) => `${t.parties.map((i) => props.nameOf(i)).join('、')}${props.casino.big ? '都算' : '同为'} ${t.count} 颗，抵消`)
   return [money.join('，'), [...inside, ...off].join('；') || '还没有人押骰子'].filter(Boolean).join('。')
@@ -59,8 +71,9 @@ const title = computed(() => `${props.face} 号 · ${casinoName(props.face)}`)
 </script>
 
 <template>
+  <div class="casino-cell">
   <button
-    type="button" class="casino" :class="{ 'card-lift': can, can, picked, lit, dim, clash, returning }" :style="{ '--tone': theme.tone }"
+    type="button" class="casino" :class="{ 'card-lift': can, can, picked, lit, dim, clash, returning, marked: mark }" :style="{ '--tone': theme.tone }"
     :data-casino="face" :data-tip="blocked || `${title}|${summary}`" :data-tip-tap="blocked ? '' : undefined" :aria-label="`${title}。${summary}${can ? `。可以押 ${can} 颗` : ''}`" :aria-pressed="can ? picked : undefined" @click="can && emit('choose')"
   >
     <span class="front">
@@ -68,7 +81,7 @@ const title = computed(() => `${props.face} 号 · ${casinoName(props.face)}`)
       <span class="sign"><i><FlatDie :value="face" /></i><b>{{ casinoName(face) }}</b><em v-if="can" class="num"><span>{{ picked ? '已选' : '可押' }}</span>{{ can }} 颗</em></span>
     </span>
     <span class="bills" :class="`c${casino.bills.length}`" :style="{ '--c': casino.bills.length }">
-      <span v-for="(bill, k) in casino.bills" :key="`${round}-${k}`" class="slot" :class="{ gone: gone.includes(k), idle: now.takes[k] === null && now.order.length + ties.length > 0 }" :data-bill="k" :style="{ '--i': k + face, '--k': k }">
+      <span v-for="(bill, k) in bills" :key="`${round}-${k}`" class="slot" :class="{ gone: gone.includes(k), idle: now.takes[k] === null && now.order.length + ties.length > 0 }" :data-bill="k" :style="{ '--i': k + face, '--k': k }">
         <BankNote :value="bill" />
         <small v-if="now.takes[k] != null" class="owner" :class="{ mine: now.takes[k] === me }" :style="diceVars(now.takes[k]!, n)">{{ now.takes[k] === n ? '搅局' : nameOf(now.takes[k]!) }}</small>
         <small v-else class="owner nobody" aria-hidden="true" />
@@ -83,6 +96,8 @@ const title = computed(() => `${props.face} 号 · ${casinoName(props.face)}`)
       <small v-if="!now.order.length && !ties.length && casino.bills.length" class="vacant">还没人押</small>
     </span>
   </button>
+  <UiButton v-if="mark" size="sm" class="lv-mark" :data-mark="face" data-table-keep data-tip-tap :data-tip="mark.tip" :aria-label="mark.tip.replace('|', '，')" @click.stop>{{ mark.label }}</UiButton>
+  </div>
 </template>
 
 <style scoped>
@@ -244,5 +259,47 @@ const title = computed(() => `${props.face} 号 · ${casinoName(props.face)}`)
   .long .flat-die + .flat-die { display: block; }
   .longer .flat-die + .flat-die { display: none; }
   .crowd em { display: inline; }
+}
+
+.casino-cell { position: relative; min-width: 0; min-height: 0; }
+.casino-cell .casino { width: 100%; height: 100%; }
+.casino-cell .lv-mark { position: absolute; z-index: 2; top: 4px; right: 4px; min-height: 25px; padding: 0 5px; font-size: 12px; color: var(--accent); }
+@container lv (max-height: 515px) {
+  .casino-cell .lv-mark { top: 1px; right: 2px; min-height: 18px; font-size: clamp(10px, 3.5vmin, 12px); padding-inline: 3px; border-radius: 6px; }
+}
+@container pit (max-height: 125px) {
+  .marked .sign { padding-right: 42px; }
+  .marked .sign em { display: none; }
+}
+@container pit (max-width: 118px) {
+  .sign i { display: block; font-size: 15px; }
+  .sign b { display: none; }
+  .sign em { white-space: nowrap; }
+  .bills { flex-wrap: nowrap; gap: 1px; padding-inline: 1px; font-size: 10px; }
+  .c4, .c5 { font-size: 8px; }
+  .c4 .slot :deep(small), .c5 .slot :deep(small) { font-size: 9px; }
+  .c4 .slot :deep(.note small), .c5 .slot :deep(.note small) { display: none; }
+  .pit .party b { font-size: 10px; margin-left: 1px; }
+  .pit .party { font-size: 10px; }
+  .pit .tie { padding: 0; gap: 1px; }
+}
+@container pit (max-height: 83px) {
+  .front { min-height: 19px; }
+  .sign { padding: 0 4px 1px; }
+  .sign b { font-size: 10px; line-height: 1.2; }
+  .sign i { font-size: 15px; }
+  .bills { min-height: 27px; padding-top: 1px; font-size: 10px; }
+  .owner { height: 11px; line-height: 11px; font-size: 10px; }
+  .pit { min-height: 15px; height: 17px; gap: 2px; padding: 0 1px 1px; font-size: 11px; flex-wrap: nowrap; }
+  .party b { font-size: 11px; }
+  .party.pending, .tie { padding: 0; }
+  .tie em { display: none; }
+}
+@container pit (max-height: 67px) {
+  .front { min-height: 18px; }
+  .bills { min-height: 18px; }
+  .slot .owner { display: none; }
+  .pit { min-height: 14px; }
+  .vacant { font-size: 10px; }
 }
 </style>

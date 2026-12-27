@@ -31,9 +31,12 @@ export interface FinalBet { seat: Seat; camel: number | null; delta: number | nu
 /** 各来源的名义收支；waived 是金币扣到 0 后免掉的部分，全部相加等于现有金币 */
 export interface Ledger { pyramid: number; leg: number; tile: number; win: number; lose: number; waived: number }
 export interface Player { coins: number; bets: Ticket[]; ledger: Ledger }
-export interface TicketResult { seat: Seat; camel: number; value: number; delta: number; coins: number }
+export interface TicketResult { bonus?: boolean; seat: Seat; camel: number; value: number; delta: number; coins: number }
 export interface LegReport { leg: number; first: number; second: number; items: TicketResult[]; coins: number[] }
 export interface CamelState {
+  /** 观测站为 0 时本段不再给奖，缺省表示房规关闭。 */
+  station?: number
+  exclusive?: number
   crazy: boolean
   /** track[格号]：格里的骆驼，从下到上；17 是终点之后，0 是被疯狂骆驼逆行带过终点线，算最落后 */
   track: number[][]
@@ -131,6 +134,11 @@ export function advance(track: number[][], tiles: Array<Tile | null>, camel: num
 }
 
 /** 某种颜色的押注票已经被拿走几张 */
+export function nextStation(track: number[][]) {
+  const at = spaceOf(track, ranking(track)[0]!) + 2
+  return at <= SPACES ? at : 0
+}
+export const holders = (s: CamelState, camel: number) => s.players.flatMap((p, i) => p.bets.some(t => t.camel === camel) ? [i] : [])
 export const takenOf = (s: Pick<CamelState, 'players'>, camel: number) => s.players.reduce((n, p) => n + p.bets.filter((b) => b.camel === camel).length, 0)
 /** 某种颜色下一张票的面额，拿光了是 null */
 export const nextTicket = (s: Pick<CamelState, 'players' | 'crazy'>, camel: number): number | null => ticketsOf(s)[takenOf(s, camel)] ?? null

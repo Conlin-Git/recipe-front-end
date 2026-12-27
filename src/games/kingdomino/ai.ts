@@ -4,6 +4,7 @@
  * 大师：估算每片领地还能长多大、皇冠还能来几个、有没有留下填不上的空格，选块时推演后面的国王会拿走什么。
  */
 import { pick as choose } from '../core/rng'
+import { gates, matches, mayPost } from './rules'
 import type { Difficulty, Seat } from '../core/types'
 import { CASTLE, DOMINOES, dominoOf } from './data'
 import { AROUND, at, BLEAK_SIZE, gridOf, HARMONY_BONUS, inHand, isWide, MIDDLE_BONUS, put, QUEST_POINTS, spotsFor, type Grid, type KdAction, type KdState, type Quest, type Spot } from './rules'
@@ -33,7 +34,7 @@ const placed = (g: Grid, id: number, cells: readonly Cell[]) => { const next = c
 let marks = new Int32Array(0), stamp = 0
 const stack: number[] = []
 
-export interface Judge { rules: Pick<KdState, 'middle' | 'harmony' | 'quests'>; look: Outlook; w: Weights }
+export interface Judge { rules: Pick<KdState, 'middle' | 'harmony' | 'quests' | 'trade'>; look: Outlook; w: Weights }
 /** 一片没有皇冠的领地能不能算荒芜之王：已经够大就全算，不够大按还能等来几格折算 */
 const wild = (size: number, come: number, w: Weights) => QUEST_POINTS.bleak * (size >= BLEAK_SIZE ? 1 : w.quest * Math.min(0.6, (come / (BLEAK_SIZE - size)) * 0.4))
 /** 近郊、四角这类数格子的考题：已经铺对的全算，还空着的按这种地形有多常见折算 */
@@ -117,6 +118,7 @@ export function evaluate(g: Grid, left: number, intact: boolean, judge: Judge): 
     else if (q.id === 'corner' && corner) { const missing = Number(g.bottom - g.top < size - 1) + Number(g.right - g.left < size - 1); value += QUEST_POINTS.corner * (missing ? Math.min(w.quest, left / (missing * 1.6)) : 1) }
   }
   if (whole && intact && (span > size * size || !odd)) value += HARMONY_BONUS * w.harmony * (0.35 + 0.65 * progress)
+  if (rules.trade) value += gates(g).length * rules.trade
   return value
 }
 
@@ -138,7 +140,13 @@ const KEEN: Weights = { ...NAIVE, middle: 0.4, harmony: 0.4, quest: 0.4 }
 
 export function chooseAction(s: KdState, seat: Seat, difficulty: Difficulty, rng: () => number, w: Weights = WEIGHTS): KdAction {
   const judge: Judge = { rules: s, look: outlook(s), w: difficulty === 'hard' ? w : difficulty === 'normal' && s.quests?.length ? KEEN : NAIVE }
-  return s.stage === 'place' ? placeTile(s, seat, difficulty, rng, judge) : pickTile(s, seat, difficulty, rng, judge)
+  if (s.stage === 'place') return placeTile(s, seat, difficulty, rng, judge)
+  const action = pickTile(s, seat, difficulty, rng, judge)
+  if (action.type === 'pick' && mayPost(s, seat, action.id)) {
+    const g = gridOf(s.kingdoms[seat]!, s.size)
+    if (spotsFor(g, action.id).some(spot => matches(g, action.id, spot).every(Boolean))) return { ...action, post: true }
+  }
+  return action
 }
 /** 这个座位眼下的王国；left 是手里和以后一共还要拼几块（含已经选好的） */
 function standing(s: KdState, seat: Seat) {
@@ -155,7 +163,11 @@ function placeTile(s: KdState, seat: Seat, difficulty: Difficulty, rng: () => nu
   const id = inHand(s)!, { grid, intact, left } = standing(s, seat), spots = spotsFor(grid, id)
   if (!spots.length) return { type: 'drop' }
   const act = ({ row, col, turn }: Spot): KdAction => ({ type: 'place', row, col, turn })
-  const rated = spots.map((spot) => { const next = placed(grid, id, spot.cells); return { spot, next, value: evaluate(next, left - 1, intact, judge) + rng() * 0.01 } })
+  const rated = spots.map(spot => {
+    const next = placed(grid, id, spot.cells)
+    const extra = s.kingdoms[seat]!.post === id && matches(grid, id, spot).every(Boolean) ? 6 : 0
+    return { spot, next, extra, value: evaluate(next, left - 1, intact, judge) + extra + rng() * 0.01 }
+  })
   if (difficulty === 'easy') {
     // 随手看几个位置，挑其中眼前分最高的
     const some = [0, 1, 2].map(() => choose(rng, rated))
@@ -171,7 +183,7 @@ function placeTile(s: KdState, seat: Seat, difficulty: Difficulty, rng: () => nu
     let now: Seen = { grid: option.next, value: option.value, intact }, rest = left - 1
     for (const t of known) now = settle(now, t, --rest, judge)
     const value = free.length ? Math.max(...free.map((t) => settle(now, t, rest - 1, judge).value)) : now.value
-    if (value > top) { top = value; best = option }
+    if (value + option.extra > top) { top = value + option.extra; best = option }
   }
   return act(best.spot)
 }

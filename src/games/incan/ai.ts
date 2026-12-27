@@ -4,7 +4,7 @@
  */
 import { shuffle } from '../core/rng'
 import type { Difficulty, Seat } from '../core/types'
-import { gemsLeft, insiders, relicPrize, relicsLeft, relicsTaken, relicValue, risk, ROUNDS, seatsOf, totalOf, unseen, type Card, type IncanAction, type IncanState } from './rules'
+import { bridgeSupply, canPouch, gemsLeft, insiders, relicPrize, relicsLeft, relicsTaken, relicValue, risk, ROUNDS, seatsOf, totalOf, unseen, type Card, type IncanAction, type IncanState } from './rules'
 
 /** 权衡一步得失要用的数字 */
 interface Spot {
@@ -54,6 +54,7 @@ function rollout(s: IncanState, me: Seat, first: IncanAction['type'], deck: read
   let gems = 0
   for (const c of deck) if (c.kind === 'gem') gems += c.value; else if (c.kind === 'trap') count[c.trap] = (count[c.trap] ?? 0) + 1
   let bad = [...warned].reduce((n, t) => n + (count[t] ?? 0), 0)
+  let bridge = bridgeSupply(s)
   let rest = gemsLeft(s.path), relics = relicsLeft(s.path), taken = relicsTaken(s), prize = relicPrize(s)
   for (let at = 0; ; at++) {
     const who = inside.flatMap((x, seat) => (x ? [seat] : [])), cards = deck.length - at, chance = cards ? bad / cards : 1
@@ -63,8 +64,10 @@ function rollout(s: IncanState, me: Seat, first: IncanAction['type'], deck: read
       return edge({ hand: hand[seat]!, rest, inside: who.length, chance, gems, cards, prize }, crowd && seat !== me ? CROWD : STEADY) + (seat === me ? 0 : (rng() - 0.5) * (crowd ? NOISE : 6)) < 0
     })
     if (back.length) {
-      const each = Math.floor(rest / back.length)
-      rest -= each * back.length
+      const bonus = cards && back.length === 2 ? bridge : 0
+      const each = bonus || Math.floor(rest / back.length)
+      if (bonus) bridge = 0
+      else rest -= each * back.length
       for (const seat of back) { bank[seat]! += hand[seat]! + each; inside[seat] = false }
       if (back.length === 1) { bank[back[0]!]! += prize; taken += relics; relics = prize = 0 }
     }
@@ -87,7 +90,7 @@ function rollout(s: IncanState, me: Seat, first: IncanAction['type'], deck: read
 }
 
 const SAMPLES = 200
-export function decide(s: IncanState, seat: Seat, difficulty: Difficulty, rng: () => number): IncanAction {
+function decideRoute(s: IncanState, seat: Seat, difficulty: Difficulty, rng: () => number): IncanAction {
   const cards = unseen(s), { chance, threats } = risk(s)
   const p: Spot = { hand: s.hand[seat]!, rest: gemsLeft(s.path), inside: insiders(s).length, chance, gems: cards.reduce((n, c) => n + (c.kind === 'gem' ? c.value : 0), 0), cards: s.deckLeft, prize: relicPrize(s) }
   // 手上和路上都没有东西：回去也是空手，不如往前走
@@ -110,4 +113,10 @@ export function decide(s: IncanState, seat: Seat, difficulty: Difficulty, rng: (
     diff += rollout(s, seat, 'go', deck, greed, totals, rng) - rollout(s, seat, 'back', deck, greed, totals, rng)
   }
   return { type: diff >= 0 ? 'go' : 'back' }
+}
+
+export function decide(s: IncanState, seat: Seat, difficulty: Difficulty, rng: () => number): IncanAction {
+  const route = decideRoute(s, seat, difficulty, rng)
+  if (route.type === 'go' && canPouch(s, seat) && risk(s).chance >= 0.15) return { type: 'pouch' }
+  return route
 }
