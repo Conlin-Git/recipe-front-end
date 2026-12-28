@@ -13,6 +13,12 @@ const { s, mine, send, who, me } = useRound(props, 'card')
 
 const effect = computed(() => s.value.effects[0])
 const canPick = (p: number) => mine.value && !!effect.value && targets(s.value, effect.value.card).includes(p)
+/** 一键指定给谁：先给别人，场上只剩自己时才落到自己头上 */
+const quick = computed(() => {
+  if (!effect.value) return 0
+  const list = targets(s.value, effect.value.card)
+  return list.find(p => p !== effect.value!.owner) ?? list[0]!
+})
 const face = computed(() => s.value.rows[s.value.turn]!)
 const palette = ['#fbcc64', '#a9d6ce', '#f8ac99', '#bdd7e9', '#f5d9af']
 </script>
@@ -94,9 +100,9 @@ const palette = ['#fbcc64', '#a9d6ce', '#f8ac99', '#bdd7e9', '#f5d9af']
           v-if="effect"
           class="piece commit mainAction"
           :disabled="!mine"
-          @click="send('target', targets(s, effect.card)[0]!)"
+          @click="send('target', quick)"
         >
-          {{ name(effect.card) }}给{{ who(targets(s, effect.card)[0]!).slice(0, 4) }}
+          {{ name(effect.card) }}给{{ who(quick).slice(0, 4) }}
         </button>
         <template v-else>
           <button class="piece" :disabled="!mine || !face.length" @click="send('stay')">

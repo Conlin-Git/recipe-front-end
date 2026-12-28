@@ -490,7 +490,7 @@ const tip = computed(() => {
 @container (max-height: 118px) { .tent { display: none; } .camp { padding-top: 14px; } .torch { display: none; } }
 
 /* ---------- 手机横屏：左边山洞，右边自己和按钮 ---------- */
-@container incan (max-height: 400px) and (min-width: 520px) {
+@container incan (max-height: 479.98px) and (min-width: 520px) {
   .layout { grid-template: "head head" auto "cave mine" auto "cave act" minmax(0, 1fr) "folk act" auto / minmax(0, 1fr) 216px; gap: 6px 10px; padding-block: 2px max(6px, env(safe-area-inset-bottom)); }
   .layout.watching { grid-template: "head" auto "cave" minmax(0, 1fr) "folk" auto "act" auto / minmax(0, 1fr); }
   .head { grid-template-columns: auto minmax(0, 1fr) auto; }
@@ -549,14 +549,12 @@ const tip = computed(() => {
   .sign b { font-size: 30px; }
   .sign span { font-size: 15px; }
   .folk { grid-template-columns: repeat(3, minmax(0, 1fr)); align-content: start; gap: 8px; }
-  .crowd .who { grid-column: auto; padding: 0; }
-  .crowd .state { position: static; }
-  .crowd .state i { display: inline; }
   .crowd .sum em { width: auto; height: auto; background: none; color: var(--amber); }
   .folk.pairs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .folk .mate { gap: 1px 6px; padding: 8px 12px; --meeple: 22px; --gem: 15px; }
   .who b { font-size: 13.5px; }
   .folk .sum { gap: 4px; font-size: 16px; }
+  .crowd .state { right: 10px; top: 10px; }
   .pile { padding: 8px 16px; --gem: 28px; }
   .pile b { font-size: 26px; }
   .pick { min-height: 66px; }
@@ -564,11 +562,17 @@ const tip = computed(() => {
   .pick small { font-size: 12.5px; }
   .say p { font-size: 15px; }
 }
+/* 六人以上，格子够宽才把状态写成字；平板上名字占满一行，状态缩成角标 */
+@container incan (min-width: 1200px) and (min-height: 480px) {
+  .crowd .who { grid-column: auto; padding: 0; }
+  .crowd .state { position: static; }
+  .crowd .state i { display: inline; }
+}
 .picks.three { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(4px, 1vmin, 8px); }
 .three .pick { padding-inline: 2px; justify-content: center; text-align: center; }
 .three .pick svg { display: none; }
 .three .pick b { white-space: normal; font-size: clamp(12px, 3.4vmin, 16px); }
-@container incan (max-height: 400px) and (min-width: 520px) {
+@container incan (max-height: 479.98px) and (min-width: 520px) {
   .three .pick small { font-size: clamp(10px, 3.4vmin, 12px); }
 }
 </style>

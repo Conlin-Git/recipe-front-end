@@ -161,7 +161,7 @@ export const engine: GameEngine<IncanState, IncanAction, IncanOptions> = {
     return s.phase === 'over' || s.options.openCamp ? events : events.map(e =>
       e.type === 'home' ? { ...e, bank: e.bank.map((n: number, i: number) => i === seat ? n : 0) } : e)
   },
-  score: (s, seat) => s.phase === 'over' || s.options.openCamp ? totalOf(s, seat) : '营地保密',
+  score: (s, seat) => s.phase === 'over' || s.options.openCamp ? totalOf(s, seat) : '保密',
   deadline(s) {
     const seat = pending(s)[0]
     return s.dueAt === null || seat === undefined ? null : { at: s.dueAt, seat, action: { type: 'go' } }

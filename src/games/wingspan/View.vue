@@ -404,7 +404,7 @@ const perch = (row: number, col: number): Perch | null => side.value.rows[row]![
 
       <section class="stock" :aria-label="`${nameOf(main)}的食物`">
         <span v-for="(n, f) in side.food" :key="f" class="food-chip num" :class="{ zero: !n }" :data-stock="f" :data-tip="FOODS[f]"><FoodIcon :food="f" /><RollingNumber :key="main" :value="n" /></span>
-        <span class="cubes num" :data-tip="`剩余行动|第 ${shown.round + 1} 轮每人 ${TURNS[shown.round]} 次`">第 {{ shown.round + 1 }}/{{ ROUNDS }} 轮，剩 <b>{{ cubes }}</b> 次</span>
+        <span class="cubes num" :data-tip="`剩余行动|第 ${shown.round + 1} 轮每人 ${TURNS[shown.round]} 次`"><span class="far">第 {{ shown.round + 1 }}/{{ ROUNDS }} 轮，</span>剩 <b>{{ cubes }}</b><span class="far"> 次</span></span>
         <button type="button" class="aim" :disabled="!side.bonus.length" @click="dialog = { kind: 'bonus' }"><ScrollText :size="15" /><span>奖励卡</span><b class="num">{{ side.bonus.length }}</b></button>
       </section>
 
@@ -589,6 +589,14 @@ const perch = (row: number, col: number): Perch | null => side.value.rows[row]![
   .offer { left: 50%; right: auto; bottom: 150px; grid-template-columns: repeat(2, minmax(0, 260px)); translate: -50% 0; } .offer h3 { grid-column: 1 / -1; }
 }
 @container (min-width: 700px) and (min-height: 720px) { .tray, .deck { height: 96px; } .hand { height: 146px; } .held { flex-basis: 132px; } }
+/* 平板坐三四人：四个目标排开会盖住后两位玩家，只留本轮的，点开看全部 */
+@container (min-width: 700px) and (max-width: 939.98px) and (min-height: 460px) {
+  .layout:has(.seat:nth-child(3)) .goal:not(.now) { display: none; }
+  .layout:has(.seat:nth-child(3)) .goals:not(:has(.now)) .goal:last-child { display: grid; }
+}
+/* 食物、次数和奖励卡挤一行：窄的时候只说还剩几次，第几轮看目标牌 */
+@container (max-width: 389.98px) { .far { display: none; } }
+@container (max-width: 699.98px) and (max-height: 459px) { .far { display: none; } }
 /* 手机横屏：左边棋盘，右边一栏 */
 @container (min-width: 500px) and (max-height: 459px) {
   /* 五枚骰子和切换键各占一个独立触区，另留塔边框、内边距及栏间隙。 */

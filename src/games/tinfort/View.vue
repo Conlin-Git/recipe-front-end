@@ -23,7 +23,7 @@ const labels: Record<string, string> = { march: '进驻', hit: '突袭', fire: '
     :session="session"
     :rules="game.rules"
     color="#b74730"
-    :title="'铁皮兵团 · 第 ' + Math.ceil((s.step + 1) / 2) + ' / 16 轮'"
+    :title="'铁皮兵团 · 第 ' + Math.min(16, Math.ceil((s.step + 1) / 2)) + ' / 16 轮'"
     :hint="preview?.text ?? '选有边框的地块查看可用命令'"
   >
     <template #seal>

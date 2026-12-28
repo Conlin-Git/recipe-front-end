@@ -16,7 +16,7 @@ import StarRating from './StarRating.vue'
 
 /** 已有完整做法时传 recipe，只有编号时传 id */
 const props = defineProps<{ open: boolean; id?: number | null; recipe?: RecipeDetail | null }>()
-const emit = defineEmits<{ close: []; checkin: [item: Checkin] }>()
+const emit = defineEmits<{ close: []; /** 带着这道菜去问方糖了：垫在下面的弹窗也该收起来 */ ask: []; checkin: [item: Checkin] }>()
 const router = useRouter()
 const ui = useUiStore()
 const fetched = ref<RecipeDetail | null>(null)
@@ -52,6 +52,7 @@ const ASKS = ['少油少盐怎么做', '缺的食材能用什么替代', '两个
 function ask(question: string) {
   ui.draft = `关于「${recipe.value!.title}」这道菜，${question}？`
   emit('close')
+  emit('ask')
   void router.push('/chat')
 }
 </script>

@@ -582,6 +582,13 @@ kbd { display: inline-block; padding: 2px 8px; border: 1.5px solid var(--border-
   .flat .rival { gap: 2px; padding: 0; }
   .flat .tally { font-size: 12.5px; }
   .flat .status { font-size: 11px; padding: 1px 8px; }
+  /* 窄横屏两侧放不下按键，仍是按键在下：左列要压矮，不然「操作设置」会被左移键盖住 */
+  .tall .mine { gap: 4px; }
+  .tall .slot { grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 6px; padding: 4px 7px; }
+  .tall .slot .mino { width: 44px; margin: 0; }
+  .tall dl { grid-template-columns: 1fr 1fr; gap: 2px 8px; }
+  .tall dl > div:first-child { grid-column: span 2; }
+  .tall .tools { flex-direction: row; }
   .flat .cover { gap: 7px; }
   .flat .cover b { font-size: 15px; }
   .flat .cover small { display: none; }

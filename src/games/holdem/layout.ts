@@ -44,8 +44,8 @@ export function placeOf(k: number, total: number): Record<string, string> {
   const out: Record<string, string> = {}
   for (const shape of ['tall', 'flat', 'wide'] as Shape[]) {
     const [x, y, bet] = ALL[shape][total]?.[k] ?? [50, 10, 'b']
-    // 手机上右侧的座位左右翻转：牌背、筹码和标签都贴外侧，不碰中间的公共牌
-    const flip = shape !== 'wide' && x > 60, left = shape !== 'wide' && x < 40, [bl, bt, tx, ty] = flip && bet === 'e' ? ['calc(100% - 4px)', '100%', '-100%', '-50%'] : SIDE[bet]
+    // 手机上右侧的座位左右翻转：牌背、筹码和标签都贴外侧，不碰中间的公共牌。标签只盖牌背，不盖名字
+    const flip = shape !== 'wide' && x > 60, left = shape !== 'wide' && x <= 60, [bl, bt, tx, ty] = flip && bet === 'e' ? ['calc(100% - 4px)', '100%', '-100%', '-50%'] : SIDE[bet]
     Object.assign(out, {
       [`--${shape}-x`]: `${x}%`, [`--${shape}-y`]: `${y}%`, [`--${shape}-l`]: bl, [`--${shape}-t`]: bt, [`--${shape}-m`]: `translate(${tx}, ${ty})`,
       [`--${shape}-d`]: flip ? 'row-reverse' : 'row', [`--${shape}-tl`]: left ? '7px' : 'auto', [`--${shape}-tr`]: left ? 'auto' : '7px', [`--${shape}-ml`]: flip ? '-10px' : 'auto', [`--${shape}-mr`]: flip ? 'auto' : '-10px',

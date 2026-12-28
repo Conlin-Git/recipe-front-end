@@ -351,4 +351,19 @@ onBeforeUnmount(() => { alive = false; clearTimeout(due); observer?.disconnect()
   .placing .mine { width: min(100%, (100cqh - 88px) * 1.55); }
 }
 .choosing .plates, .choosing .center { max-width: none; flex: none; }
+/* 选砖要对着自己的板子挑颜色：有地方就把它缩小摆在旁边，这时只看不点。四人局的矮屏让给工厂，不然砖小得按不准 */
+.choosing .mine { pointer-events: none; }
+@container (max-width: 859px) and (min-height: 660px) {
+  .layout.choosing { grid-template: "foes" 48px "pool" minmax(0, 1fr) "mine" auto "tip" 40px / minmax(0, 1fr); }
+  .choosing .mine { display: grid; width: min(100%, 27cqh); }
+}
+@container (max-width: 859px) and (min-height: 460.02px) and (max-height: 659.98px) {
+  .layout.choosing:not(.n4) { grid-template: "foes" 48px "pool" minmax(0, 1fr) "mine" auto "tip" 36px / minmax(0, 1fr); }
+  .choosing:not(.n4) .mine { display: grid; width: min(100%, 26cqh); }
+}
+@container (min-width: 540px) and (max-height: 460px) {
+  .layout.choosing { grid-template: "pool foes" auto "pool mine" minmax(0, 1fr) "tip mine" 40px / minmax(0, 1fr) 168px; }
+  .choosing .mine { display: grid; align-self: center; width: 100%; }
+  .choosing .foe { padding: 5px 9px; }
+}
 </style>

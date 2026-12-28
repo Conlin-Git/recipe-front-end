@@ -48,5 +48,11 @@ small { color: var(--mk-ink-2); font-size: 11px; white-space: nowrap; }
 @keyframes pulse-mini { 35% { transform: translateY(-3px) scale(1.07); box-shadow: 0 0 0 4px color-mix(in srgb, var(--tone) 65%, transparent); filter: brightness(1.12); } }
 .mini .top { font-size: 12px; line-height: 16px; }
 .mini b { padding-bottom: 2px; font-size: 11px; }
+/* 横屏时一张只有四五十像素宽：字再小一档，标价和余量各让一点 */
+.bc { container-type: inline-size; }
+@container (max-width: 56px) {
+  .top { font-size: 12px; line-height: 16px; } b { padding: 0; font-size: 10px; letter-spacing: -.4px; }
+  .foot { gap: 0; padding: 1px 2px 3px; font-size: 10px; } .cost { gap: 1px; font-size: 11.5px; --coin: 11px; } .foot small { font-size: 10px; word-spacing: -.25em; } .note { margin: 0 auto; padding: 0 3px; font-size: 10px; line-height: 14px; } .note ~ small { display: none; }
+}
 .mini .count { right: 1px; top: 17px; padding: 0 4px; font-size: 11px; line-height: 15px; }
 </style>

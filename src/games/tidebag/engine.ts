@@ -69,6 +69,8 @@ function begin(s: State) {
   s.dealing = n
   s.cursor = (s.dealer + 1) % n
 }
+/** 桌上写着的还是上一轮的结算：下一轮刚发完，没人动过手 */
+export const justSettled = (s: State) => s.lap > 1 && s.news.includes(' · 最高 ')
 function tally(s: State) {
   s.previous = s.rows.map((_, p) => roundScore(s, p))
   s.scores = s.scores.map((v, i) => v + s.previous[i]!)
@@ -115,29 +117,27 @@ function draw(s: State, p: number, count: number, rng: Rng) {
 }
 function advance(s: State, rng: Rng) {
   const n = s.rows.length
+  let report = ''
+  // 换轮紧接着就发下一轮的牌，播报留给上一轮的结算
+  const stop = (p: number) => { s.turn = p; if (report) s.news = report }
   while (!s.end) {
     if (s.status.every(Boolean) || s.rows.some((r, i) => s.status[i] !== '爆牌' && numbers(r).length === 7)) {
       s.trash.push(...s.effects.map((e) => e.card))
       s.effects = []
       tally(s)
+      report = s.news
       continue
     }
     const e = s.effects[0]
     if (e) {
       const legal = targets(s, e.card)
-      if (!s.status[e.owner] && legal.length) {
-        s.turn = e.owner
-        return
-      }
+      if (!s.status[e.owner] && legal.length) return stop(e.owner)
       s.effects.shift()
       s.trash.push(e.card)
       continue
     }
     const p = s.cursor
-    if (!s.dealing && !s.status[p]) {
-      s.turn = p
-      return
-    }
+    if (!s.dealing && !s.status[p]) return stop(p)
     s.cursor = (p + 1) % n
     if (s.dealing) {
       s.dealing--

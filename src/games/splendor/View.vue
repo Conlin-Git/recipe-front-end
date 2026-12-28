@@ -385,7 +385,7 @@ button.keep { cursor: pointer; }
 }
 
 /* 桌面：左对手、中间市场、右银行，底部一整条资源栏 */
-@container (min-width: 820px) and (min-height: 480px) {
+@container (min-width: 900px) and (min-height: 480px) {
   .grid { --gap: 9px; --ch: min(calc((100cqh - 258px) / 3), 176px, calc((100cqw - 420px) / 5 * 1.36)); --cw: calc(var(--ch) * .735); display: grid; grid-template: 'rivals nobles bank' auto 'rivals market bank' minmax(0, 1fr) 'mine mine mine' auto / minmax(196px, 1fr) auto minmax(86px, .55fr); gap: 10px 20px; padding: 6px 16px 14px; }
   .rivals { grid-area: rivals; flex-direction: column; justify-content: center; gap: 10px; }
   .rival { flex: none; max-width: 290px; width: 100%; padding: 8px 11px 10px; border-radius: 15px; }
@@ -422,7 +422,7 @@ button.keep { cursor: pointer; }
   .keep { width: 60px; height: 80px; }
 }
 /* 中等宽度：底栏放不下整套大尺寸，筹码随宽度收窄，保留牌和声望始终留在框内 */
-@container (min-width: 820px) and (max-width: 1079.98px) and (min-height: 480px) {
+@container (min-width: 900px) and (max-width: 1079.98px) and (min-height: 480px) {
   .mine { --own: clamp(46px, calc((100cqw - 590px) / 6), 72px); grid-template-columns: minmax(0, 1fr) auto; gap: 14px; }
   .tray { gap: 12px; }
   .purse { grid-template-columns: repeat(5, var(--own)) calc(var(--own) + 14px); gap: 4px; }
@@ -453,6 +453,24 @@ button.keep { cursor: pointer; }
   .tray { grid-template: 'purse stash total' auto / minmax(0, 1fr) auto auto; gap: 6px; margin-top: 2px; }
   .own { flex-direction: column; gap: 0; height: 52px; } .own .disc { width: 22px; } .own b { left: auto; right: 0; bottom: auto; top: 0; margin: 0; transform: none; } .own .bonus { width: 20px; height: 15px; font-size: 12px; }
   .keep { width: 36px; height: 50px; } .total { padding: 0 4px; } .total b { font-size: 24px; } .total small { display: none; }
+}
+/* 手机横屏坐三位对手：并排一格只剩八九十像素，折扣和筹码会叠住，改成一人一行 */
+@container (min-width: 540px) and (max-height: 479.98px) {
+  .rivals:has(> :nth-child(3)) { flex-direction: column; gap: 4px; }
+  .rivals:has(> :nth-child(3)) .rival { flex: none; display: grid; grid-template-columns: minmax(62px, .5fr) minmax(0, 1fr); align-items: center; gap: 0 8px; padding: 2px 7px 3px; }
+  .rivals:has(> :nth-child(3)) .rival header { flex-wrap: wrap; justify-content: space-between; gap: 0 4px; height: auto; }
+  .rivals:has(> :nth-child(3)) .rival header b { flex: 1 0 100%; line-height: 1.3; }
+  .rivals:has(> :nth-child(3)) .cells { margin-top: 0; }
+  .rivals:has(> :nth-child(3)) .cell { gap: 1px; } .rivals:has(> :nth-child(3)) :is(.bonus, .sum) { height: 15px; } .rivals:has(> :nth-child(3)) .coin { height: 15px; }
+}
+@container (min-width: 540px) and (max-width: 759.98px) and (max-height: 479.98px) {
+  .bar { min-height: 40px; } .bar p { font-size: 13px; }
+  .tray { grid-template: 'purse purse' auto 'stash total' auto / minmax(0, 1fr) auto; gap: 4px 8px; margin-top: 0; }
+  .own { flex-direction: row; gap: 1px; height: 36px; } .own .disc { width: 20px; } .own .bonus { width: 15px; height: 21px; font-size: 11.5px; } .own b { left: -2px; right: auto; top: auto; bottom: -1px; min-width: 14px; padding: 0 2px; border-width: 1px; font-size: 10.5px; line-height: 13px; }
+  .purse { grid-template-columns: repeat(5, minmax(0, 1fr)) 46px; }
+  .keep { width: 30px; height: 38px; }
+  /* 四五位贵族挤一排：头像只留声望数，需求方块收窄，不再压到隔壁 */
+  .nobles:has(> :nth-child(4)) { gap: 3px; } .nobles:has(> :nth-child(4)) .noble { padding: 3px 1px 3px 2px; } .nobles:has(> :nth-child(4)) .face { width: 13px; } .nobles:has(> :nth-child(4)) .face b { left: 0; min-width: 11px; padding: 0 1px; font-size: 11px; } .nobles:has(> :nth-child(4)) .needs .bonus { width: 10px; font-size: 10.5px; }
 }
 .stock { position: relative; display: flex; }
 .stock .gift { position: absolute; z-index: 3; top: 0; left: 50%; transform: translate(-50%, -25%); padding-inline: 4px; background: var(--accent-bg); color: var(--accent); white-space: nowrap; }

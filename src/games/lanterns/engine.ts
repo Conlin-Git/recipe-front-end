@@ -1,5 +1,5 @@
-import { shuffle } from '../core/rng'
-import { range, start, next, round, move, team, type Round } from '../shared/round'
+import { pick, shuffle } from '../core/rng'
+import { range, start, next, round, move, team, type Move, type Round } from '../shared/round'
 
 export const signs = ['月', '梅', '鱼']
 export interface State extends Round {
@@ -18,6 +18,8 @@ export const messages = (s: State, p: number) =>
     i === p || !s.oil ? [] : row.flatMap((x, j) => (x >= 0 && s.notes[i]![j] === -1 ? [i * 3 + j] : [])),
   )
 const vacant = (s: State, p: number) => range(3).filter((x) => !s.notes[p]!.includes(x))
+/** 这盏灯还可能是哪几种：标过就是那一种，没标过的排除自己其他灯上的 */
+const candidates = (s: State, p: number, i: number) => (s.notes[p]![i]! >= 0 ? [s.notes[p]![i]!] : vacant(s, p))
 // 同一架的三种组合，以未选的灯位编码。
 export function twins(s: State, p: number) {
   if (!s.twin || s.oil < 3) return []
@@ -25,7 +27,15 @@ export function twins(s: State, p: number) {
   return s.hands.flatMap((_, i) => range(3).flatMap(skip =>
     range(3).every(j => j === skip || available.includes(3 * i + j)) ? [move('twin', 3 * i + skip)] : []))
 }
-export const engine = round<State>({
+function moves(s: State, p: number): Move[] {
+  const help = messages(s, p).map((k) => move('note', k))
+  return help.concat(twins(s, p), s.hands[p]!.flatMap((x, j) => x === -2 ? [] : range(3).flatMap(v => {
+    const lights = [move('light', j * 3 + v)]
+    if (s.bonus && s.notes[p]![j] === -1 && v === s.wish) lights.push(move('bonus', j * 3 + v))
+    return lights
+  })))
+}
+const game = round<State>({
   setup(n, rng, o) {
     const hands = range(n).map(() => shuffle(rng, range(3)))
     return {
@@ -44,14 +54,7 @@ export const engine = round<State>({
   view(s, p) {
     return { ...s, hands: s.hands.map((row, i) => row.map((x) => (x === -2 || (p !== null && p !== i) ? x : -1))) }
   },
-  moves(s, p) {
-    const help = messages(s, p).map((k) => move('note', k))
-    return help.concat(twins(s, p), s.hands[p]!.flatMap((x, j) => x === -2 ? [] : range(3).flatMap(v => {
-      const lights = [move('light', j * 3 + v)]
-      if (s.bonus && s.notes[p]![j] === -1 && v === s.wish) lights.push(move('bonus', j * 3 + v))
-      return lights
-    })))
-  },
+  moves,
   apply(s, p, a) {
     const i = Math.floor(a.at / 3),
       j = a.at % 3
@@ -94,9 +97,19 @@ export const engine = round<State>({
       const need = vacant(s, i).length
       return need <= 1 ? -1 : 5 + need + (i === (p + 1) % s.hands.length ? 1 : 0)
     }
-    const known = s.notes[p]![i]!
-    const opts = known >= 0 ? [known] : vacant(s, p)
+    const opts = candidates(s, p, i)
     if (a.type === 'bonus') return opts.length === 1 && opts[0] === j && s.oil > 1 ? 15 : -8
     return !opts.includes(j) ? -8 : opts.length === 1 ? (j === s.wish ? 13 : 7) : 1
   },
 })
+
+export const engine: typeof game = {
+  ...game,
+  // 轻松档是全队的队友，可以猜错，不能把已经标明的灯送去别的楼
+  ai(s, seat, difficulty, rng) {
+    if (difficulty !== 'easy') return game.ai(s, seat, difficulty, rng)
+    const list = moves(s, seat)
+    const sane = list.filter((a) => a.type === 'note' || a.type === 'twin' || candidates(s, seat, Math.floor(a.at / 3)).includes(a.at % 3))
+    return pick(rng, sane.length ? sane : list)
+  },
+}

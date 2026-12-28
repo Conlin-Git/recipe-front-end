@@ -126,6 +126,7 @@ function play() {
           v-for="i in row"
           :key="i"
           class="wire"
+          :data-hint="`w${i}`"
           :disabled="!can(i)"
           :class="{
             hidden: s.wires[i]!.value < 0,

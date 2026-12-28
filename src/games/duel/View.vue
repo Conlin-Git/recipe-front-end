@@ -414,4 +414,7 @@ p { margin: 0; }
   .extras, .foot { display: none; } .pile { --g: 4px; }
 }
 .boon { min-height: var(--tap-min, 44px); min-width: var(--tap-min, 44px); }
+/* 电脑右上角这一格只有 262 宽，五枚标记各占 44 就把弃牌堆挤出去了 */
+@container du (min-width: 860px) and (min-height: 480px) { .boon { min-width: 38px; min-height: 38px; } }
+@container du (min-width: 540px) and (max-width: 700px) and (max-height: 479px) { .extras { gap: 4px; } .heap { min-width: 40px; padding: 0 7px; } .heap span { display: none; } }
 </style>

@@ -493,12 +493,19 @@ const tip = computed(() => {
   .info span { font-size: 14px; }
 }
 /* 手机横屏：三栏 */
-@container (max-height: 420px) {
-  .layout { grid-template: "foes shop mid" auto "foes shop mine" minmax(0, 1fr) "act act act" auto / 118px minmax(0, 1fr) minmax(0, 300px); gap: 5px 8px; padding: 2px 8px 4px; }
+@container (max-height: 479.98px) {
+  .layout { grid-template: "foes shop mid" auto "foes shop mine" minmax(0, 1fr) "act act act" auto / 112px minmax(0, 1.3fr) minmax(0, 1fr); gap: 5px 8px; padding: 2px 8px 4px; }
   .foes { flex-direction: column; overflow-y: auto; scrollbar-width: none; }
+  /* 三位对手放不下要往下滑：底边淡出，看得出还有人 */
+  .foes:has(> :nth-child(3)) { padding-bottom: 20px; mask-image: linear-gradient(#000 calc(100% - 24px), transparent); }
   .foe { flex: none; }
   .mid { min-height: 50px; padding: 3px 10px; --d: 30px; }
   .mine { align-content: start; overflow-y: auto; }
   .act { min-height: 44px; }
+}
+/* 小屏横屏：右栏只有两百来宽，名字和余额排成一行，地标另起一行 */
+@container (max-width: 700px) and (max-height: 479.98px) {
+  .mid { gap: 3px; padding: 3px 7px; } .mid .dice { padding: 0 3px; } .track small { display: none; } .mid .dice { gap: 8px; } .lights { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; } .lights i { width: 19px; height: 19px; font-size: 10.5px; } .lights .on { transform: scale(1.12); }
+  .mine { grid-template-columns: minmax(0, 1fr); } .mine header { flex-direction: row; align-items: center; justify-content: space-between; } .mark b { font-size: 11px; }
 }
 </style>

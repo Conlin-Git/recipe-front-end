@@ -30,6 +30,7 @@ const title = computed(() => {
   const mine = props.ranking.find((p) => p.me), scores = props.ranking.map((p) => p.score).filter((s): s is number => typeof s === 'number')
   if (!mine) return '围观群众代表'
   if (props.record) return '破纪录的人'
+  if (props.headline === '平局') return '棋逢对手'
   const [a, b] = scores
   if (mine.win) return a !== undefined && b !== undefined && Math.abs(a - b) <= Math.max(1, Math.abs(a) * 0.05) ? '险胜一筹' : a !== undefined && b !== undefined && Math.abs(a) > Math.abs(b) * 1.6 ? '一骑绝尘' : '今晚赢家'
   return props.ranking.at(-1)?.me ? '重在参与' : '虽败犹荣'

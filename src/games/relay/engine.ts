@@ -1,4 +1,4 @@
-import { shuffle } from '../core/rng'
+import { pick, shuffle } from '../core/rng'
 import { range, start, next, round, move, team, type Round, type Move } from '../shared/round'
 
 // 规则册给出了布置方法，但不含单独装盒的任务卡。每份练习配置只改变布线。
@@ -115,13 +115,14 @@ function rankTarget(s: State, j: number, v: number) {
   for (const [i, w] of rack.entries())
     if ((w.known || w.cut) && w.value >= 10) {
       if (i < col) lo = w.value
-      if (i > col) hi = w.value
+      // 右边只看紧挨着的那一根，再往右的更大，会把上限放宽
+      if (i > col) { hi = w.value; break }
     }
   if (isBlue(v) && (v < lo || v > hi)) return -99
   const guess = lo + ((hi - lo) * (col + 0.5)) / rack.length
   return 12 - Math.abs(guess - v) * 0.16
 }
-export const engine = round<State>({
+const game = round<State>({
   defaults: { mission: 0 },
   setup(n, rng, o) {
     const mission = typeof o.mission === 'number' && missions[o.mission] ? o.mission : 0
@@ -236,3 +237,18 @@ export const engine = round<State>({
     return k < 0 ? score : Math.max(score, rankTarget(s, k, v)) + 4
   },
 })
+
+/** 号码已经公开、和自己这根明摆着不符：剪下去只会白掉一格引信 */
+const mismatched = (s: State, a: Move) => {
+  const [i, j, k] = unpack(a.at)
+  return a.type === 'cut' && k < 0 && s.wires[j]!.known && kind(s.wires[j]!.value) !== kind(s.wires[i]!.value)
+}
+export const engine: typeof game = {
+  ...game,
+  // 轻松档是全队的队友，可以猜错，不能跟桌上写明的号码对着干
+  ai(s, seat, difficulty, rng) {
+    if (difficulty !== 'easy') return game.ai(s, seat, difficulty, rng)
+    const list = moves(s, seat), sane = list.filter((a) => !mismatched(s, a))
+    return pick(rng, sane.length ? sane : list)
+  },
+}

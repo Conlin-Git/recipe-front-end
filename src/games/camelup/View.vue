@@ -589,7 +589,7 @@ small { font-size: 11.5px; }
   .rolled { align-self: start; gap: 3px; }
 }
 /* 手机横屏：左赛道，右押注 */
-@container cu (max-height: 420px) and (min-aspect-ratio: 1/1) {
+@container cu (max-height: 479.98px) and (min-aspect-ratio: 1/1) {
   .layout { grid-template: "board dock" minmax(0, 1fr) "board bar" auto / minmax(0, 1fr) minmax(0, 272px); gap: 6px 10px; padding: 0 10px max(6px, env(safe-area-inset-bottom)); }
   .field { inset: 16px 4px 4px; }
   .hub { grid-template: "race race" auto "tomb rolled" minmax(0, 1fr) / minmax(0, 1fr) auto; padding: 1px 5px 3px; gap: 3px 8px; --die: 23px; }

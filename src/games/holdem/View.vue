@@ -350,7 +350,8 @@ const active = computed(() => (shown.value.phase === 'bet' && !props.session.res
 function clockOf(seat: Seat) {
   const s = shown.value, left = s.dueAt === null ? -1 : s.dueAt - now.value
   if (seat !== active.value || s.dueAt === null || left < -1500 || replaying.value) return null
-  return { ratio: Math.min(1, Math.max(0, left / (s.options.clock * 1000))), seconds: Math.min(s.options.clock, Math.max(0, Math.ceil(left / 1000))) }
+  return { ratio: Math.min(1, Math.max(0, left / (s.options.clock * 1000))), // 借了 10 秒会超过原来的限时，不能还按限时封顶
+    seconds: Math.min(s.options.clock + (s.bank ? 10 : 0), Math.max(0, Math.ceil(left / 1000))) }
 }
 const plate = (seat: Seat) => {
   const s = shown.value, p = s.players[seat]!
@@ -444,7 +445,7 @@ const bestText = computed(() => {
 </script>
 
 <template>
-  <div ref="root" class="hd" :class="{ 'under-banner': banner, 'in-replay': replaying }">
+  <div ref="root" class="hd" :class="{ 'under-banner': banner, 'in-replay': replaying, flanked: rivals.length > 2 }">
     <div class="frame">
       <section class="table" :class="{ tense }">
         <span class="oval" aria-hidden="true" />
@@ -526,7 +527,7 @@ const bestText = computed(() => {
 .verdict { display: grid; justify-self: start; gap: 1px; min-width: 0; max-width: 190px; padding: 8px 14px; border-radius: 13px; background: #211b16db; color: var(--ivory); } .verdict:empty { visibility: hidden; } .verdict small { color: #fffdf7cc; font-size: 11.500px; line-height: 1.400; } .verdict b { font-size: 15.500px; font-weight: 700; line-height: 1.400; }
 
 /* 操作区：不管轮到谁高度都一样，桌子不会跳 */
-.dock { display: grid; gap: 8px; min-width: 0; padding: 9px 16px 11px; border: 1.5px solid var(--border-strong); border-radius: 18px; background: var(--surface); box-shadow: var(--shadow-1); transition: border-color .2s; } .turn { border-color: var(--accent-border); }
+.dock { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; min-width: 0; padding: 9px 16px 11px; border: 1.5px solid var(--border-strong); border-radius: 18px; background: var(--surface); box-shadow: var(--shadow-1); transition: border-color .2s; } .turn { border-color: var(--accent-border); }
 .line { display: flex; align-items: center; gap: 12px; min-height: 40px; } .line p { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 14px; } .line b { color: var(--text-h); font-size: 15px; font-weight: 650; line-height: 1.450; } .line small { font-size: 13px; line-height: 1.450; }
 .extra { display: none; }
 .book-button { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 13px; border: 1.5px solid var(--border-strong); border-radius: 11px; background: var(--surface); color: var(--text-h); font-size: 13px; box-shadow: 0 2px 0 var(--edge-3d); } .book-button:hover { background: var(--surface-2); } .book-button:active { transform: translateY(2px); box-shadow: 0 0 0 var(--edge-3d); }
@@ -574,10 +575,10 @@ const bestText = computed(() => {
   .feed { flex-direction: column; align-items: stretch; gap: 5px; } .feed li { padding: 5px 12px; }
 }
 /* 手机横屏：操作区放到右边 */
-@container hd (min-width: 520px) and (max-height: 400px) {
+@container hd (min-width: 520px) and (max-height: 479.98px) {
   .frame { grid-template: minmax(0, 1fr) / minmax(0, 1fr) 262px; gap: 8px; padding: 4px 10px max(6px, env(safe-area-inset-bottom)); }
   .under-banner .frame { padding-top: 40px; }
-  .table { --w: 88px; --h: 40px; --mini: 21px; --board: clamp(30px, 5.100cqw, 42px); --hole: 40px; }
+  .table { --w: 88px; --h: 40px; --mini: 21px; --board: clamp(26px, calc(8cqw - 23px), 42px); --hole: 40px; }
   .oval { inset: 12px 12px 16px; border-width: 8px; border-radius: 44% / 50%; }
   .spot { --x: var(--flat-x); --y: var(--flat-y); --bl: var(--flat-l); --bt: var(--flat-t); --bm: var(--flat-m); --dir: var(--flat-d); --tag-l: var(--flat-tl); --tag-r: var(--flat-tr); --mark-l: var(--flat-ml); --mark-r: var(--flat-mr); }
   .spot :deep(.plate) { gap: 5px; padding: 2px 5px 2px 4px; } .spot :deep(.stack) { font-size: 14px; } .self :deep(.plate) { padding: 4px 11px; } .self :deep(.stack) { font-size: 18px; }
@@ -602,5 +603,18 @@ const bestText = computed(() => {
   .circle { display: grid; grid-template: repeat(2, minmax(0, 1fr)) / repeat(4, minmax(0, 1fr)) auto; align-items: center; gap: 4px 6px; } .spot { position: relative; left: auto; top: auto; transform: none; } .spot :deep(.plate) { gap: 4px; padding: 3px 5px; } .spot :deep(.stack) { font-size: 13px; } .spot :deep(.bet), .spot :deep(.tag) { display: none; }
   .mid { position: relative; grid-area: 1 / 5 / 3 / 6; left: auto; top: auto; display: grid; justify-items: center; gap: 5px; transform: none; } .pot { position: static; order: 2; flex-wrap: nowrap; transform: none; } .pools { display: none; } .cell { border-color: var(--border-strong); }
   .self { display: grid; grid-template-columns: auto; justify-items: center; align-content: center; gap: 4px; } .self > .seat { width: 98px; } .self :deep(.plate) { padding: 3px 9px; } .self :deep(.stack) { font-size: 16px; } .hole { min-height: 0; gap: 4px; }
+}
+/* 平板竖屏和窄窗口：一排放不下快捷筹码、滑杆和三个按钮，分成两排 */
+@container hd (min-width: 600px) and (max-width: 899.98px) and (min-height: 480px) {
+  .controls, .after, .feed { height: 98px; }
+  .controls { display: grid; grid-template: 'chips amount amount' 44px 'fold call acts' 46px / 1fr 1fr 1.4fr; gap: 8px 12px; }
+  .controls :deep(.bid-bar) { display: contents; } .controls :deep(.chips) { grid-area: chips; justify-content: flex-start; min-width: max-content; } .controls :deep(.amount) { grid-area: amount; justify-self: end; width: min(100%, 360px); }
+  .controls :deep(.blocked) { grid-area: chips / chips / amount / amount; align-self: center; } .controls :deep(.acts) { grid-area: acts; } .controls :deep(.acts .ui-button) { width: 100%; }
+  .controls > .fold { grid-area: fold; } .controls > .call { grid-area: call; } .controls > .ui-button, .controls :deep(.acts .ui-button) { min-height: 46px; }
+}
+/* 矮屏手机坐满：两侧座位和公共牌几乎同高，公共牌收小、往下让一点 */
+@container hd (max-width: 599.98px) and (max-height: 620px) {
+  .table { --board: clamp(30px, 9cqw, 42px); }
+  .flanked .mid { top: 66%; }
 }
 </style>

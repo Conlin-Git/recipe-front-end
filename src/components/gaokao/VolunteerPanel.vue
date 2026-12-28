@@ -63,9 +63,11 @@ function shift(index: number, step: number) {
         <GripVertical v-if="drag" class="grip" :size="17" aria-hidden="true" />
         <span class="no num">{{ index + 1 }}</span>
         <div class="info" @click="editing = editing === item.id ? null : item.id">
+          <div class="peek" role="button" tabindex="0" :aria-expanded="editing === item.id" @keydown.enter.prevent="editing = editing === item.id ? null : item.id" @keydown.space.prevent="editing = editing === item.id ? null : item.id">
           <strong><em>{{ item.tier }}</em><span>{{ item.university_name }}</span></strong>
           <small>{{ item.major_name || item.group_name || '未标注专业组' }}<template v-if="item.min_rank"> · 位次 {{ fmt(item.min_rank) }}</template><template v-else-if="item.min_score"> · {{ item.min_score }} 分</template></small>
           <SchoolTags v-if="detailed && (item.tags.length || item.flags.length)" :tags="[...item.tags, ...item.flags]" />
+          </div>
           <div v-if="editing === item.id" class="edit" @click.stop>
             <label><input v-model="item.adjust" type="checkbox" @change="store.touch()" />服从专业调剂</label>
             <input v-model="item.note" class="input" maxlength="200" placeholder="备注，例如：学费、想读的专业" aria-label="备注" v-on="ink" @input="store.touch()" />

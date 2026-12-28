@@ -58,14 +58,18 @@ function newHand(s: State, order: number[], rng: Rng) {
   }
   losers.sort((a, b) => power(rank(strongest(s, b)), s.level) - power(rank(strongest(s, a)), s.level))
   s.firstLead = losers[0]!
+  const paid: string[] = []
   for (const [j, from] of losers.entries()) {
     const to = order[j]!,
       c = strongest(s, from)
     transfer(s, from, to, c)
     s.returns.push([to, from])
+    paid.push(from + 1 + ' 号进贡 ' + label(c) + ' 给 ' + (to + 1) + ' 号')
   }
-  s.news = '已自动进贡，请按顺序还贡'
+  s.news = paid.join('，')
 }
+/** 升级赛换局后刚发完牌，到第一手牌打出之前：这时桌上写着上一局的结果和进贡 */
+export const redealt = (s: State) => s.deal > 1 && !s.end && s.hands.reduce((n, h) => n + h.length, 0) === 108
 export function returnable(s: State, p: number) {
   const small = s.hands[p]!.filter((c) => rank(c) + 2 <= (s.returnLimit ?? 10) && rank(c) !== s.level)
   return small.length ? small : s.hands[p]!.slice(-1)
@@ -150,7 +154,7 @@ export const engine = round<State>({
       transfer(s, p, from, a.cards![0]!)
       if (s.returns.length) s.turn = s.returns[0]![0]!
       else s.turn = s.firstLead
-      s.news = p + 1 + ' 号已还贡'
+      s.news += ' · ' + (p + 1) + ' 号已还贡'
       return
     }
     // 兼容没有公开牌列的旧局面，接风后从空桌开始。

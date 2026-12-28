@@ -435,12 +435,12 @@ const roundCells = (seat: Seat) => Array.from({ length: ROUNDS }, (_, i) => show
 @media (prefers-reduced-motion: no-preference) { .banner { animation: flash 1.3s var(--ease-out) both; } }
 @keyframes flash { 0% { opacity: 0; transform: scale(.7); } 18% { opacity: 1; transform: scale(1.05); } 28%, 82% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-12px); } }
 
-/* 竖屏坐满五人时每格很窄：名字独占一行，现金和骰子并排 */
+/* 竖屏坐满五人时每格很窄：名字、现金、骰子和筹码各占一行 */
 @container lv (max-width: 559px) {
   /* 四人开了搅局骰和筹码时一格要放三组数字，收紧一点才不会顶出边框 */
   .wallets:has(> :nth-child(4)) .left { gap: 1px; font-size: 12px; } .wallets:has(> :nth-child(4)) .left .royal-chip { width: 12px; height: 12px; }
-  .five .wallet { grid-template: "name name" auto "left cash" auto / minmax(0, 1fr) auto; }
-  .five .gain { top: 8px; }
+  .five .wallet { grid-template: "name name" auto "cash cash" auto "left left" auto / minmax(0, 1fr); gap: 0; }
+  .five .cash { justify-self: start; } .five .gain { top: 8px; }
 }
 /* 竖屏复盘：底部控制条占掉一截高度，骰盘压成一行（复盘时不用点），把空间留给赌场 */
 @container lv (orientation: portrait) and (max-width: 559px) and (max-height: 460px) {
@@ -600,4 +600,11 @@ const roundCells = (seat: Seat) => Array.from({ length: ROUNDS }, (_, i) => show
   .act, .act.borrowing { gap: 2px; }
 }
 .act :deep(button), .act .pass :deep(button) { min-height: var(--tap-min, 44px); min-width: var(--tap-min, 44px); }
+/* 平板坐满五人：一格一百四十来宽，大号现金会压住骰子和筹码 */
+@container lv (min-width: 720px) and (max-width: 940px) and (min-height: 501px) {
+  .five .wallet { gap: 3px 4px; padding-inline: 14px 8px; }
+  .five .cash { font-size: 19px; } .five .cash small { margin-left: 1px; font-size: 11px; }
+  .five .left { gap: 3px; font-size: 13px; } .five .chips, .five .white { gap: 2px; margin-left: 3px; }
+  .five .rounds { gap: 3px; } .five .rounds i { padding: 1px 3px; font-size: 11.5px; } .five .rounds small { display: none; }
+}
 </style>

@@ -30,7 +30,15 @@ let asked = 0
 async function renew() {
   asked = now.value
   const old = game.value?.date, next = await getWordle()
-  if (next.date === old) return false
+  if (next.date === old) {
+    // 题没换，却已经不能猜了：在别的设备上猜完了
+    if (next.status === 'playing' || game.value?.status !== 'playing') return false
+    fresh.value = -1
+    text.value = ''
+    game.value = next
+    toast.success('这道菜在别的设备上猜完了，谜底在这儿', { silent: true, duration: 4000 })
+    return true
+  }
   fresh.value = -1
   game.value = next
   toast.success('过零点了，换上了今天的新题', { silent: true, duration: 4000 })

@@ -2,8 +2,8 @@ import type { GameModule } from '../core/registry'
 import { extensionFields } from '../core/extensions'
 import type { Move } from '../shared/round'
 import { engine, habitats, type State } from './engine'
-import { landscape } from './land'
-import { value } from './animals'
+import { landscape, names } from './land'
+import { patterns, value } from './animals'
 const goal = 'Harmonies · 拿取三枚地形，叠山种树、营造栖息地。每回合还可选一张动物卡，随时安置动物。'
 const flow = [
   { title: '目标', text: goal },
@@ -28,24 +28,19 @@ export default {
   secrets: false,
   rules: [...flow.map(({ title, text }) => ({ title, items: [text] })), { title: '补充说明', items: [tip] }],
   guide: { goal, flow, tour: flow.slice(0, 2) },
-  explain: (_s: State, seat: number, a: Move, _viewer?: number) => ({
-    text:
-      '@' +
-      seat +
-      ' ' +
-      (a.type === 'place'
-        ? '放置地形至 ' + ((a.at % 32) + 1) + ' 格'
-        : a.type === 'settle'
-          ? '安置动物'
-          : a.type === 'draft'
-            ? '取第 ' + (a.at + 1) + ' 组'
-            : a.type === 'take'
-              ? '收养动物'
-              : a.type === 'spirit'
-                ? '选择自然之灵'
-                : '完成回合'),
-    why: tip,
-  }),
+  explain(s: State, seat: number, a: Move, viewer?: number) {
+    const say = (text: string, ...at: string[]) => ({ text: '@' + seat + ' ' + text, why: tip, targets: at.map((k) => `[data-hint="${k}"]`) })
+    // 所有人的版图、卡片和手里的地形都是公开的，按谁的视角都能说
+    void viewer
+    const i = a.at % 32, j = Math.floor(a.at / 32), animal = (id?: number) => (id === undefined ? '' : patterns[id]?.name ?? '')
+    if (a.type === 'place') return say('把「' + (names[s.hand[j]!] ?? '地形') + '」放到第 ' + (i + 1) + ' 格', 'p' + i, 't' + j)
+    if (a.type === 'settle') return say('把「' + animal(s.cards[seat]![j]?.id) + '」安置到第 ' + (i + 1) + ' 格', 'p' + i)
+    if (a.type === 'draft') return say('取第 ' + (a.at + 1) + ' 组：' + s.stock[a.at]!.map((t) => names[t]).join('、'), 'g' + a.at)
+    if (a.type === 'take') return say('收养「' + animal(s.market[a.at]) + '」', 'm' + a.at)
+    if (a.type === 'spirit') return say('选择「' + animal(a.at) + '」', 'm' + (a.at - 32))
+    if (a.type === 'replace') return say('换掉「' + animal(s.market[a.at]) + '」，完成回合')
+    return say('完成回合')
+  },
   summarize: (s: State) => ({
     breakdown: [
       ...['树', '山', '农田', '建筑', s.islands ? '岛屿' : '河流'].map((label, i) => ({

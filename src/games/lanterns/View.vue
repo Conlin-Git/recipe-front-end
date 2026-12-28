@@ -10,6 +10,8 @@ import { computed, ref, watch } from 'vue'
 const props = defineProps<{ session: GameSession<State, Move>; conn: unknown }>()
 const { s, me, mine, send, chosen, who } = useRound(props, 'gem')
 const canSeeOthers = computed(() => me.value >= 0 && props.session.mode !== 'replay')
+// 全明牌复盘和实时观战都没有座位，只有前者亮出所有人的灯
+const open = computed(() => props.session.mode === 'replay' && props.session.mySeat === null)
 const canMark = computed(() => mine.value ? messages(s.value, me.value) : [])
 const pairMode = ref(false), first = ref(-1)
 const pairs = computed(() => mine.value ? twins(s.value, me.value) : [])
@@ -77,11 +79,12 @@ const hint = computed(() => {
           v-for="(x, j) in row"
           :key="j"
           class="paper"
+          :data-hint="`l${i * 3 + j}`"
           :class="{ sent: x === -2, known: s.notes[i]![j]! >= 0, picked: (i === me && j === chosen) || first === i * 3 + j }"
           :disabled="!mine || x === -2 || !lit(i, j)"
           @click="pick(i, j)"
         >
-          {{ signs[s.notes[i]![j]!] || (canSeeOthers && i !== me ? signs[x] : '') || '？' }}
+          {{ signs[s.notes[i]![j]!] || (open || (canSeeOthers && i !== me) ? signs[x] : '') || '？' }}
         </button>
       </div>
       <span class="label">金灯已标记，划线已送出 · 每人各有月、梅、鱼一盏</span>
@@ -95,6 +98,7 @@ const hint = computed(() => {
           v-for="(x, i) in signs"
           :key="i"
           class="piece commit"
+          :data-hint="`h${i}`"
           :class="{ target: target?.sign === i }"
           :aria-label="'送' + x + '楼' + (target?.sign === i ? '，与' + target.source + '相符' : '')"
           :disabled="!mine || chosen < 0"

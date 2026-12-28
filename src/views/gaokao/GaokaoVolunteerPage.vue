@@ -46,8 +46,14 @@ const pressed = ref<Stamped | null>(null)
 const version = computed(() => { const l = store.current; return l ? `${l.id}:${l.items.map((i) => i.id + i.tier).join('|').split('').reduce((n, c) => (Math.imul(n, 31) + c.charCodeAt(0)) >>> 0, 7)}` : '' })
 const sealed = computed(() => (pressed.value?.ref === version.value ? pressed.value : version.value ? stampOn('volunteer', version.value) : null))
 async function finalize() { if (await saved()) sealing.value = true }
+/** 打开弹窗时就记下要删哪张：删完当前表会换成下一张，弹窗收起的工夫里再点一下，不能连下一张也删了 */
+const doomed = ref<{ id: number; title: string; count: number } | null>(null)
+const deleting = ref(false)
+function askDestroy() { const l = store.current!; doomed.value = { id: l.id, title: l.title, count: l.items.length }; confirming.value = true }
 async function destroy() {
-  try { await store.destroy(store.current!.id); confirming.value = false } catch (e) { toast.error(e instanceof Error ? e.message : '删除失败') }
+  if (deleting.value || !confirming.value || !doomed.value) return
+  deleting.value = true
+  try { await store.destroy(doomed.value.id); confirming.value = false } catch (e) { toast.error(e instanceof Error ? e.message : '删除失败') } finally { deleting.value = false }
 }
 </script>
 
@@ -73,7 +79,7 @@ async function destroy() {
         <UiButton block :loading="busy === 'excel'" :done="done === 'excel'" :disabled="!store.items.length" @click="run('excel')"><FileSpreadsheet v-if="!done && !busy" :size="16" />{{ done === 'excel' ? '已导出' : '导出 Excel' }}</UiButton>
         <UiButton block :loading="busy === 'image'" :done="done === 'image'" :disabled="!store.items.length" @click="run('image')"><Image v-if="!done && !busy" :size="16" />{{ done === 'image' ? '已保存' : '保存分享长图' }}</UiButton>
         <UiButton block :disabled="!store.items.length" @click="finalize"><Stamp :size="16" />{{ sealed ? '看看定稿印' : '定稿盖章' }}</UiButton>
-        <UiButton block variant="danger" @click="confirming = true"><Trash2 :size="16" />删除这张表</UiButton>
+        <UiButton block variant="danger" @click="askDestroy"><Trash2 :size="16" />删除这张表</UiButton>
         <p>点志愿可以写备注、设置是否服从调剂。草稿不会提交到任何考试院系统，正式填报请到省考试院官网。</p>
       </aside>
     </div>
@@ -83,8 +89,8 @@ async function destroy() {
       <div class="confirm"><UiButton :variant="sealed ? 'primary' : 'secondary'" @click="sealing = false">{{ sealed ? '收好' : '再想想' }}</UiButton></div>
     </BaseDialog>
     <BaseDialog :open="confirming" title="删除这张志愿表？" @close="confirming = false">
-      <p>「{{ store.current?.title }}」里的 {{ store.items.length }} 个志愿会被永久删除，无法恢复。</p>
-      <div class="confirm"><UiButton @click="confirming = false">取消</UiButton><UiButton variant="danger" @click="destroy">删除志愿表</UiButton></div>
+      <p>「{{ doomed?.title }}」里的 {{ doomed?.count }} 个志愿会被永久删除，无法恢复。</p>
+      <div class="confirm"><UiButton @click="confirming = false">取消</UiButton><UiButton variant="danger" :loading="deleting" @click="destroy">删除志愿表</UiButton></div>
     </BaseDialog>
   </div>
 </template>

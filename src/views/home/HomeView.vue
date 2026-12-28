@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /** 客厅：桌灵、提问条、冰箱贴、四块空间磁贴，一屏放完不滚动。数据都来自接口，取不到时退回说明文案，不展示编造的数字。 */
-import { computed, defineAsyncComponent, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, onBeforeUnmount, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { listConversations } from '../../api/chat'
 import { getToday, getWordle, type TodayInfo } from '../../api/life'
@@ -69,18 +69,29 @@ function submit() {
 const terminal = ref(false)
 useKonami(() => { terminal.value = true; play('win'); void celebrate('rain'); void earn('konami') })
 // 留在首页登录、换账号或退出时都要跟着更新；迟到的旧账号响应直接丢弃
+/** 今日数据是哪天问的 */
+let askedOn = ''
+function askToday(token: string) {
+  const still = () => auth.token === token, day = askedOn = new Date().toDateString()
+  getToday().then((v) => {
+    if (!still() || day !== askedOn) return
+    today.value = v
+    if (!v.wordle_done) { dish.value = ''; return }
+    // 猜完了才去问谜底是什么菜
+    getWordle().then((w) => { if (still() && day === askedOn) dish.value = w.answer?.title ?? '' }, () => {})
+  }, () => { if (day === askedOn) askedOn = '' })
+}
+/** 首页开着过了夜：切回来重问，不把昨天的菜当今天的谜底 */
+function onBack() { if (!document.hidden && auth.token && askedOn !== new Date().toDateString()) askToday(auth.token) }
+document.addEventListener('visibilitychange', onBack)
+onBeforeUnmount(() => document.removeEventListener('visibilitychange', onBack))
 watch(() => auth.token, (token) => {
   today.value = null
   crowd.value = false
   dish.value = topic.value = ''
   if (!token) return
   const still = () => auth.token === token
-  getToday().then((v) => {
-    if (!still()) return
-    today.value = v
-    // 猜完了才去问谜底是什么菜
-    if (v.wordle_done) getWordle().then((w) => { if (still()) dish.value = w.answer?.title ?? '' }, () => {})
-  }, () => {})
+  askToday(token)
   volunteer.load().catch(() => {})
   listConversations().then((list) => { if (still()) topic.value = list[0]?.title ?? '' }, () => {})
 }, { immediate: true })

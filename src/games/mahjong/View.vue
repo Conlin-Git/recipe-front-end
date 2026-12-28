@@ -448,8 +448,9 @@ header b { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .micro { display: block; }
 .stack { pointer-events: none; }
 .stack i { flex: 1; height: 55%; max-width: 17px; border-radius: 3px; background: linear-gradient(165deg, #9bc978, #3e8d4c 70%, #31714c); border: 1px solid #19452e; border-top: 2px solid #f3eedc; }
-.lanes { position: absolute; left: 0; right: 0; }
-.river { position: absolute; display: grid; gap: 3px 1px; padding: 0; border: none; background: none; }
+/* 牌河这一层铺满中央，左右两家的名牌和副露在它底下：只有牌河自己接点击 */
+.lanes { position: absolute; left: 0; right: 0; pointer-events: none; }
+.river { position: absolute; display: grid; gap: 3px 1px; padding: 0; border: none; background: none; pointer-events: auto; }
 .river.across, .river.self { left: 50%; transform: translateX(-50%); }
 .river.across { top: 0; }
 .river.self { bottom: 0; }

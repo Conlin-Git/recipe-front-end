@@ -1,4 +1,5 @@
 /** 朱砂印：印框、印文、飞白都由一个种子画出来，同一枚印在哪儿重画都一样，换个种子就是另一枚手感。 */
+import { SPRING_DAYS } from '../design-system/festival'
 import { rngFrom } from '../games/core/rng'
 import { isRecord, readBox, within, writeBox } from './localBox'
 
@@ -88,6 +89,9 @@ const STEMS = '甲乙丙丁戊己庚辛壬癸', BRANCHES = '子丑寅卯辰巳�
 const pair = (n: number) => STEMS[((n % 10) + 10) % 10]! + BRANCHES[((n % 12) + 12) % 12]!
 /** 农历的哪一年。浏览器不认农历时按立春前后估，只差在正月那几天 */
 function lunarYear(date: Date) {
+  // 2027 年浏览器把初一算晚了一天：写明了初一的年份照写明的来
+  const at = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`, known = SPRING_DAYS.find((s) => s.first.slice(0, 4) === at.slice(0, 4))
+  if (known) return date.getFullYear() - (at < known.first ? 1 : 0)
   try { const y = Number(new Intl.DateTimeFormat('en-u-ca-chinese', { year: 'numeric' }).formatToParts(date).find((p) => (p.type as string) === 'relatedYear')?.value); if (y) return y } catch { /* 走估算 */ }
   return date.getFullYear() - (date.getMonth() < 1 || (date.getMonth() === 1 && date.getDate() < 4) ? 1 : 0)
 }

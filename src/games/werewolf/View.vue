@@ -16,6 +16,8 @@ const historyOpen = ref(false)
 const role = computed(() => s.value.roles[me.value] ?? '未知')
 const available = computed(() => (mine.value ? targets(s.value, me.value) : []))
 const canReveal = computed(() => me.value >= 0 && props.session.mode !== 'replay' && role.value !== '未知')
+// 全明牌复盘和实时观战都没有座位，只有前者写出所有人的身份
+const open = computed(() => props.session.mode === 'replay' && props.session.mySeat === null && !s.value.end)
 function conceal() { show.value = false }
 function onGuide(event: MouseEvent) {
   if ((event.target as Element)?.closest('.round-guide')) conceal()
@@ -100,12 +102,13 @@ const task = computed(() => {
           v-for="(_, i) in s.roles"
           :key="i"
           class="piece person"
+          :data-hint="`s${i}`"
           :class="{ marked: i === chosen, out: !s.alive[i] }"
           :disabled="!available.includes(i)"
           @click="chosen = i"
         >
           <b>{{ i + 1 }} · {{ who(i).slice(0, 4) }}</b>
-          <small>{{ status(i) }}{{ s.phase !== 'night' && s.first === i ? ' · 首谈' : '' }}{{ s.phase !== 'night' && s.defenseMin && accusedBy(s, i) ? ' · 被指 ' + accusedBy(s, i) : '' }}{{ s.defending && s.turn === i ? ' · 自辩' : '' }}</small>
+          <small>{{ open ? s.roles[i] + ' · ' : '' }}{{ status(i) }}{{ s.phase !== 'night' && s.first === i ? ' · 首谈' : '' }}{{ s.phase !== 'night' && s.defenseMin && accusedBy(s, i) ? ' · 被指 ' + accusedBy(s, i) : '' }}{{ s.defending && s.turn === i ? ' · 自辩' : '' }}</small>
         </button>
       </div>
       <span class="label">{{ s.history.at(-1) || '守卫可自守，狼人同票随机选择' }}</span>

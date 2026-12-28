@@ -111,7 +111,7 @@ const when = (iso: string) => new Date(iso).toLocaleDateString('zh-CN', { year: 
 <template>
   <div class="page fit-page profile-page" :data-tab="tab">
     <section class="card profile">
-      <label class="portrait press" :class="{ busy: uploading }"><UserAvatar role="user" :avatar-url="auth.user?.avatar_url" :size="92" /><span><Camera :size="17" /></span><input type="file" accept="image/jpeg,image/png,image/webp" hidden :disabled="uploading" @change="pickAvatar(($event.target as HTMLInputElement).files); ($event.target as HTMLInputElement).value = ''" /></label>
+      <label class="portrait press" :class="{ busy: uploading }"><UserAvatar role="user" :avatar-url="auth.user?.avatar_url" :size="92" /><span><Camera :size="17" /></span><input type="file" accept="image/jpeg,image/png,image/webp" class="sr-only" :disabled="uploading" @change="pickAvatar(($event.target as HTMLInputElement).files); ($event.target as HTMLInputElement).value = ''" /></label>
       <div class="who">
         <form v-if="editing" @submit.prevent="save"><input v-model="nickname" class="input" maxlength="20" aria-label="昵称" autofocus /><UiButton type="submit" size="sm" variant="primary" :loading="saving" :disabled="!nickname.trim()">保存</UiButton><UiButton size="sm" variant="ghost" @click="editing = false">取消</UiButton></form>
         <h1 v-else>{{ auth.user?.nickname || auth.user?.username }}<button class="icon-button" type="button" aria-label="改昵称" @click="nickname = auth.user?.nickname || auth.user?.username || ''; editing = true"><Pencil :size="17" /></button></h1>
@@ -216,4 +216,7 @@ h2 { margin: 26px 0 13px; font-size: 16px; font-weight: 800; } h2 small { margin
   .face { gap: 6px; padding: 7px 5px; } .face b { font-size: 12px; word-break: keep-all; overflow-wrap: anywhere; } .back { gap: 3px; } .face small { font-size: 10.5px; line-height: 1.35; } .coin { width: 40px; height: 40px; }
 }
 @media (max-width: 375px) and (min-height: 600px) { .part { --side: 12px; } }
+label:has(> input[type='file']:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+label:has(> input[type='file']) { position: relative; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 </style>

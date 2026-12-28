@@ -70,11 +70,11 @@ async function ask() {
       if (live && current()) toast.error('上一条还未确认，问题已保留，请稍后重试')
       return
     }
-    // 仅在本人问题确实进入记录后清空。网络拒绝、超时和揭晓均保留输入。
+    // 仅在本人问题确实进入记录后清空；不比原文，脏话在记录里已经换成星号。网络拒绝、超时和揭晓均保留输入。
     for (let i = 0; live && props.session.busy && current() && i < 40; i++) await new Promise(r => setTimeout(r, 100))
     if (!live || text.value.trim() !== question) return
     const n = lineCount(s.value) - before
-    if (n > 0 && s.value.lines.slice(-n).some(l => l.seat === props.session.mySeat && l.guess === guess && l.question === question)) text.value = ''
+    if (n > 0 && s.value.lines.slice(-n).some(l => l.seat === props.session.mySeat && l.guess === guess)) text.value = ''
     else if (current()) toast.error('暂未确认提问，问题已保留')
   } catch (e) { toast.error(e instanceof Error ? e.message : '主持人走神了，再问一次') } finally { asking.value = false }
 }

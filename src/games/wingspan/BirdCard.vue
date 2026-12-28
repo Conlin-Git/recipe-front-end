@@ -86,7 +86,7 @@ const eggs = computed(() => (props.perch?.eggs ?? 0) + (props.extra ?? 0))
   .power, .nestbox { display: none; }
   .text { gap: 1px; padding: 2px 3px 3px; border-top-width: 3px; }
   .name { font-size: 11px; letter-spacing: -.4px; text-overflow: clip; }
-  .stats { gap: 3px; min-height: 13px; font-size: 11px; --egg: 11px; --food: 14px; }
+  .stats { flex-wrap: wrap; gap: 0 3px; min-height: 13px; font-size: 11px; --egg: 11px; --food: 14px; }
   .stats svg { width: 10px; }
   .pts { left: 2px; top: 2px; min-width: 17px; height: 17px; padding: 0 3px; border-radius: 6px; font-size: 11.5px; }
 }

@@ -97,6 +97,8 @@ async function load() {
   if (key === loaded) return
   unload()
   loaded = key
+  // 不是房主的人共享，要等房主点头才换片源，这时预览已经挂上、刚被清掉：挂回去
+  if (s?.kind === 'share' && shareStream && s.by === props.conn?.room.you) { v.srcObject = shareStream; muted.value = true; void v.play().catch(() => {}) }
   if (!s || s.kind === 'share') return
   if (s.kind === 'file') {
     if (needFile.value) return

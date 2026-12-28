@@ -21,6 +21,7 @@ import {
   stopChat,
   subscribeStream,
 } from '../api/chat'
+import { getCurrentScope, onScopeDispose } from 'vue'
 import type { Conversation } from '../types/chat'
 import { ApiError } from '../api/request'
 import { useAuthStore } from '../stores/auth'
@@ -358,6 +359,10 @@ export function useChatStream() {
     await watchStream(cid, '0', true)
   }
 
+  /** 对话页已经收掉：不能在没人看的地方开一条关不掉的连接 */
+  let gone = false
+  if (getCurrentScope()) onScopeDispose(() => { gone = true })
+
   /** 发送请求还没返回就点了停止：此时还没有生成可停，记下来等拿到会话后立刻停 */
   let stopWanted = false
 
@@ -397,7 +402,17 @@ export function useChatStream() {
     // 点火成功，进入流式观看（watchStream 会置 streaming），typing 态结束
     if (who !== auth.who) return
     chatStore.addGeneratingId(cid)
-    if (!active()) { await syncConversation(cid); return }
+    if (!active()) {
+      await syncConversation(cid).catch(() => {})
+      // 等的时候切走过、现在又停在这条会话上：历史里还没有这个问题，接上去看。取历史那一趟会自己接的不重复开
+      if (gone || chatStore.currentConversationId !== cid || chatStore.streaming || chatStore.pending || chatStore.loadingHistory) return
+      if (chatStore.generatingIds.includes(cid)) { await maybeResumeGenerating(cid); return }
+      const here = currentView(), page = await getHistory(cid)
+      if (!here() || gone) return
+      chatStore.setMessages(page.messages, page.has_more)
+      chatStore.markConversationRead(cid)
+      return
+    }
     chatStore.setCurrentConversation(cid)
     // 新会话：刷新侧边栏列表，让新会话出现
     if (isNewConversation) void syncConversation(cid).catch(() => {})

@@ -8,7 +8,11 @@ export interface Stroke { id: number; color: string; size: number; points: numbe
 type Packet = { turn: number } & (
   | { k: 'start'; id: number; color: string; size: number; points: number[] }
   | { k: 'move'; id: number; points: number[] }
-  | { k: 'undo' } | { k: 'clear' } | { k: 'ask' }
+  | { k: 'undo' } | { k: 'clear' }
+  /** 要一份完整笔迹。带 v 的是答「报数」：手里的对不上，请画手整份重发 */
+  | { k: 'ask'; v?: number }
+  /** 画手重连后报数：手里现在是什么样，漏收了的人对一下就知道 */
+  | { k: 'have'; v: number; sum: string }
   | { k: 'sync'; first: boolean; last: boolean; strokes: Stroke[] })
 
 const FLUSH_MS = 33
@@ -18,6 +22,8 @@ const validPoints = (p: unknown): p is number[] => Array.isArray(p) && p.length 
 export const MAX_SIZE = 80
 /** 橡皮比同档画笔粗一些 */
 export const eraserSize = (size: number) => Math.min(MAX_SIZE, size * 1.6)
+/** 发给全屋的一条最多带这么多个数，后端只放行 16KB；定向补发可以大一些。每笔的颜色、编号也占地方，折成 14 个数算 */
+const PIECE = 1600, BATCH = 9000, HEAD = 14
 const validStroke = (s: Stroke) => !!s && COLOR.test(s.color) && s.size > 0 && s.size <= MAX_SIZE && validPoints(s.points)
 
 export class Ink {
@@ -34,6 +40,8 @@ export class Ink {
   /** 正在等别人补发完整笔迹；syncing 是正在补发的那个人 */
   private wanting = false
   private syncing = ''
+  /** 画手最近一次报数的编号；已经整份重发过就清零，好几个人都说对不上也只发一次 */
+  private count = 0
   private scale = 1
   onChange: () => void = () => {}
 
@@ -42,7 +50,7 @@ export class Ink {
     this.ctx = canvas.getContext('2d')!
     this.conn = conn
     this.role = role
-    this.offs = [conn.onRelay('ink', (data, from) => this.receive(data as Packet, from)), conn.on('welcome', () => this.ask())]
+    this.offs = [conn.onRelay('ink', (data, from) => this.receive(data as Packet, from)), conn.on('welcome', () => this.resume())]
   }
   /** 换画手：清空画布；中途加入或刷新时向其他人要一份完整笔迹。 */
   reset(turn: number, midway: boolean) {
@@ -91,30 +99,48 @@ export class Ink {
     this.send({ k: 'move', id: this.current.id, points: this.buffer })
     this.buffer = []
   }
-  undo() { if (!this.strokes.length) return; this.end(); this.strokes.pop(); this.redraw(); this.send({ k: 'undo' }); this.onChange() }
-  clear() { if (!this.strokes.length) return; this.end(); this.strokes = []; this.redraw(); this.send({ k: 'clear' }); this.onChange() }
+  undo() { if (!this.strokes.length) return; this.wanting = false; this.end(); this.strokes.pop(); this.redraw(); this.send({ k: 'undo' }); this.onChange() }
+  clear() { if (!this.strokes.length) return; this.wanting = false; this.end(); this.strokes = []; this.redraw(); this.send({ k: 'clear' }); this.onChange() }
 
   // ---- 传输 ----
   private send(packet: Packet extends infer P ? P extends { turn: number } ? Omit<P, 'turn'> : never : never, to?: string) { this.conn.relay('ink', { ...packet, turn: this.turn }, to) }
   private ask() { if (this.turn < 0) return; this.wanting = true; this.send({ k: 'ask' }) }
+  /** 画手刷新过页面：手里是空的，要等别人还给他 */
+  private get blank() { return this.wanting && !this.strokes.length }
+  private get sum() { return [this.strokes.length, this.strokes.reduce((n, s) => n + s.points.length, 0), this.strokes.at(-1)?.id ?? 0].join() }
+  /**
+   * 断线重连。画手手里的就是准的，断线时画的、撤销的、清空的别人都不知道，不能拿别人的旧笔迹盖回来：
+   * 报个数，谁对不上谁来要，没画过新的就到此为止。其他人和刷新过的画手照旧去要一份。
+   */
+  private resume() { if (this.role.drawing() && !this.blank) this.report(); else this.ask() }
+  private report() { if (this.turn < 0) return; this.flush(); this.count = Date.now(); this.send({ k: 'have', v: this.count, sum: this.sum }) }
   private receive(p: Packet, from: string) {
     if (!p || p.turn !== this.turn) return
+    const mine = this.role.drawing(), pen = from === this.role.drawerId()
     if (p.k === 'ask') {
       // 观众要笔迹由画手回答；画手自己刷新后由其他人还给他
-      if (this.strokes.length && (this.role.drawing() || from === this.role.drawerId())) this.reply(from)
+      if (!mine) { if (pen && this.strokes.length) this.reply(from); return }
+      // 自己也在等：来的人手里也许就有，反过来问他。回一份空的会把他那份也清掉
+      if (this.blank) this.send({ k: 'ask' }, from)
+      else if (p.v === undefined) this.reply(from)
+      else if (p.v === this.count) { this.count = 0; this.reply() }
       return
     }
     if (p.k === 'sync') {
-      if (!this.wanting || !Array.isArray(p.strokes)) return
-      if (p.first) { this.strokes = []; this.syncing = from } else if (from !== this.syncing) return
+      // 观众只认画手本人发来的；画手只在自己要过的时候才收别人还回来的
+      if (!Array.isArray(p.strokes) || (mine ? !this.wanting : !pen)) return
+      if (p.first) { this.strokes = []; this.current = null; this.buffer = []; this.syncing = from } else if (from !== this.syncing) return
       this.strokes.push(...p.strokes.filter(validStroke))
       // 收完才算结束：补发途中画手还在落笔，不能因为先收到一笔新的就丢掉整份补发
       if (p.last) this.wanting = false
       this.redraw()
       this.onChange()
+      // 拿回来的这份就是以后大家看的，手里和它不一样的人再来要
+      if (p.last && mine) this.report()
       return
     }
-    if (from !== this.role.drawerId()) return
+    if (!pen) return
+    if (p.k === 'have') { if (p.sum !== this.sum) this.send({ k: 'ask', v: p.v }, from); return }
     if (p.k === 'start') { if (!validStroke(p)) return; const s = { id: p.id, color: p.color, size: p.size, points: p.points }; this.strokes.push(s); this.paint(s, 0) }
     else if (p.k === 'move') {
       const s = this.strokes.at(-1)
@@ -125,15 +151,18 @@ export class Ink {
     } else if (p.k === 'undo') { this.strokes.pop(); this.redraw() } else if (p.k === 'clear') { this.strokes = []; this.redraw() }
     this.onChange()
   }
-  /** 单条消息有大小上限，按点数分批 */
-  private reply(to: string) {
+  /** 单条消息有大小上限，按点数分批。不写 to 就发给全屋：坐满人时逐个发会超过发送频率 */
+  private reply(to?: string) {
     this.flush() // 先把还没广播的几个点发完，补发里已经包含它们，否则对方会重复收到
     let batch: Stroke[] = [], count = 0, first = true
     const flush = (last = false) => { this.send({ k: 'sync', first, last, strokes: batch }, to); first = false; batch = []; count = 0 }
     for (const s of this.strokes) {
-      batch.push(s)
-      count += s.points.length
-      if (count > 9000) flush()
+      const head = to ? s.points : s.points.slice(0, PIECE), size = head.length + HEAD
+      if (count && count + size > (to ? BATCH : PIECE + HEAD)) flush()
+      batch.push({ ...s, points: head })
+      count += size
+      // 一笔太长，一条装不下：剩下的当成接着画
+      for (let i = head.length; i < s.points.length; i += PIECE) { if (count) flush(); this.send({ k: 'move', id: s.id, points: s.points.slice(i, i + PIECE) }, to) }
     }
     flush(true)
   }

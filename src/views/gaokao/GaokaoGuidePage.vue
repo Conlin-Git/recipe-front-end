@@ -4,6 +4,7 @@ import { computed, nextTick, onActivated, onBeforeUnmount, onDeactivated, onMoun
 import { useRouter } from 'vue-router'
 import { getBands, getGuide, getOptions, type BandTable, type Options } from '../../api/gaokao'
 import BaseDialog from '../../components/common/BaseDialog.vue'
+import { tracksWithSchools } from '../../components/gaokao/tracks'
 import GaokaoNav from '../../components/gaokao/GaokaoNav.vue'
 import GuideExtras from '../../components/gaokao/GuideExtras.vue'
 import RankRuler from '../../components/gaokao/RankRuler.vue'
@@ -35,7 +36,7 @@ const form = reactive(blank())
 
 /** 字面就是值的选项 */
 const asIs = (list: string[]) => list.map((value) => ({ value, label: value }))
-const tracks = computed(() => options.value?.province_tracks[form.province] ?? [])
+const tracks = computed(() => tracksWithSchools(options.value, form.province))
 const years = computed(() => Object.keys(options.value?.province_reference_batches[form.province] ?? {}).map(Number).sort((a, b) => b - a))
 const batches = computed(() => options.value?.province_reference_batches[form.province]?.[String(form.year)] ?? [])
 const canUseScore = computed(() => !!options.value?.province_score_band_years[form.province]?.length)
@@ -141,7 +142,7 @@ async function submit() {
     reports.gaokao = await getGuide({
       candidate_province: form.province, school_provinces: form.regions, candidate_year: Math.max(nextExamYear(), form.year + 1), reference_year: form.year,
       track: form.track, rank: metric.value === 'rank' ? form.rank : undefined, score: metric.value === 'score' ? form.score : undefined,
-      batch: form.batch, keywords: form.keywords.trim(), exclude_special: form.excludeSpecial, limit: 100, history_years: 5, sort_by: 'smart',
+      batch: form.batch, keywords: form.keywords.trim(), exclude_special: form.excludeSpecial, limit: 100, history_years: 1, sort_by: 'smart',
     }, own.signal)
     drawer.value = ''
     void router.push('/gaokao/result')

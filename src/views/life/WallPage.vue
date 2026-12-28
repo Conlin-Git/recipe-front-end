@@ -324,7 +324,8 @@ const tearing = ref(new Set<number>())
 const wait = (ms: number) => new Promise<void>((done) => setTimeout(done, ms))
 function tear(n: Note) { if (tearing.value.has(n.id)) return; if (n.mine) removing.value = n; else void rip(n, async () => (await batchDeleteNotes([n.id])).ids.length > 0, true) }
 async function remove() {
-  const n = removing.value!
+  const n = removing.value
+  if (!n) return // 弹窗收起的工夫里又点了一下
   removing.value = null
   await rip(n, () => deleteNote(n.id).then(() => true), false)
 }

@@ -2,7 +2,7 @@ import { extensionFields } from '../core/extensions'
 import type { GameModule } from '../core/registry'
 import type { Move } from '../shared/round'
 import { engine, type State } from './engine'
-import { missions } from './engine'
+import { missions, tag, unpack } from './engine'
 const goal = 'Bomb Busters · 按升序读牌架，合作清空所有电线。每人开局公开一个蓝色号码。'
 const flow = [
   { title: '目标', text: goal },
@@ -27,26 +27,24 @@ export default {
   secrets: true,
   rules: [...flow.map(({ title, text }) => ({ title, items: [text] })), { title: '补充说明', items: [tip] }],
   guide: { goal, flow, tour: flow.slice(0, 2) },
-  explain: (_s: State, seat: number, a: Move, _viewer?: number) => ({
-    text:
-      '@' +
-      seat +
-      ' ' +
-      (_viewer != null && _viewer !== seat
-        ? '完成排线'
-        : a.type === 'share' ? '交出双探测，额外标记蓝线' : a.type === 'mark'
-          ? '标记一根蓝线'
-          : a.type === 'solo'
-            ? '独剪'
-            : a.type === 'probe'
-              ? '使用探针'
-              : a.type === 'reveal'
-                ? '亮出红线'
-                : a.type === 'answer'
-                  ? '回应探测'
-                  : '与队友配对'),
-    why: tip,
-  }),
+  // 说清是哪一根，照着就能剪；按别人的视角复盘时不说
+  explain(s: State, seat: number, a: Move, viewer?: number) {
+    if (viewer != null && viewer !== seat) return { text: '@' + seat + ' 完成排线', why: tip }
+    const where = (i: number) => {
+      const w = s.wires[i]!
+      return (w.owner === seat ? '自己' : '@' + w.owner + ' ') + '第 ' + (s.wires.filter((x) => x.rack === w.rack).indexOf(w) + 1) + ' 根' + (s.wires.some((x) => x.owner === w.owner && x.rack !== w.rack) ? '（第 ' + (w.rack + 1) + ' 架）' : '')
+    }
+    const say = (text: string, ...wires: number[]) => ({ text: '@' + seat + ' ' + text, why: tip, targets: wires.map((i) => `[data-hint="w${i}"]`) })
+    if (a.type === 'share') return say('交出双探测，加标' + where(a.at), a.at)
+    if (a.type === 'mark') return say('标记' + where(a.at) + '「' + tag(s.wires[a.at]!.value) + '」', a.at)
+    if (a.type === 'solo') return say('独剪手里全部「' + tag(s.wires[a.at]!.value) + '」', a.at)
+    if (a.type === 'probe') return say('用探针公开 ' + where(a.at), a.at)
+    if (a.type === 'answer') return say('回应探测，选' + where(a.at), a.at)
+    if (a.type === 'reveal') return say('亮出红线')
+    if (a.type !== 'cut') return say('跳过')
+    const [i, j, k] = unpack(a.at)
+    return say('用' + where(i) + '「' + tag(s.wires[i]!.value) + '」配 ' + where(j) + (k < 0 ? '' : ' 或 ' + where(k) + '（双探测）'), i, j, ...(k < 0 ? [] : [k]))
+  },
   summarize: (s: State) => ({ breakdown: [{ label: '本局得分', values: s.scores.slice() }] }),
   options: [
     { key: 'mission', label: '练习任务', type: 'select', choices: missions.map((m, value) => ({ label: m.name, value })) },

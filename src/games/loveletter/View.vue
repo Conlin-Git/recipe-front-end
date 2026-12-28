@@ -500,8 +500,9 @@ i, em { font-style: normal; }
 @container (min-width: 700px) and (min-height: 480px) {
   .felt, .n1 .felt, .n2 .felt { --cw: min(18cqw, 25cqh, 178px); --deck: min(9cqw, 12cqh, 84px); grid-template: 'rivals rivals rivals' auto 'stock feed feed' minmax(0, 1fr) 'tracker tracker tracker' auto 'bar bar bar' auto 'self hand .' auto / minmax(0, 1fr) auto minmax(0, 1fr); gap: 12px 24px; padding: 10px 22px 20px; }
   .rivals, .n3 .rivals, .n4 .rivals, .n5 .rivals { display: flex; justify-content: center; gap: 12px; } .rivals > .spotted { --mini: 40px; --slot: 44px; flex: 0 1 330px; padding: 9px 11px; }
-  .stock { justify-content: flex-end; gap: 18px; padding-right: 10px; } .open { --mini: 42px; }
-  .feed { width: min(480px, 100%); margin: 0; font-size: 14px; } .feed li { font-size: 13.5px; }
+  .stock { flex-wrap: wrap; align-content: center; justify-content: flex-end; gap: 10px 18px; padding-right: 10px; } .open { --mini: 42px; }
+  /* 和手牌一样宽：再宽就把左边的牌堆挤出去了 */
+  .feed { width: calc(var(--cw) * 2 + 16px); max-width: 100%; margin: 0; font-size: 14px; } .feed li { font-size: 13.5px; }
   .tracker { gap: 7px; } .cell { min-height: 48px; } .cell i { width: 18px; height: 18px; font-size: 12px; } .cell b { font-size: 16px; } .cell em { font-size: 12.5px; } .tracker > small { width: 32px; font-size: 12.5px; }
   .bar p { padding: 8px 20px; font-size: 15.5px; }
   .felt > .self { --mini: 40px; align-self: end; justify-self: end; max-width: 330px; } .hand { gap: 16px; }

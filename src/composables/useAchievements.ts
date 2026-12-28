@@ -44,7 +44,13 @@ export function trackAct(key: Discovery) {
 export async function syncFound() {
   const auth = useAuthStore(), id = auth.isLoggedIn ? auth.user?.id : undefined
   found ??= readFound()
-  if (!id || found.size < NEED) return
+  if (!id) return
+  // 上一个人集齐、已经记到他名下的，不能再给换上来的账号：从头数
+  try {
+    const owner = localStorage.getItem(SENT_KEY)
+    if (owner && owner !== String(id)) { found = new Set(); localStorage.setItem(FOUND_KEY, '[]'); localStorage.removeItem(SENT_KEY) }
+  } catch { /* 存储不可用时只数这一次打开的 */ }
+  if (found.size < NEED) return
   try {
     if (localStorage.getItem(SENT_KEY) === String(id)) return
     await unlock('explorer')

@@ -173,14 +173,17 @@ export function pattern(p: Player, o: Options, extra?: number, seat = 0, discard
         .every((v, i) => v >= (i === 0 || i === 8 ? 3 : 1))
       shape(gates ? '九莲宝灯' : '清一色', gates ? 6 : 4, gates ? 10 : 4)
     } else if (mixed) shape('混一色', 2, 2)
-    if (dragons === 3) shape('大三元', 6, 8)
-    else if (dragons === 2 && d.includes(2)) shape('小三元', 5, 6)
-    else if (!best && o.honor && dragons) add('三元刻×' + dragons, dragons)
-    if (winds === 4) shape('大四喜', 6, 10)
-    else if (winds === 3 && w.includes(2)) shape('小四喜', 5, 6)
-    else if (!best && o.honor) {
-      if (w[seat]! >= 3) add('门风', 1)
-      if (w[0]! >= 3) add('圈风', 1)
+    // 七对里四张相同的字牌是两对，没有刻子：三元、四喜、门风、圈风都不算
+    if (!seven) {
+      if (dragons === 3) shape('大三元', 6, 8)
+      else if (dragons === 2 && d.includes(2)) shape('小三元', 5, 6)
+      else if (!best && o.honor && dragons) add('三元刻×' + dragons, dragons)
+      if (winds === 4) shape('大四喜', 6, 10)
+      else if (winds === 3 && w.includes(2)) shape('小四喜', 5, 6)
+      else if (!best && o.honor) {
+        if (w[seat]! >= 3) add('门风', 1)
+        if (w[0]! >= 3) add('圈风', 1)
+      }
     }
     if (!tags.length) {
       if (o.chicken === 'no' || (discard && o.chicken === 'self')) return null
@@ -194,12 +197,11 @@ export function pattern(p: Player, o: Options, extra?: number, seat = 0, discard
     if (o.fly && flown) add('飞鬼×' + flown, flown)
   }
   if (!tags.length) tags.push('平胡')
-  const fan = Math.min(total, o.cap)
-  if (best) {
-    const scale = Math.min((base || 1) * 2 ** fan, 2 ** o.cap)
-    return { tags, fan, scale, points: o.multiplier * scale }
-  }
-  return { tags, fan, points: o.multiplier * 2 ** fan }
+  const fan = Math.min(total, o.cap), scale = best ? Math.min((base || 1) * 2 ** fan, 2 ** o.cap) : undefined
+  const own: Pattern = { tags, fan, ...(scale === undefined ? {} : { scale }), points: o.multiplier * (scale ?? 2 ** fan) }
+  // 赖子多时同一手牌也能拆成四组一对，两种算法取大的
+  const other = !sc && seven && regular ? pattern(p, { ...o, seven: false }, extra, seat, discard) : null
+  return other && other.points > own.points ? other : own
 }
 
 export function mustDiscard(p: Player) {

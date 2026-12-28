@@ -6,6 +6,7 @@ import { getOptions, getSchool, searchSchools, type Options, type SchoolDetail, 
 import BaseDialog from '../../components/common/BaseDialog.vue'
 import GaokaoNav from '../../components/gaokao/GaokaoNav.vue'
 import SchoolTags from '../../components/gaokao/SchoolTags.vue'
+import { tracksWithSchools } from '../../components/gaokao/tracks'
 import TrendChart from '../../components/gaokao/TrendChart.vue'
 import EmptyState from '../../components/ui/EmptyState.vue'
 import UiButton from '../../components/ui/UiButton.vue'
@@ -26,7 +27,9 @@ const found = ref<UniversityProfile[]>([])
 const province = computed(() => String(route.query.province || '四川'))
 const track = computed(() => String(route.query.track || '物理类'))
 const codes = computed(() => String(route.query.codes || '').split(',').filter((c) => /^\d{10}$/.test(c)).slice(0, 3))
-const tracks = computed(() => options.value?.province_tracks[province.value] ?? [track.value])
+const tracks = computed(() => { const list = tracksWithSchools(options.value, province.value); return list.length ? list : [track.value] })
+/** 换了省份，原来的科类那边可能没有（综合和物理、历史之间）：一起换成有的，不然各校会各给各的科类 */
+function trackIn(name: string) { const list = tracksWithSchools(options.value, name); return !list.length || list.includes(track.value) ? track.value : list.includes('物理类') ? '物理类' : list[0]! }
 const update = (patch: Record<string, string | undefined>) => router.replace({ query: { province: province.value, track: track.value, codes: codes.value.join(',') || undefined, ...patch } })
 
 /** 选过的记在内存里，院校详情页「加入对比」时接着往后加。以地址为准，这边去掉哪所，那边也跟着去掉 */
@@ -39,16 +42,28 @@ else if (reports.picked.length) void update({ codes: reports.picked.map((s) => s
 watch([codes, schools], remember)
 
 let version = 0
-watch(() => [codes.value.join(), province.value, track.value], async () => {
+const failed = ref('')
+/** 表里这批数字是按哪个科类要的 */
+const shownTrack = ref(track.value)
+async function load() {
   if (route.name !== 'gaokao-compare') return
-  const own = ++version
+  const own = ++version, asked = track.value
   loading.value = true
+  failed.value = ''
   try {
-    const list = await Promise.all(codes.value.map((c) => getSchool(c, province.value, track.value)))
-    if (own === version) schools.value = list
-  } catch (e) { if (own === version) toast.error(e instanceof Error ? e.message : '院校信息加载失败') } finally { if (own === version) loading.value = false }
-}, { immediate: true })
-onMounted(async () => { try { options.value = await getOptions() } catch { /* 下拉项缺失时仍可用当前省份 */ } })
+    const list = await Promise.all(codes.value.map((c) => getSchool(c, province.value, asked)))
+    if (own === version) { schools.value = list; shownTrack.value = asked }
+  } catch (e) {
+    if (own !== version) return
+    failed.value = e instanceof Error ? e.message : '院校信息加载失败'
+    if (schools.value.length) toast.error(failed.value)
+  } finally { if (own === version) loading.value = false }
+}
+watch(() => [codes.value.join(), province.value, track.value], load, { immediate: true })
+onMounted(async () => {
+  try { options.value = await getOptions() } catch { return /* 下拉项缺失时仍可用当前省份 */ }
+  if (route.name === 'gaokao-compare' && trackIn(province.value) !== track.value) void update({ track: trackIn(province.value) })
+})
 
 let timer: ReturnType<typeof setTimeout> | undefined
 watch(keyword, (word) => {
@@ -57,12 +72,14 @@ watch(keyword, (word) => {
   timer = setTimeout(async () => { try { const list = await searchSchools(word.trim()); if (keyword.value === word) found.value = list } catch { found.value = [] } }, 250)
 })
 function pick(u: UniversityProfile) { picking.value = false; keyword.value = ''; void update({ codes: [...new Set([...codes.value, u.code])].slice(0, 3).join(',') }) }
-const latest = (s: SchoolDetail) => s.trend.at(-1)
+/** 没有所选科类的学校，服务端给的是它另一个科类的数字。两个科类的位次不能比，当作没收录 */
+const trendOf = (s: SchoolDetail) => (s.track === shownTrack.value ? s.trend : [])
+const latest = (s: SchoolDetail) => trendOf(s).at(-1)
 const normal = (s: SchoolDetail) => s.groups.filter((g) => g.year === latest(s)?.year && !g.flags?.length)
 const rows: Array<{ label: string; value: (s: SchoolDetail) => string; best?: (s: SchoolDetail) => number | null | undefined }> = [
   { label: '所在城市', value: (s) => s.profile.city },
   { label: '类型', value: (s) => `${s.profile.category} · ${s.profile.ownership}` },
-  { label: '数据年份', value: (s) => (s.trend.length ? s.trend.map((t) => t.year).join('、') : '未收录') },
+  { label: '数据年份', value: (s) => (trendOf(s).map((t) => t.year).join('、') || '未收录') },
   { label: '最低投档分', value: (s) => `${latest(s)?.min_score ?? '—'}`, best: (s) => latest(s)?.min_score },
   { label: '最高专业组分数', value: (s) => `${latest(s)?.max_score ?? '—'}`, best: (s) => latest(s)?.max_score },
   { label: '最低位次', value: (s) => fmt(latest(s)?.min_rank), best: (s) => (latest(s)?.min_rank ? -latest(s)!.min_rank! : null) },
@@ -81,11 +98,12 @@ function isBest(row: (typeof rows)[number], s: SchoolDetail) {
   <div class="page">
     <GaokaoNav title="院校对比" lead="选 2–3 所学校，把投档线、位次和计划数放在一起看。" />
     <div class="picks">
-      <UiSelect :model-value="province" label="考生省份" :options="(options?.provinces ?? [province]).map((value) => ({ value, label: value }))" @update:model-value="update({ province: $event })" />
+      <UiSelect :model-value="province" label="考生省份" :options="(options?.provinces ?? [province]).map((value) => ({ value, label: value }))" @update:model-value="update({ province: $event, track: trackIn($event) })" />
       <UiSelect :model-value="track" label="科类" :options="tracks.map((value) => ({ value, label: value }))" @update:model-value="update({ track: $event })" />
       <button v-if="codes.length && codes.length < 3" type="button" class="chip add-mobile" @click="picking = true"><Plus :size="15" />加一所</button>
     </div>
     <EmptyState v-if="!codes.length" :icon="ArrowLeftRight" title="先选第一所学校" description="也可以从院校详情页直接加入对比。"><UiButton variant="primary" @click="picking = true"><Plus :size="16" />选择学校</UiButton></EmptyState>
+    <EmptyState v-else-if="failed && !schools.length" :icon="ArrowLeftRight" title="没有取到" :description="failed"><UiButton variant="primary" @click="load">重试</UiButton></EmptyState>
     <template v-else>
       <div class="card table" :class="{ stale: loading }">
         <table>
@@ -95,7 +113,7 @@ function isBest(row: (typeof rows)[number], s: SchoolDetail) {
           <tbody><tr v-for="row in rows" :key="row.label"><th scope="row">{{ row.label }}</th><td v-for="s in schools" :key="s.profile.code" class="num" :class="{ best: isBest(row, s) }">{{ row.value(s) }}</td><td v-if="codes.length < 3" /></tr></tbody>
         </table>
       </div>
-      <section v-if="schools.some((s) => s.trend.length)" class="card chart"><h2>位次走势与招生计划</h2><TrendChart :series="schools.map((s) => ({ name: s.profile.name, trend: s.trend }))" /></section>
+      <section v-if="schools.some((s) => trendOf(s).length)" class="card chart"><h2>位次走势与招生计划</h2><TrendChart :series="schools.filter((s) => trendOf(s).length).map((s) => ({ name: s.profile.name, trend: s.trend }))" /></section>
     </template>
     <BaseDialog :open="picking" title="选择学校" @close="picking = false">
       <label class="find"><Search :size="17" /><input v-model="keyword" autofocus placeholder="输入校名，例如 四川大学" aria-label="校名" /></label>

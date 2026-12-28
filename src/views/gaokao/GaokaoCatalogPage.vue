@@ -5,6 +5,7 @@ import { onBeforeRouteLeave, useRouter } from 'vue-router'
 import { getCatalog, getOptions, type CatalogItem, type Options } from '../../api/gaokao'
 import BaseDialog from '../../components/common/BaseDialog.vue'
 import CatalogPicks from '../../components/gaokao/CatalogPicks.vue'
+import { tracksWithSchools } from '../../components/gaokao/tracks'
 import GaokaoNav from '../../components/gaokao/GaokaoNav.vue'
 import SchoolTags from '../../components/gaokao/SchoolTags.vue'
 import EmptyState from '../../components/ui/EmptyState.vue'
@@ -20,7 +21,7 @@ const page = ref(1)
 const loading = ref(true)
 const error = ref('')
 const form = reactive({ province: '四川', track: '', year: 0, batch: '', region: '', keywords: '' })
-const tracks = computed(() => options.value?.province_tracks[form.province] ?? [])
+const tracks = computed(() => tracksWithSchools(options.value, form.province))
 const years = computed(() => Object.keys(options.value?.province_reference_batches[form.province] ?? {}).map(Number).sort((a, b) => b - a))
 const batches = computed(() => [...new Set(Object.values(options.value?.province_reference_batches[form.province] ?? {}).flat())])
 const pages = computed(() => Math.max(1, Math.ceil(total.value / SIZE)))

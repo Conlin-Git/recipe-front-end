@@ -53,7 +53,11 @@ export class WatchSync {
         if (conn.isHost && this.state.rev) conn.relay('watch', { k: 'state', state: this.state } satisfies Packet)
       }),
       conn.onRelay('watch', (data, from) => this.receive(data as Packet, from)),
-      conn.on('welcome', () => this.conn!.relay('watch', { k: 'ask' } satisfies Packet)),
+      conn.on('welcome', () => {
+        conn.relay('watch', { k: 'ask' } satisfies Packet)
+        // 房主断线那几秒按的暂停、拖动没发出去：连回来再说一遍。别人手里更新的会忽略旧的
+        if (conn.isHost && this.state.rev) conn.relay('watch', { k: 'state', state: this.state } satisfies Packet)
+      }),
     )
     conn.relay('watch', { k: 'ask' } satisfies Packet)
   }

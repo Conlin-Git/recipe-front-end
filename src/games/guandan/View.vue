@@ -9,7 +9,7 @@ import UiButton from '../../components/ui/UiButton.vue'
 import type { State } from './engine'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { faces, label, rank, suit, wild, identify } from './cards'
-import { mayDeclare, check, RELAY, returnable } from './engine'
+import { mayDeclare, check, redealt, RELAY, returnable } from './engine'
 import { arranged, suggestions } from './hand'
 import { ambient } from '../../design-system/lively'
 import { covered } from '../../design-system/rest'
@@ -22,7 +22,11 @@ const relayTip = '让先|每队每副一次。选好牌后声明，赢下这一�
 const bySuit = ref(false)
 const tool = ref<'hints' | 'flushes' | null>(null)
 const cursor = ref(0)
-const hand = computed(() => (s.value.hands[me.value] ?? []).filter(c => c >= 0))
+// 全明牌复盘和实时观战都没有座位：前者在下方摆出 1 号座的牌，后者继续保密
+const open = computed(() => props.session.mode === 'replay' && props.session.mySeat === null)
+const hand = computed(() => (s.value.hands[open.value ? 0 : me.value] ?? []).filter(c => c >= 0))
+// 换局后手牌、级牌一下子全变了：说清上一局谁赢、谁进贡了哪张，打出第一手牌就收起
+const report = computed(() => redealt(s.value) ? s.value.news.replace(/(给 )?(\d) 号/g, (_, to, n) => (to ? '给' : '') + who(n - 1)) : '')
 const returning = computed(() => s.value.returns.length > 0)
 const action = computed(() => (returning.value ? 'return' : 'play'))
 const error = computed(() =>
@@ -199,6 +203,7 @@ const instruction = computed(() => {
           <span v-else>{{ s.match ? '第 ' + s.deal + ' 局' : '单局' }} · 打 {{ faces[s.level] }}</span>
           <b>♥{{ faces[s.level] }} 配</b>
         </div>
+        <p v-if="report" class="report" role="status">{{ report }}</p>
         <template v-for="pl in seats" :key="pl.seat">
           <div
             v-if="pl.side !== 'self'"
@@ -294,7 +299,7 @@ const instruction = computed(() => {
             <b v-if="wild(+card, s.level)" class="wild-mark" aria-hidden="true">配</b>
           </template>
         </CardFan>
-        <p v-else-if="me < 0" class="watching">旁观中 · 手牌保密</p>
+        <p v-else-if="me < 0 && !open" class="watching">旁观中 · 手牌保密</p>
       </div>
     </div>
   </div>
@@ -444,6 +449,11 @@ const instruction = computed(() => {
 .partner .nameplate span { color: var(--paint-green); }
 .few .nameplate span { color: var(--danger); }
 .watching { text-align: center; padding: 8px; color: var(--text); font-size: 13px; }
+.report { position: absolute; z-index: 1; top: 74px; left: 16%; right: 16%; width: fit-content; margin: 0 auto; padding: 3px 10px; border: 1.5px solid var(--border-strong); border-radius: 10px; background: var(--surface); color: var(--text-h); font-size: 14px; line-height: 1.35; text-align: center; pointer-events: none; }
+/* 这时桌上还没有牌：手机竖屏放在对家出牌那一行，横屏让开左右两家和「双排」按钮 */
+.small .report { top: 64px; left: 5%; right: 5%; font-size: 12px; }
+.compact .report { top: 58px; font-size: 12px; line-height: 1.25; }
+.expanded .report { display: none; }
 .seal {
   display: block;
   padding: 2px 7px;

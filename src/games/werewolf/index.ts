@@ -24,19 +24,13 @@ export default {
   secrets: true,
   rules: [...flow.map(({ title, text }) => ({ title, items: [text] })), { title: '小窍门', items: [tip] }],
   guide: { goal, flow, tour: [flow[0]!, flow[1]!] },
-  explain: (_s: State, seat: number, a: Move, viewer?: number) => ({
-    text:
-      viewer != null && viewer !== seat
-        ? '@' + seat + ' 完成了行动'
-        : '@' +
-          seat +
-          ' ' +
-          (a.type === 'night'
-            ? '完成夜间行动'
-            : a.at < 0
-              ? '结束发言'
-              : (a.type === 'talk' ? '指认 ' : '投给 ') + (a.at + 1) + ' 号'),
-    why: tip,
-  }),
+  explain(s: State, seat: number, a: Move, viewer?: number) {
+    if (viewer != null && viewer !== seat) return { text: '@' + seat + ' 完成了行动', why: tip }
+    const night: Record<string, string> = { 狼人: '袭击', 预言家: '查验', 守卫: '守护' }
+    const act = a.type === 'night' ? night[s.roles[seat]!] ?? '闭眼等天亮' : a.type === 'talk' ? '指认' : '投给'
+    return a.at < 0 || (a.type === 'night' && !night[s.roles[seat]!])
+      ? { text: '@' + seat + ' ' + (a.type === 'night' ? '闭眼等天亮' : '结束发言'), why: tip }
+      : { text: '@' + seat + ' ' + act + ' ' + (a.at + 1) + ' 号', why: tip, targets: [`[data-hint="s${a.at}"]`] }
+  },
   summarize: (s: State) => ({ breakdown: [{ label: '本局得分', values: s.scores.slice() }] }),
 } satisfies GameModule

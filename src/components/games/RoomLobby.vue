@@ -213,6 +213,13 @@ li.add { padding: 0; border-style: dashed; background: none; box-shadow: none; }
 .seat-enter-from { opacity: 0; transform: scale(.85) translateY(10px); }
 .seat-leave-active { display: none; }
 @media (max-width: 820px), (orientation: portrait) { .lobby { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; padding: 12px 15px 18px; gap: 11px; } .talk { grid-column: 1; grid-row: auto; min-height: 320px; } .invite, .seats { padding: 14px 15px; } .acts .ui-button { flex: 1; } .invite strong { font-size: 28px; } }
+/* 手机竖屏：座位多了要往下翻，「开始」一直贴在屏幕底边，不用翻到头去找 */
+@media (max-width: 599px) and (orientation: portrait) {
+  .link { flex: 1 1 0; min-width: 0; }
+  .seats { gap: 11px; } ul { gap: 8px; } li { min-height: 58px; padding-block: 6px; } .add button { min-height: 54px; }
+  .seats > .ui-button.primary, .seats > .wait { position: sticky; z-index: 3; bottom: 6px; }
+  .seats > .wait { padding: 9px 12px; border-radius: 12px; background: var(--surface-2); box-shadow: var(--shadow-2); }
+}
 @media (orientation: landscape) and (max-height: 500px) {
   .lobby { grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); grid-template-rows: auto minmax(180px, 1fr); gap: 8px; padding: 4px 0 max(4px, env(safe-area-inset-bottom)); }
   .invite, .seats, .talk { min-width: 0; padding: clamp(6px, 2.5vmin, 12px); gap: 6px; }

@@ -124,7 +124,7 @@ it('高考筛选：抽屉里的条件有数字提示，请求内容和原来一�
   await click('.submit button')
   expect(gaokao.getGuide.mock.calls[0]![0]).toEqual({
     candidate_province: '四川', school_provinces: ['重庆', '四川', '贵州', '云南', '北京'], candidate_year: expect.any(Number), reference_year: 2026, track: '物理类', rank: 38000, score: undefined,
-    batch: '本科批A段', keywords: '师范', exclude_special: false, limit: 100, history_years: 5, sort_by: 'smart',
+    batch: '本科批A段', keywords: '师范', exclude_special: false, limit: 100, history_years: 1, sort_by: 'smart',
   })
   expect(router.currentRoute.value.path).toBe('/gaokao/result')
 })

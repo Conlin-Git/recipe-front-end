@@ -11,6 +11,11 @@ import { blankReceipt, replayEdits } from '../src/games/typing/proof'
 import { accuracy } from '../src/games/typing/engine'
 
 const engines = import.meta.glob('../src/games/*/engine.ts', { eager: true, import: 'engine' })
+// 牌友多久出手由各游戏自己定：要看完演出的慢一点，一起暗选的快一点
+const paces = import.meta.glob(['../src/games/*/index.ts', '!../src/games/{codenames,undercover,soup,draw,watch,nes,wheel,jump,typing,tetris}/index.ts'], { eager: true, import: 'default' })
+const paceOf = (kind, state) => {
+  try { const ms = paces[`../src/games/${kind}/index.ts`]?.aiDelay?.(state); return Number.isFinite(ms) ? { pace: ms } : {} } catch { return {} }
+}
 const uint = n => Number.isInteger(n) && n >= 0 && n <= 0xffffffff
 const keys = new Set(['left', 'right', 'soft', 'hard', 'cw', 'ccw', 'hold'])
 
@@ -78,7 +83,7 @@ function rule(q) {
   if (op === 'verify') return { valid: verify(q, engine) }
   const plan = s => kind === 'undercover' && s.phase === 'deal'
     ? { active: [], due: { at: 0, seat: 0, action: { type: 'deal' } } }
-    : { active: engine.active(s), due: engine.deadline?.(s) ?? null }
+    : { active: engine.active(s), due: engine.deadline?.(s) ?? null, ...paceOf(kind, s) }
   if (op === 'plan') return plan(state)
   const ctx = { rand: q.rand, now: q.now }
   const view = (s, i) => engine.view ? engine.view(s, i) : s

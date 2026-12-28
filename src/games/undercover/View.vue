@@ -56,6 +56,8 @@ async function deal() {
 onMounted(deal)
 watch(dealer, () => { void deal() })
 watch(() => s.value.phase, (phase) => { choice.value = null; if (phase === 'vote') play('alarm') })
+// 平票加赛还是投票环节，但能选的人变了
+watch(() => JSON.stringify(s.value.tie), () => { choice.value = null })
 watch(() => s.value.mine, (word) => { if (word !== null) { shown.value = true; play('card') } })
 
 // 投票揭示：先亮出局的人，再翻开身份

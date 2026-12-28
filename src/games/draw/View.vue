@@ -81,7 +81,8 @@ onBeforeUnmount(() => {
   observer?.disconnect(); ink?.dispose()
   if (room?.info?.status === 'waiting' || props.conn?.status?.gone) archive?.clear()
 })
-watch(() => s.value.turn, (turn) => { ink?.reset(turn, false); empty.value = true; erasing.value = false; text.value = '' })
+// 换幅都先经过选词。一换就已经在画，说明断线时错过了开头，要把已有的笔迹要回来
+watch(() => s.value.turn, (turn) => { ink?.reset(turn, s.value.phase === 'draw' || s.value.phase === 'reveal'); empty.value = true; erasing.value = false; text.value = '' })
 // 揭晓时把画留进画廊
 watch(() => s.value.phase, (phase) => {
   if (phase === 'reveal') { ink?.end(); retain() }

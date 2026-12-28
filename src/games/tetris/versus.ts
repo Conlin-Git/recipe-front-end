@@ -7,7 +7,7 @@ import { encodeBoard } from './board'
 import { DuelLog } from './duelProof'
 import { OFFLINE_LIMIT, reportOf, survived, type Action, type Report, type State } from './engine'
 import { CHANNEL, holeOf, Inbox, packAttack, packFrame, readMessage, Silence, type Frame } from './net'
-import { PREVIEW, Tetris, type Saved, type SimEvent } from './sim'
+import { PREVIEW, STEP, Tetris, type Saved, type SimEvent } from './sim'
 
 const STORE = 'afu_tetris_duel'
 const FRAME_MS = 100, KEEP_MS = 1000
@@ -86,7 +86,10 @@ export class Duel {
   }
   private hit(lines: number, seq: number, sync = false) {
     if (!lines || this.game.dead) return
-    this.game.input({ t: this.game.time, junk: lines, seq, sync, hole: holeOf(this.o.seed, this.o.seat, seq) })
+    // 页面停住或刷新过，积压的攻击会比第一次推进先到，这时进度还停在离开那一刻。按真实到达的时刻记，
+    // 不然裁判复算会以为收到得比对方发出还早。对齐到整步，这一次推进就执行掉，不会漏进存档
+    const t = Math.max(this.game.time, Math.floor(this.elapsed() / STEP) * STEP)
+    this.game.input({ t, junk: lines, seq, sync, hole: holeOf(this.o.seed, this.o.seat, seq) })
     this.onHit(lines)
   }
   /** 对手来不及自己上报时，用最后看到的画面顶上 */

@@ -80,7 +80,8 @@ onBeforeUnmount(() => { version++; sizer?.disconnect(); watcher?.disconnect() })
 watch(loading, (on) => { if (!on && next.value && !failed.value && tail.value && tail.value.getBoundingClientRect().top < innerHeight + 600) void load(true) })
 
 async function remove() {
-  const item = removing.value!
+  const item = removing.value
+  if (!item) return // 弹窗收起的工夫里又点了一下
   removing.value = null
   try { await deleteCheckin(item.id); items.value = items.value.filter((i) => i.id !== item.id); play('slide') } catch (e) { toast.error(e instanceof Error ? e.message : '没有删掉，请重试') }
 }

@@ -288,7 +288,7 @@ onBeforeUnmount(() => { stop(); clearTimeout(timer) })
 }
 
 /* 窄屏按阅读顺序，横屏和桌面把操作区固定在棋盘右手边。 */
-@container (min-width:500px) {
+@container (min-width:500px) and (min-aspect-ratio:1/1) {
   .round-center {
     max-width: 1050px;
     display: grid;
@@ -322,6 +322,10 @@ onBeforeUnmount(() => { stop(); clearTimeout(timer) })
   .round-actions :deep(button) {
     min-height: 48px;
   }
+}
+/* 平板竖屏：照手机的顺序从上往下排，只是放宽 */
+@container (min-width:500px) and (max-aspect-ratio:1/1) {
+  .round-center { max-width: 660px; gap: 18px; }
 }
 @container (min-width:880px) and (min-height:480px) {
   .round-center {
@@ -358,7 +362,7 @@ onBeforeUnmount(() => { stop(); clearTimeout(timer) })
     min-height: 54px;
   }
 }
-@container (min-width:500px) and (max-height:370px) {
+@container (min-width:500px) and (max-height:400px) {
   .round-center {
     gap: 7px 12px;
     padding: 3px 9px;

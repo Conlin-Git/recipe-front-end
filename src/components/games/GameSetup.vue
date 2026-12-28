@@ -74,13 +74,15 @@ onBeforeUnmount(() => media.removeEventListener('change', onMedia))
 const auth = useAuthStore()
 const board = ref(false), house = ref(false)
 const hands = computed(() => mode.value === 'online' && hasHands(props.meta.id))
+/** 真正会开局的人数。自己玩的转盘没有人数可选，不能拿默认开满的座位数去算 */
+const size = computed(() => { const n = seatChoices.value.includes(seats.value) ? seats.value : seatChoices.value[0] ?? max; return mode.value === 'online' && !engine.value ? max : n })
 const fields = computed(() => (props.module.options ?? []).filter(f =>
-  (f.key !== 'xEqualSeats' || seats.value >= 2) &&
+  (f.key !== 'xEqualSeats' || size.value >= 2) &&
   (props.meta.id !== 'jump' && props.meta.id !== 'nes' || mode.value === 'solo' || !f.key.startsWith('x'))))
 const extensions = computed(() => fields.value.filter(f => /^x[A-Z]/.test(f.key)))
 const enabled = computed(() => extensions.value.filter(f => options.value[f.key]).length)
 const tucked = computed(() => !!extensions.value.length || fields.value.length > 10 || (phone.value && fields.value.length + Number(hands.value) > 1))
-const summary = computed(() => [props.meta.name, modes.value.find(m => m.value === mode.value)?.label, engine.value ? seats.value + ' 人' : ''].filter(Boolean).join(' · '))
+const summary = computed(() => [props.meta.name, modes.value.find(m => m.value === mode.value)?.label, engine.value ? size.value + ' 人' : ''].filter(Boolean).join(' · '))
 function editHouse() {
   draft.value = { ...options.value }
   house.value = true
@@ -104,9 +106,8 @@ const changed = computed(() => {
 function start() {
   const settings = normalizeRoomOptions(props.meta.id, Object.fromEntries(Object.entries(options.value)
     .filter(([k]) => !/^x[A-Z]/.test(k) || fields.value.some(f => f.key === k))))
-  const size = seatChoices.value.includes(seats.value) ? seats.value : seatChoices.value[0] ?? max
-  if (mode.value === 'online') emit('create', { size: engine.value ? size : max, password: password.value.trim(), options: settings })
-  else emit('solo', { seats: size, difficulty: difficulty.value, hotseat: mode.value === 'hotseat', options: settings })
+  if (mode.value === 'online') emit('create', { size: size.value, password: password.value.trim(), options: settings })
+  else emit('solo', { seats: size.value, difficulty: difficulty.value, hotseat: mode.value === 'hotseat', options: settings })
 }
 </script>
 

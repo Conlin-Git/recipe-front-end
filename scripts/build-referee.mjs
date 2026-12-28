@@ -13,6 +13,10 @@ const rows = JSON.parse(list.replace(/,\s*\]$/, ']'))
 if (!rows.length || new Set(rows.map(p => p.id)).size !== rows.length) throw Error('题号为空或重复')
 const built = await build({
   plugins: [{
+    // 裁判只用各模块的规则和节奏，界面不进包
+    name: 'no-views', enforce: 'pre',
+    transform(code, id) { if (/games\/[^/]+\/index\.ts$/.test(id)) return code.replace(/import\('[^']+'\)/g, 'Promise.resolve({})') },
+  }, {
     name: 'soup-catalog',
     resolveId(id) { if (id === 'virtual:referee-soups') return '\0' + id },
     load(id) { if (id === '\0virtual:referee-soups') return 'export default ' + JSON.stringify(rows) },

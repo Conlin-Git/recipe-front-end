@@ -546,7 +546,7 @@ const tip = computed(() => {
 .go { width: 100%; }
 
 /* ---------- 手机横屏：左边拍卖台，右边自己和按钮 ---------- */
-@container forsale (max-height: 400px) and (min-width: 520px) {
+@container forsale (max-height: 479.98px) and (min-width: 520px) {
   .layout { grid-template: "head mine" auto "folk mine" auto "market mine" auto "market act" minmax(0, 1fr) / minmax(0, 1fr) 226px; gap: 5px 10px; padding-block: 2px max(6px, env(safe-area-inset-bottom)); }
   .layout:is(.watching, .over) { grid-template: "head" auto "folk" auto "market" minmax(0, 1fr) "act" auto / minmax(0, 1fr); }
   .head { min-height: 22px; }

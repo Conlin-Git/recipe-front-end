@@ -108,6 +108,8 @@ export interface Options {
   reference_years: number[]
   province_score_band_years: Record<string, number[]>
   province_tracks: Record<string, string[]>
+  /** 只含有投档记录的科类；一条都没有的省是空数组，旧后端不给 */
+  province_admission_tracks?: Record<string, string[]>
   province_reference_batches: Record<string, Record<string, string[]>>
   school_provinces: string[]
 }
@@ -163,9 +165,13 @@ export const saveVolunteer = (id: number, draft: VolunteerDraft) => request<Volu
 export const deleteVolunteer = (id: number) => request<void>(`/gaokao/volunteers/${id}`, { method: 'DELETE' })
 
 export async function downloadVolunteer(id: number, title: string) {
-  const { token } = useAuthStore()
+  const auth = useAuthStore(), { token, sessionVersion } = auth
   const resp = await reach(`/gaokao/volunteers/${id}/export`, { headers: { Authorization: `Bearer ${token}` } })
-  if (!resp.ok) throw new ApiError(resp.status, '导出失败，请稍后重试')
+  if (resp.status === 401) auth.expire(token, sessionVersion)
+  if (!resp.ok) {
+    const body = await resp.json().catch(() => null) as { msg?: string } | null
+    throw new ApiError(resp.status, body?.msg || '导出失败，请稍后重试')
+  }
   saveBlob(await resp.blob(), `${title}.xlsx`)
 }
 export function saveBlob(blob: Blob, filename: string) {

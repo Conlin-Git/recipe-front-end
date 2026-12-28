@@ -21,6 +21,8 @@ const reels = ref<HTMLElement[]>([])
 const ROW = 64
 const timers: Array<ReturnType<typeof setTimeout>> = []
 
+/** 摇到一半离开了：菜单回来得再晚，也不在别的页面上响 */
+let gone = false
 async function spin() {
   if (spinning.value) return
   spinning.value = true
@@ -29,6 +31,7 @@ async function spin() {
   play('stamp')
   try {
     const data = await pullSlot(taste.value, time.value, seen.slice(-50))
+    if (gone) return
     seen.push(data.id)
     // 目标词放在倒数第二格，停下时正好落在中线
     strips.value = data.reels.map((word, i) => {
@@ -37,6 +40,7 @@ async function spin() {
       return [strips.value[i]!.at(-2) ?? pool[0]!, ...Array.from({ length: n }, () => pool[Math.floor(Math.random() * pool.length)]!), word.slice(0, 5), pool[Math.floor(Math.random() * pool.length)]!]
     })
     await nextTick()
+    if (gone) return
     const durations = [1500, 2150, 2900]
     reels.value.forEach((el, i) => {
       const distance = (strips.value[i]!.length - 3) * ROW
@@ -45,9 +49,9 @@ async function spin() {
     })
     if (!reducedMotion()) for (let t = 0; t < 2300; t += 70 + t / 22) timers.push(setTimeout(() => play('tick'), t))
     timers.push(setTimeout(() => { result.value = data; spinning.value = false; play('coin'); void celebrate() }, reducedMotion() ? 50 : 3050))
-  } catch (e) { spinning.value = false; toast.error(e instanceof Error ? e.message : '卡住了，再拉一次') }
+  } catch (e) { if (gone) return; spinning.value = false; toast.error(e instanceof Error ? e.message : '卡住了，再拉一次') }
 }
-onBeforeUnmount(() => timers.forEach(clearTimeout))
+onBeforeUnmount(() => { gone = true; timers.forEach(clearTimeout) })
 
 // 拉杆：往下拖到底触发，松手弹回；键盘与点击同样可用
 let from: number | null = null

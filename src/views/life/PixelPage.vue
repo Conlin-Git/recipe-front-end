@@ -209,7 +209,7 @@ const TOOLS = [{ id: 'pen', icon: Pencil, name: '画笔 B' }, { id: 'erase', ico
 <template>
   <div class="page fit-page">
     <header><div><h1 class="page-title">像素画板</h1><p class="page-lead">一格一格画，或者把照片变成红白机里的样子。</p></div>
-      <label class="photo press"><ImageUp :size="18" />照片转像素<input type="file" accept="image/*" hidden @change="choose(($event.target as HTMLInputElement).files); ($event.target as HTMLInputElement).value = ''" /></label></header>
+      <label class="photo press"><ImageUp :size="18" />照片转像素<input type="file" accept="image/*" class="sr-only" @change="choose(($event.target as HTMLInputElement).files); ($event.target as HTMLInputElement).value = ''" /></label></header>
     <div class="cols">
       <canvas ref="canvas" class="paper" :class="tool" aria-label="像素画布" @pointerdown="down" @pointermove="move" @pointerup="up" @pointercancel="up" @pointerleave="leave" />
       <section class="side">
@@ -273,4 +273,7 @@ header { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content:
   .colors { grid-template-columns: repeat(auto-fill, minmax(1.8rem, 1fr)); gap: 1vmin; }
 }
 @media (hover: hover) { .tool:hover { outline: 2px solid var(--accent); } }
+label:has(> input[type='file']:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+label:has(> input[type='file']) { position: relative; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 </style>

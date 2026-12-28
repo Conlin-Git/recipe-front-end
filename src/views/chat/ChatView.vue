@@ -15,6 +15,7 @@ import MascotFigure from '../../components/mascot/MascotFigure.vue'
 import SeasonInputCap from '../../components/season/SeasonInputCap.vue'
 import { useChatStream } from '../../composables/useChatStream'
 import { toast } from '../../composables/useToast'
+import { useCover } from '../../design-system/rest'
 import { play } from '../../design-system/sound'
 import { liftAboveKeyboard } from '../../design-system/wechat'
 import { useAuthStore } from '../../stores/auth'
@@ -38,6 +39,10 @@ const collapsed = ref((() => { try { return localStorage.getItem(SIDEBAR_KEY) ==
 const onNarrow = (e: MediaQueryListEvent) => { isNarrow.value = e.matches; drawer.value = false }
 narrow.addEventListener('change', onNarrow)
 onBeforeUnmount(() => narrow.removeEventListener('change', onNarrow))
+useCover(() => isNarrow.value && drawer.value, () => () => { drawer.value = false })
+const onEsc = (e: KeyboardEvent) => { if (e.key === 'Escape' && isNarrow.value) drawer.value = false }
+window.addEventListener('keydown', onEsc)
+onBeforeUnmount(() => window.removeEventListener('keydown', onEsc))
 const sidebarLabel = computed(() => (isNarrow.value ? '会话' : collapsed.value ? '展开侧栏' : '收起侧栏'))
 function toggleSidebar() {
   play('slide')
@@ -114,8 +119,17 @@ watch(() => route.query.c, () => {
 watch(() => route.params.id, (id) => {
   if (route.name !== 'chat') return
   if (id) { if (Number(id) !== currentConversationId.value) void load(Number(id)) }
-  else if (currentConversationId.value) flow.startNewConversation()
+  else { if (currentConversationId.value) flow.startNewConversation(); takeDraft() }
 })
+/** 人已经在对话页，别处（菜谱弹窗、御神签）又递来一个问题：另开一条发出去 */
+function takeDraft() {
+  const question = ui.draft.trim()
+  if (!question || props.embedded) return
+  ui.draft = ''
+  flow.startNewConversation()
+  ask(question)
+}
+watch(() => ui.draft, () => { if (route.name === 'chat' && !route.params.id) takeDraft() })
 
 /** 手机上看的是志愿台那一栏，对话藏着：先不接上次的会话，取了历史就算看过，未读的红点会悄悄没了 */
 const tucked = computed(() => props.embedded === true && isNarrow.value && route.query.tab === 'gaokao')

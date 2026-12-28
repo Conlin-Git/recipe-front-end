@@ -436,6 +436,8 @@ const tip = computed(() => {
 .with-finale .sheet { max-height: 50cqh; }
 
 @container ttr (max-width: 420px) { .goals .cap, .hand .cap { font-size: 11px; } }
+/* 平板竖屏：牌面跟着变宽，牌区也要跟着变高，不然手牌会压到明牌上 */
+@container ttr (min-width: 600px) and (max-aspect-ratio: 5 / 4) and (min-height: 640px) { .supply { height: 92px; } .hand { height: 62px; } }
 
 /* 手机横屏：左图右牌 */
 @container ttr (min-aspect-ratio: 5 / 4) {

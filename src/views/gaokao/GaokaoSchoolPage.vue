@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ArrowLeftRight, ExternalLink, School, Sparkles } from 'lucide-vue-next'
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { getOptions, getSchool, type Options, type SchoolDetail } from '../../api/gaokao'
 import GaokaoNav from '../../components/gaokao/GaokaoNav.vue'
@@ -48,6 +48,7 @@ async function load() {
   } catch (e) { if (own === version) error.value = e instanceof Error ? e.message : '院校信息加载失败' } finally { if (own === version) loading.value = false }
 }
 watch(() => [route.params.code, province.value, track.value], () => { if (route.name === 'gaokao-school') void load() }, { immediate: true })
+onBeforeUnmount(() => { version++ }) // 走了以后才回来的，不改别的页面的标题
 const change = (patch: Record<string, string>) => router.replace({ query: { ...route.query, ...patch } })
 /** 之前选的留着，一起去比；满 3 所就换下最早选的，说一声 */
 function compare() {
@@ -58,7 +59,7 @@ function compare() {
   void router.push(`/gaokao/compare?codes=${list.map((s) => s.code).join(',')}&province=${province.value}&track=${detail.value!.track}`)
 }
 function ask() {
-  ui.draft = `我是${province.value}${years.value[0] ?? 2026}年${detail.value!.track}考生${rank.value ? `，位次 ${rank.value}` : ''}，介绍一下${detail.value!.profile.name}在本省的投档情况和报考风险。`
+  ui.draft = `我是${province.value}${years.value[0] ?? 2026}年${detail.value!.track}考生${rank.value ? `，位次 ${rank.value}` : ''}，想报考${detail.value!.profile.name}，介绍一下它在本省的投档情况和报考风险。`
   void router.push('/chat')
 }
 </script>

@@ -181,7 +181,7 @@ li i { width: 12px; height: 12px; border-radius: 4px; } li span { flex: 1; min-w
   .disc { width: min(90%, 65dvh); }
   .panel { align-content: start; gap: 7px; max-height: 100%; overflow-y: auto; }
   .ideas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
-  .ideas .chip { padding: 0 2px; }
+  .ideas .chip { justify-content: center; padding: 0 2px; }
   ul { max-height: 110px; }
 }
 </style>

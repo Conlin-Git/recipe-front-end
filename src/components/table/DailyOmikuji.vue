@@ -79,7 +79,7 @@ function toDish() {
       <ScratchFoil :key="fortune.poem + fortune.game" class="whisper" :mark="`omikuji:${fortune.day}:${fortune.poem.slice(0, 4)}:${fortune.game}`" label="刮开签底的金箔，看隐藏的一句" words="签底还有一句，刮开看"><p>{{ whisperOf(fortune) }}</p></ScratchFoil>
       <button type="button" class="mini-btn again" @click="shake">再摇一签</button>
     </div>
-    <RecipeDialog :open="recipe !== null" :id="recipe" @close="recipe = null" />
+    <RecipeDialog :open="recipe !== null" :id="recipe" @close="recipe = null" @ask="emit('close')" />
   </BaseDialog>
 </template>
 

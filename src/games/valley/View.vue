@@ -58,8 +58,8 @@ const description = computed(
 )
 const hint = computed(() => {
   if (target.value !== null) return `第 ${target.value + 1} 格，再点一次放置，点别格改选`
-  if (picking.value) return '选择一位自然之灵'
   if (!own.value) return '点自己的名字返回'
+  if (picking.value) return '选择一位自然之灵'
   if (page.value) return '图案首格为落点，数字是高度'
   if (species.value)
     return (
@@ -141,6 +141,7 @@ function reward(id: number) {
             <button
               v-if="id >= 0"
               class="animal"
+              :data-hint="`m${i}`"
               :disabled="!own || (!picking && (s.adopted || owned.length >= 4))"
               @click="picking ? send('spirit', id) : send('take', i)"
             >
@@ -165,6 +166,7 @@ function reward(id: number) {
               v-for="i in column"
               :key="i"
               class="plot"
+              :data-hint="`p${i}`"
               :class="{ legal: can(i), chosen: target === i, locked: field[i]!.cube }"
               :aria-label="i + 1 + ' 格 ' + (names[surface(field[i]!)] ?? '空地') + (changes[i] ? ' 奖励' + changes[i] : '')"
               :disabled="!can(i)"
@@ -202,6 +204,7 @@ function reward(id: number) {
                 v-for="(group, i) in s.stock"
                 :key="i"
                 class="stock"
+                :data-hint="`g${i}`"
                 :disabled="group.length !== 3"
                 @click="send('draft', i)"
               >
@@ -213,6 +216,7 @@ function reward(id: number) {
                 v-for="(t, j) in s.hand"
                 :key="j"
                 class="piece token"
+                :data-hint="`t${j}`"
                 :class="{ marked: j === token }"
                 @click="token = j"
               >

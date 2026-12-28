@@ -60,7 +60,12 @@ const construction = computed(() => {
   const points = mode.value === 'road' ? mids : verts
   const choice = armed.value !== null ? points[armed.value] : null
   // 先看全岛，点中候选后再放大。首路只有两三处合法边，直接定位。
-  if (spots.value.length <= 4) return { ...points[spots.value[0]!]!, width: 300, height: 300 }
+  if (spots.value.length <= 4) {
+    // 几处分散时对准中间、放宽到都看得见，不能只对着第一处
+    const at = spots.value.map((i) => points[i]!), xs = at.map((p) => p.x), ys = at.map((p) => p.y)
+    const [left, right, top, bottom] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)]
+    return { x: (left + right) / 2, y: (top + bottom) / 2, width: Math.max(300, right - left + 120), height: Math.max(300, bottom - top + 120) }
+  }
   if (!choice) return null
   const center = choice
   return { x: center.x, y: center.y, width: 300, height: 300, pin: !!choice }
@@ -426,7 +431,7 @@ button.res:active { transform: translateY(2px) scale(.95); box-shadow: 0 0 0 var
 
 /* 桌面与手机横屏：岛在左，右栏从上到下是玩家、动态、操作，动态占剩余高度 */
 @container (min-width: 560px) {
-  .layout { grid-template: 'sea seats' auto 'sea log' minmax(0, 1fr) 'sea panel' auto / minmax(0, 1fr) min(352px, 45cqw); }
+  .layout { grid-template: 'sea seats' auto 'sea log' minmax(0, 1fr) 'sea panel' auto / minmax(0, 1fr) min(372px, 45cqw); }
   .sea { border-radius: 0 18px 18px 0; box-shadow: inset 0 0 0 1.5px var(--ink), inset 0 0 26px rgba(107, 78, 56, .32); }
   .seats { flex-wrap: wrap; padding: 6px 10px; }
   .seats li { flex: 1 1 calc(50% - 6px); display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; padding: 7px 10px; }
@@ -434,20 +439,26 @@ button.res:active { transform: translateY(2px) scale(.95); box-shadow: 0 0 0 var
   .stat { font-size: 13px; }
   .panel { min-width: 0; gap: 10px; padding: 12px 12px 14px; background: none; }
   .prompt { white-space: normal; font-size: 15px; }
+  .line .res { min-width: 0; }
+  .side-btn { width: 74px; }
   .build { min-height: 56px; }
 }
 @container (min-width: 560px) and (max-height: 430px) {
-  .seats { flex-wrap: nowrap; gap: 4px; padding: 2px 6px; }
-  .seats li { flex: 1 1 0; padding: 1px 5px; font-size: 11px; }
-  .stat { gap: 3px; }
+  .layout { grid-template-columns: minmax(0, 1fr) min(372px, 48cqw); }
+  .seats { gap: 4px; padding: 2px 6px; }
+  .seats li { flex: 1 1 calc(50% - 4px); justify-content: space-between; gap: 0 4px; padding: 1px 7px; font-size: 11.5px; }
+  .stat { gap: 7px; font-size: 11.5px; }
   .stat b { min-width: 0; }
   .nm { font-size: 11.5px; }
   .panel { gap: 4px; padding: 4px 8px 6px; }
   .prompt { min-height: 18px; overflow: hidden; font-size: 12.5px; line-height: 18px; white-space: nowrap; }
   .res, .res.want { height: 40px; }
   .build { min-height: 44px; }
-  .side-btn { width: 74px; }
   .line { gap: 4px; }
+}
+@container (min-width: 560px) and (max-width: 700px) and (max-height: 430px) {
+  .lab { width: 23px; font-size: 11px; }
+  .side-btn { width: 50px; font-size: 12px !important; line-height: 1.2; white-space: normal; }
 }
 @container (min-width: 1000px) { .layout { grid-template-columns: minmax(0, 1fr) 380px; } }
 @container (min-width: 700px) and (min-height: 600px) {

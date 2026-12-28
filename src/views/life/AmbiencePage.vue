@@ -38,7 +38,7 @@ function onKey(id: TrackId, e: KeyboardEvent) {
 }
 const clock = computed(() => { const s = Math.ceil(pomodoro.left / 1000); return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}` })
 const part = computed(() => 1 - pomodoro.left / total.value)
-const stop = watch(clock, (text) => { document.title = pomodoro.running ? `${text} ${pomodoro.phase === 'focus' ? '专注中' : '休息中'}` : '白噪音调音台 · 方桌' })
+const stop = watch([clock, () => pomodoro.running, () => pomodoro.phase] as const, ([text]) => { document.title = pomodoro.running ? `${text} ${pomodoro.phase === 'focus' ? '专注中' : '休息中'}` : '白噪音调音台 · 方桌' })
 document.addEventListener('visibilitychange', flushMix)
 onBeforeUnmount(() => { stop(); document.removeEventListener('visibilitychange', flushMix); flushMix() })
 /** 只有又窄又矮的屏幕推子是横着的，和样式里的条件一致 */

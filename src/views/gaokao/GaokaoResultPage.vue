@@ -54,6 +54,11 @@ const inTier = computed(() => (result.value?.school_recommendations ?? []).filte
 const unique = (pick: (s: SchoolRow) => string | undefined) => [...new Set(inTier.value.map(pick).filter((v): v is string => !!v))].sort((a, b) => a.localeCompare(b, 'zh'))
 const categories = computed(() => unique((s) => s.category))
 const regions = computed(() => unique((s) => s.school_province))
+// 换了一档，原来选的类型、地区这一档没有就松开，不然一所都看不到，也看不出是哪个条件挡的
+watch(tier, () => {
+  if (!categories.value.includes(filters.category)) filters.category = ''
+  if (!regions.value.includes(filters.city)) filters.city = ''
+})
 const filtered = computed(() => {
   const list = inTier.value.filter((s) =>
     (filters.level === 'all' || (filters.level === '985' && s.is_985) || (filters.level === '211' && s.is_211) || (filters.level === 'double' && s.is_double_first))

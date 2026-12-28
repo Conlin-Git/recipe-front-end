@@ -25,17 +25,13 @@ export default {
   secrets: true,
   rules: [...flow.map(({ title, text }) => ({ title, items: [text] })), { title: '小窍门', items: [tip] }],
   guide: { goal, flow, tour: [flow[0]!, flow[1]!] },
-  explain: (_s: State, seat: number, a: Move, viewer?: number) => ({
-    text:
-      viewer != null && viewer !== seat
-        ? '@' + seat + ' 完成了行动'
-        : '@' +
-          seat +
-          ' ' +
-          (a.type === 'twin' ? '并蒂灯标注两盏' : a.type === 'note'
-            ? '标记队友的花灯'
-            : (a.type === 'bonus' ? '加彩 · ' : '') + '将第 ' + (Math.floor(a.at / 3) + 1) + ' 盏灯送往' + ['月', '梅', '鱼'][a.at % 3] + '楼'),
-    why: tip,
-  }),
+  explain(s: State, seat: number, a: Move, viewer?: number) {
+    if (viewer != null && viewer !== seat) return { text: '@' + seat + ' 完成了行动', why: tip }
+    const signs = ['月', '梅', '鱼'], i = Math.floor(a.at / 3), j = a.at % 3
+    const say = (text: string, lamps: number[], ...more: string[]) => ({ text: '@' + seat + ' ' + text, why: tip, targets: [...lamps.map((k) => `[data-hint="l${k}"]`), ...more] })
+    if (a.type === 'twin') { const two = [0, 1, 2].filter((k) => k !== j); return say('用并蒂灯标注 @' + i + ' 的第 ' + two.map((k) => k + 1).join('、') + ' 盏', two.map((k) => i * 3 + k)) }
+    if (a.type === 'note') { const x = s.hands[i]![j]!; return say('标记 @' + i + ' 的第 ' + (j + 1) + ' 盏灯' + (signs[x] ? '「' + signs[x] + '」' : ''), [a.at]) }
+    return say((a.type === 'bonus' ? '加彩 · ' : '') + '将第 ' + (i + 1) + ' 盏灯送往' + signs[j] + '楼', [seat * 3 + i], `[data-hint="h${j}"]`)
+  },
   summarize: (s: State) => ({ breakdown: [{ label: '本局得分', values: s.scores.slice() }] }),
 } satisfies GameModule

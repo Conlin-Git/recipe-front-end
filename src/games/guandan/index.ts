@@ -1,7 +1,8 @@
 import type { GameModule } from '../core/registry'
 import { extensionFields } from '../core/extensions'
 import type { Move } from '../shared/round'
-import { engine, RELAY, type State } from './engine'
+import { label } from './cards'
+import { engine, redealt, RELAY, type State } from './engine'
 
 const goal = '四人两副牌，隔座是队友。先走完的一方赢，队友第二、三、四名分别升 3、2、1 级。'
 const play =
@@ -18,6 +19,8 @@ const flow = [
 export default {
   engine,
   view: () => import('./View.vue'),
+  // 升级赛换局：上一局的结果和进贡只写到第一手牌打出为止，牌友等一等，看得完
+  aiDelay: (s: State) => (redealt(s) ? 1800 : 650),
   landscape: true,
   hint: true,
   undo: false,
@@ -26,16 +29,15 @@ export default {
   rules: [...flow.map(({ title, text }) => ({ title, items: [text] })), { title: '小窍门', items: [tip] },
     { title: '扩展房规', items: ['让先每队每副限一次，选牌后声明。拿下这墩且两人均有余牌才转交给队友。被压或出完接风不扣次数。', '低还贡把升级赛的 10 点上限改为 8 或 9，仍须避开级牌，无合适的就还最小牌。'] }],
   guide: { goal, flow, tour: [flow[0]!, flow[1]!] },
-  explain: (_s: State, seat: number, a: Move, viewer?: number) => ({
-    text:
-      a.type === 'play' && a.at === RELAY ? '@' + seat + ' 出牌并声明让先' : viewer != null && viewer !== seat
-        ? '@' + seat + ' 完成了行动'
-        : '@' +
-          seat +
-          ' ' +
-          (a.type === 'pass' ? '过牌' : a.type === 'return' ? '还贡' : '打出 ' + a.cards!.length + ' 张牌'),
-    why: tip,
-  }),
+  explain(_s: State, seat: number, a: Move, viewer?: number) {
+    if (viewer != null && viewer !== seat) return { text: '@' + seat + (a.type === 'play' && a.at === RELAY ? ' 出牌并声明让先' : ' 完成了行动'), why: tip }
+    const cards = a.cards ?? [], named = cards.map(label).join(' ')
+    return {
+      text: '@' + seat + ' ' + (a.type === 'pass' ? '过牌' : a.type === 'return' ? '还贡 ' + named : '打出 ' + named + (a.at === RELAY ? '，并声明让先' : '')),
+      why: tip,
+      targets: a.type === 'pass' ? ['.act.pass'] : cards.map((c) => `[data-card="${c}"]`),
+    }
+  },
   summarize: (s: State) => ({ breakdown: [{ label: '本局得分', values: s.scores.slice() }] }),
   options: [
     { key: 'match', type: 'switch', label: '升级赛', hint: '从 2 打到 A，含进贡和还贡，关闭只打一局' },

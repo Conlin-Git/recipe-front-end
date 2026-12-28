@@ -69,7 +69,7 @@ li.mine { box-shadow: inset 0 0 0 1.5px var(--accent); }
   li { grid-template: "who purse" auto "cards cards" minmax(50px, 1fr) / minmax(0, 1fr) auto; gap: 3px 6px; padding: 6px 9px; }
   .who { grid-area: who; } .cards { grid-area: cards; gap: 3px; } .purse { grid-area: purse; }
 }
-@container cu (max-height: 420px) {
+@container cu (max-height: 479.98px) {
   .settle { padding: 4px; }
   .sheet { gap: 4px; padding: 3px 10px 7px; }
   ul { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 4px 6px; }

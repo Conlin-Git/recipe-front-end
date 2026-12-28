@@ -100,7 +100,7 @@ async function submit() {
       <p v-if="restored" class="kept">上次没写完的还在<button type="button" @click="version++; working = false; fill(null)">清空</button></p>
       <div class="photo" :class="{ filled: preview }">
         <template v-if="preview"><img :src="preview" alt="打卡照片预览" /><button type="button" class="drop" aria-label="去掉照片" @click="clearPhoto"><X :size="17" /></button></template>
-        <label v-else><ImagePlus :size="26" /><b>{{ working ? '正在处理…' : '放一张成品照' }}</b><small>可以不放。会先在你的设备上压缩，定位信息不会上传。</small><input type="file" accept="image/jpeg,image/png,image/webp" hidden :disabled="working" @change="pick(($event.target as HTMLInputElement).files); ($event.target as HTMLInputElement).value = ''" /></label>
+        <label v-else><ImagePlus :size="26" /><b>{{ working ? '正在处理…' : '放一张成品照' }}</b><small>可以不放。会先在你的设备上压缩，定位信息不会上传。</small><input type="file" accept="image/jpeg,image/png,image/webp" class="sr-only" :disabled="working" @change="pick(($event.target as HTMLInputElement).files); ($event.target as HTMLInputElement).value = ''" /></label>
       </div>
       <label v-if="!recipe"><span class="field-label">做的什么菜</span><input v-model="form.name" class="input" maxlength="60" placeholder="例如 葱油拌面" required /></label>
       <div><span class="field-label">味道怎么样</span><StarRating v-model="form.rating" :size="27" /></div>
@@ -120,4 +120,7 @@ async function submit() {
 /* 打好的小卡：左上照片和菜名，右边和下面空着给印章 */
 .thanks { display: grid; gap: 14px; outline: none; } .slot { min-height: 184px; } .tip { font-size: 13px; text-align: center; }
 .slip { position: absolute; left: 14px; top: 14px; right: 14px; display: flex; align-items: flex-start; gap: 13px; } .slip img { flex: none; width: 92px; height: 82px; object-fit: cover; border: 5px solid var(--ivory); border-bottom-width: 12px; border-radius: 3px; box-shadow: var(--shadow-1); transform: rotate(-2.5deg); } .slip > div { display: grid; gap: 5px; min-width: 0; } .slip b { overflow: hidden; color: var(--text-h); font: 800 17px/1.35 var(--serif); text-overflow: ellipsis; white-space: nowrap; } .slip p { display: -webkit-box; overflow: hidden; font-size: 12.5px; line-height: 1.5; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+label:has(> input[type='file']:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+label:has(> input[type='file']) { position: relative; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 </style>

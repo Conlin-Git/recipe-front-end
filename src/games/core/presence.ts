@@ -30,6 +30,8 @@ export class Presence {
   /** 我请过 AI 了；seen：房间里已经看到它生效，之后再变回去就是别人收回的，或者开了新的一局 */
   private asked = false
   private seen = false
+  /** 上一次看到的托管开关 */
+  private auto: boolean | null = null
   private blur: ReturnType<typeof setTimeout> | undefined
   private cover: ReturnType<typeof setTimeout> | undefined
   private patience: ReturnType<typeof setTimeout> | undefined
@@ -45,6 +47,16 @@ export class Presence {
         this.report()
       }),
       conn.on('room', () => {
+        // 两边都数一分钟，服务端先到：AI 是它请的，也当成已经接手，十分钟后照样要问一声。离开前自己开着的不算
+        const auto = !!this.mine?.autopilot
+        if (auto && this.auto === false && this.absent && !this.asked) {
+          clearTimeout(this.cover)
+          this.cover = undefined
+          this.state.due = 0
+          this.asked = this.seen = this.state.covered = true
+          this.wait()
+        }
+        this.auto = auto
         if (this.asked && this.mine?.autopilot) this.seen = true; else if (this.asked && this.seen) this.uncover()
         this.report()
         this.arm()

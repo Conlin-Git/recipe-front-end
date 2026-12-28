@@ -42,7 +42,8 @@ function syncChallenge() {
   chosen.value = world.challenge.chosen
   tickets.value = world.challenge.tickets
 }
-function toggleTicket() { world?.toggleTicket(); syncChallenge() }
+/** 点完就放开焦点：不然再按空格会被当成又点了一次，起不了跳 */
+function toggleTicket(e: MouseEvent) { (e.currentTarget as HTMLElement).blur(); world?.toggleTicket(); syncChallenge() }
 function cancel() { world?.cancel?.() }
 const over = ref(false)
 const best = ref(0)
@@ -127,9 +128,9 @@ onBeforeUnmount(() => {
       <button class="icon-button help" type="button" aria-label="规则" @pointerdown.stop @click="help = true"><BookOpen :size="19" /></button>
       <button class="icon-button extra" type="button" aria-label="更多：小工具、去别处" title="更多" @pointerdown.stop @click="more = true"><Ellipsis :size="20" /></button>
       <div class="hud"><strong :key="score" class="num" data-tour="step-2">{{ score }}</strong><span v-if="combo > 1">连击 ×{{ combo }}</span></div>
-      <div v-if="practice && !over" class="challenge" @pointerdown.stop @pointerup.stop>
+      <div v-if="practice && !over" class="challenge" @pointerdown.stop>
         <span v-if="ring">下台瞄环</span>
-        <UiButton v-if="tickets" size="sm" :aria-pressed="chosen" :disabled="!combo" @click="toggleTicket">{{ chosen ? '已选保连' : '保连' }} ×{{ tickets }}</UiButton>
+        <UiButton v-if="tickets" size="sm" :aria-pressed="chosen" :disabled="!combo" @click="toggleTicket($event)">{{ chosen ? '已选保连' : '保连' }} ×{{ tickets }}</UiButton>
       </div>
       <p v-if="hint" class="hint">按住蓄力，松开起跳。落在正中心有连击加分。</p>
       <Transition name="over">

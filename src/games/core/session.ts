@@ -191,7 +191,12 @@ export class LocalSession extends BaseSession {
     // 最后一步常常是 AI 走的：结束时也要收掉「思考中」
     if (this.data.result || this.disposed || this.pausedAt) { this.data.thinking = null; return }
     const due = this.module.engine.deadline?.(this.full)
-    if (due) this.deadlineTimer = setTimeout(() => this.apply(due.seat, due.action), Math.max(0, due.at - this.now()))
+    if (due) {
+      // 定时器会早到一两毫秒，规则那边还没到点就不放行：过一下再来，不然整桌停在这个环节
+      let wait = 20
+      const expire = () => { if (this.apply(due.seat, due.action)) this.deadlineTimer = setTimeout(expire, wait = Math.min(1000, wait * 2)) }
+      this.deadlineTimer = setTimeout(expire, Math.max(0, due.at - this.now()))
+    }
     const active = this.module.engine.active(this.full)
     const ai = this.data.players.find((p) => p.kind === 'ai' && active.includes(p.seat))
     if (!ai) { this.data.thinking = null; return }

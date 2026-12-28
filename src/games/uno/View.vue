@@ -409,6 +409,9 @@ i, em { font-style: normal; }
   .rivals { flex-wrap: nowrap; gap: 4px; padding: 4px 8px 0 0; }
   .rival { flex: 1 1 0; padding: 3px 2px 2px; }
   .backs { height: 27px; } .backs > span { width: 16px; margin: 0 -5.5px; }
+  /* 七位对手：一格只有四五十宽，牌背叠紧，角标收回格子里 */
+  .rivals:has(> :nth-child(6)) .backs { padding: 0 6px; } .rivals:has(> :nth-child(6)) .backs > span { width: 14px; margin: 0 -6px; } .rivals:has(> :nth-child(6)) .backs b { right: -4px; min-width: 18px; padding: 0 3px; font-size: 11.5px; line-height: 15px; }
+  .rivals:has(> :nth-child(6)) .rival p { gap: 2px; font-size: 11px; } .rivals:has(> :nth-child(6)) .rival p i { padding: 0 2px; font-size: 9.5px; }
   .catch { min-height: 0; }
   .center { --size: min(78px, 25cqh, 10cqw); gap: 24px; }
   .bar { min-height: 44px; padding: 0 8px; }

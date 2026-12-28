@@ -16,7 +16,9 @@ const auth = useAuthStore()
 const volunteer = useVolunteerStore()
 const tab = computed<'chat' | 'gaokao'>({ get: () => (route.query.tab === 'gaokao' ? 'gaokao' : 'chat'), set: (v) => void router.replace({ query: { ...route.query, tab: v } }) })
 // 登录过期时没取到的，他登回来再取一次
-watch(() => auth.token, (token) => { if (token) volunteer.load().catch(() => {}) }, { immediate: true })
+const missed = ref(false)
+async function fetchList() { try { await volunteer.load(); missed.value = false } catch { missed.value = true } }
+watch(() => auth.token, (token) => { if (token) void fetchList() }, { immediate: true })
 
 const TIERS = [{ tier: '冲', name: '冲刺院校' }, { tier: '稳', name: '稳妥院校' }, { tier: '保', name: '保底院校' }] as const
 const count = (tier: string) => volunteer.items.filter((i) => i.tier === tier).length
@@ -26,6 +28,7 @@ const profile = computed(() => {
 })
 const health = computed(() => {
   const list = volunteer.current
+  if (!list && missed.value) return '志愿表没有取到，已经存过的都还在。'
   if (!list?.items.length) return '还是空的。先查志愿，看中的学校点「加入」就会出现在这里。'
   const { score, issues } = checkup(list.profile, list.items), first = issues[0]
   return `已收录 ${list.items.length} 个志愿，体检 ${score} 分。${first ? `${first.title}，建议看一眼。` : '梯度结构健康，没有发现滑档风险。'}`
@@ -50,7 +53,7 @@ async function consult() {
       <div class="intro">
         <span class="badge-num" style="--tile-color: var(--sky); --tile-soft: var(--sky-soft)">{{ profile }}</span>
         <h2>{{ volunteer.current?.title ?? '我的志愿草稿表' }}</h2>
-        <p>{{ health }}</p>
+        <p>{{ health }}<button v-if="missed && !volunteer.current" type="button" class="again" @click="fetchList">再取一次</button></p>
       </div>
       <div class="tiers"><RouterLink v-for="t in TIERS" :key="t.tier" to="/gaokao/volunteer" :class="`tier-${t.tier}`"><i class="clip" aria-hidden="true" /><small>{{ t.name }}</small><b class="num">{{ count(t.tier) }}</b></RouterLink></div>
       <div class="links">
@@ -67,6 +70,7 @@ async function consult() {
 .seg { flex: none; } .pane { flex: 1; min-width: 0; min-height: 0; }
 .desk { display: flex; flex-direction: column; justify-content: space-between; gap: 14px; padding: 16px; overflow: auto; }
 h2 { margin: 9px 0 4px; font-size: 17px; font-weight: 800; line-height: 1.3; } .intro p { font-size: 12.5px; line-height: 1.55; }
+.again { padding: 4px 8px; border: 0; background: none; color: var(--accent); font: inherit; font-weight: 700; }
 .tiers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; }
 .tiers a { position: relative; padding: 14px 8px 12px; border: 1.5px solid var(--border); border-radius: 13px; background: linear-gradient(180deg, var(--tier-soft), var(--surface-2)); text-align: center; text-decoration: none; box-shadow: 0 2.5px 0 var(--edge-3d); transition: transform .2s var(--ease-spring), box-shadow .14s; } .tiers a:active { transform: translateY(2.5px); box-shadow: 0 0 0 var(--edge-3d); }
 .tiers small { display: block; color: var(--tier); font-size: 11.5px; font-weight: 700; } .tiers b { display: block; margin-top: 4px; color: var(--text-h); font-size: 24px; font-weight: 800; line-height: 1.2; }

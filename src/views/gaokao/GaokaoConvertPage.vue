@@ -9,6 +9,7 @@ import RollingNumber from '../../components/ui/RollingNumber.vue'
 import SegmentedControl from '../../components/ui/SegmentedControl.vue'
 import UiButton from '../../components/ui/UiButton.vue'
 import UiSelect from '../../components/ui/UiSelect.vue'
+import { toast } from '../../composables/useToast'
 import { fmt, rankAt, scoreAt } from '../../utils/gaokao'
 
 const options = ref<Options | null>(null)
@@ -76,9 +77,11 @@ watch([province, track], ([p, t], [oldP]) => {
 })
 onMounted(init)
 function onRank(event: Event) {
-  const value = Number((event.target as HTMLInputElement).value)
+  const input = event.target as HTMLInputElement, value = Number(input.value), last = base.value?.bands.at(-1)?.[2]
   const s = base.value && value > 0 ? scoreAt(base.value.bands, value) : null
-  if (s !== null) score.value = s
+  if (s !== null) { score.value = s; return }
+  if (last && value > last) toast.error(`${base.value!.year} 年的一分一段表只到第 ${fmt(last)} 名，填小一点的位次`)
+  input.value = String(place.value?.end ?? '')
 }
 </script>
 

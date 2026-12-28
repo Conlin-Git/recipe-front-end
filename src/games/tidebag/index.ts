@@ -2,7 +2,7 @@ import { extensionFields } from '../core/extensions'
 import type { GameModule } from '../core/registry'
 import type { Move } from '../shared/round'
 import { engine, type State } from './engine'
-import { name, stopScore } from './engine'
+import { justSettled, name, stopScore } from './engine'
 const goal = 'Flip 7 · 轮末最高分达到 200 分即胜，最高分并列则全员加赛。要牌多拿分，或停牌锁定本轮得分。'
 const flow = [
   { title: '目标', text: goal },
@@ -20,6 +20,8 @@ export default {
   engine,
   options: extensionFields('tidebag'),
   view: () => import('./View.vue'),
+  // 上一轮的结算只写到有人动手为止，牌友等一等，看得完
+  aiDelay: (s: State) => (justSettled(s) ? 2200 : 650),
   landscape: true,
   hint: true,
   undo: false,

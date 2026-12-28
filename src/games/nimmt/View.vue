@@ -517,6 +517,7 @@ button.seat { cursor: pointer; }
 @container nimmt (min-width: 540px) and (max-height: 479.98px) {
   .layout { grid-template: 'board seats' auto 'board meta' auto 'board tip' minmax(38px, 1fr) 'board hand' auto / minmax(0, 47%) minmax(0, 1fr); gap: 0 10px; padding: 2px 8px 2px; }
   .seats { gap: 3px 4px; }
+  .crowd .seat { --mini: 15px; } .crowd .heads { font-size: 12px; } .crowd .heads .bull { display: none; }
   .seat { --mini: 18px; grid-template: 'name slot' 16px 'heads slot' 1fr / minmax(0, 1fr) auto; height: 40px; padding: 1px 4px 4px 5px; } .name { font-size: 11.5px; } .heads { font-size: 13px; } .heads .bull { font-size: 11px; }
   .meta { padding: 1px 4px 0; line-height: 16px; }
   .lines { --rowgap: 3px; --pad: 1.5px; --squat: 1.2; }
