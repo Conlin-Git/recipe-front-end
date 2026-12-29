@@ -22,6 +22,8 @@ export interface State extends Round {
   doubleReport?: boolean
   priority?: number
   returned?: boolean
+  /** 猜错时报过、手里还留着的号码（kind），按座位。全桌都听到了 */
+  said?: number[][]
 }
 export const red = (v: number) => v % 10 === 5
 export const yellow = (v: number) => v % 10 === 1
@@ -84,6 +86,10 @@ function check(s: State, p: number, a: Move) {
   }
   return moves(s, p).some((x) => x.type === a.type && x.at === a.at) ? null : '当前不能这样行动'
 }
+/** 这个号码剪掉了一根，手里还有没有就说不准了，不再挂着 */
+function hush(s: State, p: number, k: number) {
+  if (s.said) s.said[p] = s.said[p]!.filter((v) => v !== k)
+}
 function resolve(s: State, p: number, own: number, j: number) {
   const wire = s.wires[j]!
   if (red(wire.value)) {
@@ -93,6 +99,7 @@ function resolve(s: State, p: number, own: number, j: number) {
   }
   if (kind(s.wires[own]!.value) === kind(wire.value)) {
     wire.cut = s.wires[own]!.cut = true
+    for (const i of [p, wire.owner]) hush(s, i, kind(wire.value))
     s.news = p + 1 + ' 号配对成功 · ' + tag(wire.value)
     if (s.priority != null) {
       s.returned = wire.rack === s.priority
@@ -102,7 +109,10 @@ function resolve(s: State, p: number, own: number, j: number) {
   } else {
     s.lives--
     wire.known = true
-    s.news = '未匹配 · 公开 ' + tag(wire.value) + '，引信前进一格'
+    const mine = s.wires[own]!.value
+    s.said ??= s.scores.map(() => [])
+    if (!s.said[p]!.includes(kind(mine))) s.said[p]!.push(kind(mine))
+    s.news = p + 1 + ' 号报 ' + tag(mine) + '，未匹配 · 公开 ' + tag(wire.value) + '，引信前进一格'
   }
 }
 function rankTarget(s: State, j: number, v: number) {
@@ -120,7 +130,8 @@ function rankTarget(s: State, j: number, v: number) {
     }
   if (isBlue(v) && (v < lo || v > hi)) return -99
   const guess = lo + ((hi - lo) * (col + 0.5)) / rack.length
-  return 12 - Math.abs(guess - v) * 0.16
+  // 他猜错时报过这个号码，手里一定有
+  return 12 - Math.abs(guess - v) * 0.16 + (s.said?.[t.owner]?.includes(kind(v)) ? 6 : 0)
 }
 const game = round<State>({
   defaults: { mission: 0 },
@@ -195,7 +206,7 @@ const game = round<State>({
     }
     if (a.type === 'reveal' || a.type === 'solo') {
       const cut = left(s, p).filter((i) => a.type === 'reveal' || kind(s.wires[i]!.value) === kind(s.wires[a.at]!.value))
-      for (const i of cut) s.wires[i]!.cut = true
+      for (const i of cut) { s.wires[i]!.cut = true; hush(s, p, kind(s.wires[i]!.value)) }
       s.news = a.type === 'reveal' ? '仅余红线，安全亮出' : '独剪 ' + cut.length + ' 根 ' + tag(s.wires[a.at]!.value)
     } else if (s.reply) {
       const r = s.reply

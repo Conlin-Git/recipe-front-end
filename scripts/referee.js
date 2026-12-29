@@ -6,7 +6,7 @@ import { extensionError } from '../src/games/core/extensions'
 import { rulesOnly } from '../src/games/social/handZones'
 import { Tetris, STEP } from '../src/games/tetris/sim'
 import { replayJumps } from '../src/games/jump/rules'
-import { speedOf, buildText } from '../src/games/typing/texts'
+import { speedOf, topSpeed, buildText } from '../src/games/typing/texts'
 import { blankReceipt, replayEdits } from '../src/games/typing/proof'
 import { accuracy } from '../src/games/typing/engine'
 
@@ -40,7 +40,7 @@ function typing(p, d, score) {
   const elapsed = d.seconds * 1000
   const r = replayEdits(buildText(d.mode, p.seed), blankReceipt(), p.edits, elapsed)
   return !!r && r.keys > 0 && r.correct === p.correct && r.keys === p.keys && r.wrong === p.wrong &&
-    score <= 260 && score === speedOf(d.mode, r.correct, elapsed) && accuracy(r) === d.accuracy
+    score <= topSpeed(d.mode) && score === speedOf(d.mode, r.correct, elapsed) && accuracy(r) === d.accuracy
 }
 
 function verify({ kind, proof: p, score, won, detail: d }, engine) {
@@ -108,12 +108,15 @@ function rule(q) {
     for (let i = 0; i < 3; i++) {
       try {
         action = engine.ai(view(state, seat), seat, i ? 'easy' : q.difficulty, rngFrom(q.aiSeed + i))
+        // 方块没有代打。座位换成了 AI，说明人是被请出去的，不是自己离开
+        if (kind === 'tetris' && players[seat]?.kind === 'ai') action = { ...action, ousted: true }
         if (!engine.validate(state, seat, action, ctx)) { next = engine.reduce(state, seat, action, ctx); break }
       } catch { /* 与在线会话一样，轻松档重试 */ }
     }
     if (!next) return { error: '暂时无法代打' }
   } else {
     if (kind === 'undercover' && (action?.type === 'words' || (state.phase === 'deal' && op !== 'due'))) return { error: '联机由裁判发词' }
+    if (kind === 'tetris' && action?.ousted !== undefined) return { error: '动作格式不正确' }
     if (kind === 'soup' && !(action = soupAction(state, action))) return { error: '请重新选择当前题库中的题目或检查提问格式' }
     const error = engine.validate(state, seat, action, ctx)
     if (error) return { error }

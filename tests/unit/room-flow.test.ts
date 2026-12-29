@@ -75,6 +75,13 @@ describe('等待室', () => {
     socket.push({ t: 'room', room: info({ options: { stack: true, swap: true } }) }); await settle()
     expect(socket.of('options')).toHaveLength(1)
   })
+  it('只在自己玩时有用的房规（行动代号的大模型开关）不列在等待室', async () => {
+    await enter(info({ kind: 'codenames', options: {} }), 'codenames')
+    ;[...document.querySelectorAll('button')].find(b => b.textContent?.startsWith('设置房规'))!.click(); await settle()
+    const listed = [...document.querySelectorAll('[data-option]')].map((e) => (e as HTMLElement).dataset.option)
+    expect(listed).toContain('aiSpymaster')
+    expect(listed).not.toContain('llm')
+  })
   it('屏蔽本桌提示立即生效，恢复后仍按桌限频，已屏蔽的玩家不能摇铃打扰我', async () => {
     const socket = await enter()
     const { desk } = await import('../../src/games/core/keeper')

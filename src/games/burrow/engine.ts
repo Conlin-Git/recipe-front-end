@@ -1,5 +1,5 @@
-import { shuffle, rollDie } from '../core/rng'
-import { round, range, next, start, finish, move, type Round } from '../shared/round'
+import { rngFrom, shuffle, rollDie } from '../core/rng'
+import { round, range, next, start, finish, move, type Move, type Rng, type Round } from '../shared/round'
 
 export const crew = ['白兔', '狸猫', '松鼠', '乌龟', '小鹿', '狐狸']
 export const powers = [
@@ -38,6 +38,45 @@ export function route(s: State, p: number, tactic: number, wind = false) {
   const left = Math.min(5, s.energy[p]! + (tactic === 0 ? 2 : -tactic) + (supplies ? (s.runners[p] === 2 ? 2 : 1) : 0))
   return { steps, end, left, supplies }
 }
+const moves = (s: State, p: number) =>
+  range(3)
+    .filter((a) => a <= s.energy[p]!)
+    .map((a) => move('run', a))
+    .concat(canWind(s, p) ? [move('wind', 1)] : [])
+function apply(s: State, p: number, a: Move, rng: Rng) {
+  const wind = a.type === 'wind'
+  const { steps, end, left, supplies } = route(s, p, a.at, wind)
+  if (wind) s.wind!.used[p] = true
+  s.scores[p] = end
+  s.energy[p] = left
+  s.news = crew[s.runners[p]!] + ' ' + (wind ? '借风跟跑' : tactics[a.at]) + ' ' + steps + ' 步' + (supplies ? '，经过补给站' : '')
+  next(s)
+  if (!s.turn) {
+    if (Math.max(...s.scores) >= 40) return finish(s, '本轮冲线，跑得最远的选手获胜')
+    if (s.wind) s.wind.eligible = s.scores.map(d => Math.max(...s.scores) - d >= 5)
+    s.lap++
+    s.pace = rollDie(rng, 4)
+  }
+}
+function rate(s: State, p: number, a: Move) {
+  const { steps: d, left } = route(s, p, a.at, a.type === 'wind')
+  return d + (s.bend && !left ? -1.5 : 0) + (s.scores[p]! + d >= 40 ? 4 : a.at === 0 && s.energy[p]! <= 2 ? 3.5 : -a.at)
+}
+/** 大师档每种走法试跑几遍 */
+const TRIALS = 60
+/** 走了这一步以后，大家都按普通档的打法跑完，p 能分到多少胜场；再加一点点领先距离，免得必输时乱走 */
+function trial(s: State, p: number, first: Move, seed: number) {
+  const rng = rngFrom(seed)
+  const t: State = { ...s, scores: [...s.scores], energy: [...s.energy], ...(s.wind ? { wind: { ...s.wind, eligible: [...s.wind.eligible], used: [...s.wind.used] } } : {}) }
+  apply(t, p, first, rng)
+  while (!t.end) {
+    let best = -Infinity, go = first
+    for (const a of moves(t, t.turn)) { const v = rate(t, t.turn, a) + rng(); if (v > best) { best = v; go = a } }
+    apply(t, t.turn, go, rng)
+  }
+  const rest = Math.max(...t.scores.filter((_, i) => i !== p))
+  return (t.end.winners.includes(p) ? 1 / t.end.winners.length : 0) + 0.004 * (t.scores[p]! - rest)
+}
 export const engine = round<State>({
   setup(n, rng, opts) {
     return {
@@ -50,28 +89,13 @@ export const engine = round<State>({
       lap: 1,
     }
   },
-  moves: (s, p) =>
-    range(3)
-      .filter((a) => a <= s.energy[p]!)
-      .map((a) => move('run', a))
-      .concat(canWind(s, p) ? [move('wind', 1)] : []),
-  apply(s, p, a, rng) {
-    const wind = a.type === 'wind'
-    const { steps, end, left, supplies } = route(s, p, a.at, wind)
-    if (wind) s.wind!.used[p] = true
-    s.scores[p] = end
-    s.energy[p] = left
-    s.news = crew[s.runners[p]!] + ' ' + (wind ? '借风跟跑' : tactics[a.at]) + ' ' + steps + ' 步' + (supplies ? '，经过补给站' : '')
-    next(s)
-    if (!s.turn) {
-      if (Math.max(...s.scores) >= 40) return finish(s, '本轮冲线，跑得最远的选手获胜')
-      if (s.wind) s.wind.eligible = s.scores.map(d => Math.max(...s.scores) - d >= 5)
-      s.lap++
-      s.pace = rollDie(rng, 4)
-    }
-  },
-  rate(s, p, a) {
-    const { steps: d, left } = route(s, p, a.at, a.type === 'wind')
-    return d + (s.bend && !left ? -1.5 : 0) + (s.scores[p]! + d >= 40 ? 4 : a.at === 0 && s.energy[p]! <= 2 ? 3.5 : -a.at)
+  moves,
+  apply,
+  rate,
+  master(s, p, list, rng) {
+    // 每种走法都用同一批骰子试跑到底，比谁赢得多
+    const seeds = range(TRIALS).map(() => Math.floor(rng() * 2 ** 32))
+    const won = list.map((a) => seeds.reduce((sum, seed) => sum + trial(s, p, a, seed), 0))
+    return list[won.indexOf(Math.max(...won))]!
   },
 })

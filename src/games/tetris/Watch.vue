@@ -24,7 +24,7 @@ const panels = computed(() => props.session.players.map((p) => {
   }
 }))
 const hint = computed(() => {
-  if (props.session.state.over?.unranked) return '对战待复核，本局不计胜负'
+  if (props.session.state.over?.unranked) return props.session.state.over.reason
   if (props.session.mode === 'replay') return props.session.state.over ? '终局画面' : '实时对战只记录开局和收场，过程不能逐步回放'
   if (props.session.result) return '这一局已经结束'
   if (props.session.mySeat !== null) return '你的成绩已交，正在等结算'

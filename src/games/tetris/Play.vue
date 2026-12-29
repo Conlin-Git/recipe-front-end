@@ -23,7 +23,7 @@ import { freshSeed } from '../core/rng'
 import type { GameSession } from '../core/types'
 import { vAnchor } from '../social/anchor'
 import { emptyBoard } from './board'
-import { clock, OFFLINE_LIMIT, type Action, type State } from './engine'
+import { clock, OFFLINE_LIMIT, SETTLE, type Action, type State } from './engine'
 import Cabinet from './Cabinet.vue'
 import { Gesture, type Command } from './gesture'
 import MiniBoard from './MiniBoard.vue'
@@ -251,7 +251,7 @@ const status = computed<{ text: string; over?: boolean; warn?: boolean }>(() => 
   const s = props.session.state
   if (online) {
     if (s.over) return { text: '这一局结束了', over: true }
-    if (s.fate[seat] === 'dead') return { text: '你顶到顶了，正在结算', over: true }
+    if (s.fate[seat] === 'dead') return { text: foe.value?.connected === false ? `你顶到顶了，对手断开了，最多等他 ${SETTLE / 1000} 秒` : '你顶到顶了，正在结算', over: true }
     if (foe.value && (silent.value >= 3 || !foe.value.connected) && s.fate[1 - seat] === 'play') {
       return { text: foe.value.connected ? '正在同步对手的场地' : `对手已断开，连续离线 ${OFFLINE_LIMIT / 1000} 秒后判定`, over: true, warn: true }
     }

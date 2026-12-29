@@ -46,7 +46,7 @@ export default {
   remoteAi,
   remoteOn: (s: CodenamesState) => !!s.llm,
   soloSeats: [2, 4, 6, 8],
-  options: [{ key: 'aiSpymaster', label: '队长由系统担任', hint: '所有人都当队员来猜。某队只有一个人时自动开启', type: 'switch' }, { key: 'seconds', label: '限时', hint: '出线索、猜词分开算，到时间自动往下走', type: 'select', choices: [{ value: 0, label: '不限' }, { value: 90, label: '90 秒' }, { value: 180, label: '180 秒' }] }, { key: 'llm', label: 'AI 座位用大模型', hint: '实验功能，仅限单机，需要登录；4 秒内没想好就改用本地规则。联机由裁判按本地规则出', type: 'switch' }, ...extensionFields('codenames')],
+  options: [{ key: 'aiSpymaster', label: '队长由系统担任', hint: '所有人都当队员来猜。某队只有一个人时自动开启', type: 'switch' }, { key: 'seconds', label: '限时', hint: '出线索、猜词分开算，到时间自动往下走', type: 'select', choices: [{ value: 0, label: '不限' }, { value: 90, label: '90 秒' }, { value: 180, label: '180 秒' }] }, { key: 'llm', label: 'AI 座位用大模型', hint: '实验功能，需要登录；4 秒内没想好就改用本地规则', type: 'switch', soloOnly: true }, ...extensionFields('codenames')],
   explain,
   hint: true,
   guide,

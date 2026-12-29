@@ -38,6 +38,8 @@ type Rules<S extends Round> = {
   moves: (s: S, seat: number) => Move[]
   apply: (s: S, seat: number, a: Move, rng: Rng) => void
   rate: (s: S, seat: number, a: Move, difficulty: Difficulty) => number
+  /** 大师档自己算这一步；不写就按 rate 挑最高的 */
+  master?: (s: S, seat: number, moves: Move[], rng: Rng) => Move
   active?: (s: S) => number[]
   view?: (s: S, seat: number | null) => S
   score?: (s: S, seat: number) => number | string
@@ -72,6 +74,7 @@ export function round<S extends Round>(rules: Rules<S>): GameEngine<S, Move> {
     ai(s, seat, difficulty, rng) {
       const moves = rules.moves(s, seat)
       if (difficulty === 'easy') return pick(rng, moves)
+      if (difficulty === 'hard' && rules.master && moves.length > 1) return rules.master(s, seat, moves, rng)
       const value = (a: Move) => rules.rate(s, seat, a, difficulty) + rng() * (difficulty === 'hard' ? 0.01 : 1.8)
       return moves.map((a) => ({ a, v: value(a) })).sort((a, b) => b.v - a.v)[0]!.a
     },

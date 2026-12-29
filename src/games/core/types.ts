@@ -77,6 +77,8 @@ export interface OptionField {
   label: string
   hint?: string
   type: 'switch' | 'select'
+  /** 联机由裁判按本地规则走，这一项用不上，等待室和开房都不列 */
+  soloOnly?: boolean
   /** 仅在关联选项匹配时展示。隐藏时保留选择，切回来可继续调整。 */
   excludes?: string[]
   when?: Record<string, string | number | boolean | string[]>

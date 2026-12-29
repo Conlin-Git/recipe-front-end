@@ -98,4 +98,6 @@ export function buildText(mode: TypingMode, seed: number): string {
 }
 /** 代码按 5 个字符算一个词；汉字每个字算一个词 */
 export const speedOf = (mode: TypingMode, correct: number, ms: number) => (ms <= 0 ? 0 : Math.round((correct / (mode === 'poem' ? 1 : 5)) / (ms / 60_000)))
+/** 人能打到的上限。古诗词用输入法联想整句上屏会很快，放宽一些；代码只能逐键敲 */
+export const topSpeed = (mode: TypingMode) => (mode === 'poem' ? 400 : 260)
 export const unitOf = (mode: TypingMode) => (mode === 'poem' ? '字/分' : 'WPM')

@@ -108,8 +108,19 @@ export class Duel {
     const trace = this.log.save()
     if (this.game.dead) return { type: 'dead', me, foe, trace }
     if (rival === null) return null
-    if (other === 'quit' || (other === 'dead' && survived(this.game.time, s.reports[1 - seat]!.ms))) return { type: 'alive', me, foe, trace }
+    if (other === 'quit' || (other === 'dead' && survived(this.game.time, s.reports[1 - seat]!.ms) && this.caught(s))) return { type: 'alive', me, foe, trace }
     return other === 'play' && this.silent >= OFFLINE_LIMIT ? { type: 'claim', me, foe, trace } : null
+  }
+
+  /**
+   * 断线时漏收的攻击补齐了没有。对手顶死时交的记录随局面发了过来，里面有他发出的每一批，
+   * 不用等他的画面：他报完就关页面也补得上。补的这一下要等下次推进执行掉才能报
+   */
+  private caught(s: State): boolean {
+    const sent = s.audit?.[1 - this.o.seat]?.out ?? []
+    const lines = this.inbox.sync(sent.length, sent.reduce((sum, b) => sum + b.lines, 0))
+    this.hit(lines, sent.length, true)
+    return !lines
   }
 
   // ---------------- 刷新页面后接着打 ----------------

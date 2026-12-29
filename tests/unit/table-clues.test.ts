@@ -42,7 +42,7 @@ describe('炸弹克星 · 牌架', () => {
   it('只允许标记自己的蓝线，点过确认才发给裁判', async () => {
     const s = relay.init(seats(2), 2, relay.defaultOptions, 0)
     const { host, click, dispatch } = table(Relay, relay.view!(s, 0), 2)
-    expect(host.querySelectorAll('.wire.hidden')).toHaveLength(12)
+    expect(host.querySelectorAll('.wire.veiled')).toHaveLength(12)
     expect(host.querySelectorAll('.wire:enabled')).toHaveLength(12)
     await click('.wire:enabled')
     expect(host.querySelectorAll('.wire.picked')).toHaveLength(1)
@@ -139,7 +139,7 @@ for (const [mode, seat] of [['online', null], ['replay', 0]] as const) {
       s.wires[6]!.known = true
       const { host } = table(Relay, relay.view!(s, seat), 2, seat, mode)
       expect(host.querySelector('.wire:enabled')).toBeNull()
-      expect(host.querySelectorAll('.wire.hidden')).toHaveLength(seat === null ? 23 : 11)
+      expect(host.querySelectorAll('.wire.veiled')).toHaveLength(seat === null ? 23 : 11)
     })
     it('不能从未标记手牌猜出灯楼', () => {
       const { host } = table(Lanterns, lanterns.init(seats(2), 2, {}, 0), 2, seat, mode)

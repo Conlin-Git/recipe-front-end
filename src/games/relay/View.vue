@@ -19,6 +19,8 @@ const racks = computed(() => {
   s.value.wires.forEach((w, i) => (rows[w.rack] ??= []).push(i))
   return rows.map((row) => ({ row, owner: s.value.wires[row[0]!]!.owner }))
 })
+/** 谁猜错时报过哪些号码，手里还有 */
+const said = computed(() => (s.value.said ?? []).flatMap((list, p) => (list.length ? [{ p, list: [...list].sort((a, b) => a - b).map((k) => (k === 13 ? '黄' : k)).join('、') }] : [])))
 const own = computed(() => left(s.value, me.value))
 const solo = computed(() => !s.value.marking && !s.value.reply && chosen.value >= 0 && alone(s.value, chosen.value))
 const action = computed(() => {
@@ -114,12 +116,13 @@ function play() {
       <path d="m22 22 4-4" />
     </template>
 
-    <div class="workbench" data-tour="step-1">
+    <div class="workbench" :class="{ heard: said.length }" data-tour="step-1">
       <div class="legend">已剪 {{ s.scores[0] }} / {{ s.wires.length }}　探针 {{ s.tools.join(' · ') || '已用完' }}</div>
       <div v-if="s.markers.length" class="legend">
         <span v-if="missions[s.mission]!.extra">候选</span
         ><b v-for="v in s.markers" :key="v" :class="{ danger: red(v) }">{{ v / 10 }}</b>
       </div>
+      <div v-if="said.length" class="legend said"><span>报过</span><b v-for="x in said" :key="x.p">{{ x.p === me ? '你' : x.p + 1 + '号' }} {{ x.list }}</b></div>
       <div v-for="({ row, owner }, k) in racks" :key="k" class="rack" :class="{ active: owner === s.turn }">
         <strong :title="who(owner)">{{ s.priority === k ? '优先' : owner === me ? '你' : owner + 1 + '号' }}</strong>
         <button
@@ -129,7 +132,7 @@ function play() {
           :data-hint="`w${i}`"
           :disabled="!can(i)"
           :class="{
-            hidden: s.wires[i]!.value < 0,
+            veiled: s.wires[i]!.value < 0,
             danger: red(s.wires[i]!.value),
             gold: yellow(s.wires[i]!.value),
             cut: s.wires[i]!.cut,
@@ -166,6 +169,10 @@ function play() {
   flex-direction: column;
   gap: 10px;
 }
+/* 多一行「报过」，小手机上从行距里省出来 */
+.workbench.heard {
+  gap: 6px;
+}
 .legend,
 .rack {
   display: flex;
@@ -178,6 +185,10 @@ function play() {
   font-weight: 700;
   color: #775538;
   gap: 7px;
+}
+.legend.said {
+  flex-wrap: wrap;
+  gap: 2px 10px;
 }
 .legend b {
   color: #926111;
@@ -217,7 +228,7 @@ function play() {
   border-radius: 6px;
   opacity: 1;
 }
-.wire.hidden {
+.wire.veiled {
   background: #46617a;
   color: #f6f1d7;
 }

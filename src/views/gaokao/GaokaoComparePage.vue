@@ -126,7 +126,8 @@ function isBest(row: (typeof rows)[number], s: SchoolDetail) {
 .picks { display: flex; gap: 13px; margin-bottom: 14px; }
 .picks .ui-select { min-width: 104px; }
 .add-mobile { display: none; align-self: center; margin-left: auto; }
-.table { overflow-x: auto; }
+/* 类名和 Tailwind 的 .table 重名，不写 display 会变成表格盒，横向滚动就失效了 */
+.table { display: block; overflow-x: auto; }
 .stale { opacity: .6; }
 table { width: 100%; border-collapse: collapse; }
 th, td { padding: 13px 18px; border-bottom: 1px dashed var(--border-strong); text-align: left; font-size: 14px; }

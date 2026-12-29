@@ -148,7 +148,7 @@ const ranking = computed(() => {
     .sort((a, b) => Number(b.win) - Number(a.win) || (b.score ?? 0) - (a.score ?? 0))
 })
 const headline = computed(() => {
-  if (props.session.result?.unranked) return '对战待复核'
+  if (props.session.result?.unranked) return '本局不计胜负'
   if (props.session.result?.cooperative) return winners.value.length ? '合作成功' : '挑战失败'
   if (!winners.value.length) return '这一局结束了'
   if (tied.value) return '平局'
@@ -530,9 +530,9 @@ onBeforeUnmount(() => { replayRequest++; ui.immersive = false; clearInterval(tim
     <TableFlip v-if="flipping" :wear="wearOf(meta.id)" @done="flipping = false" />
     <BaseDialog :open="!!manage" :title="manage?.name ?? ''" @close="manage = null">
       <div v-if="manage" class="manage">
-        <UiButton v-if="manage.kind === 'human'" block @click="act({ t: 'seat', op: 'autopilot', seat: manage.seat, on: !manage.autopilot })">{{ manage.autopilot ? '取消托管' : '让 AI 暂时接管' }}</UiButton>
+        <UiButton v-if="manage.kind === 'human' && (!module.realtime || manage.seat === session.mySeat)" block @click="act({ t: 'seat', op: 'autopilot', seat: manage.seat, on: !manage.autopilot })">{{ manage.autopilot ? '取消托管' : '让 AI 暂时接管' }}</UiButton>
         <UiButton v-if="manage.kind === 'human' && manage.connected" block @click="act({ t: 'host', member: manage.id })">把房主转给他</UiButton>
-        <UiButton v-if="manage.kind === 'human'" block variant="danger" @click="act({ t: 'kick', member: manage.id })">移出房间，座位换成 AI</UiButton>
+        <UiButton v-if="manage.kind === 'human'" block variant="danger" @click="act({ t: 'kick', member: manage.id })">{{ module.realtime && !session.result ? '移出房间，本局不计胜负' : '移出房间，座位换成 AI' }}</UiButton>
         <p v-if="manage.kind === 'ai'">这是 AI 牌友{{ palOf(manage.name) ? `，脾气是「${palOf(manage.name)!.trait}」` : '' }}。对局结束后可以在等待室更换。</p>
       </div>
     </BaseDialog>

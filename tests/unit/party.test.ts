@@ -277,7 +277,7 @@ describe('打字竞速', () => {
     let s = typing.init(seats(2), 3, { mode: 'poem', seconds: 60 }, T0)
     const finish = (correct: number) => ({ type: 'finish' as const, correct, keys: correct + 5, wrong: 5 })
     expect(typing.validate(s, 0, finish(80), at(s.endAt - 5000))).toBeTruthy()
-    expect(typing.validate(s, 0, finish(400), at(s.endAt))).toBeTruthy()
+    expect(typing.validate(s, 0, finish(401), at(s.endAt))).toBeTruthy()
     s = step(typing, s, 0, finish(80), at(s.endAt))
     expect(typing.result(s)).toBeNull()
     s = step(typing, s, 1, finish(95), at(s.endAt + 200))

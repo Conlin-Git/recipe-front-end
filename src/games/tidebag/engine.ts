@@ -1,5 +1,5 @@
 import { shuffle } from '../core/rng'
-import { round, move, range, start, finish, type Round, type Rng } from '../shared/round'
+import { round, move, range, start, finish, type Move, type Round, type Rng } from '../shared/round'
 
 // 0–12 为数字；13–17 为加分，18 为翻倍。两种指向牌和第二次机会各三张。
 export const DOUBLE = 18,
@@ -145,6 +145,59 @@ function advance(s: State, rng: Rng) {
     }
   }
 }
+// ---------------- 大师档：按没露面的牌真算 ----------------
+/** 牌堆里还剩什么：整副去掉桌上、弃掉和正在结算的。牌堆空了就是弃牌重洗 */
+function unseen(s: State) {
+  const left = Array<number>(22).fill(0)
+  if (s.pile.length) {
+    for (const c of deck()) left[c]!++
+    for (const c of [...s.rows.flat(), ...s.trash, ...s.effects.map((e) => e.card)]) left[c]!--
+  } else for (const c of s.trash) left[c]!++
+  const total = left.reduce((a, b) => a + Math.max(0, b), 0)
+  return left.flatMap((n, card) => (n > 0 && total ? [{ card, p: n / total }] : []))
+}
+type Odds = ReturnType<typeof unseen>
+const four = (s: State, row: number[]) => { const nums = numbers(row); return s.fourStop && nums.length === 4 && nums.some((v) => v <= 4) ? s.fourStop : 0 }
+/** 再翻一张以后平均能值多少；then 决定翻完接着怎么打 */
+function flipped(odds: Odds, row: number[], then: (row: number[]) => number) {
+  let v = 0
+  for (const { card, p } of odds) {
+    if (card <= 12 && row.includes(card)) {
+      if (row.includes(CHANCE)) v += p * then(row.filter((c) => c !== CHANCE))
+    } else v += p * then(card === FREEZE || card === THREE || (card === CHANCE && row.includes(CHANCE)) ? row : [...row, card])
+  }
+  return v
+}
+/** 随时可以停的情况下，这一行值多少 */
+function worth(s: State, odds: Odds, row: number[], depth: number): number {
+  const stop = row.length ? points(row) + four(s, row) : 0
+  if (!depth || numbers(row).length === 7) return stop
+  return Math.max(stop, flipped(odds, row, (next) => worth(s, odds, next, depth - 1)))
+}
+/** 被迫连翻 n 张以后值多少 */
+const forced = (odds: Odds, row: number[], n: number): number =>
+  n && numbers(row).length < 7 ? flipped(odds, row, (next) => forced(odds, next, n - 1)) : points(row)
+function master(s: State, p: number, list: Move[]): Move {
+  const odds = unseen(s), now = (i: number) => stopScore(s, i)
+  const best = (value: (a: Move) => number) => list.map((a) => ({ a, v: value(a) })).sort((a, b) => b.v - a.v)[0]!.a
+  const e = s.effects[0]
+  if (e) {
+    // 对手损失一分不如自己多一分要紧，离 200 越近的越值得拦
+    const weight = (i: number) => (i === p ? 1 : 1 / (s.rows.length - 1) + 0.3 * (s.scores[i]! / 200))
+    const change = (i: number) => (e.card === FREEZE ? now(i) : forced(odds, s.rows[i]!, 3)) - worth(s, odds, s.rows[i]!, 2)
+    return best((a) => e.card === CHANCE ? -(s.scores[a.at]! + now(a.at)) : (a.at === p ? 1 : -1) * weight(a.at) * change(a.at))
+  }
+  const row = s.rows[p]!, mine = s.scores[p]! + now(p)
+  const rivals = s.rows.map((_, i) => (i === p ? -1 : s.scores[i]! + (s.status[i] === '爆牌' ? 0 : roundScore(s, i))))
+  const behind = rivals.some((v, i) => v >= 200 && v >= mine && s.status[i])
+  const extra = Math.max(0, s.risk?.[p] ?? 0)
+  return best((a) => {
+    if (a.type === 'stay') return behind ? -1 : mine >= 200 && mine > Math.max(...rivals) ? 999 : now(p)
+    if (a.type === 'hit') return flipped(odds, row, (next) => worth(s, odds, next, 2) + extra)
+    const bare = row.filter((c) => c !== CHANCE)
+    return flipped(odds, bare, (next) => worth(s, odds, next, 2) + (numbers(next).length > numbers(bare).length ? 6 : 0))
+  })
+}
 export const engine = round<State>({
   setup(n, rng, opts) {
     const s: State = {
@@ -200,7 +253,8 @@ export const engine = round<State>({
     }
     advance(s, rng)
   },
-  rate(s, p, a, d) {
+  master,
+  rate(s, p, a) {
     const row = s.rows[p]!,
       value = stopScore(s, p)
     if (a.type === 'target') {
@@ -215,6 +269,6 @@ export const engine = round<State>({
     }
     if (a.type === 'risk') return value < 17 && numbers(row).length <= 3 ? 76 : 0
     if (a.type === 'stay') return value + s.scores[p]! >= 200 ? 100 : value
-    return row.includes(CHANCE) ? 70 : d === 'hard' ? Math.max(15, 42 - numbers(row).length * 3) : 26
+    return row.includes(CHANCE) ? 70 : 26
   },
 })

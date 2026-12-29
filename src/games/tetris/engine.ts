@@ -5,7 +5,7 @@
  */
 import type { GameEngine, Seat } from '../core/types'
 import { decodeBoard } from './board'
-import { consistent, replayDuel, type Audit } from './duelProof'
+import { crossCheck, replayDuel, type Audit } from './duelProof'
 import type { Parts, Tetris } from './sim'
 
 export interface Report { ms: number; board: string; parts: Parts; lines: number; sent: number; combo: number; quads: number; spins: number; pieces: number }
@@ -27,7 +27,8 @@ export type Action =
   /** 对手失联太久，请求判定 */
   | { type: 'claim'; me: Report; foe: Report | null; trace?: string | null }
   | { type: 'settle' }
-  | { type: 'quit' }
+  /** ousted：被房主或管理员请出房间，由裁判替他交，玩家自己不能带 */
+  | { type: 'quit'; ousted?: true }
 
 export const COUNTDOWN = 4_000
 /** 失联多久判负 */
@@ -36,7 +37,10 @@ export const OFFLINE_LIMIT = 20_000
 export const TIE_MS = 100
 /** 该步已执行完且依旧存活，最早也只能在下一步顶死，已经超出同时顶死的窗口。 */
 export const survived = (ms: number, other: number) => ms >= other + TIE_MS
-const SETTLE = 3_000
+/** 顶死后最多等对手多久。对手在线时一眨眼就有回音，这段时间留给正好断线、切后台的人回来 */
+export const SETTLE = 10_000
+
+const VOID = { winners: [] as Seat[], unranked: true, reason: '对战记录缺失或不一致，待复核，本局不计胜负' }
 
 const int = (v: unknown, max = 1e9) => Number.isInteger(v) && (v as number) >= 0 && (v as number) <= max
 export function validReport(r: unknown): r is Report {
@@ -95,6 +99,7 @@ export const engine: GameEngine<State, Action> = {
     let { over, settleAt } = s
     const audit = s.audit?.slice() ?? [null, null]
     let conflict = false
+    const missed: Seat[] = []
     // 离开和到点结算不带成绩：别人夹带进来的没有查过，不能收
     if (a.type === 'dead' || a.type === 'alive' || a.type === 'claim') {
       if (s.verified) {
@@ -107,7 +112,10 @@ export const engine: GameEngine<State, Action> = {
           reports[seat] = report
           audit[seat] = verified.audit
           const rival = audit[1 - seat]
-          if (rival) conflict = !consistent(verified.audit, rival) || !consistent(rival, verified.audit)
+          if (rival) for (const [who, check] of [[seat, crossCheck(verified.audit, rival)], [1 - seat, crossCheck(rival, verified.audit)]] as const) {
+            if (check === 'bad') conflict = true
+            else if (check === 'missed') missed.push(who)
+          }
         }
       } else {
         reports[seat] = a.me
@@ -117,8 +125,11 @@ export const engine: GameEngine<State, Action> = {
     fate[seat] = a.type === 'dead' || a.type === 'quit' ? a.type : 'alive'
     const win = (reason: string) => { over = { winners: [seat], reason } }
     const ended = other === 'quit' ? '有一方离开了对局' : `顶到顶分出胜负${foe !== null && reports[foe] ? `，用时 ${clock(reports[foe]!.ms)}` : ''}`
-    if (conflict || (s.verified && a.type === 'settle' && other === 'dead')) {
-      over = { winners: [], unranked: true, reason: '对战记录缺失或不一致，待复核，本局不计胜负' }
+    // 被请出去的不是认输：快输的房主不能靠踢人赢
+    if (a.type === 'quit' && a.ousted) over = { winners: [], unranked: true, reason: '有一方被请出房间，本局不计胜负' }
+    // 对手顶死后，要交上记录才算赢。到点没交、直接离开，都没法核对是不是早就顶死了
+    else if (conflict || (s.verified && other === 'dead' && (a.type === 'settle' || a.type === 'quit'))) {
+      over = VOID
     } else if (a.type === 'claim') { fate[foe!] = 'gone'; win(`有一方掉线超过 ${OFFLINE_LIMIT / 1000} 秒`) }
     else if (a.type === 'alive' || a.type === 'settle') win(ended)
     else if (foe === null) over = { winners: [], reason: a.type === 'dead' ? `得分 ${totalOf(a.me)}，消了 ${a.me.lines} 行，坚持 ${clock(a.me.ms)}` : '提前结束了练习' }
@@ -127,6 +138,8 @@ export const engine: GameEngine<State, Action> = {
     else if (a.type === 'dead' && other === 'dead') over = compare(reports[0]!, reports[1]!)
     else if (a.type === 'quit' && other === 'quit') over = { winners: [], reason: '双方都离开了对局' }
     else win(ended)
+    // 没收到的攻击只会帮漏收的人撑得更久：他照样输了就算数，靠这个赢或打平才不认
+    if (over && missed.some((who) => over!.winners.includes(who))) over = VOID
     return { state: { ...s, ...(s.verified ? { audit: over ? [] : audit } : {}), fate, reports, settleAt: over ? null : settleAt, over }, events: [{ type: a.type, seat }] }
   },
   result: (s) => (s.over ? { ...s.over, ...(s.over.unranked ? {} : { scores: s.reports.map(totalOf) }) } : null),

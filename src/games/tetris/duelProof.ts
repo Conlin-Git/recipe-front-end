@@ -60,21 +60,23 @@ export function replayDuel(s: { seed: number; holdWait?: number; preview?: numbe
   return game.time === ms ? { game, audit } : null
 }
 // 快照补发可以合并多批，直达包可以乱序。允许在途消息，但不接受凭空产生、重复或被长期忽略的攻击。
-export function consistent(recipient: Audit, sender: Audit) {
+export const consistent = (recipient: Audit, sender: Audit) => crossCheck(recipient, sender) === 'ok'
+/** missed：收到的都对得上，只是有几批一直没收到。断线、切后台会这样，只对漏收的一方有利；其余对不上的一律 bad */
+export function crossCheck(recipient: Audit, sender: Audit): 'ok' | 'missed' | 'bad' {
   const seen = new Set<number>()
   let floor = 0
   for (const { seq, lines, t, sync } of recipient.received) {
-    if (seq > sender.out.length || seq <= floor || (!sync && seen.has(seq))) return false
+    if (seq > sender.out.length || seq <= floor || (!sync && seen.has(seq))) return 'bad'
     let n = 0
     for (let i = sync ? floor + 1 : seq; i <= seq; i++) {
       if (seen.has(i)) continue
       const attack = sender.out[i - 1]!
-      if (attack.t > t + 1500) return false
+      if (attack.t > t + 1500) return 'bad'
       n += attack.lines
       seen.add(i)
     }
     if (sync) floor = seq
-    if (n !== lines) return false
+    if (n !== lines) return 'bad'
   }
-  return sender.out.every((b, i) => seen.has(i + 1) || b.t + 1500 > recipient.ms)
+  return sender.out.every((b, i) => seen.has(i + 1) || b.t + 1500 > recipient.ms) ? 'ok' : 'missed'
 }

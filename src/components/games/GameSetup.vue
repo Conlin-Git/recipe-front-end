@@ -77,6 +77,7 @@ const hands = computed(() => mode.value === 'online' && hasHands(props.meta.id))
 /** 真正会开局的人数。自己玩的转盘没有人数可选，不能拿默认开满的座位数去算 */
 const size = computed(() => { const n = seatChoices.value.includes(seats.value) ? seats.value : seatChoices.value[0] ?? max; return mode.value === 'online' && !engine.value ? max : n })
 const fields = computed(() => (props.module.options ?? []).filter(f =>
+  !(f.soloOnly && mode.value === 'online') &&
   (f.key !== 'xEqualSeats' || size.value >= 2) &&
   (props.meta.id !== 'jump' && props.meta.id !== 'nes' || mode.value === 'solo' || !f.key.startsWith('x'))))
 const extensions = computed(() => fields.value.filter(f => /^x[A-Z]/.test(f.key)))
@@ -105,7 +106,7 @@ const changed = computed(() => {
 
 function start() {
   const settings = normalizeRoomOptions(props.meta.id, Object.fromEntries(Object.entries(options.value)
-    .filter(([k]) => !/^x[A-Z]/.test(k) || fields.value.some(f => f.key === k))))
+    .filter(([k]) => !(/^x[A-Z]/.test(k) || props.module.options?.some(f => f.key === k && f.soloOnly)) || fields.value.some(f => f.key === k))))
   if (mode.value === 'online') emit('create', { size: size.value, password: password.value.trim(), options: settings })
   else emit('solo', { seats: size.value, difficulty: difficulty.value, hotseat: mode.value === 'hotseat', options: settings })
 }

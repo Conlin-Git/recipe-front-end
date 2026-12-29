@@ -342,6 +342,25 @@ describe('接到界面上', () => {
     expect([m.play.mock.calls.length, document.querySelector('.micro-acts')]).toEqual([0, null])
     acts.dispose()
   })
+  it('房主管理别人：方块没有代打，不列「让 AI 接管」，踢人写明不计胜负；别的桌照旧', async () => {
+    vi.resetModules()
+    vi.useRealTimers()
+    const GameTable = (await import('../../src/components/games/GameTable.vue')).default, { SOCIAL: key, SocialRoom: Room } = await import('../../src/games/social/social'), { gameById } = await import('../../src/games/catalog')
+    const labels = async (kind: string, realtime?: object) => {
+      const t = table(['甲', '乙']), conn = t.conns[0]!, social = new Room(conn as unknown as RoomConnection)
+      const session = shallowReactive({ mode: 'online', state: {}, players: t.info.seats, result: null as unknown, mySeat: 0, active: [0], isMyTurn: true, busy: false, thinking: null, epoch: 0, canUndo: false, onEvents: () => () => {} })
+      await mount(GameTable as never, { meta: gameById(kind as never), module: { engine: {}, outro: 0, ...(realtime ? { realtime } : {}) }, view: defineComponent(() => () => h('div')), session, conn }, (a) => { a.provide(key, shallowRef(social)) })
+      social.state.managing = t.info.seats[1]!.id; await nextTick(); await nextTick()
+      await vi.waitFor(() => { if (!document.querySelector('.manage')) throw new Error('菜单没打开') }, { timeout: 4000 })
+      const list = [...document.querySelectorAll('.manage button')].map((b) => b.textContent!.trim())
+      social.dispose(); app!.unmount(); app = null; document.body.replaceChildren()
+      return list
+    }
+    expect(await labels('gomoku')).toEqual(expect.arrayContaining(['让 AI 暂时接管', '移出房间，座位换成 AI']))
+    const duel = await labels('tetris', { leave: '' })
+    expect(duel).toContain('移出房间，本局不计胜负')
+    expect(duel.join()).not.toContain('AI')
+  })
   async function finish(over: { winners: number[]; mySeat: number | null }) {
     const t = table(['甲', '乙']), conn = t.conns[0]!, acts = new TableActs(conn as unknown as RoomConnection), stamp = { props: ['refId', 'on'], render(this: { refId: string; on: string }) { return h('i', { class: 'stamp-pad' }, `${this.refId} ${this.on}`) } }
     vi.doMock('../../src/components/desk/CinnabarStamp.vue', () => ({ __esModule: true, default: stamp }))

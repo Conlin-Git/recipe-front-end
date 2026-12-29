@@ -1,7 +1,7 @@
 /** 打字竞速：同一段文字，倒计时后各打各的，时间到比正确字数。实时展示走临时通道，裁判按分段输入记录复算成绩。 */
 import type { GameEngine, Seat } from '../core/types'
 import { blankReceipt, replayEdits, type Edit, type Receipt } from './proof'
-import { buildText, speedOf, unitOf, type TypingMode } from './texts'
+import { buildText, speedOf, topSpeed, unitOf, type TypingMode } from './texts'
 
 export interface TypingOptions { mode: TypingMode; seconds: number; extVersion?: number; xMistakeCost?: number; xBlindSec?: number }
 export interface TypingScore { correct: number; keys: number; wrong: number; speed: number }
@@ -44,14 +44,14 @@ export const engine: GameEngine<TypingState, TypingAction, TypingOptions> = {
     if (s.verified || a.type === 'batch' || a.edits !== undefined) {
       if (ctx.now < s.startAt || (ctx.now > s.endAt + GRACE && a.edits?.length)) return '不在答题时间内'
       if (!checkBatch(s, seat, a, ctx.now)) return '输入记录与题目不符，请恢复已确认的进度'
-      if (speedOf(s.options.mode, a.correct, s.options.seconds * 1000) > 260) return '超过计速上限'
+      if (speedOf(s.options.mode, a.correct, s.options.seconds * 1000) > topSpeed(s.options.mode)) return '超过计速上限'
       return a.type === 'finish' && ctx.now < s.endAt ? '时间还没到' : null
     }
     // 仅为历史复盘保留旧式结算，联机新局由裁判设置 verified。
     if (ctx.now < s.endAt - 400) return '时间还没到'
     // 中文输入法一次可以上屏多个字，所以按键数不小于正确字数即可；速度设一个人类上限
     if ((a.keys === 0 && a.correct > 0) || a.correct > a.keys + (s.options.mode === 'code' ? 200 : 0) || a.correct > buildText(s.options.mode, s.seed).length) return '成绩格式不正确'
-    return speedOf(s.options.mode, a.correct, s.options.seconds * 1000) > 260 ? '这个速度不太像人类' : null
+    return speedOf(s.options.mode, a.correct, s.options.seconds * 1000) > topSpeed(s.options.mode) ? '这个速度不太像人类' : null
   },
   reduce(s, seat, a, ctx) {
     if (a.edits !== undefined) {

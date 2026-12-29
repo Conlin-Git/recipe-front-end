@@ -57,8 +57,8 @@ function clear(s: PlayerInfo) { if (s.kind === 'ai' || !s.connected) props.conn.
 function oust() { if (ousting.value && props.conn.isHost && !cut.value) props.conn.send({ t: 'kick', member: ousting.value.id }); ousting.value = null }
 watch(() => props.conn.isHost, (host) => { if (!host) ousting.value = null })
 // 联机只在明确确认时提交整份房规。服务器快照覆盖本地生效值，不通过 watch 回写。
-const fields = computed(() => (props.module.options ?? []).filter(f =>
-  (props.meta.id !== 'nes' && props.meta.id !== 'jump') || !/^x[A-Z]/.test(f.key)))
+const fields = computed(() => (props.module.options ?? []).filter(f => !f.soloOnly &&
+  (props.meta.id !== 'nes' && props.meta.id !== 'jump' || !/^x[A-Z]/.test(f.key))))
 const extras = computed(() => fields.value.filter(f => /^x[A-Z]/.test(f.key)))
 const hasPanel = computed(() => !!extras.value.length || fields.value.length > 10)
 const roomOptions = () => ({ ...engine.value?.engine.defaultOptions, ...info.value.options })
