@@ -111,7 +111,7 @@ async function perform(e: GameEvent, state: ForsaleState) {
     case 'pass':
     case 'win': {
       const won = e.type === 'win', back = won ? 0 : e.back as number
-      news.value = won ? `${who}留到最后，付 ${e.paid} 枚，拿走 ${e.house} 号` : e.paid ? `${who}弃权，付 ${e.paid} 枚${back ? `，拿回 ${back} 枚` : ''}` : `${who}弃权，没出过价不用付`
+      news.value = won ? `${who}留到最后，付 ${e.paid} 枚，拿走 ${e.house} 号` : e.bid ? `${who}${e.voucher ? '用早退券' : ''}弃权，付 ${e.paid} 枚${back ? `，拿回 ${back} 枚` : ''}` : `${who}弃权，没出过价不用付`
       if (won) await wait(320)
       const flight = [...coinsFly(e.paid, `[data-bid="${seat}"] .chip-coin`, '[data-bank]'), ...coinsFly(back, `[data-bid="${seat}"] .chip-coin`, `[data-purse="${seat}"]`)]
       if (e.paid) play('coin')
@@ -133,7 +133,7 @@ async function perform(e: GameEvent, state: ForsaleState) {
       await wait(520)
       break
     case 'stage':
-      sign.value = { title: '房产全部售出', text: '现在用房产换支票：每轮同时出一套，编号越大，领到的支票越多' }
+      sign.value = { title: '房产全部售出', text: '现在用房产换支票：每轮同时出一套，编号越大，领到的支票越多' + (shown.value.options.xMidSale ? `。每 ${shown.value.options.xMidSale} 轮一次中档专场，最接近 15 的先拿最大支票` : '') }
       play('success')
       await wait(2300)
       sign.value = null

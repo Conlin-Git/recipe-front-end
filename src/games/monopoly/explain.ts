@@ -1,12 +1,17 @@
 import type { Explained, Summary } from '../core/registry'
 import type { Seat } from '../core/types'
-import { lotAt } from './data'
-import { renewalRefund, signRefund, BAIL, claimsOf, groupOf, mortgageValue, ownedBy, redeemCost, takeoverFee, type MonopolyAction, type MonopolyState } from './rules'
+import { lotAt, STATION, UTILITY } from './data'
+import { renewalRefund, signRefund, BAIL, claimsOf, groupOf, levelAfterSale, mortgageValue, ownedBy, redeemCost, takeoverFee, type MonopolyAction, type MonopolyState } from './rules'
 import { bundleText, money } from './ui'
 
 export function explain(s: MonopolyState, seat: Seat, a: MonopolyAction): Explained {
   const acts = ['.console .acts'], at = (n: number) => [`[data-at="${n}"]`, ...acts]
-  const progress = (n: number) => { const g = groupOf(n), have = g.filter((x) => s.owner[x] === seat).length + 1; return have === g.length ? '买下就集齐同色，租金翻倍还能盖房' : have > 1 ? `同色已有 ${have - 1} 块，离集齐更近` : '早期多占地，后面才有租金和谈判筹码' }
+  const progress = (n: number) => {
+    const g = groupOf(n), have = g.filter((x) => s.owner[x] === seat).length + 1, { group, rent } = lotAt(n)
+    if (group === UTILITY && have > 1) return `买下就有 ${have} 家公用事业，租金变成点数的 ${rent[have - 1]} 倍`
+    if (group === STATION && have > 1) return `买下就有 ${have} 座车站，每座租金 ${money(rent[have - 1]!)}`
+    return have === g.length ? g.some((x) => s.mortgaged[x]) ? '买下就集齐同色，租金翻倍；赎回抵押的地才能盖房' : '买下就集齐同色，租金翻倍还能盖房' : have > 1 ? `同色已有 ${have - 1} 块，离集齐更近` : '早期多占地，后面才有租金和谈判筹码'
+  }
   switch (a.type) {
     case 'roll': return { text: '掷骰子', targets: acts }
     case 'bail': return { text: `付 ${money(BAIL)} 出狱`, why: '前期待在狱里会错过买地', targets: acts }
@@ -16,7 +21,10 @@ export function explain(s: MonopolyState, seat: Seat, a: MonopolyAction): Explai
     case 'bid': return { text: `${a.sign ? '用首拍签' : ''}出价 ${money(a.amount)}${a.sign || s.auction?.signed === seat ? `，此价拍得返 ${money(signRefund(a.amount))}` : ''}`, why: `${lotAt(s.auction!.at).name}标价 ${money(lotAt(s.auction!.at).price)}`, targets: acts }
     case 'pass': return { text: '放弃竞价', why: '再加价就不划算了', targets: acts }
     case 'build': return { text: `在${lotAt(a.at).name}${s.houses[a.at] === 4 ? '升级酒店' : '盖房'}`, why: `花 ${money(lotAt(a.at).house)}${renewalRefund(s, a.at) ? `，翻修返 ${money(renewalRefund(s, a.at))}` : ''}，租金涨到 ${money(lotAt(a.at).rent[s.houses[a.at]! + 1]!)}`, targets: at(a.at) }
-    case 'sell': return { text: `拆掉${lotAt(a.at).name}的一级建筑`, why: `换回 ${money(lotAt(a.at).house / 2)}`, targets: at(a.at) }
+    case 'sell': {
+      const level = s.houses[a.at]!, after = levelAfterSale(s, a.at), name = lotAt(a.at).name
+      return { text: level - after > 1 ? `拆掉${name}的酒店，${after ? `只剩 ${after} 栋房` : '房子全部拆完'}` : `拆掉${name}的一级建筑`, why: `换回 ${money(((level - after) * lotAt(a.at).house) / 2)}`, targets: at(a.at) }
+    }
     case 'mortgage': return { text: `抵押${lotAt(a.at).name}`, why: `换 ${money(mortgageValue(a.at))} 应急`, targets: at(a.at) }
     case 'redeem': return { text: `赎回${lotAt(a.at).name}`, why: `付 ${money(redeemCost(a.at))}，恢复收租`, targets: at(a.at) }
     case 'offer': return { text: `向 @${a.to} 提议：给 ${bundleText(a.give)}，换 ${bundleText(a.want)}`, why: '换到手的更有用', targets: acts }

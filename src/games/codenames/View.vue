@@ -33,6 +33,7 @@ const teams = computed(() => ([0, 1] as Team[]).map((team) => ({ team, left: rem
 // ---------------- 翻牌：先选中，再点一次确认 ----------------
 const armed = ref<number | null>(null)
 watch([() => s.value.history.length, canFlip], () => { armed.value = null })
+watch(() => armed.value !== null && s.value.open[armed.value], (gone) => { if (gone) armed.value = null })
 const myMarks = computed(() => (props.session.mySeat === null ? [] : s.value.marks[props.session.mySeat] ?? []))
 const markers = computed(() => s.value.words.map((_, at) => s.value.marks.flatMap((list, seat) => (list.includes(at) ? [{ seat, mine: seat === props.session.mySeat, tag: name(seat).slice(0, 1) }] : []))))
 function tap(at: number) {

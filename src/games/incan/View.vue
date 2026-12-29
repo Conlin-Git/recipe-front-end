@@ -327,7 +327,7 @@ const tip = computed(() => {
       </section>
 
       <section v-if="me !== null" class="mine" data-purse>
-        <p class="pile" :class="{ risky: myHand && inCave }" :data-hand="me" data-tip="本轮未落袋|回到营地才算数，塌方就会全部丢掉"><Gem /><span><small v-if="shown.pouches" data-tip-tap data-table-keep tabindex="0" data-tip="险地封袋|本轮见两种陷阱且持有两颗宝石时，深入可交两颗保住一颗。每人整场一次">{{ shown.pouches[me] ? '可封袋 · 未落袋' : '袋已用 · 未落袋' }}</small><small v-else>本轮未落袋</small><b class="num"><RollingNumber :value="myHand" /></b></span><FloatingDelta class="puff" :items="floatsOf(me, 'hand')" /></p>
+        <p class="pile" :class="{ risky: myHand && inCave }" :data-hand="me" data-tip="本轮未落袋|回到营地才算数，塌方就会全部丢掉"><Gem /><span><small v-if="shown.pouches" data-tip-tap data-table-keep tabindex="0" data-tip="险地封袋|本轮见两种陷阱且持有两颗宝石时，深入可交两颗保住一颗。每人整场一次">{{ !shown.pouches[me] ? '袋已用' : canPouch(shown, me) && !mine ? '可封袋' : '封袋未用' }} · 未落袋</small><small v-else>本轮未落袋</small><b class="num"><RollingNumber :value="myHand" /></b></span><FloatingDelta class="puff" :items="floatsOf(me, 'hand')" /></p>
         <p class="pile" :data-camp-of="me" data-tip="营地已落袋|已经安全，不会再丢"><Tent :size="22" /><span><small>营地已落袋</small><b class="num"><RollingNumber :value="shown.camp[me]!" /></b></span>
           <span v-if="shown.relics[me]!.length" class="idols" :data-tip="`我的遗物|${shown.relics[me]!.map((r) => `${RELIC_NAME[r.id]} ${r.points} 分`).join('、')}`"><svg v-for="r in shown.relics[me]" :key="r.id" viewBox="0 0 64 64" aria-hidden="true" v-html="RELIC_ART[r.id]" /><em class="num">+{{ relicScore(shown, me) }}</em></span>
           <FloatingDelta class="puff" :items="floatsOf(me, 'camp')" />

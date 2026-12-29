@@ -10,7 +10,7 @@ import type { GameEvent, GameSession, Seat } from '../core/types'
 import { useWin } from '../shared/moments'
 import { usePeel } from '../shared/PeelCard'
 import PeelCard from '../shared/PeelCard.vue'
-import { unseen } from './belief'
+import { unlocated, unseen } from './belief'
 import { BARON, COPIES, COUNTESS, GUARD, KING, MAID, nameOfCard, PRIEST, PRINCE, PRINCESS, roleOf, ROLES } from './data'
 import Desk from './Desk.vue'
 import { outcome } from './explain'
@@ -69,7 +69,7 @@ async function run() {
   while (queue.length && alive) {
     const { events, state } = queue.shift()!
     // 页面在后台或积压太多：不演了，直接到最新
-    if (!document.hidden && queue.length < 5) for (const e of events) { if (!alive) return; await perform(e, state) }
+    if (!document.hidden && queue.length < 5) for (const e of events) { if (!alive) return; await perform(e, state, events) }
     else bare()
     spot.value = duel.value = fx.value = null
     shown.value = state
@@ -87,7 +87,7 @@ async function toPile(seat: Seat, card: number, how: 'drop' | 'out') {
   edit((s) => { const p = s.players[seat]!; const at = p.hand.indexOf(card); if (at >= 0) p.hand.splice(at, 1); setCount(s, seat, -1); p.pile.push({ card, how }); for (const row of s.known) row[seat] = null; s.shown[seat] = [] })
 }
 
-async function perform(e: GameEvent, final: LoveState) {
+async function perform(e: GameEvent, final: LoveState, batch: GameEvent[]) {
   const mine = e.seat === props.session.mySeat && !replaying.value
   const note = (text: string) => { if (spot.value) spot.value = { ...spot.value, note: text } }
   // 我的手牌要动了、要和人比了，盖着的先亮出来
@@ -154,7 +154,8 @@ async function perform(e: GameEvent, final: LoveState) {
       if (spot.value) spot.value = { ...spot.value, guess: e.guess, note: `猜${nameOf(e.target)}是${nameOfCard(e.guess)}${e.second ? '或' + nameOfCard(e.second) : ''}…` }
       play('tick')
       await wait(760)
-      if (spot.value) spot.value = { ...spot.value, verdict: e.hit ? 'hit' : 'miss', note: e.hit ? `猜中了，${nameOf(e.target)}出局` : `没猜中，${nameOf(e.target)}不是${nameOfCard(e.guess)}` }
+      // 猜了两个角色：章要盖在真正猜中的那张上
+      if (spot.value) spot.value = { ...spot.value, guess: (e.hit && e.second && batch.find((x) => x.type === 'out' && x.seat === e.target)?.card) || e.guess, verdict: e.hit ? 'hit' : 'miss', note: e.hit ? `猜中了，${nameOf(e.target)}出局` : `没猜中，${nameOf(e.target)}不是${nameOfCard(e.guess)}${e.second ? '，也不是' + nameOfCard(e.second) : ''}` }
       play(e.hit ? 'stamp' : 'pop')
       if (e.target === props.session.mySeat) vibrate(e.hit ? [20, 40, 20] : 10)
       await wait(e.hit ? 620 : 780)
@@ -331,7 +332,7 @@ const seenBy = (c: number, i: number) => (hand.value.indexOf(c) === i ? watchers
 
 // ---------------- 台面与速查 ----------------
 /** 复盘的全明牌视角不扣自己的手牌，只看公开的牌 */
-const left = computed(() => { const s = shown.value; return unseen(sealed.value ? { ...s, players: s.players.map((p, i) => (i === me.value ? { ...p, hand: seen.value } : p)) } : s, seated.value ? me.value : null) })
+const left = computed(() => { const s = shown.value; const table = sealed.value ? { ...s, players: s.players.map((p, i) => (i === me.value ? { ...p, hand: seen.value } : p)) } : s; return seated.value ? unlocated(table, me.value) : unseen(table, null) })
 const cellTip = (c: number) => { const held = seated.value ? seen.value.filter((x) => x === c).length : 0; return `${c} ${nameOfCard(c)}，还有 ${left.value[c]} 张没露面|共 ${COPIES[c]} 张${held ? `，你手里 ${held} 张` : ''}。${roleOf(c).detail}` }
 const feed = computed(() => [...shown.value.log].map((m, i) => ({ key: `${shown.value.round}-${i}`, m, text: outcome(m, nameOf) })).reverse())
 const waiting = computed(() => { const list = waitingFor(shown.value); return seated.value && shown.value.ready[me.value] ? `已准备好，等${list.map(nameOf).join('、')}` : `等${list.map(nameOf).join('、')}继续` })

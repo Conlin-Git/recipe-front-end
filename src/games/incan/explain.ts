@@ -12,11 +12,12 @@ function why(s: IncanState, seat: Seat, go: boolean): string {
     if (prize) parts.push(insiders(s).length === 1 ? `还能带走 ${prize} 分的遗物` : `要是只有自己回去，还能带走 ${prize} 分的遗物`)
     return parts.join('；')
   }
-  if (!hand && !rest && !prize) return '手上和路上都没有宝石，回去也是空手'
+  const alone = insiders(s).length === 1
+  if (!hand && !rest && !prize) return bridgeSupply(s) && !alone ? `手上和路上都没有宝石，独自回去是空手；恰好两人一起回才各得补给 ${bridgeSupply(s)} 颗` : '手上和路上都没有宝石，回去也是空手'
   if (!chance) return '还没有陷阱能凑成一对，再翻一张不会塌方'
-  const behind = Math.max(0, ...seatsOf(s).filter((i) => i !== seat).map((i) => totalOf(s, i))) - totalOf(s, seat) - hand
-  if (s.options.openCamp && s.round === ROUNDS && behind > 0) return `最后一轮，现在回去还差第一名 ${behind} 分；${odds}，再搏一张`
-  if (insiders(s).length === 1) return `洞里只剩自己，翻到的宝石全归自己；${odds}`
+  const behind = Math.max(0, ...seatsOf(s).filter((i) => i !== seat).map((i) => totalOf(s, i))) - totalOf(s, seat) - hand - (alone ? rest + prize : 0)
+  if (s.options.openCamp && s.round === ROUNDS && behind > 0) return `最后一轮，现在回去还差第一名 ${behind} 分${!alone && (rest || prize) ? '（没算路上能分到的）' : ''}；${odds}，再搏一张`
+  if (alone) return `洞里只剩自己，翻到的宝石全归自己；${odds}`
   return hand ? `${odds}，手上只有 ${hand} 颗，继续走更划算` : `${odds}，手上还没有宝石，没什么可丢的`
 }
 export function explain(s: IncanState, seat: Seat, action: IncanAction, viewer?: Seat): Explained {

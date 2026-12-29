@@ -9,7 +9,7 @@ const spot = (p: { x: number; y: number }, r = 26): HintTarget => ({ in: '.islan
 /** 一个路口周围的产出：点数越多越常产 */
 function around(s: CatanState, v: number) {
   const hexes = GRID.vertices[v]!.hexes.filter((h) => s.lands[h] !== -1)
-  return { text: hexes.map((h) => `${s.numbers[h]} 点${RES_NAME[s.lands[h]!]}`).join('、'), pips: hexes.reduce((n, h) => n + pips(s.numbers[h]!), 0) }
+  return { text: hexes.map((h) => `${s.numbers[h]} 点${RES_NAME[s.lands[h]!]}`).join('、'), pips: [...new Set(hexes.map((h) => s.numbers[h]!))].reduce((n, x) => n + pips(x), 0) }
 }
 export function explain(s: CatanState, seat: Seat, a: CatanAction): Explained {
   const foot = ['.cat .foot'], price = (kind: keyof typeof COST) => `花 ${list(COST[kind])}`

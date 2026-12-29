@@ -1,6 +1,6 @@
 import type { Explained, Summary } from '../core/registry'
 import type { Seat } from '../core/types'
-import { unseen } from './belief'
+import { unlocated } from './belief'
 import { BARON, COUNTESS, GUARD, KING, MAID, nameOfCard, PRIEST, PRINCE, PRINCESS } from './data'
 import { type LoveAction, type LoveState, mustCountess, type Move, needsTarget, sumOf, targetsOf } from './rules'
 
@@ -16,7 +16,7 @@ export function explain(s: LoveState, seat: Seat, a: LoveAction): Explained {
   if (needsTarget(card) && target === null) return { text: `打出${name}，没有可选的目标，不起作用`, why: '其他人都被侍女保护着，正好安全地打掉它', targets }
   switch (card) {
     case GUARD: {
-      const guess = a.guess ?? PRINCESS, left = unseen(s, seat)[guess] ?? 0
+      const guess = a.guess ?? PRINCESS, left = unlocated(s, seat)[guess] ?? 0
       return { text: `用卫兵猜 @${target} 是${nameOfCard(guess)}${a.second ? '或' + nameOfCard(a.second) + '，公开留牌' : ''}`, why: known === guess ? '你知道他手里就是这张' : `${nameOfCard(guess)}还有 ${Math.max(0, left)} 张没露面，${s.players[target!]!.pile.length ? '结合他打过的牌来看可能性大' : '他还没出过牌，先挑容易猜中的'}`, targets }
     }
     case PRIEST: return { text: `用神父看 @${target} 的手牌`, why: '看清他手里的牌，下回合就能用卫兵、男爵或王子对付他', targets }

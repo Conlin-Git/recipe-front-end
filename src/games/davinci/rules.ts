@@ -54,6 +54,11 @@ export type DavinciAction =
 export function relayColor(s: DavinciState): Color | null {
   return s.relay && s.phase === 'guess' && s.streak ? (s.log.at(-1)!.c === 0 ? 1 : 0) : null
 }
+/** 接力要换的颜色，对手已经一块暗牌都不剩：只能停手 */
+export function relayStuck(s: DavinciState): boolean {
+  const c = relayColor(s)
+  return c !== null && !s.rows.some((row, seat) => seat !== s.turn && row.some((t) => !t.up && t.c === c))
+}
 
 /** 大小顺序：先比数字，同数字黑在左、白在右 */
 export const rankOf = (c: Color, n: number) => n * 2 + c

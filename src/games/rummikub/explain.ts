@@ -25,8 +25,8 @@ export function explain(s: RummiState, seat: Seat, a: RummiAction): Explained {
         targets: [...tiles.map((t) => `.rk [data-tile="${t}"]`), ...changed.filter((i) => s.table[i]).slice(0, MAX_SETS).map((i) => `.rk [data-set="${i}"]`)],
       }
     }
-    case 'draw': return { text: '从牌池摸 1 张', why: s.opened[seat] ? '眼下没有能打出去的牌' : `手里的牌还凑不满 ${threshold(s, seat)} 分，不能破冰`, targets: ['.rk [data-act="draw"]'] }
-    case 'pass': return { text: '这回合不出牌', why: '牌池空了，也没有能打出去的牌', targets: ['.rk [data-act="draw"]'] }
+    case 'draw': return { text: '从牌池摸 1 张', why: s.opened[seat] ? '没有合适的组合要出，先摸一张' : `手里的牌还凑不满 ${threshold(s, seat)} 分，不能破冰`, targets: ['.rk [data-act="draw"]'] }
+    case 'pass': return { text: '这回合不出牌', why: '牌池空了，也没有合适的组合要出', targets: ['.rk [data-act="draw"]'] }
     case 'timeout': return { text: s.left ? '时间到，自动摸 1 张' : '时间到，自动过' }
     case 'ready': return { text: '看完结果，准备下一局', targets: ['.rk [data-act="ready"]'] }
     case 'next': return { text: '等待时间到，开始下一局' }

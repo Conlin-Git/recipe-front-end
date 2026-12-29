@@ -89,6 +89,7 @@ export function record(s: KittensState['log'][number], who: (seat: Seat) => stri
     case 'defuse': return '摸到炸弹猫，用拆弹保住了命'
     case 'bury': return '把炸弹猫偷偷塞回了牌堆'
     case 'out': return '摸到炸弹猫，出局'
+    case 'future': return '打出透视未来'
     case 'attack': return s.ok && s.target !== null ? `攻击了${who(s.target)}` : '打出攻击'
     default: return `${phrase({ what: s.type, target: s.target, want: s.want }, who)}${s.ok && s.hit === false ? '，但他没有' : ''}`
   }

@@ -157,7 +157,7 @@ function end() {
   send({ type: 'end' })
 }
 const full = computed(() => mine.value !== null && freeSlot(mine.value) === -1)
-/** 说明面板上的按钮：优先用当前骰子，其次自动挑花工人最少的骰子 */
+/** 说明面板上的按钮：两颗骰子都能拿就都列出来，省工人的在前 */
 const offers = computed(() => {
   const tile = info.value?.tile
   if (tile === undefined || !acting.value || !mine.value) return []
@@ -169,8 +169,10 @@ const offers = computed(() => {
     else {
       const p = mine.value
       const ranked = [...new Set(takes.map((a) => a.die))].map((d) => ({ d, c: adjustCost(p, p.dice[d]!, depot + 1, 'take') })).sort((a, b) => a.c - b.c || Number(b.d === die.value) - Number(a.d === die.value))
-      const { d, c } = ranked[0]!
-      out.push({ label: `用 ${p.dice[d]} 点拿${c ? `（${c} 工人）` : ''}`, make: (drop) => ({ type: 'take', die: d, tile, drop }) })
+      for (const { d, c } of ranked) {
+        const label = `用 ${p.dice[d]} 点拿${c ? `（${c} 工人）` : ''}`
+        if (!out.some((o) => o.label === label)) out.push({ label, make: (drop) => ({ type: 'take', die: d, tile, drop }) })
+      }
     }
   }
   if (buyable.value.has(tile)) out.push({ label: '花 2 银买', make: (drop) => ({ type: 'buy', tile, drop }) })

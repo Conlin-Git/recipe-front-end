@@ -15,6 +15,13 @@ export function unseen(s: Pick<LoveState, 'players' | 'open'>, seat: Seat | null
   return left
 }
 
+/** 再去掉 seat 确切知道在别人手里的牌，给界面和提示看；AI 推演手牌仍用 unseen */
+export function unlocated(s: Pick<LoveState, 'players' | 'open' | 'known'>, seat: Seat): number[] {
+  const left = unseen(s, seat)
+  s.known[seat]?.forEach((c, i) => { if (c !== null && i !== seat && !s.players[i]!.out && left[c]! > 0) left[c]!-- })
+  return left
+}
+
 /** 手里是一小一大两张时打出小的那张的频率，键是「小大」：以「打小留大」的习惯为主，参考大师自对弈的统计修正 */
 const LOWER: Record<number, number> = {
   12: 0.55, 13: 0.93, 14: 0.45, 15: 0.75, 16: 0.94, 17: 0.95, 23: 0.88, 24: 0.4, 25: 0.75, 26: 0.92, 27: 0.95,

@@ -144,18 +144,22 @@ const hint = computed(() => {
 
 // ---------------- 牌堆 ----------------
 const viewer = computed(() => props.session.mySeat)
-const odds = computed(() => (over.value ? 0 : bombOdds(s.value, viewer.value)))
-const sure = computed(() => s.value.publicTop != null || viewer.value !== null && (s.value.known[viewer.value]?.[0] ?? null) !== null)
+/** 出局的人没有私下知道的牌，和观战一样只看公开的 */
+const eyes = computed(() => (viewer.value !== null && s.value.alive[viewer.value] ? viewer.value : null))
+const odds = computed(() => (over.value ? 0 : bombOdds(s.value, eyes.value)))
+const sure = computed(() => s.value.publicTop != null || eyes.value !== null && (s.value.known[eyes.value]?.[0] ?? null) !== null)
 const oddsText = computed(() => (over.value ? '警报解除' : s.value.phase === 'bury' ? '有一张炸弹等着塞回' : sure.value ? (odds.value ? '下一张就是炸弹' : '你知道下一张安全') : '下一张是炸弹'))
 /** 知道位置的牌：透视过的、自己塞回去的；复盘全明牌时直接列出最上面几张 */
 const memo = computed(() => {
   // 手机竖屏复盘高度紧张，否决面板出现时先收起
   if (replaying.value && s.value.pending && size.value.h < 480) return []
-  if (viewer.value === null && s.value.publicTop != null && !replaying.value) return [{ at: 1, kind: kindOf(s.value.publicTop) }]
+  if (eyes.value === null && s.value.publicTop != null && !replaying.value) return [{ at: 1, kind: kindOf(s.value.publicTop) }]
   const top = replaying.value && s.value.deck.length ? s.value.deck.slice(-3).reverse() : s.value.known[me.value]!
   const list = top.flatMap((card, i) => (card === null ? [] : [{ at: i + 1, kind: kindOf(card) }]))
   if (replaying.value) return list.slice(0, 3)
-  return list.length > 4 ? [...list.slice(0, 3), ...list.slice(3).filter((x) => x.kind === 'bomb').slice(0, 1)] : list
+  // 公开预报能看四张，再加一张自己塞深处的炸弹
+  const keep = s.value.publicTop === undefined ? 3 : 4
+  return list.length > keep + 1 ? [...list.slice(0, keep), ...list.slice(keep).filter((x) => x.kind === 'bomb').slice(0, 1)] : list
 })
 
 // ---------------- 弃牌堆：角度由牌编号推出，重绘时不会跳动 ----------------

@@ -337,7 +337,7 @@ const roundCells = (seat: Seat) => Array.from({ length: ROUNDS }, (_, i) => show
       <section class="strip" data-tour="step-2" aria-label="六座赌场">
         <CasinoCard
           v-for="(casino, i) in board" :key="i" :face="i + 1" :casino="casino" :projected="preview?.[i]?.bills" :n="shown.n" :round="shown.round" :me="me" :name-of="nameOf"
-          :can="handLeft(option(i + 1) ?? { own: 0, neutral: 0 })" :picked="placing && picked === i + 1" :pending="pendingAt(i + 1)" :lit="stage === i + 1" :dim="(settling && stage !== i + 1) || (placing && !option(i + 1))"
+          :can="handLeft((placing && picked === i + 1 ? nextGroup : option(i + 1)) ?? { own: 0, neutral: 0 })" :picked="placing && picked === i + 1" :pending="pendingAt(i + 1)" :lit="stage === i + 1" :dim="(settling && stage !== i + 1) || (placing && !option(i + 1))"
           :clash="clash === i + 1" :gone="stage === i + 1 ? gone : []" :returning="returning === i + 1" :blocked="placing && !option(i + 1) ? `这次没有掷出 ${i + 1} 点，不能押这里` : ''" @choose="choose(i + 1)"
         />
       </section>

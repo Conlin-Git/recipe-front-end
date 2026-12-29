@@ -9,7 +9,7 @@ import { usePeel } from '../shared/PeelCard'
 import PeelCard from '../shared/PeelCard.vue'
 import NumberPad from './NumberPad.vue'
 import Rack, { type Ask } from './Rack.vue'
-import { relayColor, blockedAt, COLOR_NAMES, COLORS, gapsFor, hiddenCount, JOKER, tileName, type Color, type DavinciAction, type DavinciState, type Tile } from './rules'
+import { relayColor, relayStuck, blockedAt, COLOR_NAMES, COLORS, gapsFor, hiddenCount, JOKER, tileName, type Color, type DavinciAction, type DavinciState, type Tile } from './rules'
 import Stone from './Stone.vue'
 
 const props = defineProps<{ session: GameSession<DavinciState, DavinciAction>; conn: unknown }>()
@@ -260,6 +260,7 @@ const hint = computed(() => {
   if (s.phase === 'draw') return s.left[0] && s.left[1] ? '轮到你：先抽一块，黑还是白？' : `${COLOR_NAMES[s.left[0] ? 1 : 0]}牌抽完了，抽一块${COLOR_NAMES[s.left[0] ? 0 : 1]}牌`
   if (s.phase === 'place') return s.drawn?.up ? '猜错了，点缺口把这块牌亮着插进去' : '点缺口，把新牌藏进牌列'
   if (s.phase === 'reveal' && s.drawn) return '亮新牌或用一次移花接木，改亮一块旧暗牌'
+  if (relayStuck(s)) return `对手没有${COLOR_NAMES[color.value!]}色暗牌了，只能停手`
   if (color.value !== null) return '接力只能猜' + COLOR_NAMES[color.value] + '牌，也可停手'
   if (s.phase === 'reveal') return chosen.value === null ? '猜错了，选自己的一块暗牌亮出' : '确定亮这一块？也可以换一块'
   if (s.streak) return s.drawn ? '猜中了！接着猜，或者停手把新牌藏好' : '猜中了！接着猜，或者停手'
@@ -296,7 +297,7 @@ function notebook(session: object, fresh: boolean) {
       <div class="stand">
         <div class="plinth" data-stand :class="{ full: shown.drawn || loose.length }">
           <span v-if="arranging && loose.length" class="held"><Stone v-for="t in loose" :key="t.k" :c="t.c" :n="t.n" /></span>
-          <span v-else-if="shown.drawn" :key="shown.drawn.k" class="held" :class="fx[shown.drawn.k] ?? 'fresh'" :data-tip="sealed ? undefined : `${tileName(shown.drawn.c, shown.drawn.n)}|${shown.drawn.up ? '猜错了，要亮着插进牌列。' : '停手时暗着插进牌列，猜错就亮着插。'}`"><PeelCard class="mystery" :state="peel" label="刚抽的牌" @open="uncover"><Stone :c="shown.drawn.c" :n="shown.drawn.n" :up="shown.drawn.up" /><template #back><Stone :c="shown.drawn.c" :n="null" /></template></PeelCard></span>
+          <span v-else-if="shown.drawn" :key="shown.drawn.k" class="held" :class="fx[shown.drawn.k] ?? 'fresh'" :data-tip="sealed ? undefined : `${tileName(shown.drawn.c, shown.drawn.n)}|${shown.drawn.up ? '猜错了，要亮着插进牌列。' : shown.phase === 'place' ? '暗着插进牌列。' : shown.decoys?.[shown.turn] && hiddenCount(shown.rows[shown.turn]!) ? '停手时暗着插进牌列；猜错就亮着插，或者用移花接木改亮一块旧暗牌。' : '停手时暗着插进牌列，猜错就亮着插。'}`"><PeelCard class="mystery" :state="peel" label="刚抽的牌" @open="uncover"><Stone :c="shown.drawn.c" :n="shown.drawn.n" :up="shown.drawn.up" /><template #back><Stone :c="shown.drawn.c" :n="null" /></template></PeelCard></span>
         </div>
         <small>{{ standText }}</small>
       </div>

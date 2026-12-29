@@ -146,7 +146,10 @@ const card = ref<number | null>(null)
 const picks = ref<number[]>([])
 watch(card, () => { picks.value = [] })
 const cardWhy = computed(() => (card.value === null || me.value === null ? null : mine.value ? playReason(s.value, me.value, card.value) : '轮到你时才能用'))
+/** 丰收只能拿银行还有的 */
+const lacks = (r: number) => card.value === PLENTY && s.value.bank[r]! <= (picks.value.length >= 2 ? 0 : picks.value.filter((x) => x === r).length)
 function pickRes(r: number) {
+  if (lacks(r)) return
   play('tick')
   if (card.value === MONOPOLY) { picks.value = [r]; return }
   picks.value = picks.value.length >= 2 ? [r] : [...picks.value, r]
@@ -282,7 +285,7 @@ const showTray = computed(() => me.value !== null && hand.value !== null && prop
         <div v-else-if="card !== null" class="sheet card">
           <AssetImage :src="`catan/devs/${DEV_ART[card]}`" class="devpic" />
           <div class="words"><b>{{ CARDS[card]!.name }}</b><span>{{ CARDS[card]!.text }}</span><small v-if="cardWhy">{{ cardWhy }}</small></div>
-          <div v-if="!cardWhy && (card === PLENTY || card === MONOPOLY)" class="picks"><button v-for="r in RES" :key="r" type="button" class="res" :class="{ sel: picks.includes(r) }" :aria-label="RES_NAME[r]" @click="pickRes(r)"><ResIcon :res="r" /><em v-if="picks.filter((x) => x === r).length" class="num">{{ picks.filter((x) => x === r).length }}</em></button></div>
+          <div v-if="!cardWhy && (card === PLENTY || card === MONOPOLY)" class="picks"><button v-for="r in RES" :key="r" type="button" class="res" :class="{ sel: picks.includes(r) }" :disabled="lacks(r)" :title="lacks(r) ? '银行不够了' : undefined" :aria-label="RES_NAME[r]" @click="pickRes(r)"><ResIcon :res="r" /><em v-if="picks.filter((x) => x === r).length" class="num">{{ picks.filter((x) => x === r).length }}</em></button></div>
           <UiButton v-if="!cardWhy" size="sm" variant="primary" :disabled="!ready" @click="playCard">打出</UiButton>
           <button class="icon-button x" type="button" aria-label="关闭" @click="card = null"><X :size="17" /></button>
         </div>
@@ -398,7 +401,7 @@ button.res:active { transform: translateY(2px) scale(.95); box-shadow: 0 0 0 var
 .res.none { opacity: .5; }
 .res.want { height: 40px; border-color: var(--border-strong); border-style: dashed; }
 .res.flat { flex: none; width: 44px; height: 40px; box-shadow: none; }
-.picks .res { flex: none; width: 42px; }
+.picks .res { flex: none; width: 42px; } .picks .res:disabled { opacity: .4; }
 .side-btn { flex: none; width: 84px; min-height: 40px !important; padding: 0 4px !important; font-size: 13px !important; }
 .deal { display: grid; gap: 8px; min-height: 90px; align-content: center; }
 .swap, .answer { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 12px; }

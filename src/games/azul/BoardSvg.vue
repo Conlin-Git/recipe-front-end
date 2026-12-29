@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /** 一位玩家的板子：左边样式行、右边墙面、下面地板线。大板可操作，缩略板只看。 */
 import { computed, ref } from 'vue'
-import { COLOR_NAMES, colorAt, colOf, FLOOR, rowReason, spill, type Board } from './rules'
+import { COLOR_NAMES, colorAt, colOf, FLOOR, MARKER, rowReason, spill, type Board } from './rules'
 
 export interface Pop { id: number; seat: number; row: number; col: number; text: string; bad?: boolean }
 const props = defineProps<{
@@ -12,7 +12,7 @@ const props = defineProps<{
   /** 手机上加大行距，保证手指点得准 */
   roomy?: boolean
   /** 正在挑位置的砖 */
-  pick?: { color: number; count: number } | null
+  pick?: { color: number; count: number; marker?: boolean } | null
   lit?: number[]
   pops?: Pop[]
   /** 赢了：整面墙泛一道釉光 */
@@ -50,8 +50,10 @@ const rows = computed(() => [0, 1, 2, 3, 4].map((r) => {
 const floorGhosts = computed(() => {
   const h = hover.value
   if (!props.pick || h === null || (h >= 0 && !rows.value[h]!.can)) return 0
-  return Math.min(7 - props.board.floor.length, spill(props.board, h, props.pick.count))
+  return Math.min(7 - props.board.floor.length, spill(props.board, h, props.pick.count) + Number(!!props.pick.marker))
 })
+/** 起始标记先落地，掉下来的砖排在后面 */
+const ghostAt = (i: number) => (props.pick!.marker && i === props.board.floor.length ? MARKER : props.pick!.color)
 function choose(r: number) { if (props.pick && (r < 0 || rows.value[r]!.can)) { hover.value = null; emit('row', r) } }
 const enter = (e: PointerEvent, r: number) => { if (e.pointerType === 'mouse') hover.value = r }
 const popAt = (p: Pop) => (p.row < 0 ? { x: floorX(3) + 18, y: floorTop.value + 26 } : { x: wallX(p.col) + CELL / 2, y: y(p.row) + CELL / 2 })
@@ -88,7 +90,7 @@ const popAt = (p: Pop) => (p.row < 0 ? { x: floorX(3) + 18, y: floorTop.value + 
       <g v-for="(cost, i) in FLOOR" :key="i">
         <rect class="slot" :data-cell="`f${i}`" :x="floorX(i)" :y="floorTop + (floorH - 36) / 2" width="36" height="36" rx="6" />
         <use v-if="board.floor[i] !== undefined" :href="`#az-${board.floor[i]}`" :x="floorX(i)" :y="floorTop + (floorH - 36) / 2" width="36" height="36" />
-        <use v-else-if="pick && i < board.floor.length + floorGhosts" class="maybe" :href="`#az-${pick.color}`" :x="floorX(i)" :y="floorTop + (floorH - 36) / 2" width="36" height="36" />
+        <use v-else-if="pick && i < board.floor.length + floorGhosts" class="maybe" :href="`#az-${ghostAt(i)}`" :x="floorX(i)" :y="floorTop + (floorH - 36) / 2" width="36" height="36" />
         <text v-else class="cost" :x="floorX(i) + 18" :y="floorTop + floorH / 2 + 6">{{ cost }}</text>
       </g>
     </g>

@@ -280,7 +280,7 @@ const tip = computed(() => {
   if (note !== null) return `${cardName(note)}：${noteOf(kindOf(note))}${phase.value === 'act' && partner.value !== null ? '。再点一次打出' : ''}`
   if (!ready.value) return `等${nameOf(s.turn)}${s.phase === 'draw' ? '拿牌' : s.phase === 'choose' ? '挑牌' : s.phase === 'dig' ? '翻弃牌堆' : '决定下一步'}${s.call === 'last' && seated.value && s.queue.includes(me.value) ? '，你还有最后一个回合' : ''}`
   switch (s.phase) {
-    case 'draw': return !s.left ? '牌堆空了，拿走一个弃牌堆顶的牌' : s.piles.some((p) => p.length) ? '点牌堆摸 2 张留 1 张，或者点弃牌堆拿走顶上那张' : '点牌堆摸 2 张，留 1 张'
+    case 'draw': return !s.left ? '牌堆空了，拿走一个弃牌堆顶的牌' : s.left === 1 ? `点牌堆摸走最后 1 张${s.piles.some((p) => p.length) ? '，或者点弃牌堆拿走顶上那张' : ''}` : s.piles.some((p) => p.length) ? '点牌堆摸 2 张留 1 张，或者点弃牌堆拿走顶上那张' : '点牌堆摸 2 张，留 1 张'
     case 'choose': return chosen.value === null ? '点一张想留下的牌' : legal.value.length === 1 ? '另一张必须先放到空的弃牌堆，点一下它' : '点一个弃牌堆，放下另一张'
     case 'dig': return '从弃牌堆里挑 1 张拿走'
     default:
@@ -325,7 +325,7 @@ const clock = () => tableNow(props.session, props.conn)
         <div class="info"><span class="chip-round">第 {{ shown.round }} 局<small>{{ shown.goal }} 分获胜</small></span><span v-if="shown.options.xTide && !status" class="chip-round" data-table-keep data-tip-tap tabindex="0" data-tip="双堆赶潮|两堆有牌时，从潮标堆开始各拿一张，直接结束回合，每局全桌一次。">{{ shown.tideUsed ? '潮已过' : tidePile(shown) ? '右潮' : '左潮' }}</span><span v-if="status" class="status" :class="status.tone" role="status">{{ status.text }}</span>
           <button type="button" class="peek" aria-label="翻看弃牌堆" @click="peeking = true"><Layers :size="16" /><span>看弃牌</span></button></div>
         <div class="stock" :class="{ choosing: shown.phase === 'choose' }" data-tour="step-1">
-          <button type="button" class="heap deck" data-deck :class="{ hot: phase === 'draw' && shown.left, empty: !shown.left }" :aria-label="`牌堆，剩 ${shown.left} 张${phase === 'draw' && shown.left ? '，点一下摸 2 张' : ''}`" @click="draw">
+          <button type="button" class="heap deck" data-deck :class="{ hot: phase === 'draw' && shown.left, empty: !shown.left }" :aria-label="`牌堆，剩 ${shown.left} 张${phase === 'draw' && shown.left ? shown.left === 1 ? '，点一下摸走' : '，点一下摸 2 张' : ''}`" @click="draw">
             <span class="slot"><SeaCard v-if="shown.left" lift /><em v-else>空</em></span><small>牌堆 {{ shown.left }}</small>
           </button>
           <div v-if="shown.phase === 'choose'" class="tray" role="group" aria-label="摸到的两张">

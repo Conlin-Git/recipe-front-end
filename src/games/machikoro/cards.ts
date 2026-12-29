@@ -30,7 +30,7 @@ export const CARDS: CardDef[] = [
   { id: 'store', name: '便利店', color: 'green', icon: 'bread', lo: 4, hi: 4, cost: 2, text: '自己掷出时，从银行拿 3 块' },
   { id: 'garden', name: '花园', color: 'blue', icon: 'wheat', lo: 4, hi: 4, cost: 2, text: '任何人掷出时，从银行拿 1 块', harbor: true },
   { id: 'forest', name: '森林', color: 'blue', icon: 'gear', lo: 5, hi: 5, cost: 3, text: '任何人掷出时，从银行拿 1 块' },
-  { id: 'florist', name: '花店', color: 'green', icon: 'bread', lo: 6, hi: 6, cost: 1, text: '自己掷出时，每座花园拿 1 块', harbor: true },
+  { id: 'florist', name: '花店', color: 'green', icon: 'bread', lo: 6, hi: 6, cost: 1, text: '自己掷出时，每座花园拿 1 块；有购物中心拿 2 块', harbor: true },
   { id: 'stadium', name: '体育场', color: 'purple', icon: 'major', lo: 6, hi: 6, cost: 6, text: '自己掷出时，向每位对手收 2 块' },
   { id: 'tv', name: '电视台', color: 'purple', icon: 'major', lo: 6, hi: 6, cost: 7, text: '自己掷出时，选一位对手收 5 块' },
   { id: 'business', name: '商业中心', color: 'purple', icon: 'major', lo: 6, hi: 6, cost: 8, text: '自己掷出时，可与一位对手交换一张非紫色建筑' },

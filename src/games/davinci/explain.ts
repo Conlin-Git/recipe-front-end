@@ -1,7 +1,7 @@
 import type { Explained } from '../core/registry'
 import type { Seat } from '../core/types'
 import { likeliest, master } from './ai'
-import { COLOR_NAMES, conceal, faceName, gapsFor, tileName, type DavinciAction, type DavinciState } from './rules'
+import { COLOR_NAMES, conceal, faceName, gapsFor, relayColor, relayStuck, tileName, type DavinciAction, type DavinciState } from './rules'
 
 const percent = (p: number) => (p > 0.995 ? '可以确定' : `把握大约 ${Math.max(1, Math.round(p * 100))}%`)
 const spot = (at: number, length: number) => (at <= 0 ? '最左边' : at >= length ? '最右边' : `第 ${at + 1} 位`)
@@ -33,7 +33,8 @@ export function explain(full: DavinciState, seat: Seat, a: DavinciAction, viewer
       }
     }
     case 'stop': {
-      const slots = master(s, seat), next = slots.length ? likeliest(slots).p : 0
+      if (relayStuck(s)) return { text: '停手', why: `接力要猜${COLOR_NAMES[relayColor(s)!]}牌，对手已经没有这个颜色的暗牌了`, targets: ['.davinci .go-stop'] }
+      const must = relayColor(s), slots = master(s, seat).filter((x) => must === null || x.c === must), next = slots.length ? likeliest(slots).p : 0
       return { text: '停手', why: s.drawn ? `再猜一块${percent(next)}，先把新牌藏好更稳` : `再猜一块${percent(next)}，猜错要亮自己的牌`, targets: ['.davinci .go-stop'] }
     }
     case 'place': {

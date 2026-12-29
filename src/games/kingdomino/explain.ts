@@ -35,7 +35,7 @@ export const orderOf = (s: KdState, id: number) => s.next.findIndex((x) => x.id 
 export function explain(s: KdState, seat: Seat, a: KdAction): Explained {
   const k = s.kingdoms[seat]!
   if (a.type === 'pick') {
-    const best = bestGain(s, k, a.id), rank = orderOf(s, a.id)
+    const best = bestGain(s, a.post ? { ...k, post: a.id } : k, a.id), rank = orderOf(s, a.id)
     return {
       text: `选 ${a.id} 号${dominoName(a.id)}${a.post ? '作驿站' : ''}`,
       why: `${best === null ? '眼下放不进王国，但能不让别人拿到' : best < 0 ? `放进王国至少要少 ${-best} 分` : best ? `放进王国最多能多 ${best} 分` : '先占住地形，以后接上皇冠就能得分'}；下一轮第 ${rank} 个行动`,
